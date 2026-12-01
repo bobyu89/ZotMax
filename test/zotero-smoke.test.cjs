@@ -377,7 +377,7 @@ test("full sync from the item menu writes Notion, Obsidian and the AI note", asy
 	note.noteHTML = "<p>My <strong>own</strong> note</p>";
 	addChild(item, note);
 
-	// Click "同步到 Notion + Obsidian（沒有 AI 筆記才產生）" on the selected attachment
+	// Click "同步（沒有 AI 筆記才產生）" on the selected attachment
 	let itemMenu = env.menus[0].menus[0];
 	assert.equal(itemMenu.menuType, "submenu");
 	let syncEntry = itemMenu.menus.find(m => m.l10nID === "zotero-bridge-menu-sync");
