@@ -1713,6 +1713,8 @@
 			doi, uri: `zotero://select/${lib.path}/items/${item.key}`,
 			tags: item.getTags().map(t => t.tag),
 		};
+		// 撤稿提醒 (retraction.js): false while that feature is off or Zotero has no retraction data
+		record.retracted = !!(z.retraction && z.retraction.isRetracted(item));
 		let study = null;
 		let md = "";
 		let note = z.adapter.getAINote(item);
