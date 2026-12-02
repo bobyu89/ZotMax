@@ -298,13 +298,56 @@ test("MeSH-like tags; MeSH helper parsing and query building", () => {
 			"68000058b": { error: "cannot get document summary" },
 		},
 	});
-	assert.deepEqual(parsed, [{ uid: "68000058", ui: "D000058", heading: "Accidental Falls", scopeNote: "Falls due to slipping." }]);
+	assert.deepEqual(parsed, [{ uid: "68000058", ui: "D000058", heading: "Accidental Falls", scopeNote: "Falls due to slipping.", entryTerms: ["Falls, Accidental"] }]);
 	assert.throws(() => sl.parseMeshSummary({ error: "API rate limit exceeded" }), /MeSH：API rate limit exceeded/);
 	assert.equal(sl.buildMeshQuery([
 		{ concept: "fall prevention", headings: [{ heading: "Accidental Falls" }] },
 		{ concept: "nurs*", headings: [] },
 		{ concept: "older adults", headings: [{ heading: "Aged" }, { heading: "Aged, 80 and over" }] },
 	]), '("Accidental Falls"[Mesh] OR "fall prevention"[tiab]) AND (nurs*[tiab]) AND ("Aged"[Mesh] OR "Aged, 80 and over"[Mesh] OR "older adults"[tiab])');
+});
+
+test("parseMeshSummary keeps the Entry Terms: ds_meshterms after the heading, trimmed, deduplicated case-insensitively, at most 60", () => {
+	// NCBI esummary db=mesh id=68000058 (checked 2026-12-02): the heading first, then its Entry Terms
+	let parsed = sl.parseMeshSummary({
+		result: {
+			uids: ["68000058"],
+			"68000058": { uid: "68000058", ds_meshui: "D000058", ds_meshterms: ["Accidental Falls", "Falls, Accidental", "Accidental Fall", "Fall, Accidental", "Falling", "Falls", "Slip and Fall", "Fall and Slip"], ds_scopenote: "Falls due to slipping or tripping which may result in injury." },
+		},
+	});
+	assert.equal(parsed.length, 1);
+	assert.equal(parsed[0].heading, "Accidental Falls");
+	assert.deepEqual(parsed[0].entryTerms, ["Falls, Accidental", "Accidental Fall", "Fall, Accidental", "Falling", "Falls", "Slip and Fall", "Fall and Slip"]);
+	let messy = sl.parseMeshSummary({ result: { uids: ["1"], "1": { ds_meshui: "D000001", ds_meshterms: ["Aged", " Elderly ", "elderly", "", "AGED", ...Array.from({ length: 70 }, (_, n) => `Term ${n}`)] } } });
+	assert.equal(messy[0].entryTerms[0], "Elderly");
+	assert.equal(messy[0].entryTerms.length, 60);
+	assert.ok(!messy[0].entryTerms.some(t => /^aged$/i.test(t)), "the heading is not its own Entry Term");
+	assert.deepEqual(sl.parseMeshSummary({ result: { uids: ["2"], "2": { ds_meshui: "D000002", ds_meshterms: ["Only Heading"] } } })[0].entryTerms, []);
+});
+
+test("meshEntryTerms: one esummary db=mesh for a stored heading, through pubmed-watch's client", async () => {
+	let log = [];
+	let oldFetch = pubmedWatch.runtime.fetch;
+	let oldSleep = pubmedWatch.runtime.sleep;
+	pubmedWatch.runtime.sleep = async () => {};
+	pubmedWatch.runtime.fetch = async (url) => {
+		log.push(url);
+		let json = { result: { uids: ["68000058"], "68000058": { ds_meshui: "D000058", ds_meshterms: ["Accidental Falls", "Falls, Accidental", "Falls"] } } };
+		return { status: 200, ok: true, text: async () => JSON.stringify(json) };
+	};
+	try {
+		assert.deepEqual(await sl.meshEntryTerms("68000058", { ncbi: { email: "nurse@example.com", apiKey: "" } }), ["Falls, Accidental", "Falls"]);
+		assert.equal(log.length, 1, "one esummary, no efetch");
+		let u = new URL(log[0]);
+		assert.equal(u.origin + u.pathname, "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi");
+		assert.deepEqual(Object.fromEntries(u.searchParams), { db: "mesh", id: "68000058", retmode: "json", tool: "zotero-bridge", email: "nurse@example.com" });
+		assert.deepEqual(await sl.meshEntryTerms("D000058"), [], "a uid is digits; nothing is asked otherwise");
+		assert.equal(log.length, 1);
+	}
+	finally {
+		pubmedWatch.runtime.fetch = oldFetch;
+		pubmedWatch.runtime.sleep = oldSleep;
+	}
 });
 
 test("MeSH helper calls NCBI through pubmed-watch's client (tool, email, API key, throttle)", async () => {
@@ -328,6 +371,7 @@ test("MeSH helper calls NCBI through pubmed-watch's client (tool, email, API key
 		let r = await sl.suggestMesh("fall prevention, qzx", { ncbi: { email: "nurse@example.com", apiKey: "k123" } });
 		assert.equal(r.query, '("Accidental Falls"[Mesh] OR "fall prevention"[tiab]) AND (qzx[tiab])');
 		assert.deepEqual(r.blocks.map(b => [b.concept, b.headings.map(h => h.heading)]), [["fall prevention", ["Accidental Falls"]], ["qzx", []]]);
+		assert.deepEqual(r.blocks[0].headings[0].entryTerms, [], "the headings carry their Entry Terms (none here)");
 		assert.equal(log.length, 3, "esearch + esummary, then esearch with no hits");
 		let first = new URL(log[0]);
 		assert.equal(first.origin + first.pathname, "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi");
