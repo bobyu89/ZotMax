@@ -1059,6 +1059,28 @@ test("檢索詞表: a stored heading fetches its Entry Terms once on first open;
 	await o2.running;
 	assert.deepEqual(off.meshCalls, []);
 	assert.deepEqual(off.errors, []);
+	// …and a stored heading's Entry Terms say why they can't be fetched instead of staying silent
+	let offStored = await setup({ [P + "feature.searchLinks"]: false });
+	offStored.ZB.pico.saveCard(offStored.collection, Object.assign({}, VOCAB_CARD, { vocab }));
+	let o4 = await openVocab(offStored);
+	let entryOff = vocabBlock(o4.root, "o").querySelector(".zb-vc-entry");
+	entryOff.open = true;
+	entryOff.dispatchEvent(new o4.root.ownerDocument.defaultView.Event("toggle"));
+	assert.equal(entryOff.querySelector("p[role=status]").textContent, "要看完整的 Entry Terms，請在 設定 → 功能 打開「醫學資料庫搜尋連結」。");
+	assert.deepEqual(offStored.entryCalls, []);
+	o4.root.querySelector(".zb-cl-cancel").click();
+	await o4.running;
+
+	// A new card: words typed into a field and saved without leaving it still reach the stored 檢索詞表
+	let fresh = await setup();
+	let o5 = await openVocab(fresh);
+	type(o5.doc.getElementById("zb-pc-p"), "長者 older adults");
+	o5.root.querySelector(".zb-cl-apply").click();
+	await o5.running;
+	let saved = JSON.parse(fresh.prefStore[P + "pico.cards"])[CARD_KEY];
+	assert.deepEqual(saved.vocab.p.zh.map(t => [t.t, t.src, t.on]), [["長者", "card", true]]);
+	assert.deepEqual(saved.vocab.p.en.map(t => t.t), ["older adults"]);
+	assert.deepEqual(fresh.errors, []);
 
 	// The option off: no 檢索詞表, and 儲存 keeps the stored one as it was
 	let noVocab = await setup({ [P + "pico.vocab"]: false });

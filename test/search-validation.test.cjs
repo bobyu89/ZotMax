@@ -68,7 +68,7 @@ test("queryChoices: 檢索日誌 → bot → watch, newest first, labels, identi
 	assert.deepEqual(sv.queryChoices({}), []);
 });
 
-test("pickDefaults: included + PMID + another source ticked; from PubMed not; duplicates out; the all-from-PubMed warning; aliases via same", () => {
+test("pickDefaults: included from another source ticked (without a PMID too); from PubMed not; duplicates out; the all-from-PubMed warning; aliases via same", () => {
 	let records = [
 		record(1, { extra: "PMID: 111", tags: ["篩選/全文/納入", "來源/引文追蹤"] }),
 		record(2, { extra: "PMID: 222", tags: ["篩選/全文/納入", "來源/PubMed"] }),
@@ -82,7 +82,7 @@ test("pickDefaults: included + PMID + another source ticked; from PubMed not; du
 	assert.deepEqual(rows.map(r => [r.ref, r.pmid, r.included, r.fromDatabase, r.checked]), [
 		["1/K1", "111", true, false, true],
 		["1/K2", "222", true, true, false],
-		["1/K3", "", true, false, false],
+		["1/K3", "", true, false, true],
 		["1/K6", "666", true, false, true],
 		["1/K4", "444", false, false, false],
 	], "included first; the duplicate is left out");
@@ -99,6 +99,18 @@ test("pickDefaults: included + PMID + another source ticked; from PubMed not; du
 	assert.deepEqual(aliased.rows.map(r => r.checked), [false, false]);
 	assert.equal(aliased.warning, "納入研究都是從 PubMed 匯入的：拿它們驗證，回收率一定是 100%，看不出漏了什麼。請勾選你在檢索前就知道該被找到的文獻（例如指導教授給的、引文追蹤或其他資料庫找到的）。");
 	assert.equal(sv.pickDefaults([record(1, { tags: ["來源/PubMed"] })], CFG).warning, "", "no included study, no warning");
+
+	// A study whose PubMed copy was tagged 重複 was still imported from PubMed: the kept CINAHL copy is not a default
+	let pair = [
+		record(1, { extra: "PMID: 10", doi: "10.5555/two", tags: ["篩選/全文/納入", "來源/CINAHL"] }),
+		record(2, { extra: "PMID: 10", doi: "10.5555/TWO", tags: ["篩選/重複", "來源/PubMed"] }),
+		record(3, { extra: "PMID: 30", tags: ["篩選/全文/納入", "來源/CINAHL"] }),
+	];
+	let grouped = sv.pickDefaults(pair, CFG);
+	assert.deepEqual(grouped.rows.map(r => [r.ref, r.fromDatabase, r.checked, r.sources]), [
+		["1/K1", true, false, ["CINAHL", "PubMed"]], ["1/K3", false, true, ["CINAHL"]],
+	]);
+	assert.deepEqual(sv.pickDefaults(pair, CFG, { groups: [] }).rows.map(r => r.checked), [true, true], "the caller's groups (none) win");
 });
 
 test("benchmarkTerm, its batches, doiTerm", () => {
@@ -151,6 +163,9 @@ test("missedTerms and meshTally on EFetch records", () => {
 	assert.deepEqual(sv.meshTally(missed), [{ term: "Exercise Therapy", papers: 2 }, { term: "Postural Balance", papers: 1 }]);
 	let many = [{ mesh: Array.from({ length: 20 }, (_, i) => ({ term: `T${String(i).padStart(2, "0")}`, inQuery: false })) }];
 	assert.equal(sv.meshTally(many).length, 12);
+	// MEDLINE check tags (Humans, Female, Aged …) are on almost every paper: listed per paper, never in the tally
+	let tagged = [{ mesh: ["Humans", "Female", "Aged, 80 and over", "Middle Aged", "Hospitals"].map(term => ({ term, inQuery: false })) }];
+	assert.deepEqual(sv.meshTally(tagged), [{ term: "Hospitals", papers: 1 }]);
 });
 
 function sampleRun(fields = {}) {
@@ -185,6 +200,8 @@ test("recallMarkdown (plain): headline, counts, query, missed with MeSH marks, t
 	let none = sv.recallMarkdown(sampleRun({ found: 0, total: 0, unverifiable: 1, missed: [] }));
 	assert.match(none, /\*\*沒有可以自動驗證的基準文獻\*\*/);
 	assert.ok(!none.includes("0/0"));
+	assert.ok(!none.includes("/0）"), "no 「沒有算進 /0」");
+	assert.ok(none.includes("1 篇沒有 PMID，無法自動驗證（列在下面）。"));
 	assert.match(none, /沒有漏掉的基準文獻。/);
 	assert.ok(!none.includes(sv.QUESTION), "no tally, no question");
 });

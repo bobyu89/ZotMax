@@ -328,7 +328,10 @@
 			let route = ZB.core.resolveRoute(data, settings.rules, settings.defaults);
 			let existing = settings.vaultPath ? await resolveObsidianPath(settings, ZB.core.noteFolder(settings, route, data),
 				ZB.core.noteBasename(data, settings.filenameFormat), data, { index: ctx.obsidianIndex }) : null;
-			if (!(existing && await IOUtils.exists(existing.path))) return { route, skipped: true, messages: [] };
+			// The item's own note (its zotero_key), never a note of the user's that happens to have the same name
+			if (!(existing && (await noteOwner(existing.path)) === `${data.libraryPath}/${data.key}`)) {
+				return { route, skipped: true, messages: [] };
+			}
 		}
 		let notesMarkdown = notesFor(settings, data);
 
@@ -967,7 +970,8 @@
 
 	/**
 	 * 撤稿提醒 (retraction.js): rewrite the Obsidian notes of these items that already exist (no new notes, the AI note
-	 * reused, nothing else touched). Does nothing without a vault.
+	 * reused, nothing else touched). Does nothing without a vault. Resolves to run's { ok, failed } (failed: the refs
+	 * whose rewrite failed, for retraction.js to try again), or undefined when nothing ran.
 	 */
 	async function refreshNotes(items) {
 		let settings;
@@ -990,7 +994,8 @@
 
 	/**
 	 * @param {Zotero.Item[]} items
-	 * @param {object} action { targets: ["notion","obsidian"], ai: "missing"|"regenerate"|"reuse"|"none", silent }
+	 * @param {object} action { targets: ["notion","obsidian"], ai: "missing"|"regenerate"|"reuse"|"none", silent, existingOnly }
+	 * Resolves to { ok, failed: ["libraryID/KEY"] } once the items were tried (undefined when nothing ran).
 	 */
 	function run(items, action) {
 		// Serialize runs so manual and automatic syncs never interleave
@@ -1115,6 +1120,8 @@
 		};
 		let ok = 0;
 		let failures = [];
+		// "libraryID/KEY" of the failed items (refreshNotes hands them back to retraction.js)
+		let failedRefs = [];
 		let quotes = { total: 0, verified: 0, notFound: 0, unchecked: 0 };
 		// Full text sent to the AI as trimmed Markdown (fulltext.js): characters before and after
 		let trimmed = { items: 0, raw: 0, sent: 0, cut: [] };
@@ -1164,6 +1171,7 @@
 			catch (e) {
 				Zotero.logError(e);
 				failures.push(`${title}：${e.message || e}`);
+				failedRefs.push(itemRef(item));
 				if (batch) batch.failed.push(itemRef(item));
 				if (line) {
 					line.setText(`${title} — ${e.message || e}`);
@@ -1236,6 +1244,7 @@
 				Zotero.logError(e);
 			}
 		}
+		return { ok, failed: failedRefs };
 	}
 
 	/** 「全文：送出 38,900 字（原本 52,300 字，省下 26%：References、Funding）」, or "" when nothing was trimmed. */

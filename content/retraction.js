@@ -13,6 +13,8 @@
  * so a sweep compares the retracted items with the ones already written as retracted (retraction.seen) at startup
  * (after 90 s) and after Zotero's refresh/modify item notifications (debounced 30 s), and re-syncs only the changed
  * items whose Obsidian note already exists (main.js refreshNotes: Obsidian only, the AI note reused, no new notes).
+ * A note whose rewrite fails is tried again at the next sweep. Turning the switch off forgets retraction.seen, so
+ * turning it on again flags the notes a sync rewrote without the flag in between.
  *
  *   extensions.zotero-bridge.feature.retraction          the switch (features.js)
  *   extensions.zotero-bridge.retraction.refreshNotes     the sweep rewrites existing notes (default true)
@@ -256,16 +258,26 @@
 
 	async function sweepOnce() {
 		try {
-			if (!featureOn() || !featureOn("sync") || pref(REFRESH_PREF) === false || !available()) return null;
+			if (stopped || !available()) return null;
+			// Off: a sync meanwhile writes notes without the flag, so the next sweep after turning it on starts afresh
+			if (!featureOn()) {
+				if (parseSeen(pref(SEEN_PREF)).length) Zotero.Prefs.set(PREF + SEEN_PREF, "[]", true);
+				return null;
+			}
+			if (!featureOn("sync") || pref(REFRESH_PREF) === false) return null;
 			let current = await retractedRefs();
 			let seen = parseSeen(pref(SEEN_PREF));
 			let { added, removed } = diffRefs(current, seen);
 			if (!added.length && !removed.length) return { added, removed, refreshed: 0 };
 			let items = [...added, ...removed].map(itemFromRef).filter(Boolean);
 			// Only the notes that already exist are rewritten (main.js refreshNotes skips the others)
-			if (items.length) await ZB().main.refreshNotes(items);
-			// Recorded only after the rewrite, so a failure is retried at the next sweep
-			Zotero.Prefs.set(PREF + SEEN_PREF, JSON.stringify(current.slice(-MAX_SEEN)), true);
+			let outcome = items.length ? await ZB().main.refreshNotes(items) : null;
+			// Zotero is shutting down or the plugin is being replaced: the next start sweeps again
+			if (stopped) return null;
+			// Recorded only after the rewrite; a note whose rewrite failed keeps its old state, so it is retried
+			let failed = new Set(outcome && Array.isArray(outcome.failed) ? outcome.failed.map(String) : []);
+			let record = [...current.filter(r => !failed.has(r)), ...removed.filter(r => failed.has(r))].sort();
+			Zotero.Prefs.set(PREF + SEEN_PREF, JSON.stringify(record.slice(-MAX_SEEN)), true);
 			return { added, removed, refreshed: items.length };
 		}
 		catch (e) {
@@ -303,6 +315,9 @@
 	let startupTimer = null;
 	let debounceTimer = null;
 	let observerID = null;
+	let prefObserver = null;
+	// Set by shutdown: a sweep still running then writes nothing more
+	let stopped = false;
 
 	function schedule() {
 		if (debounceTimer) runtime.clearTimeout(debounceTimer);
@@ -325,6 +340,7 @@
 	}
 
 	function init() {
+		stopped = false;
 		// Nothing to watch on a Zotero without the retraction data
 		if (startupTimer || observerID || !available()) return;
 		startupTimer = runtime.setTimeout(() => {
@@ -337,9 +353,17 @@
 		catch (e) {
 			Zotero.logError(e);
 		}
+		// The switch turned off (forget retraction.seen) or on again (flag the existing notes): a sweep either way
+		try {
+			if (Zotero.Prefs.registerObserver) prefObserver = Zotero.Prefs.registerObserver(PREF + "feature." + FEATURE, schedule, true);
+		}
+		catch (e) {
+			Zotero.logError(e);
+		}
 	}
 
 	function shutdown() {
+		stopped = true;
 		if (startupTimer) runtime.clearTimeout(startupTimer);
 		if (debounceTimer) runtime.clearTimeout(debounceTimer);
 		startupTimer = null;
@@ -351,6 +375,13 @@
 			catch (e) {}
 		}
 		observerID = null;
+		if (prefObserver) {
+			try {
+				Zotero.Prefs.unregisterObserver(prefObserver);
+			}
+			catch (e) {}
+		}
+		prefObserver = null;
 	}
 
 	return {

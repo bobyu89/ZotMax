@@ -178,6 +178,20 @@ test("pubmedQuery: \"Heading\"[Mesh] OR words[tiab] per element, AND between; qu
 	assert.deepEqual(V.pubmedQuery(null, keys), { query: "", skipped: [] }, "nothing at all: nothing skipped");
 });
 
+test("the strings stay well-formed with the user's odd words: brackets, slashes and AND/OR/NOT are quoted; a Chinese word with brackets too", () => {
+	let v = V.seedVocab({ o: "跌倒" });
+	for (let w of ["fall(s)", "fall/slip", "AND", "or", "Parkinson's", "Ménière", "fall*"]) v = V.withTerm(v, "o", "en", w);
+	assert.equal(V.pubmedQuery(v, ["o"]).query, '("fall(s)"[tiab] OR "fall/slip"[tiab] OR "AND"[tiab] OR "or"[tiab] OR Parkinson\'s[tiab] OR Ménière[tiab] OR fall*[tiab])');
+	assert.equal(V.cinahlQuery(v, ["o"]).query, '(TI ("fall(s)" OR "fall/slip" OR "AND" OR "or" OR Parkinson\'s OR Ménière OR fall*) OR AB ("fall(s)" OR "fall/slip" OR "AND" OR "or" OR Parkinson\'s OR Ménière OR fall*))');
+	let zh = V.withTerm(V.seedVocab({ o: "跌倒" }), "o", "zh", "跌倒(墜落)");
+	assert.equal(V.zhQuery(zh, ["o"]).query, '(跌倒 OR "跌倒(墜落)")');
+	// Each string's brackets balance
+	for (let q of [V.pubmedQuery(v, ["o"]).query, V.cinahlQuery(v, ["o"]).query, V.zhQuery(zh, ["o"]).query]) {
+		let bare = q.replace(/"[^"]*"/g, "");
+		assert.equal((bare.match(/\(/g) || []).length, (bare.match(/\)/g) || []).length, q);
+	}
+});
+
 test("cinahlQuery: MH \"x+\" only for headings the user typed (never from MeSH), TI/AB for the free words; unchecked headings listed", () => {
 	let v = falls();
 	let r = V.cinahlQuery(v, ["o"]);
@@ -217,6 +231,9 @@ test("termStatus: whole phrases after removing case, quotes, field tags and *; M
 	assert.equal(V.termStatus("falls", ["fall*[tiab]"]), "unused", "a different word");
 	assert.equal(V.termStatus("adult", q), "unused", "not part of a word");
 	assert.equal(V.termStatus("衛教", q), "used");
+	// Word edges as search-validation.js termInQuery: a Chinese word inside a longer one is not that word
+	assert.equal(V.termStatus("跌倒", ["(跌倒傷害 OR 墜床)"]), "unused");
+	assert.equal(V.termStatus("跌倒", ["(跌倒 OR 墜床)"]), "used");
 	assert.equal(V.termStatus("self-efficacy", ["self efficacy[tiab]"]), "used");
 	assert.equal(V.termStatus("falls", []), "");
 	assert.equal(V.termStatus("falls", ["", "  "]), "");
@@ -311,5 +328,7 @@ test("search-links.js hands over the Entry Terms: parseMeshSummary keeps ds_mesh
 	let v = V.applyMesh(null, "o", [{ concept: "falls", headings: parsed }]);
 	assert.equal(v.o.mesh[0].entryCount, 7);
 	assert.equal(v.o.mesh[0].on, false, "suggested, not ticked");
+	// A lone string (not NCBI's array) is a one-term list, never its first letter
+	assert.deepEqual(sl.parseMeshSummary({ result: { uids: ["9"], "9": { ds_meshui: "D000009", ds_meshterms: "Aged" } } }).map(h => [h.heading, h.entryTerms]), [["Aged", []]]);
 	assertClean(JSON.stringify(v));
 });

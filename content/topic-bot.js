@@ -79,10 +79,17 @@
 		{ id: "qual", label: "質性研究", points: 1, pubTypes: [], re: /\b(qualitative|phenomenolog\w*|grounded theory|thematic analysis)\b/i },
 		{ id: "review", label: "文獻回顧", points: 0, pubTypes: ["Review", "Scoping Review"], re: /\b(scoping review|narrative review|integrative review)\b/i },
 	];
+	// Primary studies: their words in a title win over the 臨床指引 words there (designOf)
+	const PRIMARY_DESIGNS = ["rct", "trial", "obs", "qual"];
 	// 🔔 可能影響 GRADE: only these designs (labels above), the words it is always written with
 	const GRADE_DESIGNS = ["系統性回顧", "RCT"];
 	const GRADE_MARK = "🔔 可能影響 GRADE";
 	const MAX_OUTCOME_TERMS = 12;
+	// Single words that almost every review's abstract has (quality of evidence, risk of bias, score, rate): not an
+	// outcome word on their own (an alias 品質 = quality inside 生活品質 would mark every systematic review)
+	const GENERIC_OUTCOME_WORDS = new Set(("score scores scale scales rate rates ratio level levels index total change changes time day days "
+		+ "week weeks month months year years value values outcome outcomes effect effects efficacy effectiveness risk risks bias mean "
+		+ "number incidence prevalence quality evidence study studies trial trials patient patients group groups control care other use").split(" "));
 	// 已過期: the default weeks and the day each line was listed
 	const DEFAULT_EXPIRE_WEEKS = 4;
 	const LISTED_RE = /｜列入 (\d{4}-\d{2}-\d{2})/;
@@ -293,13 +300,18 @@
 	/**
 	 * The study design a paper reports: PubMed's publication types, else words in the title, else in the title and
 	 * abstract (not for a titleOnly design). opts.guideline === false: without 臨床指引 (0.40.0's designs).
+	 * A title that names a primary study (randomized, cohort, qualitative …) is that study even when it also says
+	 * 「guidelines for」 (adherence to guidelines for fall prevention: a randomized trial); new PubMed records often have
+	 * no publication type but Journal Article yet.
 	 */
 	function designOf(c, opts = {}) {
 		let designs = opts.guideline === false ? DESIGNS.filter(d => d.id !== "guideline") : DESIGNS;
 		let types = c.pubTypes || [];
 		for (let d of designs) if (d.pubTypes.some(t => types.includes(t))) return d;
-		let text = `${c.title || ""} ${c.abstract || ""}`;
-		for (let d of designs) if (d.re.test(c.title || "")) return d;
+		let title = c.title || "";
+		let text = `${title} ${c.abstract || ""}`;
+		let primary = DESIGNS.some(d => PRIMARY_DESIGNS.includes(d.id) && d.re.test(title));
+		for (let d of designs) if (d.re.test(title) && !(d.titleOnly && primary)) return d;
 		for (let d of designs) if (!d.titleOnly && d.re.test(text)) return d;
 		return null;
 	}
@@ -378,7 +390,8 @@
 	 *     it (跌倒 ⊂ 跌倒率), or a name the outcome is part of → the group's non-Chinese names;
 	 *   檢索詞表: when the card's 檢索詞表 O element (vocabO) shares a Chinese term with the outcome (its 中文詞 or the
 	 *     card's O, either one inside the other) → its ticked English terms, Entry Terms and MeSH headings.
-	 * At most MAX_OUTCOME_TERMS terms; an outcome without any keeps terms: [] (listed as one the bot can't match).
+	 * At most MAX_OUTCOME_TERMS terms of 3+ characters, without the GENERIC_OUTCOME_WORDS; an outcome without any keeps
+	 * terms: [] (listed as one the bot can't match).
 	 */
 	function outcomeTerms(outcomes, opts) {
 		opts = opts || {};
@@ -398,6 +411,7 @@
 			let found = [];
 			let via = [];
 			let add = (label, terms) => {
+				terms = terms.map(cleanTerm).filter(t => t.length >= 3 && !GENERIC_OUTCOME_WORDS.has(t));
 				if (!terms.length) return;
 				found.push(...terms);
 				if (!via.includes(label)) via.push(label);
@@ -409,7 +423,7 @@
 				if (hit) add("同義詞", g.names.filter(n => !HAN_RE.test(n)).map(String));
 			}
 			if (vocabO && zh.some(t => key.includes(t) || t.includes(key))) add("檢索詞表", vocabTerms);
-			let terms = [...new Set(found.map(cleanTerm).filter(t => t.length >= 3))].slice(0, MAX_OUTCOME_TERMS);
+			let terms = [...new Set(found)].slice(0, MAX_OUTCOME_TERMS);
 			out.push({ name, terms, via: terms.length ? via : [] });
 		}
 		return out;
@@ -424,7 +438,9 @@
 	 * 🔔 可能影響 GRADE for a ranked candidate: { outcomes: [{ name, hits }], text } or null. ctx = { outcomes (outcomeTerms),
 	 * picoKeys (["P", "I"] that the profile has: none with a profile from the search string) }. Only a 系統性回顧 or an RCT
 	 * that has every picoKeys element and some outcome's English term in the title, abstract or MeSH; the text says which
-	 * words matched and always 「可能」.
+	 * words matched and always 「可能」. ctx.piTerms (the profile's P and I words): an outcome word that is one of them
+	 * (護理人員 = nurses inside 護理人員滿意度) is not a hit, since every paper with P and I has it. A word of 3 letters
+	 * (LOS, QoL) counts only as a whole word (not loss).
 	 */
 	function gradeFlag(c, rank, ctx) {
 		let outcomes = ((ctx && ctx.outcomes) || []).filter(o => o && o.terms && o.terms.length);
@@ -432,7 +448,11 @@
 		if (!c || !rank || !outcomes.length || !GRADE_DESIGNS.includes(rank.design) || !keys.length) return null;
 		if (!keys.every(k => (rank.found || []).includes(k))) return null;
 		let text = `${c.title || ""} ${c.abstract || ""} ${(c.mesh || []).join(" ")}`;
-		let hit = outcomes.map(o => ({ name: o.name, hits: o.terms.filter(t => hasTerm(text, t)).slice(0, 3) })).filter(o => o.hits.length);
+		let stem = t => cleanTerm(t).replace(/(?:es|s)$/, "");
+		let pi = new Set(((ctx && ctx.piTerms) || []).map(stem));
+		let whole = t => new RegExp(`(^|[^a-z0-9])${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9])`, "i").test(text);
+		let found = t => !pi.has(stem(t)) && (t.length <= 3 ? whole(t) : hasTerm(text, t));
+		let hit = outcomes.map(o => ({ name: o.name, hits: o.terms.filter(found).slice(0, 3) })).filter(o => o.hits.length);
 		if (!hit.length) return null;
 		return { outcomes: hit, text: `${GRADE_MARK}：${hit.map(o => `${flagText(o.name)}（命中 ${o.hits.map(flagText).join("、")}）`).join("、")}` };
 	}
@@ -640,6 +660,8 @@
 		let board = opts.layout === "board";
 		let parts = [];
 		let gradeOutcomes = run.gradeOutcomes && run.gradeOutcomes.length ? run.gradeOutcomes : null;
+		// 只重新整理清單 searched nothing: the header keeps the day of the last search
+		let searched = run.refreshOnly ? String([bot.lastPubmed || "", bot.lastCitations || ""].sort().pop()).slice(0, 10) || date : date;
 		let settingsLines = [
 			`檢索式：\`${String(bot.query || "（沒有 PubMed 檢索式）").replace(/`/g, "'")}\``,
 			`核心文獻（找引用它們的新文獻）：${bot.core.length ? bot.core.map(c => c.label).join("、") : "（沒有）"}`,
@@ -647,12 +669,12 @@
 			`排程：${scheduleText(bot)}；在 Zotero 分類右鍵 → ZotMax ▸ 主題搜尋機器人 可以修改或立即搜尋。`,
 			"分數（0–100，不用 AI）：主題詞出現在標題或摘要（介入權重最高）、每個概念都出現、研究設計（系統性回顧、RCT 較高）、引用核心文獻、近一年發表。分數只幫你排順序，要不要看、要不要納入由你決定。",
 			gradeOutcomes ? GRADE_SETTING : "",
-			...(gradeOutcomes || []).filter(o => !o.terms.length).map(o => `結果指標「${o.name}」沒有英文詞，機器人比對不到：到 設定 → 概念卡片 → 同義詞合併 加一行，例如「${o.name} = falls」。`),
+			...(gradeOutcomes || []).filter(o => !o.terms.length).map(o => `結果指標「${o.name}」沒有英文詞，機器人比對不到：到 設定 → 概念卡片 → 同義詞合併 加一行「${o.name} = 英文詞」（例如「跌倒率 = falls」）。`),
 			"勾選想讀的（`- [x]`），回到 Zotero 在分類上按右鍵 → ZotMax ▸ 匯入主題搜尋機器人勾選的文獻；沒勾的不會進文獻庫。",
 			run.islands ? `🏝️ 建議放哪座島：比對各子分類文獻的 MeSH／關鍵詞、標題用詞和 AI 筆記的介入與結果，匯入時放進那個子分類。不同意就改成別的子分類名稱，或刪掉「🏝️」那段，就放在「${bot.name}」本身。` : "",
 		].filter(Boolean);
 		if (board) {
-			parts.push(core.metaFold(`🤖 搜尋機器人 · ${bot.name} · ${date} 搜尋`, settingsLines));
+			parts.push(core.metaFold(`🤖 搜尋機器人 · ${bot.name} · ${searched} 搜尋`, settingsLines));
 			let cards = [
 				run.refreshOnly
 					? core.kpiCard("本次新候選", "—", "只重新整理清單")
@@ -672,10 +694,10 @@
 				cards.push(core.chartCard("新候選的分數", core.barRows(TIERS.map(([, stars, label]) => [`${stars} ${label}`, fresh.filter(c => c.rank.tier === label).length]), 3)));
 				cards.push(core.chartCard("研究設計", core.barRows([...designs].sort((a, b) => (b[1] - a[1]) || (order(a[0]) - order(b[0]))), 5, 6)));
 			}
-			parts.push(core.boardBlock("本次搜尋", cards, `${scheduleText(bot)} · 上次搜尋 ${date}`));
+			parts.push(core.boardBlock("本次搜尋", cards, `${scheduleText(bot)} · 上次搜尋 ${searched}`));
 		}
 		else {
-			parts.push(core.callout("info", `🤖 搜尋機器人：${bot.name}（${date} 搜尋）`, settingsLines.join("\n"), false));
+			parts.push(core.callout("info", `🤖 搜尋機器人：${bot.name}（${searched} 搜尋）`, settingsLines.join("\n"), false));
 		}
 		for (let e of run.errors || []) parts.push(`> [!warning] ${e}`);
 		let zh = chineseRow(run.chinese);
@@ -931,7 +953,7 @@
 	/**
 	 * What gradeFlag needs for a collection, or null (the 🔔 option off, the GRADE feature off, no GRADE table with a
 	 * named outcome, any trouble): the outcomes' English words (concepts.js aliases, the PICO card's 檢索詞表 O element)
-	 * and the PICO keys the profile has.
+	 * and the PICO keys (and the P and I words) the profile has.
 	 */
 	function gradeContext(collection, profile) {
 		if (pref("topicBot.gradeFlag") === false) return null;
@@ -949,6 +971,7 @@
 			return {
 				outcomes: outcomeTerms(outcomes, { aliasGroups, vocabO: vocab ? vocab[side] || null : null, cardO: card ? card[side] || "" : "" }),
 				picoKeys: ["P", "I"].filter(k => (profile || []).some(el => el.key === k)),
+				piTerms: (profile || []).filter(el => el.key === "P" || el.key === "I").flatMap(el => el.terms || []),
 			};
 		}
 		catch (e) {

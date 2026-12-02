@@ -508,12 +508,14 @@
 			let d = r[uid];
 			if (!d || d.error) continue;
 			let ui = String(d.ds_meshui || "");
-			let heading = String((d.ds_meshterms || [])[0] || "").trim();
+			// An array from NCBI; a lone string is read as a one-term list (never its first letter)
+			let terms = Array.isArray(d.ds_meshterms) ? d.ds_meshterms : (d.ds_meshterms ? [d.ds_meshterms] : []);
+			let heading = String(terms[0] || "").trim();
 			if (!heading || (ui && !/^D\d+/.test(ui)) || seen.has(heading.toLowerCase())) continue;
 			seen.add(heading.toLowerCase());
 			let entrySeen = new Set([heading.toLowerCase()]);
 			let entryTerms = [];
-			for (let t of (d.ds_meshterms || []).slice(1).map(String).map(x => x.trim()).filter(Boolean)) {
+			for (let t of terms.slice(1).map(String).map(x => x.trim()).filter(Boolean)) {
 				if (entrySeen.has(t.toLowerCase()) || entryTerms.length >= MAX_ENTRY_TERMS) continue;
 				entrySeen.add(t.toLowerCase());
 				entryTerms.push(t);

@@ -513,6 +513,10 @@ test("rounds: round 1 without a question, imports recorded in the latest round, 
 	note = fs.readFileSync(notePath, "utf8");
 	assert.match(note, /^chase_round: 3$/m);
 	assert.deepEqual(JSON.parse(JSON.stringify(cc.decodeRounds(note).map(r => [r.n, r.mode, r.seeds.length]))), [[1, "all", 2], [2, "new", 1], [3, "all", 3]]);
+	// Round 3 found new candidates nobody has looked at: still open, so no signal (round 2's streak is not 「最近 1 輪」)
+	assert.equal(cc.decodeRounds(note).at(-1).candidates, 2);
+	assert.ok(!note.includes("可能已飽和"));
+	assert.match(note, /^chase_rounds_no_new: 0$/m);
 
 	// Selected items of the collection: a round of their own, no question
 	let before = env.confirmExCalls.length;

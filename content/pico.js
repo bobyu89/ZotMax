@@ -1072,7 +1072,8 @@
 			// Only the databases search-links.js can open now (the feature on, the source not turned off)
 			let target = id => (info.search && handlers.vocabTarget && handlers.vocabTarget(id, "x") ? q => handlers.vocabTarget(id, q) : null);
 			vocabUI = VM.renderVocab(doc, vocabSec, {
-				card, vocab: VM.mergeSeed(card.vocab || null, seedFor(card)), labels: fieldLabels(card), search: !!info.search, concepts: !!info.concepts,
+				// syncSeed, as 儲存 does: 問題卡 words no longer in the field (edited while the option was off) leave
+				card, vocab: VM.syncSeed(card.vocab || null, seedFor(card), VM.keysFor(card)), labels: fieldLabels(card), search: !!info.search, concepts: !!info.concepts,
 				queries: vocabQueries(card), targets: { pubmed: target("pubmed"), airiti: target("airiti"), ndltd: target("ndltd") },
 			}, {
 				meshLookup: handlers.meshLookup, entryTerms: handlers.entryTerms, copy: handlers.copy, copyHTML: handlers.copyHTML, open: handlers.open,
@@ -1145,8 +1146,8 @@
 			if (vocabUI) {
 				// The 問題卡 words follow the fields even when a field was not left before 儲存
 				let typed = normalizeCard(c);
-				let v = vocabUI.read();
-				c.vocab = v ? VM.syncSeed(v, seedFor(typed), VM.keysFor(typed)) : null;
+				// (also when the table is still empty: a field typed into but not yet left brings its words)
+				c.vocab = VM.syncSeed(vocabUI.read(), seedFor(typed), VM.keysFor(typed));
 			}
 			// Without the 檢索詞表 (option off) the stored one is kept as it is
 			else if (card.vocab) c.vocab = card.vocab;

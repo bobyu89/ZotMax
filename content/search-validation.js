@@ -7,8 +7,8 @@
  * which of them the query retrieves, and shows 「找回 7/9」, the missed papers with their MeSH (EFetch) marked
  * 有／沒有 in the query (or in PubMed's translation of it), and the question whether to add any of them. Papers
  * without a PMID (華藝, 學位論文, CINAHL-only) are listed as 無法自動驗證 and never quietly left out; an optional DOI
- * lookup (`"<doi>"[aid]`) finds the PMID first. The default benchmark is full-text included, with a PMID and not
- * imported from that database: a paper the query itself brought in proves nothing. The recall is relative to the
+ * lookup (`"<doi>"[aid]`) finds the PMID first. The default benchmark is full-text included and not imported from
+ * that database (nor its 「找重複」 twin): a paper the query itself brought in proves nothing. The recall is relative to the
  * chosen papers only. There is no capture–recapture estimate (the databases a nursing review uses overlap heavily
  * and are not independent), no stop rule and no change to any query: ZotMax gives numbers and questions.
  *
@@ -160,21 +160,50 @@
 	}
 
 	/**
+	 * The 來源/ values of each record together with those of its 「找重複」 group (screening.findDuplicates, or
+	 * opts.groups): a study whose PubMed copy was tagged 篩選/重複 was still imported from PubMed. Map id → [source].
+	 */
+	function groupSources(list, cfg, groups) {
+		let out = new Map();
+		let own = r => screening.readState(r.tags || [], cfg).sources;
+		if (!groups) {
+			let ids = list.map(r => r.id);
+			if (ids.some(id => id === undefined || id === null) || new Set(ids).size !== ids.length) return out;
+			try {
+				groups = screening.findDuplicates(list, cfg);
+			}
+			catch (e) {
+				return out;
+			}
+		}
+		for (let g of groups || []) {
+			let members = [g.keep, ...(g.duplicates || [])].filter(Boolean);
+			let sources = [...new Set(members.flatMap(own))];
+			for (let m of members) out.set(m.id, sources);
+		}
+		return out;
+	}
+
+	/**
 	 * The collection's records as benchmark rows (duplicates 篩選/重複 left out): { ref, citation, title, pmid, doi,
-	 * included (full-text 納入), sources, fromDatabase (a 來源/ tag for that database), checked }. checked = included,
-	 * with a PMID and not imported from that database. warning: there are included records, all from that database.
-	 * Included rows first.
+	 * included (full-text 納入), sources (its 「找重複」 group's too), fromDatabase (a 來源/ tag for that database),
+	 * checked }. checked = included and not imported from that database; one without a PMID is checked too, so it is
+	 * listed under 無法自動驗證 (or found by DOI) instead of quietly left out. warning: there are included records,
+	 * all from that database. Included rows first.
 	 */
 	function pickDefaults(records, cfg, opts = {}) {
 		let database = opts.database || DATABASE;
 		let same = opts.same || defaultSame;
+		let list = records || [];
+		let grouped = groupSources(list, cfg, opts.groups);
 		let rows = [];
-		for (let r of records || []) {
+		for (let r of list) {
 			let state = screening.readState(r.tags || [], cfg);
 			if (state.duplicate) continue;
 			let pmid = screening.pmidOf(r);
 			let included = state.ft === "include";
-			let fromDatabase = state.sources.some(s => same(s, database));
+			let sources = grouped.get(r.id) || state.sources;
+			let fromDatabase = sources.some(s => same(s, database));
 			rows.push({
 				ref: text(r.ref) || (r.libraryID !== undefined && r.key ? `${r.libraryID}/${r.key}` : text(r.key || r.id)),
 				citation: text(r.citation) || fallbackCitation(r),
@@ -182,9 +211,9 @@
 				pmid,
 				doi: screening.normalizeDOI(r.doi),
 				included,
-				sources: state.sources.slice(),
+				sources: sources.slice(),
 				fromDatabase,
-				checked: included && !!pmid && !fromDatabase,
+				checked: included && !fromDatabase,
 			});
 		}
 		rows.sort((a, b) => b.included - a.included);
@@ -256,11 +285,16 @@
 		});
 	}
 
-	/** MeSH of the missed papers that the query lacks: [{ term, papers }], most papers first, at most 12. */
+	// MEDLINE check tags (who was studied, not the topic): almost every paper has some, so they stay out of the tally
+	const CHECK_TAGS = new Set(["humans", "animals", "male", "female", "infant", "infant, newborn", "child", "child, preschool",
+		"adolescent", "young adult", "adult", "middle aged", "aged", "aged, 80 and over"]);
+
+	/** MeSH of the missed papers that the query lacks (check tags left out): [{ term, papers }], most papers first, at most 12. */
 	function meshTally(missed) {
 		let counts = new Map();
 		for (let row of missed || []) {
-			for (let term of new Set((row.mesh || []).filter(m => !m.inQuery).map(m => m.term))) counts.set(term, (counts.get(term) || 0) + 1);
+			let terms = (row.mesh || []).filter(m => !m.inQuery && !CHECK_TAGS.has(text(m.term).normalize("NFKC").toLowerCase())).map(m => m.term);
+			for (let term of new Set(terms)) counts.set(term, (counts.get(term) || 0) + 1);
 		}
 		return [...counts].map(([term, papers]) => ({ term, papers }))
 			.sort((a, b) => b.papers - a.papers || a.term.localeCompare(b.term)).slice(0, MAX_TALLY);
@@ -324,7 +358,7 @@
 		let missed = run.total - run.found;
 		let n = run.total + run.unverifiable;
 		return run.unverifiable
-			? `基準文獻 ${n} 篇：找回 ${run.found}、漏掉 ${missed}；${run.unverifiable} 篇沒有 PMID，無法自動驗證（列在下面，沒有算進 /${run.total}）。`
+			? `基準文獻 ${n} 篇：找回 ${run.found}、漏掉 ${missed}；${run.unverifiable} 篇沒有 PMID，無法自動驗證（列在下面${run.total ? `，沒有算進 /${run.total}` : ""}）。`
 			: `基準文獻 ${n} 篇：找回 ${run.found}、漏掉 ${missed}。`;
 	}
 
@@ -332,7 +366,7 @@
 		return (run.missed || []).map((m) => {
 			let head = `[${mdText(m.citation || m.title || "PMID " + m.pmid)}（PMID ${m.pmid}）](${pubmedURL(m.pmid)})`;
 			let mesh = (m.mesh || []).map(x => `${mdText(x.term)}（檢索式裡${x.inQuery ? "有" : "沒有"}）`).join("、");
-			return `- ${head}${mesh ? `：${mesh}` : "：（沒有 MeSH，可能還沒標引）"}`;
+			return `- ${head}${mesh ? `：${mesh}` : "：（沒有 MeSH：可能還沒編索引，或這篇不在 MEDLINE）"}`;
 		});
 	}
 
@@ -593,7 +627,9 @@
 		try {
 			if (collection) {
 				let path = collectionPath(collection);
-				watches = pubmedWatch.readWatches().watches.filter(w => w.collection === path);
+				// "A / B" and "A/B" are the same collection (pubmed-watch splits the path the same way)
+				let norm = p => String(p || "").split("/").map(x => x.trim()).filter(Boolean).join("/");
+				watches = pubmedWatch.readWatches().watches.filter(w => norm(w.collection) === norm(path));
 			}
 		}
 		catch (e) {
@@ -686,6 +722,9 @@
 		}
 		let pmids = [...new Set(rows.map(r => r.pmid).filter(Boolean))];
 		let found = new Set();
+		// PubMed drops words it can't find and searches the rest: a query that finds nothing alone would be dropped
+		// whole from (<query>) AND (<pmid>[uid] …) and "find" every benchmark paper. Nothing it finds alone, nothing found.
+		if (!alone.count) pmids = [];
 		for (let batch of chunk(pmids, BATCH)) {
 			for (let id of (await search({ term: benchmarkTerm(query, batch), retmax: batch.length })).ids) found.add(id);
 		}
@@ -771,8 +810,11 @@
 			result = await run(collection, choice);
 		}
 		catch (e) {
-			let message = String((e && e.message) || e).replace(/^PubMed(?: 檢索式有誤)?：/, "");
-			return { error: /^PubMed 連線失敗|^PubMed 回傳/.test(message) ? message : `PubMed 不接受這個檢索式：${message}` };
+			// Only what PubMed said about the query (parseESearch's 「PubMed：」/「PubMed 檢索式有誤：」) is a refusal;
+			// a connection failure or a network error is shown as what it is
+			let message = String((e && e.message) || e);
+			let refused = /^PubMed(?: 檢索式有誤)?：([\s\S]*)$/.exec(message);
+			return { error: refused ? `PubMed 不接受這個檢索式：${refused[1]}` : /^PubMed|^請先/.test(message) ? message : `PubMed 連線失敗：${message}` };
 		}
 		let path = "";
 		try {
@@ -867,7 +909,7 @@
 			: "還沒有存下的 PubMed 檢索式（檢索日誌、主題搜尋機器人或 PubMed 追蹤）；把你在 PubMed 用的檢索式貼在這裡。");
 		body.append(queryBox, select, area);
 		// 2. The benchmark papers
-		body.append(label("基準文獻", "預設勾選：全文納入、有 PMID，而且不是從這個資料庫匯入的（例如引文追蹤、其他資料庫或指導教授給的）。用這個檢索式自己找到的文獻來驗證，回收率一定是 100%。"));
+		body.append(label("基準文獻", "預設勾選：全文納入，而且不是從這個資料庫匯入的（例如引文追蹤、其他資料庫或指導教授給的；同一篇的重複副本從這個資料庫匯入的也不算）。沒有 PMID 的列在「無法自動驗證」，不算進分母。用這個檢索式自己找到的文獻來驗證，回收率一定是 100%。"));
 		if (info.warning) {
 			let w = el("div", "margin: 4px 0; font-weight: 600;", `⚠️ ${info.warning}`);
 			w.setAttribute("role", "note");
@@ -963,7 +1005,7 @@
 			});
 			row.append(a);
 			let mesh = (m.mesh || []).map(x => `${x.term}（檢索式裡${x.inQuery ? "有" : "沒有"}）`).join("、");
-			row.append(el("div", "opacity: 0.85; font-size: 0.92em;", mesh || "（沒有 MeSH，可能還沒標引）"));
+			row.append(el("div", "opacity: 0.85; font-size: 0.92em;", mesh || "（沒有 MeSH：可能還沒編索引，或這篇不在 MEDLINE）"));
 			body.append(row);
 		}
 		let tally = meshTally(r.missed || []);

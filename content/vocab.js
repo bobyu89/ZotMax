@@ -378,10 +378,14 @@
 		return (list || []).filter(x => x && x.on);
 	}
 
-	/** A free word as a query term: quoted when it has a space or hyphen (a single word with * stays unquoted). */
+	/**
+	 * A free word as a query term: quoted when it has a space, a hyphen or any other mark that is not part of a plain
+	 * word (brackets, slashes, commas… would break the string's own brackets), or is itself AND, OR or NOT; a single
+	 * word with * (or an apostrophe) stays unquoted.
+	 */
 	function freeWord(t) {
 		let s = oneLine(t).replace(/"/g, "");
-		return /[\s-]/.test(s) ? `"${s}"` : s;
+		return /[^\p{L}\p{N}*'’]/u.test(s) || /^(?:and|or|not)$/i.test(s) ? `"${s}"` : s;
 	}
 
 	// The element's ticked English parts: MeSH headings, and the free words (its English words, then the ticked
@@ -454,7 +458,8 @@
 		let skipped = [];
 		for (let k of keys || ELEMENT_KEYS) {
 			let e = elementOf(vocab, k);
-			let parts = [...ticked(e.zh).map(t => t.t), ...ticked(e.en).map(t => `"${t.t.replace(/"/g, "")}"`)];
+			// A Chinese word with brackets is quoted, so it cannot open or close the string's own brackets
+			let parts = [...ticked(e.zh).map(t => (/[()[\]{}]/.test(t.t) ? `"${t.t}"` : t.t)), ...ticked(e.en).map(t => `"${t.t.replace(/"/g, "")}"`)];
 			if (parts.length) blocks.push(`(${[...new Set(parts)].join(" OR ")})`);
 			else if (elementHasTerms(e)) skipped.push(labelOf(opts.labels, k));
 		}
@@ -482,7 +487,8 @@
 		if (!list.length) return "";
 		let needle = queryText(t);
 		if (!needle) return "";
-		let re = new RegExp(`(?<![a-z0-9])${escapeRe(needle)}(?![a-z0-9])`);
+		// Word edges as in search-validation.js termInQuery: any letter or digit (Chinese too) continues a word
+		let re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(needle)}(?![\\p{L}\\p{N}])`, "u");
 		return list.some(q => re.test(queryText(q))) ? "used" : "unused";
 	}
 
@@ -806,7 +812,7 @@
 				let list = kind === "cinahl" ? e.cinahl : e[kind];
 				let had = list.some(x => termKey(x.t) === termKey(t));
 				if (!had && list.length >= CAPS[kind]) {
-					say(`這一欄最多 ${CAPS[kind]} 個詞；先移除不用的詞。`);
+					say(`這一欄最多 ${CAPS[kind]} 個詞，已經滿了；可以移除你自己加、不再用的詞（× 按鈕）再加。`);
 					return;
 				}
 				vocab = withTerm(vocab, k, kind, t);
@@ -986,7 +992,10 @@
 			details.addEventListener("toggle", () => {
 				let cur = elementOf(vocab, k).mesh[index];
 				if (!details.open || !cur || !cur.uid || memory.entry.has(cur.uid) || memory.pending.has(cur.uid)) return;
-				if (!st.search || !handlers.entryTerms) return;
+				if (!st.search || !handlers.entryTerms) {
+					if (!st.search) entryStatus.textContent = "要看完整的 Entry Terms，請在 設定 → 功能 打開「醫學資料庫搜尋連結」。";
+					return;
+				}
 				memory.pending.add(cur.uid);
 				entryStatus.textContent = "查詢 Entry Terms 中…";
 				Promise.resolve(handlers.entryTerms(cur.uid)).then((terms) => {

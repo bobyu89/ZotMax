@@ -309,6 +309,10 @@ test("臨床指引: matched first by publication type or title words (not the ab
 	assert.equal(bot.designOf({ title: "Consensus statement and systematic review on falls" }, { guideline: false }).label, "系統性回顧");
 	assert.equal(bot.designOf({ title: "Consensus statement and systematic review on falls" }).label, "臨床指引");
 	assert.equal(bot.designOf({ pubTypes: ["Meta-Analysis"] }, { guideline: false }).label, "系統性回顧");
+	// A title that names a primary study is that study, 「guidelines for」 or not (new PubMed records have no type yet)
+	assert.equal(bot.designOf({ title: "Adherence to guidelines for fall prevention: a randomized controlled trial" }).label, "RCT");
+	assert.equal(bot.designOf({ title: "Cross-sectional survey of adherence to guidelines on hand hygiene" }).label, "觀察性研究");
+	assert.equal(bot.designOf({ title: "Practice guidelines for falls: a systematic review" }).label, "臨床指引");
 
 	// Scores: the existing fixtures are unchanged with and without the level; a guideline scores like a systematic review
 	let profile = bot.profileFrom({ cardBlocks: CARD_BLOCKS });
@@ -390,6 +394,21 @@ test("gradeFlag: a systematic review or RCT with the card's P and I and an outco
 	// The outcome name cannot break the line
 	let odd = { outcomes: [{ name: "跌倒｜*率*", terms: ["falls"] }], picoKeys: ["P", "I"] };
 	assert.equal(flag(sr, odd).text, "🔔 可能影響 GRADE：跌倒/\\*率\\*（命中 falls）");
+	// False marks: a generic word through an alias (品質 = quality inside 生活品質: every review has 「quality of
+	// evidence」), a 3-letter word inside a longer one (LOS in 「loss to follow-up」), a P or I word (護理人員 = nurses
+	// inside 護理人員滿意度: every paper with P has it)
+	let generic = bot.outcomeTerms([{ name: "生活品質" }], { aliasGroups: [{ name: "品質", names: ["品質", "quality"] }] });
+	assert.deepEqual(generic, [{ name: "生活品質", terms: [], via: [] }]);
+	let review = Object.assign({}, sr, { abstract: "Exercise helped. Quality of evidence was low; loss to follow-up was high." });
+	assert.equal(flag(review, { outcomes: [{ name: "住院天數（LOS）", terms: ["los"] }], picoKeys: ["P", "I"] }), null);
+	assert.equal(flag(Object.assign({}, review, { abstract: "Length of stay (LOS) fell." }), { outcomes: [{ name: "住院天數（LOS）", terms: ["los"] }], picoKeys: ["P", "I"] }).text,
+		"🔔 可能影響 GRADE：住院天數（LOS）（命中 los）");
+	let nurses = bot.outcomeTerms([{ name: "長者滿意度" }], { aliasGroups: [{ name: "長者", names: ["長者", "older adults"] }, { name: "滿意度", names: ["滿意度", "satisfaction"] }] });
+	assert.deepEqual(nurses[0].terms, ["older adults", "satisfaction"]);
+	let piTerms = profile.filter(el => el.key === "P" || el.key === "I").flatMap(el => el.terms);
+	assert.equal(flag(sr, { outcomes: nurses, picoKeys: ["P", "I"], piTerms }), null, "older adults is the P");
+	assert.equal(flag(Object.assign({}, sr, { abstract: "Patient satisfaction rose." }), { outcomes: nurses, picoKeys: ["P", "I"], piTerms }).text,
+		"🔔 可能影響 GRADE：長者滿意度（命中 satisfaction）");
 	for (let t of [f.text, flag(rct).text, flag(two, ctx2).text]) {
 		assert.match(t, /可能影響 GRADE/);
 		assert.doesNotMatch(t, BANNED);
@@ -431,7 +450,7 @@ test("buildBotSection: 🔔 lines first among the unticked, the 可能影響 GRA
 	assert.equal(built.grade, 1);
 	assert.match(built.section, /> > \[!zm-kpi\] 可能影響 GRADE\n> > \*\*1 篇\*\* {2}\n> > 讀過再決定要不要更新 GRADE/);
 	assert.match(built.section, /> 🔔 可能影響 GRADE：分類有 GRADE 表時，新的系統性回顧或 RCT 如果同時命中 PICO 卡的 P、I 和某個結果指標（結果名稱用概念卡片的同義詞轉成英文），就標出來並排在前面。只是提醒，讀過再決定要不要更新 GRADE。/);
-	assert.match(built.section, /> 結果指標「住院天數」沒有英文詞，機器人比對不到：到 設定 → 概念卡片 → 同義詞合併 加一行，例如「住院天數 = falls」。/);
+	assert.match(built.section, /> 結果指標「住院天數」沒有英文詞，機器人比對不到：到 設定 → 概念卡片 → 同義詞合併 加一行「住院天數 = 英文詞」（例如「跌倒率 = falls」）。/);
 	assert.doesNotMatch(built.section, /結果指標「跌倒率」沒有英文詞/);
 	// The later run keeps the mark and its place from the line itself
 	let again = bot.buildBotSection(built.section, { at: "2026-10-24T08:00:00Z", counts: { pubmed: 0, citations: 0 }, errors: [], candidates: [] }, BOT, {});

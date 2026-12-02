@@ -939,6 +939,10 @@
 			return null;
 		}
 		if (!config().rounds) return runChase(seeds, collection, items);
+		if (busy) {
+			ZB.main.notify("ZotMax：引文追蹤", "引文追蹤正在進行中，請等它完成。");
+			return null;
+		}
 		// The rounds so far decide the seeds: round 1 uses every included study (no question), later rounds ask
 		let settings = await readVaultSettings("ZotMax：引文追蹤");
 		if (!settings) return null;
@@ -1030,8 +1034,9 @@
 				});
 				list.push(round);
 				let stats = roundStats(list, stateOfRef(screening.config()));
-				// The round just run has nothing imported yet: its candidates count as no new study only when there are none
-				let signal = saturationSignal(round.candidates ? stats.slice(0, -1) : stats);
+				// The round just run has nothing imported yet: with new candidates nobody has looked at, it is still open
+				// and there is no signal (「最近 k 輪」 always includes it); with none, it counts as a round with no new study
+				let signal = round.candidates ? null : saturationSignal(stats);
 				meta.rounds = { list, stats, signal };
 			}
 			await IOUtils.makeDirectory(target.dir, { createAncestors: true, ignoreExisting: true });

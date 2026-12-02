@@ -224,7 +224,9 @@ test("撤稿提醒: ⛔ before a retracted study in the study list; the 偏誤�
 	let linked = G.studiesMarkdown(t, studies.map(s => (s.key === "LEE" ? Object.assign({}, s, { retracted: true }) : s)), { links: true });
 	assert.match(linked, /\| \[\[Zotero\/Lee 2021\\\|⛔ Lee & Chen, 2021\]\] \|/);
 	let h = G.hints(rated(), studies);
-	assert.match(h.rob, /。⛔ Wong, 2022 已撤稿：這幾篇還要算進這個結果嗎？$/);
+	assert.match(h.rob, /。⛔ Wong, 2022 已撤稿：這篇還要算進這個結果嗎？$/);
+	let two = G.hints(rated(), studies.map(s => (s.key === "LEE" ? Object.assign({}, s, { retracted: true }) : s)));
+	assert.match(two.rob, /。⛔ (Lee & Chen, 2021、Wong, 2022|Wong, 2022、Lee & Chen, 2021) 已撤稿：這幾篇還要算進這個結果嗎？$/);
 	assert.doesNotMatch(G.hints(rated(), STUDIES).rob, /撤稿/, "no question without a retracted study");
 	// Only the picked studies count
 	let lin = G.normalizeOutcome({ name: "經驗", studies: ["LIN"] });

@@ -418,6 +418,7 @@ test("撤稿提醒: noteRecord reads retraction/retraction_date; 已撤稿 leads
 	let md = d.buildDashboardSection(stats, { now: NOW });
 	assert.match(md, /\n⛔ 已撤稿 1 · 無 AI 筆記 2 · /);
 	assert.match(md, /- ⚠️ \[\[Zotero\/r\|Retracted RCT\]\]：⛔ 已撤稿\n/);
+	assert.equal(stats.issues[0].record, flagged, "a retracted paper leads the list, so the first 20 never leave it out");
 	assert.match(md, /> - ⛔ 已撤稿：[^\n]*這篇在你的回顧裡要怎麼處理？/);
 	let board = d.buildDashboardSection(stats, { now: NOW, layout: "board" });
 	assert.match(board, /> > \[!zm-issues\] 資料要補（4）\n> > ⛔ 已撤稿 1 · /);

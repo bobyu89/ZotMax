@@ -304,8 +304,9 @@
 		let byAdded = (a, b) => (dateOf(a.dateAdded) || 0) - (dateOf(b.dateAdded) || 0) || a.title.localeCompare(b.title);
 		let unread = notes.filter(r => r.status === core.STATUSES[0]).sort(byAdded);
 
+		// A retracted paper (撤稿提醒) first, so the plain layout's first MAX_ISSUES never leave it out
 		let withIssues = notes.map(r => ({ record: r, issues: issuesOf(r) })).filter(x => x.issues.length)
-			.sort((a, b) => b.issues.length - a.issues.length || byAdded(a.record, b.record));
+			.sort((a, b) => !!b.record.retracted - !!a.record.retracted || b.issues.length - a.issues.length || byAdded(a.record, b.record));
 		let issueCounts = {};
 		for (let k of Object.keys(ISSUE_LABELS)) issueCounts[k] = withIssues.filter(x => x.issues.includes(k)).length;
 

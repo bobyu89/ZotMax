@@ -38,6 +38,9 @@ function pubmedMock() {
 		if (u.pathname.endsWith("/efetch.fcgi")) return { status: 200, ok: true, text: async () => EFETCH };
 		let term = u.searchParams.get("term") || "";
 		if (/^bad/.test(term)) return json({ esearchresult: { ERROR: "Unmatched parentheses in the query" } });
+		// PubMed drops words it can't find: alone nothing, with the PMIDs every benchmark paper
+		if (/^zzz/.test(term)) return json({ esearchresult: { count: "0", idlist: [], errorlist: { phrasesnotfound: [term] } } });
+		if (/^offline/.test(term)) throw new TypeError("NetworkError when attempting to fetch resource.");
 		let aid = /^"([^"]+)"\[aid\]$/.exec(term);
 		if (aid) {
 			let pmid = DOIS[aid[1]];
@@ -211,8 +214,9 @@ function paper(env, n, fields = {}) {
 	}, fields));
 }
 
-// Included: 300 (from citation searching, missed), 10 (CINAHL, found), 222 (from PubMed: not a default), a DOI that PubMed
-// knows (found by DOI), a 華藝 paper without PMID or a DOI PubMed knows; a PubMed copy of the CINAHL one, tagged 重複
+// Included: 300 (from citation searching, missed), 10 (CINAHL, found; its PubMed copy is tagged 重複, so it was imported from
+// PubMed too and is not a default), 222 (from PubMed: not a default), a DOI that PubMed knows (found by DOI), a 華藝 paper
+// without PMID or a DOI PubMed knows (a default: listed under 無法自動驗證)
 function review(env) {
 	let papers = [
 		paper(env, 1, { extra: "PMID: 300", tags: ["篩選/全文/納入", "來源/引文追蹤"] }),
@@ -247,9 +251,10 @@ test("a validation: the query alone, DOI lookups only for rows without a PMID, t
 		let info = infos[0];
 		assert.equal(info.name, "跌倒預防 SR");
 		assert.deepEqual(plain(info.rows.map(r => [r.citation, r.pmid, r.checked])), [
-			["Lin1, 2022", "300", true], ["Lin2, 2022", "10", true], ["Lin3, 2022", "222", false], ["Lin4, 2022", "", false], ["Lin5，2022", "", false],
+			["Lin1, 2022", "300", true], ["Lin2, 2022", "10", false], ["Lin3, 2022", "222", false], ["Lin4, 2022", "", true], ["Lin5，2022", "", true],
 			["Lin7, 2022", "777", false],
-		], "the 重複 copy is left out");
+		], "the 重複 copy is left out; its CINAHL twin came from PubMed too; papers without a PMID are ticked");
+		assert.deepEqual(plain(info.rows[1].sources), ["CINAHL", "PubMed"]);
 		assert.equal(info.warning, "");
 		assert.equal(info.lookupDOI, true, "the option's default");
 
@@ -258,7 +263,7 @@ test("a validation: the query alone, DOI lookups only for rows without a PMID, t
 		assert.equal(terms[0], QUERY);
 		assert.equal(urls[0].searchParams.get("retmax"), "0");
 		assert.deepEqual(terms.slice(1, 3), ['"10.5555/doi-found"[aid]', '"10.5555/zh"[aid]'], "only the rows without a PMID");
-		assert.equal(terms[3], `(${QUERY}) AND (300[uid] OR 10[uid] OR 700[uid])`);
+		assert.equal(terms[3], `(${QUERY}) AND (300[uid] OR 700[uid])`);
 		assert.ok(env.api.log[3].includes("%5Buid%5D"));
 		assert.ok(urls[4].pathname.endsWith("/efetch.fcgi"));
 		assert.equal(urls[4].searchParams.get("id"), "300");
@@ -266,18 +271,18 @@ test("a validation: the query alone, DOI lookups only for rows without a PMID, t
 		assert.ok(urls.every(u => u.searchParams.get("tool") === "zotero-bridge"));
 
 		let run = result.run;
-		assert.deepEqual([run.found, run.total, run.unverifiable, run.count], [2, 3, 1, 412]);
+		assert.deepEqual([run.found, run.total, run.unverifiable, run.count], [1, 2, 1, 412]);
 		assert.deepEqual(plain(run.missed.map(m => [m.pmid, m.mesh])), [["300", [{ term: "Accidental Falls", inQuery: true }, { term: "Exercise Therapy", inQuery: false }]]]);
 		assert.equal(run.benchmark.find(b => b.pmid === "700").viaDOI, true);
 		assert.equal(run.translation, TRANSLATION);
-		assert.match(result.markdown, /\*\*找回 2\/3\*\*（PubMed）/);
+		assert.match(result.markdown, /\*\*找回 1\/2\*\*（PubMed）/);
 
 		assert.equal(result.path, [...folder, "跌倒預防 SR 檢索驗證"].join("/"));
 		let note = fs.readFileSync(path.join(env.vault, ...folder, "跌倒預防 SR 檢索驗證.md"), "utf8");
 		assert.match(note, /^type: "search-validation"$/m, structure);
 		assert.match(note, /^zotero_collection: "library\/collections\/COLL1"$/m);
-		assert.match(note, /^benchmark_found: 2$/m);
-		assert.match(note, /^benchmark_total: 3$/m);
+		assert.match(note, /^benchmark_found: 1$/m);
+		assert.match(note, /^benchmark_total: 2$/m);
 		assert.match(note, /^benchmark_unverifiable: 1$/m);
 		assert.ok(!/prisma_/.test(note));
 		assert.match(note, /- \[Lin1, 2022（PMID 300）\]\(https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/300\/\)：Accidental Falls（檢索式裡有）、Exercise Therapy（檢索式裡沒有）/);
@@ -294,7 +299,7 @@ test("a validation: the query alone, DOI lookups only for rows without a PMID, t
 		assert.match(again, /要問老師/);
 		let runs = env.sv.decodeRuns(again);
 		assert.equal(runs.length, 2);
-		assert.deepEqual([runs[0].found, runs[0].total, runs[0].unverifiable], [1, 2, 2], "without the DOI lookup the paper with a DOI is not checkable");
+		assert.deepEqual([runs[0].found, runs[0].total, runs[0].unverifiable], [0, 1, 2], "without the DOI lookup the paper with a DOI is not checkable");
 		assert.ok(!runs[1].benchmark, "the older run keeps only its numbers");
 		assert.deepEqual(env.errors, []);
 	}
@@ -315,7 +320,7 @@ test("DOI lookups only when enabled; a PubMed error is shown, not thrown; no vau
 	let copied = [];
 	env.sv.runtime.copy = t => copied.push(t);
 	env.sv.copyMarkdown(result.run);
-	assert.match(copied[0], /^## 基準文獻回收率（2026-11-20）\n\n\*\*找回 1\/2\*\*（PubMed）/);
+	assert.match(copied[0], /^## 基準文獻回收率（2026-11-20）\n\n\*\*找回 0\/1\*\*（PubMed）/);
 	assert.ok(copied[0].includes("回收率是相對的"));
 
 	// PubMed refuses the query
@@ -324,6 +329,17 @@ test("DOI lookups only when enabled; a PubMed error is shown, not thrown; no vau
 	let refused = await env.sv.open(collection);
 	assert.equal(refused.error, "PubMed 不接受這個檢索式：Unmatched parentheses in the query");
 	assert.equal(env.api.log.length, 1, "nothing after the refused query");
+
+	// A query PubMed finds nothing for alone finds no benchmark paper (it would be dropped from the [uid] search)
+	env.api.log.length = 0;
+	env.sv.runtime.dialog = info => choose(info, { query: "zzzqqq", lookupDOI: false });
+	let nothing = await env.sv.open(collection);
+	assert.deepEqual([nothing.run.count, nothing.run.found, nothing.run.total], [0, 0, 1]);
+	assert.ok(env.api.log.every(u => !decodeURIComponent(u).includes("[uid]")), "no benchmark ESearch");
+
+	// A network error is not a refused query
+	env.sv.runtime.dialog = info => choose(info, { query: "offline" });
+	assert.equal((await env.sv.open(collection)).error, "PubMed 連線失敗：NetworkError when attempting to fetch resource.");
 
 	// No collection
 	assert.equal(await env.sv.open(null), null);
@@ -373,13 +389,14 @@ test("the dialog: the form's strings and defaults, 開始驗證, the result view
 	assert.match(text(), /檢索驗證：跌倒預防 SR/);
 	assert.ok(text().includes("用你確定該被找到的「基準文獻」檢查 PubMed 檢索式找回了幾篇。回收率是相對的"));
 	assert.ok(text().includes("這裡改的只用在這次驗證，不會改你存的檢索式。"));
-	assert.ok(text().includes("預設勾選：全文納入、有 PMID，而且不是從這個資料庫匯入的"));
+	assert.ok(text().includes("預設勾選：全文納入，而且不是從這個資料庫匯入的"));
+	assert.ok(text().includes("沒有 PMID 的列在「無法自動驗證」，不算進分母。"));
 	assert.ok(text().includes("沒有 PMID 的，先用 DOI 到 PubMed 找一次"));
 	let select = dialog.querySelector("select");
 	assert.deepEqual([...select.options].map(o => o.textContent), ["主題搜尋機器人的檢索式", "自己貼上…"]);
 	assert.equal(dialog.querySelector("textarea").value, QUERY);
 	let boxes = [...dialog.querySelectorAll("input[type=checkbox]")];
-	assert.deepEqual(boxes.map(b => b.checked), [true, true, false, false, false, false, true], "five rows checked as the defaults, then the DOI option");
+	assert.deepEqual(boxes.map(b => b.checked), [true, false, false, true, true, false, true], "the six rows' defaults, then the DOI option");
 	let button = label => [...dialog.querySelectorAll("button")].find(b => b.textContent === label);
 	button("全部取消").click();
 	assert.equal(button("開始驗證").disabled, true, "no paper ticked");

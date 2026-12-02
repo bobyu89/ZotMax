@@ -313,7 +313,7 @@
 		}
 		// 撤稿提醒 (retraction.js): a question, never a rating
 		let retracted = picked.filter(s => s.retracted);
-		if (retracted.length) h.rob += `⛔ ${retracted.map(s => s.citation).join("、")} 已撤稿：這幾篇還要算進這個結果嗎？`;
+		if (retracted.length) h.rob += `⛔ ${retracted.map(s => s.citation).join("、")} 已撤稿：${retracted.length > 1 ? "這幾篇" : "這篇"}還要算進這個結果嗎？`;
 
 		// 不一致性: the AI notes' effect_direction
 		let dirs = picked.map(s => s.direction).filter(d => ["有效", "無差異", "有害", "不一致"].includes(d));
