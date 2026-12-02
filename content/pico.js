@@ -950,10 +950,15 @@
 
 	/**
 	 * Draw the card window into `root`. info: { scopeName, card, isNew, search: boolean (search links on),
-	 * tagLists: the collection's papers' Zotero tags, one array per paper (for the keyword suggestions) }
+	 * tagLists: the collection's papers' Zotero tags, one array per paper (for the keyword suggestions), vocab:
+	 * boolean (the 檢索詞表, option pico.vocab), queries: [{ label, query }] (the saved queries its 已在檢索式 marks
+	 * compare with; the card's own string when empty), concepts: boolean (概念卡片 on: 加進概念卡別名), aliasGroups:
+	 * concepts.parseAliases(…).groups }
 	 * handlers: { onSave(card), onDelete(), onCancel(), search(card) → { en, all, skipped, layers: searchLayers(…),
 	 * targets: [{ name, url, copy, query }] (without layers: one flat row) } | null, open(target), copy(text),
-	 * canLog(target) → whether 「📝 記一筆」 follows the opened target, logTarget(target) (檢索日誌) }
+	 * canLog(target) → whether 「📝 記一筆」 follows the opened target, logTarget(target) (檢索日誌); for the 檢索詞表:
+	 * meshLookup(terms) → Promise<blocks>, entryTerms(uid) → Promise<[t]>, copyHTML(html, plain), addAliases(anchor,
+	 * names) → Promise<result>, vocabTarget(id, query) → a search-links.js target or null }
 	 */
 	function renderCard(doc, root, info, handlers) {
 		root.replaceChildren();
@@ -1008,6 +1013,8 @@
 			labelEls[id] = lab;
 			hintEls[id] = h;
 			input.addEventListener("input", update);
+			// The 檢索詞表 follows an element's words once the field is left (not on every keystroke)
+			if (["p", "i", "c", "o"].includes(id)) input.addEventListener("change", reseedVocab);
 			return input;
 		};
 		for (let k of ["p", "i", "c", "o"]) field(k, fieldLabels(card)[k], fieldHints(card)[k], 2, card[k]);
@@ -1055,6 +1062,24 @@
 		let checks = el(doc, "ul", { class: "zb-pc-checks", role: "status", "aria-live": "polite" });
 		checkSec.append(checks);
 
+		// 檢索詞表 (vocab.js; option pico.vocab): the elements' words, ticked into the strings and the keyword table
+		let VM = info.vocab ? V() : null;
+		let vocabUI = null;
+		let vocabSec = null;
+		let seedFor = c => VM.seedVocab(c, { aliasGroups: info.aliasGroups || [] });
+		if (VM) {
+			vocabSec = el(doc, "section", { class: "zb-cl-item" });
+			// Only the databases search-links.js can open now (the feature on, the source not turned off)
+			let target = id => (info.search && handlers.vocabTarget && handlers.vocabTarget(id, "x") ? q => handlers.vocabTarget(id, q) : null);
+			vocabUI = VM.renderVocab(doc, vocabSec, {
+				card, vocab: VM.mergeSeed(card.vocab || null, seedFor(card)), labels: fieldLabels(card), search: !!info.search, concepts: !!info.concepts,
+				queries: vocabQueries(card), targets: { pubmed: target("pubmed"), airiti: target("airiti"), ndltd: target("ndltd") },
+			}, {
+				meshLookup: handlers.meshLookup, entryTerms: handlers.entryTerms, copy: handlers.copy, copyHTML: handlers.copyHTML, open: handlers.open,
+				addAliases: handlers.addAliases, now: () => now(),
+			});
+		}
+
 		// 搜尋
 		let searchSec = el(doc, "section", { class: "zb-cl-item", "aria-labelledby": "zb-pc-search-h" });
 		searchSec.append(el(doc, "h2", { class: "zb-cl-item-title", id: "zb-pc-search-h" }, "帶到資料庫搜尋：先上層"));
@@ -1085,7 +1110,7 @@
 		let kwHint = el(doc, "p", { class: "zb-cl-why" }, "取自這個分類文獻的 Zotero 標籤（MeSH、作者關鍵字）。按一下複製，再決定要不要加進欄位；記得到 MeSH Database 確認。");
 		searchSec.append(modeSet, modeLead, queryEn, queryAll, skipped, links, layerList, layerSource, searchHint, kwHead, kwList, kwHint);
 
-		list.append(typeSec, elemSec, qSec, checkSec, searchSec);
+		list.append(typeSec, elemSec, qSec, checkSec, ...(vocabSec ? [vocabSec] : []), searchSec);
 
 		let foot = el(doc, "footer", { class: "zb-cl-foot" });
 		let summary = el(doc, "p", { class: "zb-cl-summary", role: "status" }, "");
@@ -1104,6 +1129,7 @@
 		typeSelect.addEventListener("change", () => {
 			relabel();
 			update();
+			reseedVocab();
 		});
 		root.addEventListener("keydown", (ev) => {
 			if (ev.key === "Escape") {
@@ -1116,7 +1142,29 @@
 			let mode = MODES.find(m => modeRadios[m.id] && modeRadios[m.id].checked);
 			let c = { type: typeSelect.value, mode: mode ? mode.id : card.mode };
 			for (let f of TEXT_FIELDS) c[f] = fields[f] ? fields[f].value : "";
+			if (vocabUI) {
+				// The 問題卡 words follow the fields even when a field was not left before 儲存
+				let typed = normalizeCard(c);
+				let v = vocabUI.read();
+				c.vocab = v ? VM.syncSeed(v, seedFor(typed), VM.keysFor(typed)) : null;
+			}
+			// Without the 檢索詞表 (option off) the stored one is kept as it is
+			else if (card.vocab) c.vocab = card.vocab;
 			return normalizeCard(c);
+		}
+
+		// What the 已在檢索式 marks compare with: the saved queries, else the card's own string (as it is typed)
+		function vocabQueries(c) {
+			if (info.queries && info.queries.length) return info.queries;
+			let q = cardQuery(c);
+			let words = q ? [q.en, q.all].filter(Boolean).join(" ") : "";
+			return words ? [{ label: CARD_QUERY_LABEL, query: words, card: true }] : [];
+		}
+
+		function reseedVocab() {
+			if (!vocabUI) return;
+			let c = read();
+			vocabUI.update({ card: c, labels: fieldLabels(c), queries: vocabQueries(c), seed: seedFor(c) });
 		}
 
 		// The words a P-and-I layer searches: the English string, and the words as written when its Chinese or custom
@@ -1204,6 +1252,7 @@
 				b.addEventListener("click", () => handlers.copy && handlers.copy(k.term));
 				kwList.append(b);
 			}
+			if (vocabUI) vocabUI.update({ card: c, labels: fieldLabels(c), queries: vocabQueries(c) });
 			let warns = found.filter(f => f.level === "warn").length;
 			summary.textContent = warns ? `還有 ${warns} 項要補；也可以先存，之後再改。` : "可以儲存了；之後隨時回來改。";
 			save.disabled = decided || !cardHasContent(c);
@@ -1226,7 +1275,7 @@
 			fields.p.focus();
 		}
 		catch (e) {}
-		return { update, finish, read, fields, buttons: { save, cancel, del, compose }, typeSelect, modeRadios };
+		return { update, finish, read, fields, buttons: { save, cancel, del, compose }, typeSelect, modeRadios, vocab: vocabUI };
 	}
 
 	// ---------- the table window (DOM) ----------
@@ -1497,6 +1546,58 @@
 		return Object.assign({ targets: layers.flatMap(l => l.targets), layers }, q);
 	}
 
+	/**
+	 * The saved queries the 檢索詞表's 已在檢索式 marks compare with (search-validation.js savedQueries: the 檢索日誌, the
+	 * topic bot, the PubMed watches): [{ label, query }]; [] without a collection, that module or a saved query.
+	 */
+	async function savedQueries(collection) {
+		let S = ZB().searchValidation;
+		if (!collection || !S || !S.savedQueries) return [];
+		try {
+			let list = await S.savedQueries(collection);
+			return (Array.isArray(list) ? list : []).filter(q => q && oneLine(q.query)).map(q => ({ label: oneLine(q.label) || "存下的檢索式", query: String(q.query) }));
+		}
+		catch (e) {
+			Zotero.logError(e);
+			return [];
+		}
+	}
+
+	/** The 概念卡片 alias groups (設定 → 概念卡片 → 同義詞合併) the 檢索詞表 suggests from; [] when unreadable. */
+	function aliasGroups() {
+		try {
+			return ZB().concepts.parseAliases(pref("concepts.aliases") || "").groups;
+		}
+		catch (e) {
+			return [];
+		}
+	}
+
+	/**
+	 * 「加入別名」 in the 檢索詞表: only the words the user ticked, into the group of `anchor` in the pref
+	 * concepts.aliases (vocab.js addAliasTerms; every other line kept). Returns its result.
+	 */
+	function addAliases(anchor, names) {
+		let r = V().addAliasTerms(pref("concepts.aliases") || "", anchor, names);
+		if (r.added.length) setPref("concepts.aliases", r.text);
+		return r;
+	}
+
+	/** A search-links.js target for one of the 檢索詞表's strings (pubmed, airiti, ndltd); null while it can't open. */
+	function vocabTarget(id, query) {
+		let S = ZB().searchLinks;
+		if (!S || !featureOn("searchLinks") || !oneLine(query)) return null;
+		try {
+			let cfg = S.readConfig();
+			let source = S.findSource(cfg, id);
+			return source ? S.buildTarget(source, query, cfg) : null;
+		}
+		catch (e) {
+			Zotero.logError(e);
+			return null;
+		}
+	}
+
 	/** Wait for a dialog document (not the initial about:blank) to be ready. */
 	function waitForDialog(win, rootID, timeoutMs = 15000) {
 		return new Promise((resolve, reject) => {
@@ -1590,6 +1691,12 @@
 				logTarget: (t) => {
 					Promise.resolve(ZB().searchLog.addFromTarget(win, t, { collection: info.collection || null, fixed: true })).catch(e => Zotero.logError(e));
 				},
+				// 檢索詞表 (vocab.js): 查 MeSH and Entry Terms through search-links.js (NCBI), the copies, the aliases
+				meshLookup: async terms => (await ZB().searchLinks.suggestMesh(terms.join(", "))).blocks,
+				entryTerms: uid => ZB().searchLinks.meshEntryTerms(uid),
+				copyHTML: (html, plain) => copyHTML(html, plain),
+				addAliases: async (anchor, names) => addAliases(anchor, names),
+				vocabTarget: (id, query) => vocabTarget(id, query),
 			});
 			if (opts.onOpen) opts.onOpen(win);
 		});
@@ -1616,6 +1723,13 @@
 			}
 		}
 		let info = { scopeName: sc.name, card: existing || emptyCard(), isNew: !existing, search: featureOn("searchLinks") && !!ZB().searchLinks, tagLists, collection: collection || null };
+		// 檢索詞表 (option pico.vocab, vocab.js)
+		info.vocab = pref("pico.vocab") !== false && !!V();
+		if (info.vocab) {
+			info.queries = await savedQueries(collection);
+			info.concepts = featureOn("concepts") && !!ZB().concepts;
+			info.aliasGroups = aliasGroups();
+		}
 		let choice;
 		try {
 			choice = await (opts.dialog || cardDialog)(info);
@@ -1950,15 +2064,15 @@
 
 	return {
 		FEATURE, CARD_TITLE, TABLE_TITLE, CARD_URL, TABLE_URL, CARD_ROOT, TABLE_ROOT, TYPES, TEXT_FIELDS, SELECTED_NAME, REVIEW_FOLDER,
-		MATCH_LEGEND, SOURCE_NOTE, CSV_COLUMNS, MODES, LAYERS, TYPE_HELPER, runtime,
+		MATCH_LEGEND, SOURCE_NOTE, CSV_COLUMNS, MODES, LAYERS, TYPE_HELPER, RETRACTION_LEGEND, runtime,
 		// pure
 		emptyCard, normalizeCard, modeOf, typeHelper, fieldLabels, fieldHints, cardHasContent, terms, cardAsStudy, cardQuery, composeQuestion, checkCard,
 		parseGuidelineLinks, broadQuery, searchLayers,
 		tagTerm, keywordSuggestions, keywordSection,
-		matchField, matchCard, cardMarkdown, tableRow, sortRows, tableMarkdown, tableCSV, tableFragment, tableTSV, tableHTML,
+		matchField, matchCard, cardMarkdown, tableRow, citeCell, sortRows, tableMarkdown, tableCSV, tableFragment, tableTSV, tableHTML,
 		noteSection, noteFrontmatter, buildNote, fileNames, doneText, renderCard, renderTable,
 		// Zotero
-		scopeOf, cardFor, saveCard, deleteCard, prismaSection, searchQuery, searchInfo, guidelineLinks, openCard, destination, scopeItems, entryFor,
+		scopeOf, cardFor, saveCard, deleteCard, prismaSection, searchQuery, searchInfo, guidelineLinks, savedQueries, aliasGroups, addAliases, vocabTarget, openCard, destination, scopeItems, entryFor,
 		writeTable, exportTable, cardDialog, tableDialog, noticeInfo, waitForDialog,
 	};
 });
