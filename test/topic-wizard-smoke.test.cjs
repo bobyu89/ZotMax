@@ -176,7 +176,11 @@ function ncbi() {
 		let json = data => ({ status: 200, ok: true, headers: { get: () => null }, text: async () => JSON.stringify(data) });
 		if (u.hostname !== "eutils.ncbi.nlm.nih.gov") throw new Error(`unexpected request ${url}`);
 		if (u.pathname.endsWith("/esearch.fcgi") && p.get("db") === "mesh") {
-			let ids = MESH_SEARCH[p.get("term").toLowerCase()] || [];
+			// "<word>"[MeSH Terms] finds the heading whose name or Entry Term the word is; a plain word, the text hits
+			let exact = [...p.get("term").matchAll(/"([^"]+)"\[MeSH Terms\]/g)].map(m => m[1].toLowerCase());
+			let ids = exact.length
+				? [...new Set(exact.flatMap(w => Object.keys(MESH).filter(id => MESH[id].ds_meshterms.some(t => t.toLowerCase() === w))))]
+				: MESH_SEARCH[p.get("term").toLowerCase()] || [];
 			return json({ esearchresult: { count: String(ids.length), idlist: ids } });
 		}
 		if (u.pathname.endsWith("/esummary.fcgi") && p.get("db") === "mesh") {
@@ -296,7 +300,13 @@ test("typed words only: no request until 查證; MeSH from NLM through one throt
 		["accidental falls", "heading", "✅ NLM MeSH 主題詞：Accidental Falls（D000058）"],
 	]);
 	assert.equal(mesh.targets[0].offer[0].scopeNote, "A person 65 through 79 years of age.");
-	assert.equal(env.net.mesh().length, 6);
+	// "<word>"[MeSH Terms] first (Exercise, Accidental Falls: found, then their esummary); older adults is no heading or
+	// Entry Term, so the plain search's headings are offered as related
+	same(env.net.mesh().map(u => u.searchParams.get("term") || `esummary ${u.searchParams.get("id")}`), [
+		'"older adults"[MeSH Terms]', "older adults", "esummary 68000368",
+		'"exercise"[MeSH Terms]', "esummary 68015444",
+		'"accidental falls"[MeSH Terms]', "esummary 68000058",
+	]);
 	assert.ok(env.net.mesh().every(u => u.searchParams.get("tool") === "zotero-bridge"));
 	// The query from the ticked words and the ticked headings (Exercise left unticked: no [Mesh] for it)
 	let query = views(seen, "query")[0];
@@ -397,7 +407,7 @@ test("a pasted answer: every word unticked; the AI's MeSH checked (a fake one fl
 	await ZB.topicWizard.open(collection);
 	same(env.errors, []);
 	let first = views(seen, "terms")[0];
-	assert.match(first.message, /^從Grok（貼上回答）讀到 10 個新詞（固定格式），全部預設不勾/);
+	assert.match(first.message, /^從 Grok（貼上回答）讀到 10 個新詞（固定格式），全部預設不勾/);
 	assert.ok(first.terms.length === 10 && first.terms.every(t => t.on === false), "every word from the AI unticked");
 	same(first.terms.filter(t => t.meshClaim).map(t => t.t), ["Aged", "Community Elderly Index", "exercise", "Fall Risk Index"]);
 	assert.equal(first.provider, "Claude（claude-test，直接建議）");
@@ -406,7 +416,7 @@ test("a pasted answer: every word unticked; the AI's MeSH checked (a fake one fl
 	assert.equal(calls[0].user, ZB.topicWizard.promptText(TOPIC));
 	assert.doesNotMatch(calls[0].system + calls[0].user, /sk-secret|@/);
 	let second = views(seen, "terms")[1];
-	assert.match(second.message, /^從Claude（claude-test，直接建議）讀到 2 個新詞/);
+	assert.match(second.message, /^從 Claude（claude-test，直接建議）讀到 2 個新詞/);
 	same(second.terms.filter(t => t.t === "exercise").map(t => t.sourceLabels), [["Grok（貼上回答）", "Claude（claude-test，直接建議）"]]);
 	assert.equal(second.terms.find(t => t.t === "太極拳").on, false);
 	// MeSH: the AI's claims checked
@@ -550,6 +560,11 @@ test("the HTML dialog: steps with aria-current, labelled fields, the copy button
 	assert.equal(doc.activeElement, topic, "focus on the topic field");
 	assert.equal(doc.querySelector('label[for="zb-tw-topic"]').textContent, "研究主題（一句話）");
 	topic.value = TOPIC;
+	// Enter that commits a 注音／倉頡 composition does not move on
+	topic.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true }));
+	topic.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true }));
+	await flush();
+	assert.equal(doc.querySelector('[aria-current="step"]').textContent, "1 主題");
 	doc.getElementById("zb-tw-answer").value = FIXED;
 	[...dialog.querySelectorAll("button")].find(b => b.textContent === "下一步：關鍵字").click();
 	await flush();

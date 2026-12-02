@@ -256,3 +256,131 @@ test("testView: the neutral count sentence by card type, the last 30 days, and t
 	assert.equal(W.testView(detail, {}).check, null, "檢索式體檢 off");
 	for (let l of [...v.lines, ...edited.check.lines]) assert.doesNotMatch(l, /太多|太少|不夠|錯誤/);
 });
+
+// Answers as Claude, ChatGPT and Grok write them for a Taiwanese nursing thesis topic
+test("parseAnswer, real answers: 「P 族群」 table rows, commas inside brackets and quotes, a lone inverted MeSH heading, 「P – Population:」", () => {
+	// Grok: a table whose first cells are 「P 族群」, a search string and a reference list after it
+	let grok = W.parseAnswer(`| PICO 要素 | 中文關鍵字 | English Keywords | MeSH Terms |
+|---|---|---|---|
+| P 族群 | 加護病房病人、重症病人 | ICU patients; critically ill patients | Critical Illness; Intensive Care Units |
+| I 介入 | 早期活動 | early mobilization | Early Ambulation |
+| C 對照 | 常規照護 | usual care | — |
+| O 結果 | 譫妄 | delirium | Delirium |
+
+**Search string:** ("Critical Illness"[Mesh] OR "ICU patients"[tiab]) AND ("Early Ambulation"[Mesh])
+
+References:
+- Schweickert WD, et al. (2009). Lancet. https://doi.org/10.1016/S0140-6736(09)60658-9`);
+	assert.deepEqual(words(grok.terms), ["p:加護病房病人", "p:重症病人", "p:ICU patients", "p:critically ill patients", "p:Critical Illness*", "p:Intensive Care Units*",
+		"i:早期活動", "i:early mobilization", "i:Early Ambulation*", "c:常規照護", "c:usual care", "o:譫妄", "o:delirium*"]);
+	// ChatGPT: 「生活品質 (quality of life, QoL)」 and quoted MeSH tags with an inverted heading
+	let gpt = W.parseAnswer(`### 4. Outcome（結果）
+* 再入院率 (readmission rate)
+* 生活品質 (quality of life, QoL)
+* **MeSH 主題詞**："Patient Readmission"[Mesh], "Diabetes Mellitus, Type 2"[Mesh], "Education, Nursing"[Mesh]`);
+	assert.deepEqual(words(gpt.terms), ["o:再入院率", "o:readmission rate", "o:生活品質", "o:quality of life", "o:QoL",
+		"o:Patient Readmission*", "o:Diabetes Mellitus, Type 2*", "o:Education, Nursing*"]);
+	// The fixed format with one MeSH heading that has a comma (no 「;」 because there is only one)
+	let fixed = W.parseAnswer("ZOTMAX-KEYWORDS\nP 中文: 第二型糖尿病病人\nP English: type 2 diabetes; T2DM\nP MeSH: Diabetes Mellitus, Type 2\nC 中文: 無（本研究不設對照）\nO MeSH: Glycated Hemoglobin, Self Care\nEND");
+	assert.equal(fixed.format, "fixed");
+	assert.deepEqual(words(fixed.terms), ["p:第二型糖尿病病人", "p:type 2 diabetes", "p:T2DM", "p:Diabetes Mellitus, Type 2*", "o:Glycated Hemoglobin*", "o:Self Care*"]);
+	// 「P – Population:」 and 「Intervention / Exposure:」 are labels, not keywords
+	let dashes = W.parseAnswer(`P – Population: 剖腹產產婦 (women after cesarean section)
+**Intervention / Exposure:** 早期下床活動; early ambulation
+C – Comparison: 傳統照護
+O – Outcome: 疼痛 (pain)`);
+	assert.deepEqual(words(dashes.terms), ["p:剖腹產產婦", "p:women after cesarean section", "i:早期下床活動", "i:early ambulation", "c:傳統照護", "o:疼痛", "o:pain"]);
+});
+
+test("parseAnswer, real answers: sub-headings 中文關鍵字／英文關鍵字, a fenced search string and a reference list; one-line list items then 「MeSH:」 → 未分要素; quoted phrases in a sentence", () => {
+	let claude = W.parseAnswer(`### P 族群
+**中文關鍵字**
+- 失智症照顧者、家庭照顧者
+**英文關鍵字**
+- dementia caregivers; family caregivers
+**MeSH**
+- Caregivers
+
+### O 結果
+- 照顧負荷 caregiver burden
+\`\`\`
+("Caregivers"[Mesh] OR "family caregivers"[tiab]) AND ("Respite Care"[Mesh])
+\`\`\`
+References:
+Zarit SH. Relatives of the impaired elderly: correlates of feelings of burden. Gerontologist. 1980.
+Respite care for dementia carers`);
+	assert.deepEqual(words(claude.terms), ["p:失智症照顧者", "p:家庭照顧者", "p:dementia caregivers", "p:family caregivers", "p:Caregivers*", "o:照顧負荷", "o:caregiver burden"]);
+	let numbered = W.parseAnswer(`1. **P (Patient/Population)**: 乳癌化療病人 breast cancer patients
+2. **I (Intervention)**: 正念減壓 mindfulness-based stress reduction (MBSR)
+3. **O (Outcome)**: 焦慮、憂鬱 anxiety, depression
+
+**MeSH:**
+- Breast Neoplasms
+- Mindfulness`);
+	assert.deepEqual(words(numbered.terms), ["p:乳癌化療病人", "p:breast cancer patients", "i:正念減壓", "i:mindfulness-based stress reduction", "i:MBSR",
+		"o:焦慮", "o:憂鬱", "o:anxiety", "o:depression", "x:Breast Neoplasms*", "x:Mindfulness*"]);
+	let prose = W.parseAnswer(`**Keywords:** nurses, shift work
+**Population:** Nurses working night shifts in Taiwan hospitals — you could use "night shift nurses", "nursing staff".
+**Outcome:** sleep quality`);
+	assert.deepEqual(words(prose.terms), ["x:nurses", "x:shift work", "p:night shift nurses", "p:nursing staff", "o:sleep quality"]);
+	// Every word from an answer still starts unticked, 未分要素 included
+	assert.ok(W.mergeTerms([], numbered.terms, "paste:chatgpt").list.every(t => !t.on));
+});
+
+test("addTyped: a word already in the list is ticked again and counted as such", () => {
+	let base = W.mergeTerms([], [{ el: "p", t: "older adults" }], "paste:claude").list;
+	let r = W.addTyped(base, "Older Adults", "p");
+	assert.deepEqual([r.added, r.again, r.list[0].on], [0, 1, true]);
+});
+
+test("lookupMesh: 「\"word\"[MeSH Terms]」 first (a plain MeSH search lists newer text hits before the heading), then NLM's own mapping, then the plain hits", async () => {
+	const SL = require("../content/search-links.js");
+	const PW = require("../content/pubmed-watch.js");
+	let MESH = {
+		68015444: { ds_meshui: "D015444", ds_meshterms: ["Exercise", "Physical Exercise"] },
+		68005239: { ds_meshui: "D005239", ds_meshterms: ["Fear"] },
+		68000058: { ds_meshui: "D000058", ds_meshterms: ["Accidental Falls", "Falls"] },
+		68065327: { ds_meshui: "D065327", ds_meshterms: ["Exercise Tolerance Test, Unrelated"] },
+		68010359: { ds_meshui: "D010359", ds_meshterms: ["Patient Readmission"] },
+	};
+	let terms = [];
+	let fetch = async (url) => {
+		let p = new URL(url).searchParams;
+		let body;
+		if (/esummary/.test(url)) body = { result: Object.assign({ uids: p.get("id").split(",") }, Object.fromEntries(p.get("id").split(",").map(id => [id, MESH[id]]))) };
+		else {
+			let t = p.get("term");
+			terms.push(t);
+			let r = {
+				'"exercise"[MeSH Terms]': { idlist: ["68015444"] },
+				// A plain search: newer text hits first, never the heading itself
+				exercise: { idlist: ["68065327"], querytranslation: '"exercise"[MeSH Terms] OR exercise[Text Word]' },
+				"fear of falling": { idlist: [], querytranslation: '("fear"[MeSH Terms] OR fear of[Text Word]) AND ("accidental falls"[MeSH Terms] OR falling[Text Word])' },
+				'"fear"[MeSH Terms] OR "accidental falls"[MeSH Terms]': { idlist: ["68005239", "68000058"] },
+				readmission: { idlist: ["68010359"], querytranslation: "readmission[All Fields]" },
+			}[t] || { idlist: [] };
+			body = { esearchresult: Object.assign({ count: String(r.idlist.length) }, r) };
+		}
+		return { status: 200, ok: true, text: async () => JSON.stringify(body) };
+	};
+	let saved = globalThis.ZB;
+	let savedFetch = PW.runtime.fetch;
+	globalThis.ZB = { pubmedWatch: PW, searchLinks: SL };
+	PW.runtime.fetch = fetch;
+	try {
+		let session = { ncbi: {}, throttle: { wait: async () => {} }, requests: [] };
+		let ex = W.classifyMesh("exercise", await W.lookupMesh("exercise", session), true);
+		assert.deepEqual([ex.status, ex.flag], ["heading", ""], "a real MeSH heading the AI named is not called fake");
+		let fear = W.classifyMesh("fear of falling", await W.lookupMesh("fear of falling", session), true);
+		assert.deepEqual([fear.status, fear.related.map(h => h.heading)], ["related", ["Fear", "Accidental Falls"]]);
+		let re = W.classifyMesh("readmission", await W.lookupMesh("readmission", session), false);
+		assert.deepEqual([re.status, re.related.map(h => h.heading)], ["related", ["Patient Readmission"]]);
+		assert.deepEqual(terms, ['"exercise"[MeSH Terms]', '"fear of falling"[MeSH Terms]', "fear of falling", '"fear"[MeSH Terms] OR "accidental falls"[MeSH Terms]',
+			'"readmission"[MeSH Terms]', "readmission"]);
+		assert.deepEqual(W.meshMapped('"aged"[MeSH Terms] OR "Aged"[MeSH Terms] OR elderly[Text Word]'), ["aged"]);
+	}
+	finally {
+		globalThis.ZB = saved;
+		PW.runtime.fetch = savedFetch;
+	}
+});

@@ -144,6 +144,8 @@
 			inner.push(...inside.split(/\s*[,，、;；/|]\s*/));
 			return " ";
 		});
+		// 「無（本研究不設對照）」: nothing to search for
+		if (NOT_REPORTED_RE.test(main.replace(/[\s,，;；:：、.。]+/g, ""))) return [];
 		let split = s => String(s).split(new RegExp(`(?<=[${HAN}])\\s+(?=[A-Za-z])|(?<=[A-Za-z])\\s+(?=[${HAN}])`));
 		let out = [];
 		for (let p of split(main)) {
@@ -164,11 +166,67 @@
 	function termsOf(content, claimAll = false) {
 		let s = String(content || "");
 		let semi = /[;；]/.test(s);
-		let parts = s.split(semi ? /\s*(?:[;；|、，／]|\s+OR\s+)\s*/ : /\s*(?:[;；|、，／,/]|\s+OR\s+|\s+or\s+)\s*/);
+		let parts = splitOutside(s, semi ? /\s*(?:[;；|、，／]|\s+OR\s+)\s*/g : /\s*(?:[;；|、，／,/]|\s+OR\s+|\s+or\s+)\s*/g);
+		// A MeSH list written with commas: an inverted heading's qualifier goes back to its heading (Diabetes Mellitus, Type 2)
+		if (!semi && claimAll) parts = parts.reduce((acc, p) => {
+			let prev = acc[acc.length - 1];
+			if (prev !== undefined && MESH_QUALIFIER_RE.test(p.trim())) acc[acc.length - 1] = `${prev}, ${p.trim()}`;
+			else acc.push(p);
+			return acc;
+		}, []);
 		let out = [];
 		for (let p of parts) {
-			for (let x of expandPart(p)) out.push({ t: x.t, claim: claimAll || x.claim });
+			let found = expandPart(p);
+			// A sentence that quotes its keywords (you could use "shift work"): the quoted phrases
+			if (!found.length) {
+				for (let m of String(p).matchAll(/["“「『]([^"”」』]{2,80})["”」』]/g)) found.push(...expandPart(m[1]));
+			}
+			for (let x of found) out.push({ t: x.t, claim: claimAll || x.claim });
 		}
+		return out;
+	}
+
+	// The second half of an inverted MeSH heading (Aged, 80 and over; Infant, Newborn; Stress, Psychological; Education, Nursing)
+	const MESH_QUALIFIER_RE = /^(?:\d|Type\s+(?:\d|I{1,2}\b)|(?:Newborn|Premature|Preschool|Psychological|Physiological|Postpartum|Postoperative|Rheumatoid|Gestational|Chronic(?: Obstructive)?|Acute|Sickle Cell|(?:Very |Extremely )?Low Birth Weight|Hospital|Pregnancy-Induced|Post-Traumatic|Pediatric|Neonatal|Artificial|Nursing|Medical|Mental|Long-Term|Insulin-Dependent|Non-Insulin-Dependent)$)/;
+
+	/**
+	 * Split at a separator outside brackets and quotes: 「生活品質 (quality of life, QoL)」 and 「"Diabetes Mellitus, Type 2"[Mesh]」
+	 * keep their commas (an unbalanced quote or bracket is not tracked).
+	 */
+	function splitOutside(s, re) {
+		let open = { "(": ")", "（": "）", "“": "”", "「": "」", "『": "』", "[": "]" };
+		let straight = (s.match(/"/g) || []).length % 2 === 0;
+		let masked = "";
+		let stack = [];
+		for (let i = 0; i < s.length; i++) {
+			let ch = s[i];
+			if (ch === "\"" && straight) {
+				if (stack[stack.length - 1] === "\"") stack.pop();
+				else stack.push("\"");
+				masked += ch;
+				continue;
+			}
+			if (stack.length && ch === stack[stack.length - 1]) {
+				stack.pop();
+				masked += ch;
+				continue;
+			}
+			if (open[ch]) {
+				stack.push(open[ch]);
+				masked += ch;
+				continue;
+			}
+			masked += stack.length ? "x" : ch;
+		}
+		// An unclosed bracket: split as if there were none
+		if (stack.length) masked = s;
+		let out = [];
+		let last = 0;
+		for (let m of masked.matchAll(re)) {
+			out.push(s.slice(last, m.index));
+			last = m.index + m[0].length;
+		}
+		out.push(s.slice(last));
 		return out;
 	}
 
@@ -229,12 +287,23 @@
 		["c", /^(?:comparisons?|comparators?|controls?|context|對照組|對照|比較|控制組|情境)/i],
 		["o", /^(?:outcomes?|結果指標|結果|成效|結局)/i],
 	];
-	const ELEMENT_TAIL = /^\s*(?:groups?|measures?|variables?|terms?|keywords?|組|指標|關鍵字)?\s*(?:[(（][^)）]{0,24}[)）])?\s*(?:[:：=\-–—]\s*(.*)|$)/i;
+	// After the element word: 「groups」「(Population)」「/ Exposure」 before the colon
+	const ELEMENT_TAIL = /^\s*(?:groups?|measures?|variables?|terms?|keywords?|組|指標|關鍵字)?\s*(?:[(（][^)）]{0,24}[)）])?\s*(?:[/／&、]\s*[^:：/／]{1,30}?\s*)?(?:[:：=\-–—]\s*(.*)|$)/i;
 
 	/** { el, rest } when a (stripped) line starts with an element marker; null otherwise. */
 	function markerOf(s) {
 		let m = /^(P|I|C|O|Co)(?=\s*(?:[:：=\-–—（()）]|$))\s*(?:[(（][^)）]*[)）])?\s*[:：=\-–—]?\s*(.*)$/.exec(s);
-		if (m) return { el: elOf(m[1]), rest: m[2] };
+		if (m) {
+			// 「P – Population: …」: the element's own word after the letter is a label, not a keyword
+			let named = m[2] && markerOf(m[2]);
+			return named && named.el === elOf(m[1]) ? named : { el: elOf(m[1]), rest: m[2] };
+		}
+		// 「P 族群」「I 介入措施：」「O Outcome」: the letter, then that element's own word
+		let lw = /^(P|I|C|O|Co)\s+(\S.*)$/.exec(s);
+		if (lw) {
+			let inner = markerOf(lw[2]);
+			if (inner && (inner.el === elOf(lw[1]) || (elOf(lw[1]) === "c" && lw[1] === "Co"))) return inner;
+		}
 		for (let [el, re] of ELEMENT_WORDS) {
 			let w = re.exec(s);
 			if (!w) continue;
@@ -248,7 +317,11 @@
 
 	const SKIP_LABEL_RE = /檢索式|檢索策略|search (?:string|strategy|query)|query|boolean|布林|說明|解釋|notes?|理由|rationale|explanation|tips?|提醒|建議|example|範例|注意/i;
 	const MESH_LABEL_RE = /mesh|主題詞/i;
-	const LANG_HEADING_RE = /^(?:中文|英文|english|chinese|mesh|mesh terms?|主題詞|同義詞|synonyms?|keywords?|關鍵字|自由詞|free[- ]?text|text words?)\b/i;
+	const LANG_HEADING_RE = /^(?:中文|英文|english|chinese|mesh|mesh terms?|主題詞|同義詞|synonyms?|keywords?|關鍵字|自由詞|free[- ]?text|text words?)(?![A-Za-z])/i;
+	// A reference list or reading list starts: the element section ends (its titles never become keywords)
+	const REFERENCES_RE = /^(?:references?|參考文獻|參考資料|延伸閱讀|推薦文獻|建議閱讀|相關文獻|bibliography|further reading|suggested (?:readings?|articles|papers|studies)|key (?:studies|papers|articles)|recommended (?:readings?|articles|papers|studies))\s*[:：]?\s*$/i;
+	// A Boolean search string (("Aged"[Mesh] OR …) AND (…)): skipped, the wizard builds its own
+	const QUERY_LINE_RE = /\)\s*(?:AND|OR|NOT)\s*\(|\s(?:AND|NOT)\s[\s\S]*[()[\]]|[()[\]][\s\S]*\s(?:AND|NOT)\s/;
 
 	/**
 	 * A free-form answer, best effort: element markers (P/I/C/O, Population, Intervention…, 族群, 介入…) as headings, bold
@@ -260,9 +333,12 @@
 		let cur = null;
 		let meshMode = false;
 		let table = null;
+		// The element came from one list item with its words on the line (「1. **P**: …」): a 「MeSH:」 heading after it
+		// belongs to no element in particular (未分要素, the user moves the words)
+		let inline = false;
 		for (let raw of String(text || "").replace(/\r\n?/g, "\n").split("\n")) {
 			let line = raw.trim();
-			if (!line) continue;
+			if (!line || /^(?:```|~~~)/.test(line)) continue;
 			// A reference or a link: never keywords
 			if (JUNK_RE.test(line) || /\(\d{4}[a-z]?\)/.test(line)) continue;
 			// Markdown tables: the element in the first cell; a header row names a MeSH column and columns to skip
@@ -283,12 +359,19 @@
 				continue;
 			}
 			table = null;
+			// A Boolean search string (a table's search-string column is skipped by its header); a reference list's heading
+			if (QUERY_LINE_RE.test(line)) continue;
+			if (REFERENCES_RE.test(stripLine(line))) {
+				cur = null;
+				continue;
+			}
 			let heading = /^#{1,6}\s/.test(line) || /^\*\*[^*]+\*\*[:：]?$/.test(line);
 			let s = stripLine(line);
 			let marker = markerOf(s);
 			if (marker) {
 				cur = marker.el;
 				meshMode = false;
+				inline = !!marker.rest && /^\s*(?:[-*•+]|\d+[.)、])\s*/.test(line);
 				if (marker.rest) {
 					let lab = /^([^:：]{1,24})[:：]\s*(.*)$/.exec(marker.rest);
 					if (lab && SKIP_LABEL_RE.test(lab[1])) continue;
@@ -299,15 +382,26 @@
 			}
 			if (heading) {
 				// A language or MeSH sub-heading inside an element keeps the element; any other heading ends it
-				if (cur && LANG_HEADING_RE.test(s)) meshMode = MESH_LABEL_RE.test(s);
+				// (before any element, or after one-line list items: 未分要素)
+				if (LANG_HEADING_RE.test(s)) {
+					if (!cur || inline) cur = "x";
+					meshMode = MESH_LABEL_RE.test(s);
+				}
 				else {
 					cur = null;
 					meshMode = false;
 				}
+				inline = false;
+				continue;
+			}
+			let lab = /^([^:：]{1,24})[:：]\s*(.*)$/.exec(s);
+			// 「Keywords: …」「MeSH: …」 before any element: 未分要素
+			if (!cur && lab && LANG_HEADING_RE.test(lab[1]) && lab[2]) {
+				let claim = MESH_LABEL_RE.test(lab[1]);
+				for (let x of termsOf(lab[2], claim)) terms.push(word("x", x.t, x.claim));
 				continue;
 			}
 			if (!cur) continue;
-			let lab = /^([^:：]{1,24})[:：]\s*(.*)$/.exec(s);
 			if (lab && SKIP_LABEL_RE.test(lab[1])) continue;
 			let claim = meshMode || !!(lab && MESH_LABEL_RE.test(lab[1]));
 			for (let x of termsOf(lab ? lab[2] : s, claim)) terms.push(word(cur, x.t, x.claim));
@@ -374,19 +468,21 @@
 		let id = nextID(out);
 		let target = ELEMENTS.includes(el) ? el : "p";
 		let added = 0;
+		let again = 0;
 		for (let x of termsOf(text)) {
 			let key = vocab.termKey(x.t);
 			let hit = out.find(w => w.el === target && vocab.termKey(w.t) === key);
 			if (hit) {
 				hit.on = true;
 				if (!hit.sources.includes("mine")) hit.sources.push("mine");
+				again++;
 				continue;
 			}
 			if (out.filter(w => w.el === target).length >= MAX_PER_ELEMENT) continue;
 			out.push({ id: `t${id++}`, el: target, t: x.t, lang: hasHan(x.t) ? "zh" : "en", sources: ["mine"], meshClaim: false, on: true });
 			added++;
 		}
-		return { list: out, added };
+		return { list: out, added, again };
 	}
 
 	/** The dialog's ticks ({ id: bool }) and moves ({ id: element }) applied; anything else unchanged. */
@@ -472,6 +568,15 @@
 		}
 		r.flag = meshFlag(term, claim, r);
 		return r;
+	}
+
+	/** The headings NLM mapped a word to, from an esearch db=mesh query translation (「"aged"[MeSH Terms] OR …」), ≤ 5. */
+	function meshMapped(translation) {
+		let out = [];
+		for (let m of String(translation || "").matchAll(/"([^"]+)"\[MeSH Terms\]/gi)) {
+			if (!out.some(x => vocab.termKey(x) === vocab.termKey(m[1]))) out.push(m[1]);
+		}
+		return out.slice(0, 5);
 	}
 
 	/** The headings a result offers to tick: its match, or the related ones. */
@@ -684,12 +789,24 @@
 		return { ncbi, throttle: pw.createThrottle(ncbi.apiKey ? 10 : 3, { sleep: pw.runtime.sleep }), requests: [] };
 	}
 
-	/** NLM's MeSH descriptors for a word: esearch db=mesh (5 ids), then their esummary (heading and Entry Terms). */
+	/**
+	 * NLM's MeSH descriptors for a word. A plain esearch db=mesh lists text-word hits newest first (「exercise」 gets 35
+	 * newer descriptors before Exercise itself), so: first 「"<word>"[MeSH Terms]」 (the heading whose name or Entry Term it
+	 * is); without one, the headings NLM maps the word to in its query translation (fear of falling → Fear, Accidental
+	 * Falls), else the plain search's first five. Then their esummary (heading and Entry Terms).
+	 */
 	async function lookupMesh(term, session) {
 		let pw = ZB().pubmedWatch;
-		let search = pw.parseESearch(await pw.getJSON(pw.eutilsURL("esearch", { db: "mesh", term, retmode: "json", retmax: 5 }, session.ncbi), session));
-		if (!search.ids.length) return [];
-		return ZB().searchLinks.parseMeshSummary(await pw.getJSON(pw.eutilsURL("esummary", { db: "mesh", id: search.ids.join(","), retmode: "json" }, session.ncbi), session));
+		let search = q => pw.getJSON(pw.eutilsURL("esearch", { db: "mesh", term: q, retmode: "json", retmax: 5 }, session.ncbi), session).then(j => pw.parseESearch(j));
+		let word = oneLine(term).replace(/"/g, "");
+		let ids = (await search(`"${word}"[MeSH Terms]`)).ids;
+		if (!ids.length) {
+			let plain = await search(word);
+			let mapped = meshMapped(plain.translation);
+			ids = mapped.length ? (await search(mapped.map(m => `"${m}"[MeSH Terms]`).join(" OR "))).ids : plain.ids;
+		}
+		if (!ids.length) return [];
+		return ZB().searchLinks.parseMeshSummary(await pw.getJSON(pw.eutilsURL("esummary", { db: "mesh", id: ids.join(","), retmode: "json" }, session.ncbi), session));
 	}
 
 	/** 測試筆數: ESearch retmax=0 for all and for the last 30 days → the detail search-log and query-check read. */
@@ -758,7 +875,7 @@
 		let r = mergeTerms(state.terms, parsed.terms, sourceId);
 		state.terms = r.list;
 		if (!r.added && !parsed.terms.length) return "沒有讀到關鍵字：請確認貼上的是 AI 的回答，或照上面的提示詞再問一次。";
-		return `從${label}讀到 ${r.added} 個新詞（${parsed.format === "fixed" ? "固定格式" : "一般回答，盡量讀出"}），全部預設不勾：讀過再勾選你要用的。`;
+		return `從${/^[A-Za-z]/.test(label) ? " " : ""}${label}讀到 ${r.added} 個新詞（${parsed.format === "fixed" ? "固定格式" : "一般回答，盡量讀出"}），全部預設不勾：讀過再勾選你要用的。`;
 	}
 
 	function stepsOf(index) {
@@ -909,7 +1026,8 @@
 					else if (a.action === "add") {
 						let r = addTyped(state.terms, a.text, a.el);
 						state.terms = r.list;
-						state.message = r.added ? `加入 ${r.added} 個詞（你自己輸入的，已勾選）。` : "沒有加入新詞：請輸入至少兩個字的詞。";
+						state.message = r.added ? `加入 ${r.added} 個詞（你自己輸入的，已勾選）。`
+							: r.again ? "這些詞已經在清單裡：已幫你勾選。" : "沒有加入新詞：請輸入關鍵字（不是整句話），幾個詞用「;」分開。";
 					}
 					else if (a.action === "next") {
 						if (!state.terms.some(t => t.on && ELEMENTS.includes(t.el))) {
@@ -1219,7 +1337,7 @@
 				details.append(siteRow, field("AI 的回答", pasted, "Claude、ChatGPT、Grok、Gemini 都可以；ZotMax 只讀出關鍵字，全部預設不勾。"));
 				let next = () => ({ action: "next", topic: topic.value, answer: pasted.value, site: site.value });
 				topic.addEventListener("keydown", (ev) => {
-					if (ev.key === "Enter" && !ev.isComposing) {
+					if (ev.key === "Enter" && !ev.isComposing && ev.keyCode !== 229) {
 						ev.preventDefault();
 						finish(next());
 					}
@@ -1274,7 +1392,7 @@
 				let addRow = el("div", { style: ROW });
 				let add = act("add", () => ({ text: typed.value, el: typedEl.value }));
 				typed.addEventListener("keydown", (ev) => {
-					if (ev.key === "Enter" && !ev.isComposing) {
+					if (ev.key === "Enter" && !ev.isComposing && ev.keyCode !== 229) {
 						ev.preventDefault();
 						finish(add());
 					}
@@ -1451,7 +1569,7 @@
 		FEATURE, TITLE, STEPS, SITES, ELEMENTS, FORMAT_START, FORMAT_END, PROVIDER_SYSTEM, MAX_PER_ELEMENT, MAX_MESH_TERMS, RECENT_DAYS, NEED_COLLECTION, runtime,
 		// pure
 		promptText, cleanExtracted, termsOf, parseFixed, parseFree, parseAnswer, topicFromAnswer, mergeTerms, addTyped, applyTicks,
-		sourceLabel, usedSources, meshTargets, classifyMesh, meshFlag, offered, pickKey, pickedHeadings, buildVocab, buildQuery, mergeVocab,
+		sourceLabel, usedSources, meshTargets, meshMapped, classifyMesh, meshFlag, offered, pickKey, pickedHeadings, buildVocab, buildQuery, mergeVocab,
 		botFields, topicRecord, logNotes, logEntry, testView, localDate,
 		// Zotero
 		providerOf, lookupMesh, testCount, finish, open, htmlUI,
