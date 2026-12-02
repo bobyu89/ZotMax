@@ -17,13 +17,24 @@
  * deletes the 🏝️ part to send it elsewhere.
  * The setup dialog's 測試檢索式 also shows the 檢索式體檢 (query-check.js through pubmed-watch's queryCheckView, pref
  * queryCheck.enabled) once the user has changed the PICO card's query or typed their own.
+ * 🔔 可能影響 GRADE: when the collection has a GRADE table (grade.js), a new systematic review or RCT that has the PICO
+ * card's P and I and one of the outcomes' English words gets the mark and goes to the top of 待看. The outcome names are
+ * the user's (usually Chinese): they reach English only through 概念卡片 → 同義詞合併 (concepts.js parseAliases) and the
+ * card's 檢索詞表 (vocab.js), never by translating. Always 「可能」: the user reads it and decides.
+ * Every line carries the day it was listed (｜列入 YYYY-MM-DD); with topicBot.expire on, unticked lines older than the
+ * set weeks move into a folded 「已過期」 list (not deleted, a tick there still imports; one click in the setup dialog puts
+ * them back).
  *
  *   extensions.zotero-bridge.topicBot.bots     { <collection scope key>: bot }
  *   bot = { name, path, libraryID, collectionKey, query, exclude: [terms], core: [{ key, label, doi, pmid, openalex }],
  *           sources: { pubmed, citations }, days, lastPubmed, lastCitations, seen: [keys], createdAt,
- *           notePath (vault-relative, no .md), stats: { pending, high, at }, imports: [{ at, n }] }
+ *           notePath (vault-relative, no .md), stats: { pending, high, expired, at }, imports: [{ at, n }],
+ *           restoredAt (ISO: 「把過期的候選放回待看」, nothing listed before it expires until the weeks pass again) }
  *   (path, notePath, stats and imports are what the topic page, the home page and the progress report read)
  *   extensions.zotero-bridge.topicBot.autoRun  run due bots in the background (default true)
+ *   extensions.zotero-bridge.topicBot.guidelineTier  the 臨床指引 design level (default true)
+ *   extensions.zotero-bridge.topicBot.gradeFlag  the 🔔 可能影響 GRADE mark (default true; needs the GRADE feature)
+ *   extensions.zotero-bridge.topicBot.expire, .expireWeeks  fold the expired candidates (default off, "4")
  *
  * The helpers at the top are pure (Node tests); the rest needs Zotero.
  */
@@ -56,14 +67,26 @@
 	const WEIGHTS = { P: 2, I: 3, C: 1, O: 2 };
 	const EXCLUDE_PENALTY = 40;
 	const TIERS = [[60, "⭐⭐⭐", "高"], [35, "⭐⭐", "中"], [0, "⭐", "低"]];
+	// Matched in this order. 臨床指引 is first (the top of the 6S pyramid) with the same points as 系統性回顧, so the best
+	// score and every other paper's score stay as they were; its words count only in the title (an RCT's abstract that
+	// cites guidelines is still an RCT). opts.guideline === false leaves it out (pref topicBot.guidelineTier).
 	const DESIGNS = [
-		{ label: "系統性回顧", points: 3, pubTypes: ["Systematic Review", "Meta-Analysis"], re: /\b(systematic (literature )?review|meta-?analys[ie]s|umbrella review)\b/i },
-		{ label: "RCT", points: 2, pubTypes: ["Randomized Controlled Trial"], re: /\b(randomi[sz]ed|RCT)\b/i },
-		{ label: "臨床試驗／類實驗", points: 1, pubTypes: ["Clinical Trial", "Controlled Clinical Trial", "Pragmatic Clinical Trial"], re: /\b(quasi-?experimental|controlled trial|clinical trial)\b/i },
-		{ label: "觀察性研究", points: 1, pubTypes: ["Observational Study"], re: /\b(cohort|case-control|cross-sectional|longitudinal)\b/i },
-		{ label: "質性研究", points: 1, pubTypes: [], re: /\b(qualitative|phenomenolog\w*|grounded theory|thematic analysis)\b/i },
-		{ label: "文獻回顧", points: 0, pubTypes: ["Review", "Scoping Review"], re: /\b(scoping review|narrative review|integrative review)\b/i },
+		{ id: "guideline", label: "臨床指引", points: 3, pubTypes: ["Practice Guideline", "Guideline", "Consensus Development Conference", "Consensus Development Conference, NIH"], re: /\b(?:clinical practice guidelines?|practice guidelines?|guidelines? (?:for|on)|consensus (?:statement|guidelines?)|position statement)\b/i, titleOnly: true },
+		{ id: "sr", label: "系統性回顧", points: 3, pubTypes: ["Systematic Review", "Meta-Analysis"], re: /\b(systematic (literature )?review|meta-?analys[ie]s|umbrella review)\b/i },
+		{ id: "rct", label: "RCT", points: 2, pubTypes: ["Randomized Controlled Trial"], re: /\b(randomi[sz]ed|RCT)\b/i },
+		{ id: "trial", label: "臨床試驗／類實驗", points: 1, pubTypes: ["Clinical Trial", "Controlled Clinical Trial", "Pragmatic Clinical Trial"], re: /\b(quasi-?experimental|controlled trial|clinical trial)\b/i },
+		{ id: "obs", label: "觀察性研究", points: 1, pubTypes: ["Observational Study"], re: /\b(cohort|case-control|cross-sectional|longitudinal)\b/i },
+		{ id: "qual", label: "質性研究", points: 1, pubTypes: [], re: /\b(qualitative|phenomenolog\w*|grounded theory|thematic analysis)\b/i },
+		{ id: "review", label: "文獻回顧", points: 0, pubTypes: ["Review", "Scoping Review"], re: /\b(scoping review|narrative review|integrative review)\b/i },
 	];
+	// 🔔 可能影響 GRADE: only these designs (labels above), the words it is always written with
+	const GRADE_DESIGNS = ["系統性回顧", "RCT"];
+	const GRADE_MARK = "🔔 可能影響 GRADE";
+	const MAX_OUTCOME_TERMS = 12;
+	// 已過期: the default weeks and the day each line was listed
+	const DEFAULT_EXPIRE_WEEKS = 4;
+	const LISTED_RE = /｜列入 (\d{4}-\d{2}-\d{2})/;
+	const DAY_MS = 24 * 3600 * 1000;
 	const IMPORTED_MARK = citationChase.IMPORTED_MARK;
 	const USER_HEADING = "✍️ 我的筆記";
 
@@ -267,13 +290,17 @@
 		return new RegExp(`(^|[^a-z0-9])${e}${prefix ? "" : "(?:s|es)?(?![a-z0-9])"}`, "i").test(text || "");
 	}
 
-	/** The study design a paper reports: PubMed's publication types, else words in the title and abstract. */
-	function designOf(c) {
+	/**
+	 * The study design a paper reports: PubMed's publication types, else words in the title, else in the title and
+	 * abstract (not for a titleOnly design). opts.guideline === false: without 臨床指引 (0.40.0's designs).
+	 */
+	function designOf(c, opts = {}) {
+		let designs = opts.guideline === false ? DESIGNS.filter(d => d.id !== "guideline") : DESIGNS;
 		let types = c.pubTypes || [];
-		for (let d of DESIGNS) if (d.pubTypes.some(t => types.includes(t))) return d;
+		for (let d of designs) if (d.pubTypes.some(t => types.includes(t))) return d;
 		let text = `${c.title || ""} ${c.abstract || ""}`;
-		for (let d of DESIGNS) if (d.re.test(c.title || "")) return d;
-		for (let d of DESIGNS) if (d.re.test(text)) return d;
+		for (let d of designs) if (d.re.test(c.title || "")) return d;
+		for (let d of designs) if (!d.titleOnly && d.re.test(text)) return d;
 		return null;
 	}
 
@@ -284,10 +311,10 @@
 	/**
 	 * A paper's fit with the topic, 0–100, with the reasons:
 	 *   each element found in the title counts its weight × 1.5, in the abstract its weight;
-	 *   +2 when every element is found; the design (系統性回顧／統合分析 3, RCT 2, other trials and observational
+	 *   +2 when every element is found; the design (臨床指引 and 系統性回顧／統合分析 3, RCT 2, other trials and observational
 	 *   or qualitative studies 1); +2 for each core paper it cites (at most 3); +1 within the last year.
 	 * Scaled to the best a paper could get with this profile; a paper with one of opts.exclude (the user's
-	 * 排除詞) loses EXCLUDE_PENALTY points.
+	 * 排除詞) loses EXCLUDE_PENALTY points. opts.guideline goes to designOf.
 	 */
 	function scoreCandidate(c, profile, opts = {}) {
 		let title = c.title || "";
@@ -308,7 +335,7 @@
 			max += 2;
 			if (found.length === profile.length) points += 2;
 		}
-		let design = designOf(c);
+		let design = designOf(c, { guideline: opts.guideline });
 		max += 3;
 		if (design) points += design.points;
 		let cites = (c.cites || []).slice(0, 3);
@@ -334,13 +361,92 @@
 		return { score, stars: tier[1], tier: tier[2], design: design ? design.label : "", reasons, found, excluded };
 	}
 
+	// ---------- 🔔 可能影響 GRADE (pure) ----------
+
+	// Han characters (as concepts.js isChinese); English phrases inside an outcome name such as 「跌倒率（fall rate）」
+	const HAN_RE = /[㐀-鿿豈-﫿]/;
+	const EN_PHRASE_RE = /[A-Za-z][A-Za-z0-9'’-]*(?:\s+[A-Za-z0-9][A-Za-z0-9'’-]*)*/g;
+
+	function nameKey(s) {
+		return String(s === null || s === undefined ? "" : s).normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
+	}
+
+	/**
+	 * Each GRADE outcome's English words, from what the user wrote (ZotMax translates nothing): [{ name, terms, via }].
+	 *   名稱: English inside the name itself;
+	 *   同義詞: an alias group (concepts.parseAliases(...).groups) that has the name, a Chinese name of 2+ characters inside
+	 *     it (跌倒 ⊂ 跌倒率), or a name the outcome is part of → the group's non-Chinese names;
+	 *   檢索詞表: when the card's 檢索詞表 O element (vocabO) shares a Chinese term with the outcome (its 中文詞 or the
+	 *     card's O, either one inside the other) → its ticked English terms, Entry Terms and MeSH headings.
+	 * At most MAX_OUTCOME_TERMS terms; an outcome without any keeps terms: [] (listed as one the bot can't match).
+	 */
+	function outcomeTerms(outcomes, opts) {
+		opts = opts || {};
+		let list = v => (Array.isArray(v) ? v : []);
+		let ticked = v => list(v).filter(t => t && t.on && t.t).map(t => String(t.t));
+		let groups = list(opts.aliasGroups).filter(g => g && Array.isArray(g.names));
+		let vocabO = opts.vocabO && typeof opts.vocabO === "object" ? opts.vocabO : null;
+		let zh = vocabO ? [...list(vocabO.zh).map(t => t && t.t), ...String(opts.cardO || "").split(/[、，,;；/／\n]+/)].map(nameKey).filter(t => t.length >= 2) : [];
+		let vocabTerms = vocabO
+			? [...ticked(vocabO.en), ...list(vocabO.mesh).flatMap(m => (m ? [...(m.on && m.heading ? [String(m.heading)] : []), ...ticked(m.entry)] : []))]
+			: [];
+		let out = [];
+		for (let o of list(outcomes)) {
+			let name = String((o && typeof o === "object" ? o.name : o) || "").replace(/\s+/g, " ").trim();
+			if (!name || out.some(x => x.name === name)) continue;
+			let key = nameKey(name);
+			let found = [];
+			let via = [];
+			let add = (label, terms) => {
+				if (!terms.length) return;
+				found.push(...terms);
+				if (!via.includes(label)) via.push(label);
+			};
+			add("名稱", name.normalize("NFKC").match(EN_PHRASE_RE) || []);
+			for (let g of groups) {
+				let names = g.names.map(nameKey).filter(Boolean);
+				let hit = names.some(n => n === key || (HAN_RE.test(n) && n.length >= 2 && key.includes(n)) || (key.length >= 2 && n.includes(key)));
+				if (hit) add("同義詞", g.names.filter(n => !HAN_RE.test(n)).map(String));
+			}
+			if (vocabO && zh.some(t => key.includes(t) || t.includes(key))) add("檢索詞表", vocabTerms);
+			let terms = [...new Set(found.map(cleanTerm).filter(t => t.length >= 3))].slice(0, MAX_OUTCOME_TERMS);
+			out.push({ name, terms, via: terms.length ? via : [] });
+		}
+		return out;
+	}
+
+	// An outcome name or a hit inside the line: no Markdown, no ｜ (the line's separator)
+	function flagText(s) {
+		return mdText(s).replace(/｜/g, "/");
+	}
+
+	/**
+	 * 🔔 可能影響 GRADE for a ranked candidate: { outcomes: [{ name, hits }], text } or null. ctx = { outcomes (outcomeTerms),
+	 * picoKeys (["P", "I"] that the profile has: none with a profile from the search string) }. Only a 系統性回顧 or an RCT
+	 * that has every picoKeys element and some outcome's English term in the title, abstract or MeSH; the text says which
+	 * words matched and always 「可能」.
+	 */
+	function gradeFlag(c, rank, ctx) {
+		let outcomes = ((ctx && ctx.outcomes) || []).filter(o => o && o.terms && o.terms.length);
+		let keys = (ctx && ctx.picoKeys) || [];
+		if (!c || !rank || !outcomes.length || !GRADE_DESIGNS.includes(rank.design) || !keys.length) return null;
+		if (!keys.every(k => (rank.found || []).includes(k))) return null;
+		let text = `${c.title || ""} ${c.abstract || ""} ${(c.mesh || []).join(" ")}`;
+		let hit = outcomes.map(o => ({ name: o.name, hits: o.terms.filter(t => hasTerm(text, t)).slice(0, 3) })).filter(o => o.hits.length);
+		if (!hit.length) return null;
+		return { outcomes: hit, text: `${GRADE_MARK}：${hit.map(o => `${flagText(o.name)}（命中 ${o.hits.map(flagText).join("、")}）`).join("、")}` };
+	}
+
 	// ---------- the note (pure) ----------
 
 	function mdText(s) {
 		return String(s || "").replace(/\s+/g, " ").replace(/([*_[\]|`<>])/g, "\\$1").trim();
 	}
 
-	/** A checklist line; the DOI or PubMed link is what 匯入 reads (citation-chase.js parseChecked). */
+	/**
+	 * A checklist line; the DOI or PubMed link is what 匯入 reads (citation-chase.js parseChecked). The 🔔 mark (c.grade)
+	 * right after the title; last the day it was listed (c.listedAt), which the 已過期 fold reads.
+	 */
 	function botLine(c, checked) {
 		let src = [...c.sources].map(s => SOURCE_LABELS[s]).join("＋");
 		let links = [];
@@ -348,11 +454,13 @@
 		if (c.pmid) links.push(`[PubMed](https://pubmed.ncbi.nlm.nih.gov/${c.pmid}/)`);
 		let parts = [
 			`${c.rank.stars} **${mdText(c.title) || "（無標題）"}**${c.year ? ` (${c.year})` : ""}`,
+			c.grade && c.grade.text ? c.grade.text : "",
 			c.journal ? `*${mdText(c.journal)}*` : "",
 			`${c.rank.score} 分：${c.rank.reasons.join(" · ")}`,
 			`來源 ${src}`,
 			c.island ? `${ISLAND_MARK} 建議放：${mdText(c.island.name)}（${c.island.hits.map(mdText).join("、")}）` : "",
 			links.join(" · "),
+			c.listedAt ? `列入 ${String(c.listedAt).slice(0, 10)}` : "",
 		].filter(Boolean).join("｜");
 		return `- [${checked ? "x" : " "}] ${parts}`;
 	}
@@ -438,7 +546,10 @@
 	// Also inside a folded callout (the 看板's 已匯入 list): "> - [x] …"
 	const LINE_RE = /^(?:>[ \t]?)*([ \t]*[-*+][ \t]+\[([ xX])\][ \t]+(.*))$/;
 
-	/** The checklist lines of an earlier note: [{ key, line (without "> "), checked, imported, score }]. */
+	/**
+	 * The checklist lines of an earlier note: [{ key, line (without "> "), checked, imported, score, grade (has the 🔔 mark),
+	 * listedAt ("" on a line from before 0.41.0), folded (inside a callout: 已匯入 or 已過期) }].
+	 */
 	function parseListed(text) {
 		let out = [];
 		let seen = new Set();
@@ -452,7 +563,10 @@
 			let key = doi ? "doi:" + screening.normalizeDOI(doi[1]) : pmid ? "pmid:" + pmid[1] : "";
 			if (!key || seen.has(key)) continue;
 			seen.add(key);
-			out.push({ key, line, checked: m[1] !== " ", imported: m[2].startsWith(IMPORTED_MARK), score: Number((/｜(\d{1,3}) 分：/.exec(m[2]) || [])[1]) || 0 });
+			out.push({
+				key, line, checked: m[1] !== " ", imported: m[2].startsWith(IMPORTED_MARK), score: Number((/｜(\d{1,3}) 分：/.exec(m[2]) || [])[1]) || 0,
+				grade: m[2].includes(GRADE_MARK), listedAt: (LISTED_RE.exec(m[2]) || [])[1] || "", folded: /^\s*>/.test(raw),
+			});
 		}
 		return out;
 	}
@@ -464,48 +578,99 @@
 		return s.join("、") || "沒有開啟來源";
 	}
 
+	/** topicBot.expireWeeks as typed: 1–52, DEFAULT_EXPIRE_WEEKS when it is not a number. */
+	function expireWeeks(v) {
+		return Math.min(52, Math.max(1, Number.parseInt(v, 10) || DEFAULT_EXPIRE_WEEKS));
+	}
+
+	/** The day `weeks` weeks before `now` (YYYY-MM-DD): a line listed before it, and not restored since, has expired. */
+	function expireCutoff(now, weeks) {
+		return new Date(new Date(now).getTime() - expireWeeks(weeks) * 7 * DAY_MS).toISOString().slice(0, 10);
+	}
+
+	const GRADE_SETTING = "🔔 可能影響 GRADE：分類有 GRADE 表時，新的系統性回顧或 RCT 如果同時命中 PICO 卡的 P、I 和某個結果指標（結果名稱用概念卡片的同義詞轉成英文），就標出來並排在前面。只是提醒，讀過再決定要不要更新 GRADE。";
+
 	/**
-	 * The bot's note. run = { candidates (new, ranked), at, counts: { pubmed, citations }, errors };
-	 * the list keeps the earlier lines as they are (ticks, ✅ 已匯入) and adds the new ones, best first.
-	 * opts.layout "board": 本次搜尋 as cards, the list open, the settings folded.
+	 * The bot's note. run = { candidates (new, ranked), at, counts: { pubmed, citations }, errors, gradeOutcomes
+	 * (outcomeTerms while the 🔔 mark is on and the collection has GRADE outcomes), refreshOnly (no search, the list
+	 * only) }; the list keeps the earlier lines as they are (ticks, ✅ 已匯入) and adds the new ones (with the 🔔 ones
+	 * and then the best first). opts.layout "board": 本次搜尋 as cards, the list open, the settings folded.
+	 * opts.expire = { weeks, restoredAt, now } (pref topicBot.expire): lines from before 0.41.0 get today as their day;
+	 * an unticked line without the 🔔 mark that was listed (or last restored) more than `weeks` weeks ago goes into the
+	 * folded 「已過期」 list, which 待看 and its counts leave out.
 	 */
 	function buildBotSection(region, run, bot, opts = {}) {
 		let old = parseListed(region);
 		let fresh = run.candidates.filter(c => !old.some(o => o.key === c.key));
+		let date = String(run.at || "").slice(0, 10);
+		let expire = opts.expire || null;
 		let rows = [
-			...old.map(o => ({ key: o.key, line: o.line, checked: o.checked, imported: o.imported, score: o.score, fresh: false })),
-			...fresh.map(c => ({ key: c.key, line: botLine(c, false), checked: false, imported: false, score: c.rank.score, fresh: true })),
+			...old.map((o) => {
+				let line = o.line;
+				let listedAt = o.listedAt;
+				// With the fold on, a line written before the lines had a day counts from this run
+				if (expire && date && !listedAt && !o.imported) {
+					line = `${line}｜列入 ${date}`;
+					listedAt = date;
+				}
+				return { key: o.key, line, checked: o.checked, imported: o.imported, score: o.score, grade: !!o.grade, listedAt, fresh: false };
+			}),
+			...fresh.map((c) => {
+				let listed = Object.assign({}, c, { listedAt: c.listedAt || date });
+				return { key: c.key, line: botLine(listed, false), checked: false, imported: false, score: c.rank.score, grade: !!c.grade, listedAt: listed.listedAt, fresh: true };
+			}),
 		];
 		let imported = rows.filter(r => r.imported);
-		let pending = rows.filter(r => !r.imported).sort((a, b) => (b.checked - a.checked) || (b.score - a.score));
-		let dropped = pending.slice(MAX_LISTED).filter(r => !r.checked);
+		let open = rows.filter(r => !r.imported);
+		let weeks = expire ? expireWeeks(expire.weeks) : 0;
+		let cutoff = expire ? expireCutoff(expire.now || run.at, weeks) : "";
+		let restored = expire ? String(expire.restoredAt || "").slice(0, 10) : "";
+		// Ticked and 🔔 lines never expire; the newest stay when the fold is full
+		let expired = expire
+			? open.filter(r => !r.fresh && !r.checked && !r.grade && [r.listedAt || date, restored].sort().pop() < cutoff)
+				.sort((a, b) => String(b.listedAt).localeCompare(String(a.listedAt)) || (b.score - a.score))
+			: [];
+		let pending = open.filter(r => !expired.includes(r)).sort((a, b) => (b.checked - a.checked) || (b.grade - a.grade) || (b.score - a.score));
+		let dropped = [...pending.slice(MAX_LISTED).filter(r => !r.checked), ...expired.slice(MAX_LISTED)];
 		pending = pending.filter(r => !dropped.includes(r));
+		expired = expired.slice(0, MAX_LISTED);
 		let high = fresh.filter(c => c.rank.tier === "高").length;
 		let ticked = pending.filter(r => r.checked).length;
-		let date = String(run.at || "").slice(0, 10);
+		let flagged = pending.filter(r => r.grade).length;
 		let board = opts.layout === "board";
 		let parts = [];
+		let gradeOutcomes = run.gradeOutcomes && run.gradeOutcomes.length ? run.gradeOutcomes : null;
 		let settingsLines = [
 			`檢索式：\`${String(bot.query || "（沒有 PubMed 檢索式）").replace(/`/g, "'")}\``,
 			`核心文獻（找引用它們的新文獻）：${bot.core.length ? bot.core.map(c => c.label).join("、") : "（沒有）"}`,
 			bot.exclude && bot.exclude.length ? `排除詞（命中的扣 ${EXCLUDE_PENALTY} 分）：${bot.exclude.join("、")}` : "",
 			`排程：${scheduleText(bot)}；在 Zotero 分類右鍵 → ZotMax ▸ 主題搜尋機器人 可以修改或立即搜尋。`,
 			"分數（0–100，不用 AI）：主題詞出現在標題或摘要（介入權重最高）、每個概念都出現、研究設計（系統性回顧、RCT 較高）、引用核心文獻、近一年發表。分數只幫你排順序，要不要看、要不要納入由你決定。",
+			gradeOutcomes ? GRADE_SETTING : "",
+			...(gradeOutcomes || []).filter(o => !o.terms.length).map(o => `結果指標「${o.name}」沒有英文詞，機器人比對不到：到 設定 → 概念卡片 → 同義詞合併 加一行，例如「${o.name} = falls」。`),
 			"勾選想讀的（`- [x]`），回到 Zotero 在分類上按右鍵 → ZotMax ▸ 匯入主題搜尋機器人勾選的文獻；沒勾的不會進文獻庫。",
 			run.islands ? `🏝️ 建議放哪座島：比對各子分類文獻的 MeSH／關鍵詞、標題用詞和 AI 筆記的介入與結果，匯入時放進那個子分類。不同意就改成別的子分類名稱，或刪掉「🏝️」那段，就放在「${bot.name}」本身。` : "",
 		].filter(Boolean);
 		if (board) {
 			parts.push(core.metaFold(`🤖 搜尋機器人 · ${bot.name} · ${date} 搜尋`, settingsLines));
 			let cards = [
-				core.kpiCard("本次新候選", `${fresh.length} 篇`, [run.counts.pubmed ? `PubMed ${run.counts.pubmed}` : "", run.counts.citations ? `被引用 ${run.counts.citations}` : ""].filter(Boolean).join(" · ") || "沒有新的"),
+				run.refreshOnly
+					? core.kpiCard("本次新候選", "—", "只重新整理清單")
+					: core.kpiCard("本次新候選", `${fresh.length} 篇`, [run.counts.pubmed ? `PubMed ${run.counts.pubmed}` : "", run.counts.citations ? `被引用 ${run.counts.citations}` : ""].filter(Boolean).join(" · ") || "沒有新的"),
 				core.kpiCard("高相關", `${high} 篇`, "⭐⭐⭐ 60 分以上"),
 				core.kpiCard("待看", `${pending.length} 篇`, ticked ? `已勾選 ${ticked} 篇，可以匯入了` : "勾選後回 Zotero 匯入"),
-			];
+				flagged ? core.kpiCard("可能影響 GRADE", `${flagged} 篇`, "讀過再決定要不要更新 GRADE") : "",
+			].filter(Boolean);
 			let designs = new Map();
 			for (let c of fresh) designs.set(c.rank.design || "其他", (designs.get(c.rank.design || "其他") || 0) + 1);
+			// Ties in DESIGNS order (臨床指引 first), 其他 last
+			let order = label => {
+				let i = DESIGNS.findIndex(d => d.label === label);
+				return i < 0 ? DESIGNS.length : i;
+			};
 			if (fresh.length) {
 				cards.push(core.chartCard("新候選的分數", core.barRows(TIERS.map(([, stars, label]) => [`${stars} ${label}`, fresh.filter(c => c.rank.tier === label).length]), 3)));
-				cards.push(core.chartCard("研究設計", core.barRows([...designs].sort((a, b) => b[1] - a[1]), 5, 6)));
+				cards.push(core.chartCard("研究設計", core.barRows([...designs].sort((a, b) => (b[1] - a[1]) || (order(a[0]) - order(b[0]))), 5, 6)));
 			}
 			parts.push(core.boardBlock("本次搜尋", cards, `${scheduleText(bot)} · 上次搜尋 ${date}`));
 		}
@@ -516,12 +681,19 @@
 		let zh = chineseRow(run.chinese);
 		if (zh) parts.push(zh);
 		parts.push(`## 待看（${pending.length} 篇）`, pending.length ? pending.map(r => r.line).join("\n") : "（目前沒有候選文獻）");
+		if (expired.length) {
+			let hint = `超過 ${weeks} 週沒有處理的候選收在這裡，沒有刪除；勾選一樣會匯入。要全部放回待看：在 Zotero 分類上按右鍵 → ZotMax ▸ 主題搜尋機器人：建立或修改 → 「把過期的候選放回待看」。`;
+			parts.push(core.foldBlock(`已過期（${expired.length} 篇）`, `${expired.map(r => r.line).join("\n")}\n\n${hint}`));
+		}
 		if (imported.length) {
 			let list = imported.map(r => r.line).join("\n");
 			parts.push(board ? core.foldBlock(`已匯入（${imported.length} 篇）`, list) : `## 已匯入（${imported.length} 篇）\n\n${list}`);
 		}
 		let highPending = pending.filter(r => /^\s*[-*+]\s+\[[ xX]\]\s+⭐⭐⭐/.test(r.line)).length;
-		return { section: parts.join("\n\n"), listed: rows.map(r => r.key), dropped: dropped.map(r => r.key), fresh: fresh.length, high, pending: pending.length, highPending };
+		return {
+			section: parts.join("\n\n"), listed: rows.map(r => r.key), dropped: dropped.map(r => r.key), fresh: fresh.length, high, pending: pending.length, highPending,
+			expired: expired.length, grade: flagged,
+		};
 	}
 
 	/**
@@ -648,8 +820,11 @@
 			seen: (Array.isArray(b.seen) ? b.seen : []).map(String).slice(-SEEN_LIMIT),
 			createdAt: b.createdAt || "",
 			notePath: String(b.notePath || ""),
-			stats: b.stats && typeof b.stats === "object" ? { pending: Number(b.stats.pending) || 0, high: Number(b.stats.high) || 0, at: String(b.stats.at || "") } : { pending: 0, high: 0, at: "" },
+			stats: b.stats && typeof b.stats === "object"
+				? { pending: Number(b.stats.pending) || 0, high: Number(b.stats.high) || 0, expired: Number(b.stats.expired) || 0, at: String(b.stats.at || "") }
+				: { pending: 0, high: 0, expired: 0, at: "" },
 			imports: (Array.isArray(b.imports) ? b.imports : []).filter(i => i && i.at && Number(i.n) > 0).map(i => ({ at: String(i.at), n: Number(i.n) })).slice(-100),
+			restoredAt: /^\d{4}-\d{2}-\d{2}/.test(String(b.restoredAt || "")) ? String(b.restoredAt) : "",
 		};
 	}
 
@@ -754,6 +929,35 @@
 	}
 
 	/**
+	 * What gradeFlag needs for a collection, or null (the 🔔 option off, the GRADE feature off, no GRADE table with a
+	 * named outcome, any trouble): the outcomes' English words (concepts.js aliases, the PICO card's 檢索詞表 O element)
+	 * and the PICO keys the profile has.
+	 */
+	function gradeContext(collection, profile) {
+		if (pref("topicBot.gradeFlag") === false) return null;
+		try {
+			let zb = ZB();
+			if (!zb.grade || (zb.features && !zb.features.isEnabled("grade"))) return null;
+			let table = zb.grade.tableFor(collection);
+			let outcomes = table ? zb.grade.normalizeTable(table).outcomes.filter(o => o.name) : [];
+			if (!outcomes.length) return null;
+			let aliasGroups = zb.concepts ? zb.concepts.parseAliases(pref("concepts.aliases") || "").groups : [];
+			let card = zb.pico ? zb.pico.cardFor(collection) : null;
+			let vocab = card && card.vocab && typeof card.vocab === "object" ? card.vocab : null;
+			// 意義／經驗 cards keep the outcome side under c (PICo)
+			let side = vocab && !vocab.o && vocab.c ? "c" : "o";
+			return {
+				outcomes: outcomeTerms(outcomes, { aliasGroups, vocabO: vocab ? vocab[side] || null : null, cardO: card ? card[side] || "" : "" }),
+				picoKeys: ["P", "I"].filter(k => (profile || []).some(el => el.key === k)),
+			};
+		}
+		catch (e) {
+			Zotero.logError(e);
+			return null;
+		}
+	}
+
+	/**
 	 * Core-paper choices for the dialog: the collection's items with a DOI or PMID, those included at
 	 * full text first, then those read or cited; `picked` marks the bot's (or, for a new bot, those).
 	 */
@@ -777,8 +981,9 @@
 	const HTML_NS = "http://www.w3.org/1999/xhtml";
 
 	/**
-	 * The setup dialog: the search string (with a test button), the core papers, the sources.
-	 * Resolves { query, core: [keys], sources, action: "save"|"run"|"delete" } or null.
+	 * The setup dialog: the search string (with a test button), the core papers, the sources; with expired candidates
+	 * (init.expired) a button that puts them back into 待看.
+	 * Resolves { query, core: [keys], sources, action: "save"|"run"|"delete"|"restore" } or null.
 	 */
 	function askSetup(win, init) {
 		if (runtime.ask) return Promise.resolve(runtime.ask(init));
@@ -917,6 +1122,11 @@
 				return b;
 			};
 			if (init.exists) buttons.append(mk("刪除機器人", "delete"));
+			if (init.expired > 0) {
+				let restore = mk(`把過期的 ${init.expired} 篇放回待看`, "restore");
+				restore.setAttribute("data-zb", "restore");
+				buttons.append(restore);
+			}
 			buttons.append(mk("取消", ""), mk("儲存", "save"), mk("儲存並立即搜尋", "run", true));
 			dialog.append(head, intro, qLabel, qHint, query, testRow, xLabel, xHint, exclude, cLabel, list, sLabel, pubmed.row, citations.row, buttons);
 			dialog.addEventListener("close", () => {
@@ -999,6 +1209,8 @@
 		let answer = await askSetup(win, {
 			name: collection.name,
 			exists: !!bot,
+			// 已過期 at the last run: 「把過期的 n 篇放回待看」
+			expired: bot ? bot.stats.expired : 0,
 			query: bot ? bot.query : (card ? card.query : ""),
 			cardQuery: !bot && !!(card && card.query),
 			exclude: bot ? bot.exclude : [],
@@ -1012,6 +1224,12 @@
 			logTest: searchLog() ? d => searchLog().addFromTest(win, d, { origin: "bot-test", collection }) : null,
 		});
 		if (!answer) return null;
+		if (answer.action === "restore") {
+			if (!bot) return null;
+			// Everything listed before now counts from now: the list is rewritten without searching
+			saveBot(collection, Object.assign({}, bot, { restoredAt: runtime.now().toISOString() }));
+			return run(collection, { manual: true, refreshOnly: true });
+		}
 		if (answer.action === "delete") {
 			if (!Services.prompt.confirm(Zotero.getMainWindow(), "主題搜尋機器人", `要刪除「${collection.name}」的搜尋機器人嗎？Obsidian 的清單筆記會留著。`)) return null;
 			deleteBot(collection);
@@ -1157,6 +1375,8 @@
 	/**
 	 * Run a collection's bot: the due sources (all enabled ones when manual), the note, the bot's
 	 * dates and seen list. Returns { fresh, high, pending, path } or null.
+	 * opts.refreshOnly: no search (no PubMed, OpenAlex or 檢索日誌 draft), only the list rewritten (after
+	 * 「把過期的候選放回待看」); the bot's dates and seen list stay as they were.
 	 */
 	async function run(collection, opts = {}) {
 		if (!featureOn()) return opts.manual ? featureOff() : null;
@@ -1182,54 +1402,63 @@
 			return null;
 		}
 		let now = runtime.now();
-		let due = opts.manual ? { pubmed: !!(bot.sources.pubmed && bot.query), citations: !!(bot.sources.citations && bot.core.length) } : dueSources(bot, now);
-		if (!due.pubmed && !due.citations) return null;
+		let refreshOnly = !!opts.refreshOnly;
+		let due = refreshOnly ? { pubmed: false, citations: false }
+			: opts.manual ? { pubmed: !!(bot.sources.pubmed && bot.query), citations: !!(bot.sources.citations && bot.core.length) } : dueSources(bot, now);
+		if (!refreshOnly && !due.pubmed && !due.citations) return null;
 		busy = true;
 		let pw = opts.manual ? new Zotero.ProgressWindow({ closeOnClick: true }) : null;
 		let line = null;
 		if (pw) {
 			pw.changeHeadline("ZotMax：主題搜尋機器人");
 			pw.show();
-			line = new pw.ItemProgress("note", `「${collection.name}」搜尋中…`);
+			line = new pw.ItemProgress("note", refreshOnly ? `「${collection.name}」重新整理清單…` : `「${collection.name}」搜尋中…`);
 		}
 		try {
 			let seen = new Set(bot.seen);
 			let errors = [];
-			let pubmed = { records: [], warnings: [] };
-			let cites = { citing: [], warnings: [] };
-			let ran = { pubmed: null, cites: null };
-			if (due.pubmed) {
+			let merged = [];
+			if (!refreshOnly) {
+				let pubmed = { records: [], warnings: [] };
+				let cites = { citing: [], warnings: [] };
+				let ran = { pubmed: null, cites: null };
+				if (due.pubmed) {
+					try {
+						pubmed = await searchPubMed(bot, now, seen);
+						bot.lastPubmed = now.toISOString();
+						ran.pubmed = pubmed;
+					}
+					catch (e) {
+						Zotero.logError(e);
+						errors.push(`PubMed：${e.message || e}`);
+					}
+				}
+				if (due.citations) {
+					cites = await searchCitations(bot, now);
+					if (cites.citing.length || !cites.warnings.length) {
+						bot.lastCitations = now.toISOString();
+						ran.cites = cites;
+					}
+				}
+				// 檢索日誌: exploratory drafts only (the user promotes what they report)
 				try {
-					pubmed = await searchPubMed(bot, now, seen);
-					bot.lastPubmed = now.toISOString();
-					ran.pubmed = pubmed;
+					await logDrafts(collection, bot, ran.pubmed, ran.cites, now);
 				}
 				catch (e) {
 					Zotero.logError(e);
-					errors.push(`PubMed：${e.message || e}`);
 				}
+				errors.push(...pubmed.warnings, ...cites.warnings);
+				let index = citationChase.libraryIndex(await citationChase.libraryRecords(collection.libraryID, new Set()));
+				merged = mergeCandidates(pubmed.records, cites.citing).filter(c => !seen.has(c.key) && !index.find(c));
 			}
-			if (due.citations) {
-				cites = await searchCitations(bot, now);
-				if (cites.citing.length || !cites.warnings.length) {
-					bot.lastCitations = now.toISOString();
-					ran.cites = cites;
-				}
-			}
-			// 檢索日誌: exploratory drafts only (the user promotes what they report)
-			try {
-				await logDrafts(collection, bot, ran.pubmed, ran.cites, now);
-			}
-			catch (e) {
-				Zotero.logError(e);
-			}
-			errors.push(...pubmed.warnings, ...cites.warnings);
-			let index = citationChase.libraryIndex(await citationChase.libraryRecords(collection.libraryID, new Set()));
-			let merged = mergeCandidates(pubmed.records, cites.citing).filter(c => !seen.has(c.key) && !index.find(c));
 			let card = cardInfo(collection);
 			let profile = profileFrom({ cardBlocks: card && card.blocks, query: bot.query });
-			for (let c of merged) c.rank = scoreCandidate(c, profile, { now, exclude: bot.exclude });
-			merged.sort((a, b) => b.rank.score - a.rank.score);
+			let guideline = pref("topicBot.guidelineTier") !== false;
+			for (let c of merged) c.rank = scoreCandidate(c, profile, { now, exclude: bot.exclude, guideline });
+			// 🔔 可能影響 GRADE, those first (any trouble there only means no marks)
+			let grade = gradeContext(collection, profile);
+			if (grade) for (let c of merged) c.grade = gradeFlag(c, c.rank, grade);
+			merged.sort((a, b) => (!!b.grade - !!a.grade) || (b.rank.score - a.rank.score));
 			// 🏝️ the sub-collection each paper fits, when the topic has two or more
 			let islands = await islandsFor(collection, settings);
 			if (islands.length >= 2) {
@@ -1252,16 +1481,23 @@
 				counts: { pubmed: merged.filter(c => c.sources.has("pubmed")).length, citations: merged.filter(c => c.sources.has("citations") && !c.sources.has("pubmed")).length },
 				chinese,
 				islands: islands.length >= 2,
+				gradeOutcomes: grade ? grade.outcomes : null,
+				refreshOnly,
 			};
-			let { text, stats } = buildBotNote(target.existing, result, bot, { layout: core.layoutPref() });
+			// 已過期 (topicBot.expire): unticked lines older than the set weeks are folded
+			let expire = pref("topicBot.expire") === true ? { weeks: expireWeeks(pref("topicBot.expireWeeks")), restoredAt: bot.restoredAt, now: now.toISOString() } : null;
+			let { text, stats } = buildBotNote(target.existing, result, bot, { layout: core.layoutPref(), expire });
 			await IOUtils.makeDirectory(target.dir, { createAncestors: true, ignoreExisting: true });
 			await IOUtils.writeUTF8(target.path, text);
-			bot.seen = [...new Set([...bot.seen, ...stats.listed, ...stats.dropped])].slice(-SEEN_LIMIT);
+			if (!refreshOnly) bot.seen = [...new Set([...bot.seen, ...stats.listed, ...stats.dropped])].slice(-SEEN_LIMIT);
 			bot.notePath = [...target.dirParts, target.name].join("/");
-			bot.stats = { pending: stats.pending, high: stats.highPending, at: now.toISOString() };
+			bot.stats = { pending: stats.pending, high: stats.highPending, expired: stats.expired, at: now.toISOString() };
 			saveBot(collection, bot);
 			let rel = [...target.dirParts, target.name + ".md"].join("/");
-			let summary = `「${collection.name}」：${stats.fresh} 篇新候選（高相關 ${stats.high} 篇），清單共 ${stats.pending} 篇待看`;
+			let summary = refreshOnly
+				? `「${collection.name}」：清單已重新整理，共 ${stats.pending} 篇待看`
+				: `「${collection.name}」：${stats.fresh} 篇新候選（高相關 ${stats.high} 篇），清單共 ${stats.pending} 篇待看`
+					+ (stats.grade ? `，${stats.grade} 篇可能影響 GRADE` : "");
 			if (line) {
 				line.setText(summary);
 				line.setProgress(100);
@@ -1272,7 +1508,7 @@
 			else if (stats.fresh) {
 				notify(`${summary}。在 Obsidian 開 ${rel} 勾選要讀的。`);
 			}
-			return { fresh: stats.fresh, high: stats.high, pending: stats.pending, path: target.path, errors };
+			return { fresh: stats.fresh, high: stats.high, pending: stats.pending, expired: stats.expired, grade: stats.grade, path: target.path, errors };
 		}
 		catch (e) {
 			Zotero.logError(e);
@@ -1370,7 +1606,10 @@
 			notify(`找不到 ${rel}：請先執行「主題搜尋機器人：立即搜尋」。`);
 			return null;
 		}
-		let lines = new Map(parseListed(target.existing).map(l => [l.key, l.line]));
+		let listed = parseListed(target.existing);
+		let lines = new Map(listed.map(l => [l.key, l.line]));
+		// Ticked inside the 已過期 fold: counted there, not in 待看
+		let folded = new Set(listed.filter(l => l.folded && !l.imported).map(l => l.key));
 		let index = citationChase.libraryIndex(await citationChase.libraryRecords(collection.libraryID, new Set()));
 		let checked = citationChase.parseChecked(target.existing).filter(c => !c.imported);
 		let todo = checked.filter(c => !index.find({ doi: c.doi || "", pmid: c.pmid || "", title: "", year: "" }));
@@ -1429,7 +1668,9 @@
 			let bot = botFor(collection);
 			if (bot) {
 				bot.imports.push({ at: runtime.now().toISOString(), n: imported.size });
-				bot.stats.pending = Math.max(0, bot.stats.pending - imported.size);
+				let fromFold = [...imported].filter(k => folded.has(k)).length;
+				bot.stats.pending = Math.max(0, bot.stats.pending - (imported.size - fromFold));
+				bot.stats.expired = Math.max(0, bot.stats.expired - fromFold);
 				saveBot(collection, bot);
 			}
 		}
@@ -1481,6 +1722,7 @@
 		queryBlocks, profileFrom, decodeXML, parseEFetch, invertedAbstract, openAlexRecord, citingURL, keyOf, mergeCandidates,
 		hasTerm, excludeHit, designOf, tierOf, scoreCandidate, botLine, parseListed, scheduleText, buildBotSection, frontmatterFor, buildBotNote,
 		dueSources, sinceDate, normalizeBot, parseExclude, chineseRow, chineseQuery, botSummaries, EXCLUDE_PENALTY,
+		GRADE_MARK, GRADE_DESIGNS, outcomeTerms, gradeFlag, DEFAULT_EXPIRE_WEEKS, expireWeeks, expireCutoff,
 		ISLAND_MARK, titleWords, islandProfiles, suggestIsland, islandOfLine,
 		// Zotero
 		runtime, readBots, botFor, saveBot, deleteBot, coreChoices, setup, testQuery, testDetail, run, runAll, islandsFor, importChecked, init, shutdown,

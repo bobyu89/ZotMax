@@ -766,3 +766,50 @@ test("frontmatterText: the stop reason however it is written", () => {
 	assert.equal(s.stopReasonOf(null), "");
 	assert.equal(s.stopReasonOf("# no frontmatter"), "");
 });
+
+// ---------- 撤稿提醒 (0.41.0) ----------
+
+test("retractedIncluded: first in the catalog; raised only for full-text included retracted records, in both columns; counts unchanged", () => {
+	let src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "content", "screening.js"), "utf8");
+	let catalog = [...src.matchAll(/^\t\t\["(\w+)", "(warn|info)", "/gm)].map(m => [m[1], m[2]]);
+	assert.deepEqual(catalog[0], ["retractedIncluded", "warn"]);
+	nextID = 500;
+	let cfg = s.normalizeConfig({ otherSources: "引文追蹤" });
+	let make = (flag) => [
+		rec([T.taIn, T.ftIn, "來源/PubMed"], { retracted: flag }), // included, database column → raised
+		rec([T.ftIn, "來源/引文追蹤"], { retracted: flag }), // included, other-methods column → raised
+		rec([T.taIn], { retracted: flag }), // title/abstract only
+		rec([T.taIn, T.ftEx, reason(POP)], { retracted: flag }), // excluded at full text
+		rec([T.taEx], { retracted: flag }), // excluded at title/abstract
+		rec([T.dup, T.ftIn], { retracted: flag }), // duplicate
+		rec([T.taIn, T.ftIn, "來源/PubMed"]), // included, not retracted
+	];
+	let flagged = s.computePrisma(make(true), cfg);
+	let ids = (r, code) => (r.issues.find(i => i.code === code) || { records: [] }).records.map(x => x.id);
+	assert.deepEqual(ids(flagged, "retractedIncluded"), [500, 501]);
+	assert.equal(flagged.issues[0].code, "retractedIncluded", "listed first");
+	assert.ok(flagged.other, "the other-methods column is there");
+	nextID = 500;
+	let plain = s.computePrisma(make(false), cfg);
+	assert.deepEqual(ids(plain, "retractedIncluded"), []);
+	assert.deepEqual(flagged.counts, plain.counts, "database column untouched");
+	assert.deepEqual(flagged.other.counts, plain.other.counts, "other-methods column untouched");
+	assert.equal(flagged.totalIncluded, plain.totalIncluded);
+	assert.deepEqual(flagged.included.map(r => r.id), plain.included.map(r => r.id), "still included: ZotMax never changes a screening decision");
+	let md = s.issuesMarkdown(flagged.issues);
+	assert.match(md, /^- ⚠️ 已納入的研究在 Zotero 標為撤稿：這篇在你的回顧裡要怎麼處理？（ZotMax 不會改篩選標籤；處理方式可以寫在這份筆記的「✍️ 我的筆記」）（2 筆）：\[Paper 500\]/);
+	for (let w of ["不要引用", "請刪除", "已排除", "必須排除"]) assert.ok(!md.includes(w), w);
+});
+
+test("evidence table: ⛔ before a retracted study's citation, linked or not; CSV unchanged", () => {
+	nextID = 600;
+	let r1 = rec([], { title: "Retracted", year: "2020", retracted: true });
+	let r2 = rec([], { title: "Fine", year: "2021" });
+	let rows = s.sortRows([s.evidenceRow(r1, null, "Zotero/r1"), s.evidenceRow(r2, null, "")]);
+	assert.deepEqual(rows.map(r => r.retracted), [true, false]);
+	let lines = s.evidenceTable(rows, { links: true }).split("\n");
+	assert.equal(lines[2], "| [[Zotero/r1\\|⛔ Chen, 2020]] | （無結構化資料） |  |  |  |  |  |  |  |");
+	assert.equal(lines[3], "| Chen, 2021 | （無結構化資料） |  |  |  |  |  |  |  |");
+	assert.match(s.evidenceTable(rows, { links: false }), /^\| ⛔ Chen, 2020 \|/m);
+	assert.doesNotMatch(s.buildCSV(rows), /⛔/);
+});

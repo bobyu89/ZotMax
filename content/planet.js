@@ -428,7 +428,8 @@
 			let hint = levelHint(n);
 			let mine = [];
 			let take = (kind, count, pred) => {
-				for (let r of is.records.filter(x => !x.deleted && pred(x)).sort(byEvidence).slice(0, count)) {
+				// A retracted paper (撤稿提醒) is never a quest
+				for (let r of is.records.filter(x => !x.deleted && !x.retracted && pred(x)).sort(byEvidence).slice(0, count)) {
 					if (mine.length < QUESTS_PER_ISLAND) mine.push({ kind, link: r.link, title: r.title, island: is.name });
 				}
 			};
@@ -529,7 +530,8 @@
 
 	/** The island's strongest papers to read and cite first: CEBM level, then design, then newest. */
 	function keyPapers(records, designLabel) {
-		return records.filter(r => !r.deleted && (r.evidenceLevel || r.studyDesign))
+		// 「先讀、先引用」 never suggests a retracted paper (撤稿提醒)
+		return records.filter(r => !r.deleted && !r.retracted && (r.evidenceLevel || r.studyDesign))
 			.sort(byStrength)
 			.slice(0, KEY_PAPERS)
 			.map(r => ({ link: r.link, title: r.title, year: String(r.year || "").slice(0, 4), design: r.studyDesign ? (designLabel ? designLabel(r.studyDesign) : r.studyDesign) : "", level: levelNum(r) < 6 ? String(levelNum(r)) : "" }));

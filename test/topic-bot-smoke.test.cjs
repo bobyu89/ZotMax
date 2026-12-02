@@ -284,7 +284,7 @@ test("主題搜尋機器人: set up from the PICO card, run PubMed + citations, 
 	assert.match(note, /> \[!zm-board\] 本次搜尋\n/);
 	let list = note.slice(note.indexOf("## 待看"));
 	// The systematic review citing the core paper first, then the RCT found by both; the in-library paper is left out
-	assert.match(list, /^## 待看（3 篇）\n\n- \[ \] ⭐⭐⭐ \*\*Tai chi exercise and falls[^\n]*｜82 分：命中 P、I、O（標題有 P、I、O） · 系統性回顧 · 引用 1 篇核心文獻：Author1, 2021｜來源 被引用｜\[DOI\]\(https:\/\/doi\.org\/10\.5555\/oa1\)\n/);
+	assert.match(list, /^## 待看（3 篇）\n\n- \[ \] ⭐⭐⭐ \*\*Tai chi exercise and falls[^\n]*｜82 分：命中 P、I、O（標題有 P、I、O） · 系統性回顧 · 引用 1 篇核心文獻：Author1, 2021｜來源 被引用｜\[DOI\]\(https:\/\/doi\.org\/10\.5555\/oa1\)｜列入 2026-10-23\n/);
 	assert.match(list, /\n- \[ \] ⭐⭐⭐ \*\*Nurse-led balance exercise[^\n]*｜\*J Adv Nurs\*｜78 分：[^\n]* · RCT · [^\n]*｜來源 PubMed＋被引用｜\[DOI\]\(https:\/\/doi\.org\/10\.5555\/pm1\) · \[PubMed\]/);
 	assert.match(list, /引用 1 篇核心文獻：Author1, 2021/);
 	assert.match(list, /Hand hygiene[^\n]*｜0 分：含排除詞：hygiene · 標題與摘要都沒有主題詞/);
@@ -299,7 +299,7 @@ test("主題搜尋機器人: set up from the PICO card, run PubMed + citations, 
 	assert.equal(bot.core[0].openalex, "W1", "the seed's OpenAlex ID is kept");
 	assert.equal(bot.lastPubmed, "2026-10-23T08:00:00.000Z");
 	// What the topic page, home page and progress report read
-	same([bot.path, bot.notePath, bot.stats, bot.exclude], ["跌倒", "Zotero/新文獻/跌倒 搜尋機器人", { pending: 3, high: 2, at: "2026-10-23T08:00:00.000Z" }, ["hygiene"]]);
+	same([bot.path, bot.notePath, bot.stats, bot.exclude], ["跌倒", "Zotero/新文獻/跌倒 搜尋機器人", { pending: 3, high: 2, expired: 0, at: "2026-10-23T08:00:00.000Z" }, ["hygiene"]]);
 
 	// A day later: the scheduled run checks PubMed only (citations are weekly) and adds just the new paper
 	ZB.topicBot.runtime.now = () => new Date("2026-10-24T09:00:00Z");
@@ -572,5 +572,106 @@ test("檢索式體檢 in the setup dialog: a bot saved with the card's query sta
 	answer = { query: "older adults AND exercise" };
 	await ZB.topicBot.setup(collection);
 	same(bots().map(b => [b.query, b.generated]), [["older adults AND exercise", ""]]);
+	same(env.errors, []);
+});
+
+// ---------- 0.41.0: 🔔 可能影響 GRADE, 已過期 and 「把過期的候選放回待看」 ----------
+
+test("🔔 可能影響 GRADE: with a GRADE table and an alias for its Chinese outcome, the systematic review and the RCT are marked and listed first; off by its option", async () => {
+	for (let on of [true, false]) {
+		let env = await setup({ prefs: {
+			"extensions.zotero-bridge.feature.grade": true,
+			"extensions.zotero-bridge.concepts.aliases": "跌倒 = Accidental Falls = falls",
+			"extensions.zotero-bridge.topicBot.gradeFlag": on,
+		} });
+		let { ZB, collection } = env;
+		ZB.pico.saveCard(collection, { type: "intervention", p: "住院長者、older adults", i: "運動、exercise", o: "跌倒、falls" });
+		// The user's outcome names: one the alias reaches, one with no English anywhere
+		ZB.grade.saveTable(collection, { outcomes: [{ name: "跌倒率" }, { name: "住院天數" }] });
+		ZB.topicBot.runtime.ask = init => ({ action: "run", query: init.query, exclude: ["hygiene"], core: init.choices.filter(c => c.picked).map(c => c.key), sources: init.sources });
+		let result = await ZB.topicBot.setup(collection);
+		same(env.errors, []);
+		let note = fs.readFileSync(path.join(env.vault, ...NOTE), "utf8");
+		let list = note.slice(note.indexOf("## 待看"));
+		if (on) {
+			assert.equal(result.grade, 2);
+			assert.match(list, /^## 待看（3 篇）\n\n- \[ \] ⭐⭐⭐ \*\*Tai chi exercise and falls in older adults: a systematic review\*\* \(2026\)｜🔔 可能影響 GRADE：跌倒率（命中 falls）｜\d+ 分：/);
+			assert.match(list, /\n- \[ \] ⭐⭐⭐ \*\*Nurse-led balance exercise[^\n]*\(2026\)｜🔔 可能影響 GRADE：跌倒率（命中 falls）｜\*J Adv Nurs\*/);
+			assert.doesNotMatch(list.match(/[^\n]*Hand hygiene[^\n]*/)[0], /🔔/);
+			assert.match(note, /> > \[!zm-kpi\] 可能影響 GRADE\n> > \*\*2 篇\*\*/);
+			assert.match(note, /> 🔔 可能影響 GRADE：分類有 GRADE 表時/);
+			assert.match(note, /> 結果指標「住院天數」沒有英文詞，機器人比對不到：到 設定 → 概念卡片 → 同義詞合併 加一行，例如「住院天數 = falls」。/);
+			assert.doesNotMatch(note, /會影響|會改變|應該更新/);
+			assert.ok((note.match(/.{0,2}影響 GRADE/g) || []).every(m => m.startsWith("可能")));
+			// The GRADE feature off: no marks, no settings line
+			ZB.features.setEnabled("grade", false);
+			ZB.topicBot.runtime.now = () => new Date("2026-10-24T09:00:00Z");
+			env.state.pubmedIDs = ["41000004"];
+			await ZB.topicBot.run(collection, { manual: true });
+			note = fs.readFileSync(path.join(env.vault, ...NOTE), "utf8");
+			assert.doesNotMatch(note, /分類有 GRADE 表時/);
+			assert.match(note, /Falls after discharge/);
+			assert.equal((note.match(/🔔 可能影響 GRADE：跌倒率/g) || []).length, 2, "the lines already marked keep it");
+		}
+		else {
+			assert.equal(result.grade, 0);
+			assert.doesNotMatch(note, /🔔|GRADE/);
+			assert.match(list, /^## 待看（3 篇）\n\n- \[ \] ⭐⭐⭐ \*\*Tai chi/);
+		}
+		same(env.errors, []);
+	}
+});
+
+test("已過期: unticked lines past the weeks fold away; the setup dialog offers 「把過期的 n 篇放回待看」 only then, and putting them back searches nothing", async () => {
+	let env = await setup({ prefs: { "extensions.zotero-bridge.topicBot.expire": true, "extensions.zotero-bridge.topicBot.expireWeeks": "1" } });
+	let { ZB, collection } = env;
+	ZB.pico.saveCard(collection, { type: "intervention", p: "住院長者、older adults", i: "運動、exercise", o: "跌倒、falls" });
+	ZB.topicBot.runtime.ask = init => ({ action: "run", query: init.query, exclude: [], core: init.choices.filter(c => c.picked).map(c => c.key), sources: init.sources });
+	await ZB.topicBot.setup(collection);
+	let read = () => fs.readFileSync(path.join(env.vault, ...NOTE), "utf8");
+	assert.doesNotMatch(read(), /已過期/);
+	// Tick one; two weeks later a run brings nothing new
+	fs.writeFileSync(path.join(env.vault, ...NOTE), read().replace("- [ ] ⭐⭐⭐ **Nurse-led", "- [x] ⭐⭐⭐ **Nurse-led"));
+	ZB.topicBot.runtime.now = () => new Date("2026-11-06T09:00:00Z");
+	env.state.pubmedIDs = [];
+	let r = await ZB.topicBot.run(collection, { manual: true });
+	same([r.pending, r.expired], [1, 2]);
+	let note = read();
+	assert.match(note, /## 待看（1 篇）\n\n- \[x\] ⭐⭐⭐ \*\*Nurse-led/);
+	assert.match(note, /\n> \[!zm-ref\]- 已過期（2 篇）\n> - \[ \] [^\n]*｜列入 2026-10-23\n> - \[ \] /);
+	assert.match(note, /> 超過 1 週沒有處理的候選收在這裡，沒有刪除；勾選一樣會匯入。/);
+	let bot = ZB.topicBot.botFor(collection);
+	same(bot.stats, { pending: 1, high: 1, expired: 2, at: "2026-11-06T09:00:00.000Z" });
+	let lastPubmed = bot.lastPubmed;
+	let seen = JSON.parse(JSON.stringify(bot.seen));
+
+	// The dialog: the button with the count
+	let win = dialogWindow();
+	env.context.Zotero.getMainWindow = () => win;
+	ZB.topicBot.runtime.ask = undefined;
+	ZB.topicBot.runtime.now = () => new Date("2026-11-07T09:00:00Z");
+	let requests = env.net.log.length;
+	let running = ZB.topicBot.setup(collection);
+	let dialog = win.document.querySelector("dialog");
+	let restore = dialog.querySelector("[data-zb=restore]");
+	assert.equal(restore.textContent, "把過期的 2 篇放回待看");
+	restore.click();
+	let back = await running;
+	same([back.fresh, back.pending, back.expired], [0, 3, 0]);
+	assert.equal(env.net.log.length, requests, "no PubMed or OpenAlex request");
+	note = read();
+	assert.match(note, /## 待看（3 篇）/);
+	assert.doesNotMatch(note, /已過期/);
+	assert.match(note, /> > \[!zm-kpi\] 本次新候選\n> > \*\*—\*\* {2}\n> > 只重新整理清單/);
+	bot = ZB.topicBot.botFor(collection);
+	same([bot.restoredAt, bot.lastPubmed, bot.seen, bot.stats.expired], ["2026-11-07T09:00:00.000Z", lastPubmed, seen, 0]);
+
+	// Nothing expired now: no button
+	running = ZB.topicBot.setup(collection);
+	dialog = win.document.querySelector("dialog");
+	assert.equal(dialog.querySelector("[data-zb=restore]"), null);
+	assert.doesNotMatch(dialog.textContent, /放回待看/);
+	[...dialog.querySelectorAll("button")].find(b => b.textContent === "取消").click();
+	assert.equal(await running, null);
 	same(env.errors, []);
 });

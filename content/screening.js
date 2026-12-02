@@ -435,6 +435,8 @@
 	// ---------- PRISMA 2020 counts (pure) ----------
 
 	const ISSUES = [
+		// 撤稿提醒 (retraction.js): asks, never changes a tag; first so it is read first
+		["retractedIncluded", "warn", "已納入的研究在 Zotero 標為撤稿：這篇在你的回顧裡要怎麼處理？（ZotMax 不會改篩選標籤；處理方式可以寫在這份筆記的「✍️ 我的筆記」）"],
 		["taConflict", "warn", "同時有多個標題摘要決定，視為尚未篩選"],
 		["ftConflict", "warn", "同時有多個全文決定，視為尚未完成全文評估"],
 		["duplicateDecided", "warn", "標記為重複，但也有篩選決定（以重複計算，不列入篩選）"],
@@ -532,6 +534,7 @@
 			if (s.ft === "include") {
 				c.included++;
 				included.push(r);
+				if (r.retracted) issue("retractedIncluded", r);
 			}
 			else if (s.ft === "exclude") {
 				c.ftExcluded++;
@@ -969,6 +972,8 @@
 			doi: text(record.doi),
 			uri: text(record.uri),
 			link: link || "",
+			// 撤稿提醒 (retraction.js): ⛔ before the citation
+			retracted: !!record.retracted,
 			hasData: !!study,
 			design: text(s.study_design),
 			sampleSize: Number.isFinite(s.sample_size) ? String(s.sample_size) : "",
@@ -996,7 +1001,8 @@
 		let head = ["文獻", "研究設計", "樣本數", "場域／國家", "族群", "介入／對照", "結果指標", "證據等級", "JBI 評讀"];
 		let lines = [`| ${head.join(" | ")} |`, `|${head.map(() => "---").join("|")}|`];
 		for (let r of rows) {
-			let first = opts.links && r.link ? `[[${r.link}\\|${cell(r.citation)}]]` : cell(r.citation);
+			let citation = (r.retracted ? "⛔ " : "") + r.citation;
+			let first = opts.links && r.link ? `[[${r.link}\\|${cell(citation)}]]` : cell(citation);
 			let both = (a, b, sep) => [a, b].filter(Boolean).join(sep);
 			lines.push("| " + [
 				first,
@@ -1266,6 +1272,8 @@
 			hasAbstract: !!field(item, "abstractNote"),
 			attachments: item.getAttachments().length,
 			uri: `zotero://select/${lib.path}/items/${item.key}`,
+			// 撤稿提醒 (retraction.js): false when the switch is off or Zotero has no retraction data
+			retracted: !!(ZB.retraction && ZB.retraction.isRetracted(item)),
 		};
 	}
 

@@ -118,8 +118,15 @@ pref("extensions.zotero-bridge.citationChase.email", "");
 pref("extensions.zotero-bridge.citationChase.maxRequests", "100");
 pref("extensions.zotero-bridge.citationChase.maxPerSeed", "200");
 pref("extensions.zotero-bridge.citationChase.direction", "both");
+// 引文追蹤輪次 (content/citation-chase.js): record rounds; the next round seeds only the newly included
+pref("extensions.zotero-bridge.citationChase.rounds", true);
 pref("extensions.zotero-bridge.topicBot.bots", "{}");
 pref("extensions.zotero-bridge.topicBot.autoRun", true);
+// 主題搜尋機器人 (content/topic-bot.js): 臨床指引 level, 可能影響 GRADE marker, folding expired candidates
+pref("extensions.zotero-bridge.topicBot.guidelineTier", true);
+pref("extensions.zotero-bridge.topicBot.gradeFlag", true);
+pref("extensions.zotero-bridge.topicBot.expire", false);
+pref("extensions.zotero-bridge.topicBot.expireWeeks", "4");
 // 檢索日誌 (content/search-log.js): the log itself is a JSON file per collection in the Zotero data folder
 // (zotero-bridge/search-log/) plus an Obsidian note, never a pref. Show 「📝 記一筆」 after opening a Chinese,
 // CINAHL or grey-literature link; leave an exploratory draft per query and day when the topic bot or a PubMed
@@ -127,6 +134,8 @@ pref("extensions.zotero-bridge.topicBot.autoRun", true);
 pref("extensions.zotero-bridge.searchLog.offerAfterOpen", true);
 pref("extensions.zotero-bridge.searchLog.autoDrafts", true);
 pref("extensions.zotero-bridge.searchLog.pending", "[]");
+// 檢索驗證 (content/search-validation.js): look a benchmark paper's PMID up by DOI when it has none
+pref("extensions.zotero-bridge.searchValidation.lookupDOI", true);
 // 檢索式體檢 after 測試檢索式 (PubMed watch, topic bot; content/query-check.js): only queries the user wrote or edited
 pref("extensions.zotero-bridge.queryCheck.enabled", true);
 // Medical-literature search links (content/search-links.js): source order and hidden sources
@@ -149,7 +158,8 @@ pref("extensions.zotero-bridge.searchLinks.meshHelper", true);
 // images.export. features.version: the one-time migrations done (0 = none yet; 1 turns everything on for
 // profiles that used the plugin before the switches existed; 2 gives 進階 profiles the v0.10.0 switches:
 // 全文筆記, 文獻自動分類, 工具列按鈕, AI 標重點 and AI 主題分類; 3 the v0.12.0 switches: 評讀陪練;
-// 4 the v0.14.0 switch: 中文文獻補強; 5 the v0.17.0 switch: 匯出給 Gemini Notebook; … 9 the v0.40.0 switch: 檢索日誌與 PRISMA-S)
+// 4 the v0.14.0 switch: 中文文獻補強; 5 the v0.17.0 switch: 匯出給 Gemini Notebook; … 9 the v0.40.0 switch: 檢索日誌與 PRISMA-S;
+// 10 the v0.41.0 switches: 撤稿提醒 and 檢索驗證)
 pref("extensions.zotero-bridge.features.version", 0);
 pref("extensions.zotero-bridge.feature.sync", true);
 pref("extensions.zotero-bridge.feature.bibliography", true);
@@ -177,6 +187,11 @@ pref("extensions.zotero-bridge.feature.geminiExport", false);
 pref("extensions.zotero-bridge.feature.pico", true);
 pref("extensions.zotero-bridge.feature.grade", true);
 pref("extensions.zotero-bridge.feature.searchLog", true);
+pref("extensions.zotero-bridge.feature.retraction", true);
+pref("extensions.zotero-bridge.feature.searchValidation", true);
+// 撤稿提醒 (content/retraction.js): rewrite the existing notes of items whose retraction state changed; the refs already written
+pref("extensions.zotero-bridge.retraction.refreshNotes", true);
+pref("extensions.zotero-bridge.retraction.seen", "[]");
 // Settings pane (content/preferences.js): the tab chosen last, and a section (data-zb-section ID, e.g.
 // "notion") to open the next time the pane is on screen; the pane clears it once it has opened it
 pref("extensions.zotero-bridge.prefs.lastTab", "features");
@@ -221,6 +236,8 @@ pref("extensions.zotero-bridge.pico.cards", "{}");
 pref("extensions.zotero-bridge.pico.folder", "");
 // The card window's 指引 layer: the user's own guideline pages, one 「名稱|URL」 per line (http(s) only, {q} = the search words)
 pref("extensions.zotero-bridge.pico.guidelineLinks", "");
+// PICO 檢索詞表 in the PICO 問題卡 (content/vocab.js)
+pref("extensions.zotero-bridge.pico.vocab", true);
 // GRADE 證據確定性 (content/grade.js): the ratings, one per research project, keyed like the PICO cards; the files go
 // where the PICO 表 goes (the vault's Reviews folder, else pico.folder, else Downloads)
 pref("extensions.zotero-bridge.grade.tables", "{}");

@@ -378,18 +378,31 @@
 				<label value="每篇每個方向最多："/>
 				<html:input type="text" preference="extensions.zotero-bridge.citationChase.maxPerSeed" placeholder="200" size="5"/>
 			</hbox>
+			<checkbox preference="extensions.zotero-bridge.citationChase.rounds" label="記錄引文追蹤輪次：下一輪只用上一輪之後新納入的研究當種子；最近幾輪都沒有新納入時，只顯示「可能已飽和」的訊號"/>
 		</groupbox>
 		<groupbox data-zb-section="topicBot" data-zb-feature="topicBot">
-			<label data-search-strings-raw="topic search bot, alert, new papers, PubMed, OpenAlex, cited by, 主題搜尋機器人, 機器人, 新文獻, 自動搜尋"><html:h2>主題搜尋機器人</html:h2></label>
+			<label data-search-strings-raw="topic search bot, alert, new papers, PubMed, OpenAlex, cited by, 主題搜尋機器人, 機器人, 新文獻, 自動搜尋, guideline, GRADE, 臨床指引, 過期"><html:h2>主題搜尋機器人</html:h2></label>
 			<description>在主題分類上按右鍵 → ZotMax ▸ 主題搜尋機器人：建立或修改，存好檢索式（預設取自 PICO 問題卡）和核心文獻。機器人每天查 PubMed、每週查引用核心文獻的新研究，依你的 PICO 排序並寫出理由，列在 Obsidian「新文獻」資料夾的「&lt;分類&gt; 搜尋機器人」清單；你勾選後按「匯入主題搜尋機器人勾選的文獻」才會進 Zotero。不用 AI；PubMed 用上面「NCBI（PubMed）連線」的 Email 與 API key，OpenAlex 用引文追蹤的 Email。</description>
 			<checkbox preference="extensions.zotero-bridge.topicBot.autoRun" label="Zotero 開著時自動搜尋（啟動 3 分鐘後，之後每小時檢查一次是否到期）"/>
 			<checkbox label="測試檢索式時做「檢索式體檢」：只看你寫或改過的檢索式，列結構提醒和 PubMed 怎麼解讀，不會改你的檢索式" preference="extensions.zotero-bridge.queryCheck.enabled"/>
+			<checkbox preference="extensions.zotero-bridge.topicBot.guidelineTier" label="研究設計多一個「臨床指引」層級，排在系統性回顧之前"/>
+			<checkbox preference="extensions.zotero-bridge.topicBot.gradeFlag" label="分類有 GRADE 表時，同時命中 PICO 卡和結果指標（用概念卡片的同義詞轉成英文）的新系統性回顧或 RCT，標「🔔 可能影響 GRADE」並排在前面"/>
+			<hbox align="center">
+				<checkbox preference="extensions.zotero-bridge.topicBot.expire" label="候選超過"/>
+				<html:input type="text" preference="extensions.zotero-bridge.topicBot.expireWeeks" style="width: 4em"/>
+				<label value="週沒處理就收進「已過期」摺疊區（不刪除，可一鍵放回；勾選的和可能影響 GRADE 的不會過期）"/>
+			</hbox>
 		</groupbox>
 		<groupbox data-zb-section="searchLog" data-zb-feature="searchLog">
 			<label data-search-strings-raw="search log, PRISMA-S, search history, 檢索日誌, 檢索紀錄, 對帳"><html:h2>檢索日誌</html:h2></label>
 			<description>每個分類一份，存在 Zotero 資料夾的 zotero-bridge/search-log；有 Obsidian vault 時也寫成 評讀與綜整（或 Reviews）/檢索日誌/ 下的筆記。開啟：在分類上按右鍵 → ZotMax → 檢索日誌（目前分類）…</description>
 			<checkbox preference="extensions.zotero-bridge.searchLog.offerAfterOpen" label="開啟中文資料庫、CINAHL 或灰色文獻網站後，顯示「📝 記一筆」按鈕（不會跳出視窗）"/>
 			<checkbox preference="extensions.zotero-bridge.searchLog.autoDrafts" label="主題搜尋機器人和 PubMed 追蹤每次自動執行時，留一筆「探索」草稿（不會進 PRISMA，要不要升為正式由你決定）"/>
+		</groupbox>
+		<groupbox data-zb-section="searchValidation" data-zb-feature="searchValidation">
+			<label data-search-strings-raw="search validation, benchmark, relative recall, known items, PRESS, 檢索驗證, 基準文獻, 回收率, 必收"><html:h2>檢索驗證</html:h2></label>
+			<description>在分類上按右鍵 → ZotMax → 檢索驗證：基準文獻回收率（目前分類）…：選一個 PubMed 檢索式（檢索日誌、主題搜尋機器人、PubMed 追蹤存的，或自己貼上）和你確定該被找到的基準文獻，ZotMax 用 PubMed 查「找回幾篇」，列出漏掉的文獻和它們的 MeSH。只給數字和問題，不會改你的檢索式。有 Obsidian vault 時，結果存在 評讀與綜整（或 Reviews）/檢索日誌/&lt;分類&gt; 檢索驗證.md。</description>
+			<checkbox preference="extensions.zotero-bridge.searchValidation.lookupDOI" label="基準文獻沒有 PMID 時，先用 DOI 到 PubMed 找一次（每篇一次查詢；找不到的列為「無法自動驗證」）"/>
 		</groupbox>
 	</vbox>
 
@@ -421,6 +434,12 @@
 				<html:input type="text" preference="extensions.zotero-bridge.screening.otherSources" placeholder="引文追蹤, 網站, 機構"/>
 			</html:details>
 		</groupbox>
+		<groupbox data-zb-section="retraction" data-zb-feature="retraction">
+			<label data-search-strings-raw="retraction, retracted, Retraction Watch, 撤稿, 撤回"><html:h2>撤稿提醒</html:h2></label>
+			<description>撤稿資料來自 Zotero（Retraction Watch）：Zotero 發現文獻庫裡的條目被撤稿時，ZotMax 在 Obsidian 筆記頂端加紅色提醒，在 PICO 表、GRADE 研究清單和評讀總表前加 ⛔，PRISMA 一致性檢查和研究儀表板也會列出。ZotMax 不會刪除條目，也不會改篩選標籤。只認得有 DOI 或 PMID 的條目（華藝和學位論文多半查不到）：沒有旗標不代表沒有問題。</description>
+			<html:p id="zb-retraction-status" class="zb-lead" role="status"/>
+			<checkbox preference="extensions.zotero-bridge.retraction.refreshNotes" label="Zotero 發現已同步的文獻被撤稿（或撤稿標記被拿掉）時，自動更新那幾篇的 Obsidian 筆記（只改 ZotMax 管理的屬性和提醒）"/>
+		</groupbox>
 		<groupbox data-zb-section="pico" data-zb-feature="pico">
 			<label data-search-strings-raw="PICO, PICOT, clinical question, research question, evidence table, Word, CSV, 問題卡, 臨床問題, 研究問題, 證據表, 對照本題"><html:h2 data-l10n-id="zotero-bridge-pico-heading">PICO 問題卡與 PICO 表</html:h2></label>
 			<html:p class="zb-lead" data-l10n-id="zotero-bridge-pico-intro">「PICO 問題卡…」替目前的分類（或整個文獻庫）存一張問題卡：問題類型、P、I、C、O、時間、你的情境和完整問題句；聚焦檢查只看你寫了什麼，不呼叫 AI。「匯出 PICO 表…」把選取的文獻整理成一張表（Markdown 筆記、CSV、Word 可開的 HTML），有 Obsidian vault 時放在 Reviews 資料夾，和 PRISMA 筆記放一起；PRISMA 筆記也會帶上這張卡。</html:p>
@@ -435,6 +454,7 @@
 				<html:label for="zb-pico-guideline-links" data-search-strings-raw="guideline, 6S, 指引, 臨床指引, 學會">自訂指引網址（問題卡「指引」層，一行一個「名稱|URL」；網址裡的 {q} 會換成搜尋詞）：</html:label>
 				<html:textarea id="zb-pico-guideline-links" rows="3" preference="extensions.zotero-bridge.pico.guidelineLinks" placeholder="臺灣護理學會|https://www.twna.org.tw/&#10;我的醫院實證中心|https://example.org/search?q={q}"/>
 			</html:div>
+			<checkbox preference="extensions.zotero-bridge.pico.vocab" label="PICO 問題卡顯示「檢索詞表」：P、I、O 的中文詞、英文自由詞、MeSH（含 Entry Terms）和 CINAHL 主題詞，勾選的詞才會進檢索式；「查 MeSH」要開著醫學資料庫搜尋連結（會連到 NCBI）"/>
 		</groupbox>
 	</vbox>
 

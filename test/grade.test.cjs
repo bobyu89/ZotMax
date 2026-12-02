@@ -214,3 +214,21 @@ test("the note: info, question, SoF, profile, studies, notes; frontmatter; file 
 	let done = G.doneText({ dir: "/vault/Zotero/Reviews", files: ["a.md", "a.csv", "a.html"], outcomes: 2, missingReasons: 1 });
 	assert.match(done, /^已把 2 個結果指標的 GRADE 評等整理成證據摘要表，寫到：\n\/vault\/Zotero\/Reviews\n\n檔案：a\.md、a\.csv、a\.html\n⚠ 有 1 個升降級還沒寫理由/);
 });
+
+test("撤稿提醒: ⛔ before a retracted study in the study list; the 偏誤風險 hint asks whether it still counts; the CSV is unchanged", () => {
+	let studies = STUDIES.map(s => (s.key === "WONG" ? Object.assign({}, s, { retracted: true }) : s));
+	let t = sampleTable();
+	let st = G.studiesMarkdown(t, studies, { links: true });
+	assert.match(st, /\| ⛔ Wong, 2022 \| RCT \| 80 \|/);
+	assert.match(st, /\| \[\[Zotero\/Lee 2021\\\|Lee & Chen, 2021\]\] \|/, "the others as before");
+	let linked = G.studiesMarkdown(t, studies.map(s => (s.key === "LEE" ? Object.assign({}, s, { retracted: true }) : s)), { links: true });
+	assert.match(linked, /\| \[\[Zotero\/Lee 2021\\\|⛔ Lee & Chen, 2021\]\] \|/);
+	let h = G.hints(rated(), studies);
+	assert.match(h.rob, /。⛔ Wong, 2022 已撤稿：這幾篇還要算進這個結果嗎？$/);
+	assert.doesNotMatch(G.hints(rated(), STUDIES).rob, /撤稿/, "no question without a retracted study");
+	// Only the picked studies count
+	let lin = G.normalizeOutcome({ name: "經驗", studies: ["LIN"] });
+	assert.doesNotMatch(G.hints(lin, studies).rob, /撤稿/);
+	assert.equal(G.sofCSV(t, studies), G.sofCSV(t, STUDIES));
+	for (let w of ["不要引用", "請刪除", "已排除", "必須排除"]) assert.ok(!h.rob.includes(w) && !st.includes(w), w);
+});

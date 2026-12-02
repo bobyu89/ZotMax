@@ -39,6 +39,8 @@
 		"zotero_deleted", "status_before_delete",
 		// The 看板 layout's classes for the CSS snippet, merged with the user's own (noteClasses)
 		"cssclasses",
+		// 撤稿提醒 (retraction.js): only while Zotero marks the item retracted
+		"retraction", "retraction_date",
 	];
 
 	// `highlight` is the Obsidian 1.14 highlight color emoji (==🟡text==); "" = theme default. `square` draws the
@@ -317,6 +319,9 @@
 			ai_generated: opts.aiGeneratedAt || "",
 			fulltext_truncated: opts.fullTextTruncated ? true : "",
 			full_text: data.fullTextStatus || "",
+			// 撤稿提醒 (retraction.js): empty values are skipped, so a note that isn't flagged doesn't change
+			retraction: data.retraction ? "retracted" : "",
+			retraction_date: (data.retraction && data.retraction.date) || "",
 			fulltext: opts.fullTextLink ? `[[${opts.fullTextLink}]]` : "",
 			date_added: data.dateAdded || "",
 			last_synced: opts.now || "",
@@ -919,6 +924,7 @@
 			let groups = groupedSections(sections, data, opts);
 			let parts = [MARK_START];
 			if (opts.nav) parts.push(navBar(opts.nav, new Map(groups.map((g, i) => [i, g.anchor])), opts.fullTextLink));
+			if (data.retraction) parts.push(retractionCallout(data.retraction));
 			parts.push(buildBoard(data, opts));
 			// A block ID after each group: the 「跳到」 links scroll to it (Obsidian hides the ID line)
 			for (let g of groups) parts.push(opts.nav ? `${g.md}\n\n^${g.anchor.id}` : g.md);
@@ -929,6 +935,7 @@
 		let anchors = opts.nav ? sectionAnchors(sections) : new Map();
 		let parts = [MARK_START];
 		if (opts.nav) parts.push(navBar(opts.nav, anchors, opts.fullTextLink));
+		if (data.retraction) parts.push(retractionCallout(data.retraction));
 		parts.push(top);
 		for (let s of sections) {
 			let block = callout(s.type, s.title, s.md, true);
@@ -937,6 +944,42 @@
 		}
 		parts.push(MARK_END);
 		return parts.join("\n\n");
+	}
+
+	/**
+	 * 撤稿提醒 (retraction.js): the red callout at the top of a retracted item's note. info: retraction.normalizeRetraction's
+	 * shape ({ date, reasons, urls, noticeDOI, noticePMID }). It asks how the review handles the paper; it never orders.
+	 */
+	function retractionCallout(info) {
+		info = info || {};
+		let date = /^\d{4}-\d{2}-\d{2}$/.test(String(info.date || "")) ? info.date : "";
+		let lines = [`> [!danger] ⛔ 這篇已撤稿（Retraction Watch${date ? `，${date}` : ""}）`];
+		let reasons = (Array.isArray(info.reasons) ? info.reasons : []).map(r => oneLine(r)).filter(Boolean);
+		if (reasons.length) lines.push(`> 撤稿原因：${reasons.join("；")}`);
+		lines.push("> 這篇在你的回顧裡要怎麼處理？引用或納入之前，請先讀撤稿說明；如果已經納入，請在 PRISMA 筆記寫下你的處理方式（例如排除、做敏感度分析，或保留並說明理由）。");
+		lines.push("> ZotMax 不會刪除條目，也不會改篩選標籤。撤稿資料來自 Zotero，只認得有 DOI 或 PMID 的條目。");
+		let links = retractionLinks(info).map(l => `[${l.label}](${l.url})`);
+		if (links.length) lines.push(`> ${links.join(" · ")}`);
+		return lines.join("\n");
+	}
+
+	/** The notice links of a retraction (retraction.js noticeLinks uses this too): [{ label, url }], deduped by URL. */
+	function retractionLinks(info) {
+		info = info || {};
+		let out = [];
+		let seen = new Set();
+		let add = (label, url) => {
+			if (!url || seen.has(url)) return;
+			seen.add(url);
+			out.push({ label, url });
+		};
+		let urls = [...new Set((Array.isArray(info.urls) ? info.urls : []).map(u => String(u || "").trim()).filter(u => /^https?:\/\/\S+$/i.test(u)))];
+		urls.forEach((u, i) => add(i ? `撤稿說明 ${i + 1}` : "撤稿說明", u));
+		let doi = String(info.noticeDOI || "").trim();
+		if (doi) add("撤稿聲明（DOI）", `https://doi.org/${doi}`);
+		let pmid = String(info.noticePMID || "").trim();
+		if (/^\d+$/.test(pmid)) add("撤稿聲明（PubMed）", `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`);
+		return out;
 	}
 
 	// The folded sections the navigation bar jumps to: section id (or prefix) → block ID and label
@@ -1365,7 +1408,7 @@
 		colorInfo, sanitizeFilename, creatorName, authorNames, firstAuthorLastName,
 		noteBasename, splitFolder, demoteHeadings, zoteroSelectURI, annotationURI, obsidianURI, tagToObsidian,
 		yamlScalar, splitFrontmatter, parseFrontmatterBlocks, buildFrontmatter, managedFrontmatter, studyFrontmatter, appraisalFrontmatter,
-		annotationsMarkdown, buildManagedSection, buildObsidianNote, buildNoteSections, callout, bar, buildBoard, nextSteps,
+		annotationsMarkdown, buildManagedSection, buildObsidianNote, retractionCallout, retractionLinks, buildNoteSections, callout, bar, buildBoard, nextSteps,
 		DEFAULT_COLOR_MEANINGS, colorMeanings, annotationGroups, topHighlights, keyPoints, shorten, oneLine, oneSentence, keyFindings, aiNoteBody, factsLine,
 		resolveRoute, parseRules, truncate, buildBaseFile, STATUSES, DELETED_STATUS,
 		LAYOUTS, FULLTEXT_SUFFIX, navBar, sectionAnchors, noteNav, structureOf, vaultFolder, vaultPage, collectionParts, primaryCollection, noteFolder, noteFolders, topicPage,
