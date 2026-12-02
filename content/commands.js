@@ -259,7 +259,7 @@
 	 */
 	const COMMANDS = [
 		// ---------- 同步 ----------
-		{ id: "sync", group: "sync", l10n: "zotero-bridge-menu-sync", label: "同步到 Notion + Obsidian（沒有 AI 筆記才產生）",
+		{ id: "sync", group: "sync", l10n: "zotero-bridge-menu-sync", label: "同步（沒有 AI 筆記才產生）",
 			features: ["sync"], needs: "items", menus: ["item", "collection"],
 			keywords: [...KW.sync, "AI 筆記", "ai note", "文獻筆記", "literature note"],
 			run: sync({ targets: BOTH, ai: "missing" }) },
