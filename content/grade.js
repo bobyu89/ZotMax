@@ -311,6 +311,9 @@
 			if (unverified.length) parts.push(`${unverified.length} 篇還是 AI 初評或評讀中，核對後再判斷`);
 			h.rob = parts.join("；") + "。看的是權重大的研究：它們的隨機分派、盲法、流失是否有問題。";
 		}
+		// 撤稿提醒 (retraction.js): a question, never a rating
+		let retracted = picked.filter(s => s.retracted);
+		if (retracted.length) h.rob += `⛔ ${retracted.map(s => s.citation).join("、")} 已撤稿：${retracted.length > 1 ? "這幾篇" : "這篇"}還要算進這個結果嗎？`;
 
 		// 不一致性: the AI notes' effect_direction
 		let dirs = picked.map(s => s.direction).filter(d => ["有效", "無差異", "有害", "不一致"].includes(d));
@@ -462,7 +465,8 @@
 		let head = ["文獻", "研究設計", "樣本數", "評讀結果", "評讀狀態", "結論方向（AI）", "用在"];
 		let lines = [`| ${head.join(" | ")} |`, `|${head.map(() => "---").join("|")}|`];
 		for (let s of rows) {
-			let first = opts.links && s.link ? `[[${s.link}\\|${cell(s.citation)}]]` : cell(s.citation);
+			let citation = (s.retracted ? "⛔ " : "") + s.citation;
+			let first = opts.links && s.link ? `[[${s.link}\\|${cell(citation)}]]` : cell(citation);
 			let where = t.outcomes.filter(o => o.name && o.studies.includes(s.key)).map(o => o.name).join("、");
 			lines.push(`| ${[first, ...[s.design, s.sampleSize, [s.appraisalOverall, s.appraisalTool ? `（${s.appraisalTool}）` : ""].join(""), s.appraisalStatus, s.direction, where].map(cell)].join(" | ")} |`);
 		}
@@ -782,7 +786,7 @@
 					refresh();
 				});
 				let meta = [s.design, s.sampleSize ? `N = ${s.sampleSize}` : "", s.appraisalOverall ? `評讀：${s.appraisalOverall}${s.appraisalStatus ? `［${s.appraisalStatus}］` : ""}` : "", s.direction ? `方向：${s.direction}` : ""].filter(Boolean).join(" · ");
-				lab.append(box, el(doc, "span", {}, ` ${s.citation}`), el(doc, "span", { class: "zb-cl-why" }, meta ? ` ${meta}` : ""));
+				lab.append(box, el(doc, "span", {}, ` ${s.retracted ? "⛔ " : ""}${s.citation}`), el(doc, "span", { class: "zb-cl-why" }, meta ? ` ${meta}` : ""));
 				studyBox.append(lab);
 			}
 			if (!studies.length) studyBox.append(el(doc, "p", { class: "zb-cl-why" }, "這個分類沒有文獻。"));
@@ -1001,7 +1005,11 @@
 		return items.map((item) => {
 			let entry = P.entryFor(item, index, card);
 			let row = P.tableRow(entry);
-			return Object.assign(row, { key: item.key, direction: entry.study && entry.study.effect_direction ? String(entry.study.effect_direction) : "" });
+			return Object.assign(row, {
+				key: item.key, direction: entry.study && entry.study.effect_direction ? String(entry.study.effect_direction) : "",
+				// 撤稿提醒: pico.js tableRow carries it; asked here too so the flag never depends on that row alone
+				retracted: !!(row.retracted || (ZB().retraction && ZB().retraction.isRetracted(item))),
+			});
 		}).sort((a, b) => a.citation.localeCompare(b.citation, "en"));
 	}
 

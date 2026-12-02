@@ -15,6 +15,16 @@
  * identifier lookup into the review collection, tagged 來源/引文追蹤, so screening.js counts them in
  * the PRISMA "other methods" column. Screening tags are left to the user.
  *
+ * 引文追蹤輪次 (pref citationChase.rounds, default on): every chase of a review collection is round n (date, seeds,
+ * direction, new candidates, requests, and later the refs 匯入 brought in). The rounds live in a hidden data block
+ * (%% zotmax-chase-rounds … %%) inside the note's managed block, read back before every rewrite; a YAML list in the
+ * frontmatter would show as an unsupported property in Obsidian and break when the user edits properties. The
+ * frontmatter gets two scalars, chase_round and chase_rounds_no_new. From round 2 on, the next round offers only the
+ * studies included since (not yet used as a seed). When the latest rounds brought no new included study, the note
+ * and the dialog show 「可能已飽和」 as a signal; whether to chase again is the user's call. Deleting the markers
+ * starts the history again at round 1.
+ * Checklist lines may start with `>` (inside a folded callout, as the topic bot's 已過期 fold): 匯入 reads them too.
+ *
  * The helpers at the top are pure (Node tests); the rest needs Zotero.
  */
 (function (root, factory) {
@@ -45,6 +55,12 @@
 	const MIN_TITLE_CHARS = 10;
 	const MARK_START_RE = /^%% zotero-bridge:start.*%%[ \t]*$/m;
 	const MARK_END_RE = /^%% zotero-bridge:end %%[ \t]*$/m;
+	const ROUNDS_START = "%% zotmax-chase-rounds";
+	const ROUNDS_RE = /^%% zotmax-chase-rounds[ \t]*\r?\n([^\r\n]*)\r?\n%%[ \t]*$/m;
+	const ROUND_DIRECTIONS = ["both", "backward", "forward"];
+	const ROUND_MODES = ["all", "new", "items"];
+	const ROUND_DIRECTION_LABELS = { both: "雙向", backward: "← 參考文獻", forward: "→ 被引用" };
+	const ROUND_MODE_NOTES = { all: "", new: "（只用新納入）", items: "（所選文獻）" };
 
 	// ---------- identifiers (pure) ----------
 
@@ -439,7 +455,8 @@
 
 	/**
 	 * The managed part of the note.
-	 * run: { reports, candidates, requests, stopped }; meta: { name, uri, generatedAt, csvPath, email, checked: Set }
+	 * run: { reports, candidates, requests, stopped }; meta: { name, uri, generatedAt, csvPath, email, checked: Set,
+	 * rounds?: { list, stats, signal } } — with rounds, the 追蹤輪次 table goes before 「查詢結果」 and the data block last
 	 */
 	function buildChaseSection(run, meta) {
 		if (meta.layout === "board") return boardChaseSection(run, meta);
@@ -459,9 +476,11 @@
 		let list = fresh.length
 			? fresh.map(c => candidateLine(c, checked.has(candidateKey(c)))).join("\n")
 			: "（沒有新的候選文獻：找到的文獻都已在文獻庫中）";
+		let rounds = meta.rounds;
 		return [
 			info,
 			...warn,
+			rounds ? roundsSection(rounds.stats, rounds.signal, { layout: "plain" }) : "",
 			"## 查詢結果",
 			seedTable(run.reports),
 			`## 候選文獻（${fresh.length} 篇不在文獻庫中）`,
@@ -469,7 +488,8 @@
 			list,
 			`## 總表（${run.candidates.length} 篇，其中 ${known} 篇已在文獻庫）`,
 			candidateTable(run.candidates),
-		].join("\n\n");
+			rounds ? encodeRounds(rounds.list) : "",
+		].filter(Boolean).join("\n\n");
 	}
 
 	/**
@@ -496,6 +516,7 @@
 			core.kpiCard("已勾選", `${ticked} 篇`, ticked ? "可以匯入了" : "在下方清單勾選"),
 		];
 		parts.push(core.boardBlock("引文追蹤", cards));
+		if (meta.rounds) parts.push(roundsSection(meta.rounds.stats, meta.rounds.signal, { layout: "board" }));
 		let charts = [core.chartCard("方向（新的候選）", core.barRows([[DIRECTIONS.backward, direction("backward")], [DIRECTIONS.forward, direction("forward")]], 2))];
 		let years = [...fresh.reduce((m, c) => (c.year ? m.set(String(c.year), (m.get(String(c.year)) || 0) + 1) : m), new Map())].sort((a, b) => a[0].localeCompare(b[0]));
 		if (years.length) charts.push(core.chartCard("候選的出版年份", core.barRows(years.slice(-8), 8)));
@@ -509,6 +530,7 @@
 			fresh.length ? fresh.map(c => candidateLine(c, checked.has(candidateKey(c)))).join("\n") : "（沒有新的候選文獻：找到的文獻都已在文獻庫中）");
 		parts.push(core.foldBlock("查詢結果（每篇研究）", seedTable(run.reports)));
 		parts.push(core.foldBlock(`總表（${run.candidates.length} 篇，其中 ${known} 篇已在文獻庫）`, candidateTable(run.candidates)));
+		if (meta.rounds) parts.push(encodeRounds(meta.rounds.list));
 		return parts.join("\n\n");
 	}
 
@@ -527,7 +549,7 @@
 	}
 
 	function frontmatterFor(run, meta) {
-		return {
+		let fm = {
 			title: meta.title,
 			type: "citation-chase",
 			zotero_collection: meta.collectionKey,
@@ -536,10 +558,154 @@
 			chase_seeds: run.reports.length,
 			chase_candidates: run.candidates.length,
 			chase_new: run.candidates.filter(c => !c.inLibrary).length,
+		};
+		// 引文追蹤輪次: the latest round and how many of the latest rounds brought no new included study (0 = no signal)
+		if (meta.rounds && meta.rounds.list.length) {
+			fm.chase_round = meta.rounds.list[meta.rounds.list.length - 1].n;
+			fm.chase_rounds_no_new = meta.rounds.signal ? meta.rounds.signal.rounds : 0;
+		}
+		return Object.assign(fm, {
 			openalex_requests: run.requests,
 			candidates_csv: meta.csvPath || "",
 			last_generated: meta.generatedAt || "",
+		});
+	}
+
+	// ---------- 引文追蹤輪次 (pure) ----------
+
+	/** YYYY-MM-DD in local time. */
+	function localDate(date) {
+		let d = new Date(date);
+		if (isNaN(d.getTime())) d = new Date();
+		let p = n => String(n).padStart(2, "0");
+		return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+	}
+
+	function count(v) {
+		let n = Math.floor(Number(v));
+		return Number.isFinite(n) && n > 0 ? n : 0;
+	}
+
+	function refList(v) {
+		return [...new Set((Array.isArray(v) ? v : []).map(r => String(r || "").trim()).filter(Boolean))];
+	}
+
+	/** One round with every field coerced: { n, date, at, direction, mode, seeds, candidates, requests, imported }. Never throws. */
+	function normalizeRound(raw) {
+		let r = raw && typeof raw === "object" ? raw : {};
+		let at = String(r.at || "").trim();
+		let date = String(r.date || "").trim();
+		if (!/^\d{4}-\d{2}-\d{2}/.test(date)) date = /^\d{4}-\d{2}-\d{2}/.test(at) ? at.slice(0, 10) : "";
+		return {
+			n: Math.max(1, count(r.n)),
+			date: date.slice(0, 10),
+			at,
+			direction: ROUND_DIRECTIONS.includes(r.direction) ? r.direction : "both",
+			mode: ROUND_MODES.includes(r.mode) ? r.mode : "all",
+			seeds: refList(r.seeds),
+			candidates: count(r.candidates),
+			requests: count(r.requests),
+			imported: refList(r.imported),
 		};
+	}
+
+	/** The hidden rounds block; `%` is written as \u0025 so `%%` can't appear inside. */
+	function encodeRounds(rounds) {
+		let list = (rounds || []).map(normalizeRound);
+		return `${ROUNDS_START}\n${JSON.stringify({ v: 1, rounds: list }).replace(/%/g, "\\u0025")}\n%%`;
+	}
+
+	/** The rounds in a note, oldest first; [] without a block or with a broken one. Never throws. */
+	function decodeRounds(text) {
+		try {
+			let m = ROUNDS_RE.exec(String(text || ""));
+			if (!m) return [];
+			let data = JSON.parse(m[1]);
+			if (!data || !Array.isArray(data.rounds)) return [];
+			return data.rounds.map(normalizeRound).sort((a, b) => a.n - b.n);
+		}
+		catch (e) {
+			return [];
+		}
+	}
+
+	/** The next round: its number, the included studies never used as a seed (fresh), and how many were used before. */
+	function nextSeeds(includedRefs, rounds) {
+		let list = (rounds || []).map(normalizeRound);
+		let used = new Set(list.flatMap(r => r.seeds));
+		let refs = refList(includedRefs);
+		let fresh = refs.filter(r => !used.has(r));
+		return { n: list.reduce((m, r) => Math.max(m, r.n), 0) + 1, fresh, used: refs.length - fresh.length };
+	}
+
+	/**
+	 * A screening state → "include" (full-text 納入) | "out" (excluded at either stage, not retrieved, duplicate) |
+	 * "pending" (no decision yet). Item gone = "missing" (the caller's).
+	 */
+	function decisionOf(state) {
+		if (!state || state.duplicate) return "out";
+		if (state.ft === "include") return "include";
+		if (state.ta === "exclude" || state.ft === "exclude" || state.ft === "notRetrieved") return "out";
+		return "pending";
+	}
+
+	/** Per round: the counts the 追蹤輪次 table shows. stateOf(ref) → "include" | "out" | "pending" | "missing". */
+	function roundStats(rounds, stateOf) {
+		return (rounds || []).map(normalizeRound).map((r) => {
+			let states = r.imported.map(ref => stateOf(ref));
+			return {
+				n: r.n, date: r.date, direction: r.direction, mode: r.mode, seeds: r.seeds.length, candidates: r.candidates,
+				imported: r.imported.length, included: states.filter(s => s === "include").length, pending: states.filter(s => s === "pending").length,
+			};
+		});
+	}
+
+	/**
+	 * 「可能已飽和」 as a signal, never a rule: the latest k ≥ 1 rounds each brought no new included study and have
+	 * nothing left to screen. null otherwise.
+	 */
+	function saturationSignal(stats) {
+		let list = stats || [];
+		let k = 0;
+		for (let i = list.length - 1; i >= 0 && list[i].pending === 0 && list[i].included === 0; i--) k++;
+		if (!k) return null;
+		let last = list[list.length - 1];
+		return {
+			rounds: k,
+			text: `訊號：最近 ${k} 輪引文追蹤沒有新納入的研究（第 ${last.n} 輪：候選 ${last.candidates} 篇、匯入 ${last.imported} 篇）。`
+				+ "可能已飽和——這只是訊號，要不要再追一輪由你判斷；你的判斷和理由可以寫在 PRISMA 筆記的屬性 search_stop_reason。",
+		};
+	}
+
+	function seedCell(s) {
+		return `${s.seeds}${ROUND_MODE_NOTES[s.mode] || ""}`;
+	}
+
+	/** 「追蹤輪次」: a table (plain) or a chart card (看板), one line per round, and the signal. */
+	function roundsSection(stats, signal, opts = {}) {
+		let list = stats || [];
+		if (opts.layout === "board") {
+			let lines = list.map(s => [`第 ${s.n} 輪`, s.date, ROUND_DIRECTION_LABELS[s.direction] || s.direction, `種子 ${seedCell(s)}`,
+				`候選 ${s.candidates}`, `匯入 ${s.imported}`, `新納入 ${s.included}`, `待篩 ${s.pending}`].filter(Boolean).join(" · "));
+			if (signal) lines.push(signal.text);
+			return core.boardBlock("引文追蹤輪次", [core.chartCard("追蹤輪次", lines, true)]);
+		}
+		let rows = list.map(s => `| ${[`第 ${s.n} 輪`, s.date, ROUND_DIRECTION_LABELS[s.direction] || s.direction, seedCell(s), s.candidates, s.imported,
+			s.included, s.pending].map(cell).join(" | ")} |`);
+		return ["## 追蹤輪次", ["| 輪次 | 日期 | 方向 | 種子 | 候選 | 匯入 | 新納入 | 待篩 |", "|---|---|---|---|---:|---:|---:|---:|", ...rows].join("\n"),
+			signal ? signal.text : ""].filter(Boolean).join("\n\n");
+	}
+
+	/** The note with its rounds block replaced (or added right before the managed block's end); unchanged without the markers. */
+	function replaceRounds(text, rounds) {
+		text = String(text || "");
+		let block = encodeRounds(rounds);
+		let m = ROUNDS_RE.exec(text);
+		if (m) return text.slice(0, m.index) + block + text.slice(m.index + m[0].length);
+		let region = managedRegion(text);
+		if (!region) return text;
+		let before = text.slice(0, region.end).replace(/\s*$/, "");
+		return `${before}\n\n${block}\n\n${text.slice(region.end)}`;
 	}
 
 	// ---------- the note's checked items (pure) ----------
@@ -552,7 +718,8 @@
 		return { start: start.index, end: end.index };
 	}
 
-	const CHECKED_RE = /^([ \t]*[-*+][ \t]+\[[xX]\][ \t]+)(.*)$/gm;
+	// A leading `>` (or several) is a line inside a callout, as in the topic bot's folded 已過期 list
+	const CHECKED_RE = /^((?:>[ \t]?)*[ \t]*[-*+][ \t]+\[[xX]\][ \t]+)(.*)$/gm;
 
 	function identifiersIn(line) {
 		let doi = /https?:\/\/(?:dx\.)?doi\.org\/([^\s)>\]]+)/i.exec(line);
@@ -622,6 +789,8 @@
 			maxRequests: num("citationChase.maxRequests", DEFAULT_MAX_REQUESTS),
 			maxPerSeed: num("citationChase.maxPerSeed", DEFAULT_MAX_PER_SEED),
 			direction: ["both", "backward", "forward"].includes(direction) ? direction : "both",
+			// 引文追蹤輪次; off = exactly the 0.40.0 note (no rounds block, no chase_round keys)
+			rounds: get("citationChase.rounds") !== false,
 		};
 	}
 
@@ -683,6 +852,57 @@
 
 	let busy = false;
 
+	// Test hook: confirmRound({ text, n, fresh, total, used }) → "new" | "all" | null (replaces Services.prompt.confirmEx)
+	let runtime = {
+		confirmRound: null,
+	};
+
+	/** A Zotero item's ref in the rounds block: "<libraryID>/<key>". */
+	function refOf(item) {
+		return `${item.libraryID}/${item.key}`;
+	}
+
+	/** stateOf(ref) for roundStats: the item's screening tags now. */
+	function stateOfRef(cfg) {
+		return (ref) => {
+			let m = /^(\d+)\/([^/]+)$/.exec(String(ref || ""));
+			let item = null;
+			try {
+				item = m ? Zotero.Items.getByLibraryAndKey(Number(m[1]), m[2]) : null;
+			}
+			catch (e) {}
+			if (!item || item.deleted) return "missing";
+			return decisionOf(screening.readState(item.getTags().map(t => t.tag), cfg));
+		};
+	}
+
+	/**
+	 * Which seeds the next round uses: "new" (the included studies not used as a seed yet), "all", or null (cancel).
+	 * Buttons: k > 0 → 用新納入的 k 篇 / 全部 m 篇重查 / 取消; k = 0 → 全部 m 篇重查 / 取消 (取消 sits where Esc lands).
+	 */
+	function confirmRound(info) {
+		if (runtime.confirmRound) return runtime.confirmRound(info);
+		let p = Services.prompt;
+		let flags = p.BUTTON_POS_0 * p.BUTTON_TITLE_IS_STRING + p.BUTTON_POS_1 * p.BUTTON_TITLE_IS_STRING + p.BUTTON_POS_0_DEFAULT;
+		if (info.fresh > 0) {
+			flags += p.BUTTON_POS_2 * p.BUTTON_TITLE_IS_STRING;
+			let b = p.confirmEx(Zotero.getMainWindow(), "ZotMax：引文追蹤", info.text, flags, `用新納入的 ${info.fresh} 篇`, "取消", `全部 ${info.total} 篇重查`, null, {});
+			return b === 0 ? "new" : b === 2 ? "all" : null;
+		}
+		let b = p.confirmEx(Zotero.getMainWindow(), "ZotMax：引文追蹤", info.text, flags, `全部 ${info.total} 篇重查`, "取消", null, null, {});
+		return b === 0 ? "all" : null;
+	}
+
+	/** The confirm text before round n ≥ 2. */
+	function roundPrompt(next, total, signal, ticked) {
+		return [
+			`第 ${next.n} 輪引文追蹤：上一輪之後新納入 ${next.fresh.length} 篇（全文納入共 ${total} 篇，前幾輪已用 ${next.used} 篇當種子）。`,
+			next.fresh.length ? "" : "沒有新納入的研究可以當種子。",
+			signal ? signal.text : "",
+			ticked ? `上一輪清單還有 ${ticked} 篇勾選了但還沒匯入：查詢後清單會換成這一輪的（上一輪的 CSV 會保留）。` : "",
+		].filter(Boolean).join("\n\n");
+	}
+
 	async function readVaultSettings(headline) {
 		let ZB = scope.ZB;
 		let settings;
@@ -718,7 +938,28 @@
 				+ "\n也可以選取文獻後按右鍵 → ZotMax → 引文追蹤所選文獻（OpenAlex）。");
 			return null;
 		}
-		return runChase(seeds, collection, items);
+		if (!config().rounds) return runChase(seeds, collection, items);
+		if (busy) {
+			ZB.main.notify("ZotMax：引文追蹤", "引文追蹤正在進行中，請等它完成。");
+			return null;
+		}
+		// The rounds so far decide the seeds: round 1 uses every included study (no question), later rounds ask
+		let settings = await readVaultSettings("ZotMax：引文追蹤");
+		if (!settings) return null;
+		let target = await notePath(settings, collection);
+		let rounds = decodeRounds(target.existing || "");
+		if (!rounds.length) return runChase(seeds, collection, items, { round: { mode: "all" } });
+		let next = nextSeeds(seeds.map(refOf), rounds);
+		let signal = saturationSignal(roundStats(rounds, stateOfRef(cfg)));
+		let ticked = parseChecked(target.existing).filter(c => !c.imported).length;
+		let answer = confirmRound({
+			text: roundPrompt(next, seeds.length, signal, ticked), n: next.n, fresh: next.fresh.length, total: seeds.length, used: next.used,
+		});
+		if (answer !== "new" && answer !== "all") return null;
+		let fresh = new Set(next.fresh);
+		let chosen = answer === "new" ? seeds.filter(i => fresh.has(refOf(i))) : seeds;
+		if (!chosen.length) return null;
+		return runChase(chosen, collection, items, { round: { mode: answer } });
 	}
 
 	/** Citation searching from selected items; the note belongs to the selected collection, if any. */
@@ -731,10 +972,15 @@
 			return null;
 		}
 		let members = collection ? ZB.adapter.itemsInCollection(collection, true) : seeds;
-		return runChase(seeds, collection || null, members);
+		// A collection's note records the selection as a round of its own; the 所選文獻 note keeps no rounds
+		return runChase(seeds, collection || null, members, collection && config().rounds ? { round: { mode: "items" } } : {});
 	}
 
-	async function runChase(seedItems, collection, reviewItems) {
+	/**
+	 * extra.round ({ mode }): record this run as the next round of the collection's note (number from the note's
+	 * rounds block, read again right before writing), with its own CSV 「<note> 第 n 輪.csv」.
+	 */
+	async function runChase(seedItems, collection, reviewItems, extra = {}) {
 		let ZB = scope.ZB;
 		let headline = "ZotMax：引文追蹤";
 		if (busy) {
@@ -778,8 +1024,24 @@
 				email: opts.email,
 				checked: new Set(parseChecked(target.existing || "").map(c => c.key)),
 			};
+			let round = null;
+			if (extra.round && collection) {
+				let list = decodeRounds(target.existing || "");
+				round = normalizeRound({
+					n: nextSeeds([], list).n, at: meta.generatedAt, date: localDate(new Date(meta.generatedAt)),
+					direction: opts.direction, mode: extra.round.mode, seeds: seedItems.map(refOf),
+					candidates: run.candidates.filter(c => !c.inLibrary).length, requests: run.requests, imported: [],
+				});
+				list.push(round);
+				let stats = roundStats(list, stateOfRef(screening.config()));
+				// The round just run has nothing imported yet: with new candidates nobody has looked at, it is still open
+				// and there is no signal (「最近 k 輪」 always includes it); with none, it counts as a round with no new study
+				let signal = round.candidates ? null : saturationSignal(stats);
+				meta.rounds = { list, stats, signal };
+			}
 			await IOUtils.makeDirectory(target.dir, { createAncestors: true, ignoreExisting: true });
 			await IOUtils.writeUTF8(PathUtils.join(target.dir, `${target.name}.csv`), buildChaseCSV(run.candidates));
+			if (round) await IOUtils.writeUTF8(PathUtils.join(target.dir, `${target.name} 第 ${round.n} 輪.csv`), buildChaseCSV(run.candidates));
 			let layout = core.layoutPref();
 			let section = buildChaseSection(run, Object.assign({}, meta, { layout }));
 			let text = screening.buildReviewNote(target.existing, frontmatterFor(run, meta), meta.title, section, undefined, { layout });
@@ -865,6 +1127,8 @@
 		let line = new pw.ItemProgress("note", `匯入 ${todo.length} 篇…`);
 		let tag = screening.config().sourcePrefix + SOURCE_NAME;
 		let imported = new Set();
+		// The new items' refs, for the latest round's 匯入 count (引文追蹤輪次)
+		let importedRefs = [];
 		let failed = [];
 		let count = 0;
 		try {
@@ -879,6 +1143,7 @@
 					for (let item of regular) {
 						item.addTag(tag);
 						await ZB.main.saveQuietly(item);
+						importedRefs.push(refOf(item));
 					}
 					count += regular.length;
 					imported.add(c.key);
@@ -892,6 +1157,12 @@
 				// Re-read: the user may have edited the note meanwhile
 				let current = await IOUtils.readUTF8(target.path);
 				let text = markImported(current, imported);
+				let rounds = collection && config().rounds ? decodeRounds(text) : [];
+				if (rounds.length) {
+					let last = rounds[rounds.length - 1];
+					last.imported = [...last.imported, ...importedRefs];
+					text = replaceRounds(text, rounds);
+				}
 				if (text !== current) await IOUtils.writeUTF8(target.path, text);
 			}
 			line.setText(`已匯入 ${count} 篇${failed.length ? `，${failed.length} 篇失敗` : ""}${skipped ? `，${skipped} 篇已在文獻庫` : ""}`);
@@ -929,8 +1200,12 @@
 		RequestCapError, makeThrottle, OpenAlexClient, listWorks, chase,
 		libraryIndex, buildCandidates, candidateKey, doiURL, candidateLine, candidateTable, buildChaseSection, buildChaseCSV, frontmatterFor,
 		parseChecked, markImported,
-		config, apiKey, chaseCollection, chaseItems, importChecked,
+		// 引文追蹤輪次
+		normalizeRound, encodeRounds, decodeRounds, nextSeeds, decisionOf, roundStats, saturationSignal, roundsSection, replaceRounds,
+		runtime, config, apiKey, chaseCollection, chaseItems, importChecked,
 		// shared with topic-bot.js
 		itemIdentity, libraryRecords, translateIdentifier,
+		// read by screening.js's search health check
+		notePath,
 	};
 });

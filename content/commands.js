@@ -440,7 +440,7 @@
 			run: sel => ZB().citationChase.chaseItems(sel.items, sel.collection) },
 		{ id: "chase-included", group: "search", l10n: "zotero-bridge-chase-tools-included", label: "引文追蹤：目前分類全文納入的研究",
 			features: ["citationChase"], needs: "collection", menus: ["collection"],
-			keywords: ["引文追蹤", "引文", "citation", "chase", "chasing", "snowball", "滾雪球", "openalex", "納入", "included", "回顧專案"],
+			keywords: ["引文追蹤", "引文", "citation", "chase", "chasing", "snowball", "滾雪球", "openalex", "納入", "included", "回顧專案", "輪次", "round", "飽和"],
 			run: async (sel) => {
 				let c = targetCollections(sel)[0];
 				if (!c) {
@@ -463,7 +463,8 @@
 			} },
 		{ id: "topic-bot-setup", group: "search", l10n: "zotero-bridge-cmd-topic-bot-setup", label: "主題搜尋機器人：建立或修改（目前分類）…",
 			features: ["topicBot"], needs: null, menus: ["collection"],
-			keywords: ["搜尋機器人", "機器人", "bot", "alert", "主題", "topic", "新文獻", "追蹤", "pubmed", "openalex", "被引用", "cited by", "檢索式", "自動搜尋", "訂閱"],
+			keywords: ["搜尋機器人", "機器人", "bot", "alert", "主題", "topic", "新文獻", "追蹤", "pubmed", "openalex", "被引用", "cited by", "檢索式", "自動搜尋", "訂閱",
+				"臨床指引", "guideline", "grade", "過期"],
 			run: sel => ZB().topicBot.setup(targetCollections(sel)[0] || null) },
 		// Without a selected collection: every bot
 		{ id: "topic-bot-run", group: "search", l10n: "zotero-bridge-cmd-topic-bot-run", label: "主題搜尋機器人：立即搜尋",
@@ -477,6 +478,16 @@
 			features: ["topicBot"], needs: null, menus: ["collection"],
 			keywords: ["搜尋機器人", "機器人", "bot", "匯入", "import", "勾選", "候選", "新文獻"],
 			run: sel => ZB().topicBot.importChecked(targetCollections(sel)[0] || null) },
+		// Without a selected collection: the library's log
+		{ id: "search-log", group: "search", l10n: "zotero-bridge-cmd-search-log", label: "檢索日誌（目前分類）…",
+			features: ["searchLog"], needs: null, menus: ["collection"],
+			keywords: ["檢索日誌", "檢索紀錄", "search log", "search history", "prisma-s", "prisma", "記一筆", "命中", "hits", "華藝", "cinahl", "灰色文獻", "grey literature", "去重", "對帳"],
+			run: sel => ZB().searchLog.open(targetCollections(sel)[0] || null) },
+		// 檢索驗證 (search-validation.js): asks for a collection itself when none is selected
+		{ id: "search-validation", group: "search", l10n: "zotero-bridge-cmd-search-validation", label: "檢索驗證：基準文獻回收率（目前分類）…",
+			features: ["searchValidation"], needs: null, menus: ["collection"],
+			keywords: ["檢索驗證", "基準文獻", "回收率", "recall", "benchmark", "known items", "press", "驗證", "漏掉", "mesh", "pubmed", "必收"],
+			run: sel => ZB().searchValidation.open(targetCollections(sel)[0] || null) },
 
 		// ---------- 篩選與評讀 ----------
 		{ id: "screen", group: "appraise", l10n: "zotero-bridge-toolbar-screen", label: "篩選所選文獻",
@@ -507,7 +518,7 @@
 			run: eachCollection(c => ZB().screening.dedupCollection(c)) },
 		{ id: "prisma", group: "appraise", l10n: "zotero-bridge-screen-tools-prisma", label: "產生 PRISMA 流程圖與證據表（目前分類）",
 			features: ["screening"], needs: "collection", menus: ["collection"],
-			keywords: ["prisma", "prisma 2020", "流程圖", "flow diagram", "flowchart", "證據表", "evidence table", "篩選", "screening", "系統性回顧", "systematic review", "回顧專案"],
+			keywords: ["prisma", "prisma 2020", "流程圖", "flow diagram", "flowchart", "證據表", "evidence table", "篩選", "screening", "系統性回顧", "systematic review", "回顧專案", "檢索健康檢查", "search health"],
 			run: eachCollection(c => ZB().screening.generateReport(c)) },
 		{ id: "appraisal-summary", group: "appraise", l10n: "zotero-bridge-appraisal-tools-summary", label: "匯出文獻評讀總表（目前分類）",
 			features: ["appraisalForm"], needs: "collection", menus: ["collection"],
@@ -524,7 +535,8 @@
 		{ id: "pico-card", group: "appraise", l10n: "zotero-bridge-cmd-pico-card", label: "PICO 問題卡（目前分類）…",
 			features: ["pico"], needs: null, menus: ["collection"],
 			keywords: ["pico", "picot", "pico 問題卡", "問題卡", "臨床問題", "研究問題", "clinical question", "research question", "ask",
-				"族群", "介入", "對照", "結果", "population", "intervention", "comparison", "outcome", "ebp", "實證", "檢索式", "search string"],
+				"族群", "介入", "對照", "結果", "population", "intervention", "comparison", "outcome", "ebp", "實證", "檢索式", "search string",
+				"檢索詞表", "mesh", "entry terms", "cinahl", "關鍵字表", "樂詞網", "同義詞"],
 			run: sel => ZB().pico.openCard(sel.surface === "collection" ? sel.collections[0] : sel.collection) },
 		// PICO 表 (pico.js): the selected items, else the selected collection; the collection's card and screening apply
 		{ id: "pico-table", group: "appraise", l10n: "zotero-bridge-cmd-pico-table", label: "匯出 PICO 表（選取項目或分類）…",
@@ -659,7 +671,10 @@
 		{ id: "pubmedWatch", label: "PubMed 新文獻追蹤", features: ["pubmedWatch"], keywords: ["pubmed", "追蹤", "watch", "新文獻", "檢索式"] },
 		{ id: "citationChase", label: "引文追蹤", features: ["citationChase"], keywords: ["引文追蹤", "citation", "openalex"] },
 		{ id: "topicBot", label: "主題搜尋機器人", features: ["topicBot"], keywords: ["搜尋機器人", "機器人", "bot", "alert", "自動搜尋", "新文獻"] },
-		{ id: "screening", label: "篩選", features: ["screening"], keywords: ["篩選", "screening", "prisma", "排除原因", "exclusion reasons"] },
+		{ id: "searchLog", label: "檢索日誌", features: ["searchLog"], keywords: ["檢索日誌", "search log", "prisma-s", "記一筆"] },
+		{ id: "searchValidation", label: "檢索驗證", features: ["searchValidation"], keywords: ["檢索驗證", "回收率", "benchmark", "recall", "基準文獻"] },
+		{ id: "screening", label: "篩選", features: ["screening"], keywords: ["篩選", "screening", "prisma", "排除原因", "exclusion reasons", "檢索健康檢查", "search health", "停止理由"] },
+		{ id: "retraction", label: "撤稿提醒", features: ["retraction"], keywords: ["撤稿", "retraction", "retracted", "retraction watch"] },
 		{ id: "pico", label: "PICO", features: ["pico"], keywords: ["pico", "picot", "問題卡", "pico 表", "證據表", "evidence table", "臨床問題", "clinical question", "word", "csv"] },
 		{ id: "ai", label: "AI 服務", features: ["aiNotes", "aiBatch", "synthesis", "reviewDraft", "progressReport", "conceptsAI"],
 			keywords: ["ai", "api key", "claude", "openai", "anthropic", "模型", "model", "提示詞", "prompt"] },

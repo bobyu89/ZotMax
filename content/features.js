@@ -33,7 +33,7 @@
 	const PREF = "extensions.zotero-bridge.";
 	// Bumped when a later version needs another one-time migration (see MIGRATIONS)
 	const MIGRATION_PREF = "features.version";
-	const MIGRATION_VERSION = 8;
+	const MIGRATION_VERSION = 10;
 
 	const GROUPS = [
 		{ id: "organize", label: "整理與同步", l10n: "zotero-bridge-feature-group-organize" },
@@ -115,6 +115,12 @@
 		{ id: "topicBot", group: "search", pref: "feature.topicBot", presets: { guided: false, advanced: true }, usesNetwork: true, since: 8,
 			label: "主題搜尋機器人",
 			desc: "替一個主題（Zotero 分類）存好檢索式和核心文獻，定期查 PubMed 和引用核心文獻的新研究，依你的 PICO 排序並寫出理由，列成清單；你勾選的才匯入。不用 AI。" },
+		{ id: "searchLog", group: "search", pref: "feature.searchLog", presets: { guided: true, advanced: true }, since: 9,
+			label: "檢索日誌與 PRISMA-S",
+			desc: "每個研究專案記下在哪個資料庫、哪天、用什麼檢索式查到幾筆（0 筆也記）；PRISMA 筆記並列日誌和來源標籤的筆數，可匯出 PRISMA-S 草稿。數字由你填，ZotMax 只預填它確定知道的事。不連網，也不呼叫 AI。" },
+		{ id: "searchValidation", group: "search", pref: "feature.searchValidation", presets: { guided: true, advanced: true }, usesNetwork: true, since: 10,
+			label: "檢索驗證",
+			desc: "用你確定該被找到的基準文獻檢查 PubMed 檢索式：找回幾篇、漏掉哪幾篇和它們的 MeSH，沒有 PMID 的列為「無法自動驗證」。只給數字和問題，不改你的檢索式。會連到 PubMed，不呼叫 AI。" },
 		// 篩選與評讀
 		{ id: "screening", group: "appraise", pref: "feature.screening", presets: { guided: true, advanced: true },
 			label: "篩選與 PRISMA",
@@ -124,10 +130,13 @@
 			desc: "在條目旁用 CASP、JBI 逐題評讀，存回 Zotero 並同步到筆記。關掉只是隱藏表單，已填的評讀照樣同步。" },
 		{ id: "pico", group: "appraise", pref: "feature.pico", presets: { guided: true, advanced: true }, since: 6,
 			label: "PICO 問題卡與 PICO 表",
-			desc: "替每個研究專案（分類）寫一張 PICO 問題卡：引導問題幫你收斂，檢索式帶到資料庫，問題由你寫。再把選取的文獻整理成 PICO 表（P、I、C、O、主要結果、證據等級、評讀；Markdown、CSV、可貼進 Word），AI 初填的值會標明，核對由你做。不連網，也不呼叫 AI。" },
+			desc: "替每個研究專案（分類）寫一張 PICO 問題卡：引導問題幫你收斂，檢索式帶到資料庫，問題由你寫；檢索詞表把 P、I、O 的中文詞、英文自由詞、MeSH 和 CINAHL 主題詞排成表，你勾選的詞才會進 PubMed、CINAHL 和華藝檢索式，也能匯出方法章關鍵字表（「查 MeSH」要開著醫學資料庫搜尋連結，會連到 NCBI）。再把選取的文獻整理成 PICO 表（P、I、C、O、主要結果、證據等級、評讀；Markdown、CSV、可貼進 Word），AI 初填的值會標明，核對由你做。不呼叫 AI。" },
 		{ id: "grade", group: "appraise", pref: "feature.grade", presets: { guided: true, advanced: true }, since: 7,
 			label: "GRADE 證據確定性",
 			desc: "每個結果指標分開評 GRADE 證據確定性：隨機試驗從「高」、觀察性研究從「低」開始，五個面向的升降級由你選並寫理由；提示取自評讀結果、AI 筆記的結論方向、樣本數和 PICO 問題卡。產出證據摘要表（Summary of Findings）、證據剖面、CSV，可貼進 Word。不連網，也不呼叫 AI。" },
+		{ id: "retraction", group: "appraise", pref: "feature.retraction", presets: { guided: true, advanced: true }, since: 10,
+			label: "撤稿提醒",
+			desc: "Zotero 標為撤稿的文獻（資料來自 Retraction Watch），在 Obsidian 筆記頂端加紅色提醒，在 PICO 表、GRADE 研究清單和評讀總表前加 ⛔，PRISMA 一致性檢查和研究儀表板也會列出。只提醒、問你要怎麼處理，不刪條目、不改篩選標籤。只認得有 DOI 或 PMID 的條目：沒有旗標不代表沒有問題。不呼叫 AI。" },
 		// AI 輔助與寫作
 		{ id: "aiNotes", group: "ai", pref: "llm.enabled", reused: true, presets: { guided: true, advanced: true },
 			usesAI: true, usesNetwork: true, requires: ["sync"],
@@ -350,6 +359,10 @@
 		{ version: 7, run: s => ({ added: FEATURES.filter(f => f.since === 7).map(f => f.id), newSwitches: migrateNewSwitches(s, 7) }) },
 		// v0.32.0: 主題搜尋機器人 (every switch marked since: 8), the same way as step 2
 		{ version: 8, run: s => ({ added: FEATURES.filter(f => f.since === 8).map(f => f.id), newSwitches: migrateNewSwitches(s, 8) }) },
+		// v0.40.0: 檢索日誌與 PRISMA-S (every switch marked since: 9), the same way as step 2
+		{ version: 9, run: s => ({ added: FEATURES.filter(f => f.since === 9).map(f => f.id), newSwitches: migrateNewSwitches(s, 9) }) },
+		// v0.41.0: 撤稿提醒 and 檢索驗證 (every switch marked since: 10), the same way as step 2
+		{ version: 10, run: s => ({ added: FEATURES.filter(f => f.since === 10).map(f => f.id), newSwitches: migrateNewSwitches(s, 10) }) },
 	];
 
 	/**

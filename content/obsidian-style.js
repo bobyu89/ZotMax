@@ -31,7 +31,7 @@
 	const SNIPPET = "zotmax";
 	const FILE_NAME = `${SNIPPET}.css`;
 	// Bumped whenever the CSS changes, so installed copies are refreshed on the next sync
-	const VERSION = 10;
+	const VERSION = 11;
 	const HEADER_RE = /^\/\* ZotMax 看板樣式 v(\d+)\b/;
 
 	/**
@@ -73,6 +73,7 @@
 		"setting", "population", "intervention", "comparison", "outcomes", "measures", "country", "effect_direction",
 		"appraisal_verified", "ai_model", "ai_generated", "fulltext_truncated", "date_added", "last_synced",
 		"full_text", "fulltext", "zotero_deleted", "status_before_delete", "cssclasses", "status_synced",
+		"retraction", "retraction_date",
 	];
 	// A concept card's and the 概念索引's own properties (concepts.js); the aliases and the user's keys stay
 	const CONCEPT_PROPERTIES = ["type", "concept", "concept_types", "papers", "concepts", "updated", "ai_synthesis", "cssclasses"];
@@ -84,6 +85,9 @@
 		// 文獻比較, 文獻探討草稿, 進度報告, 引文追蹤 and 整理紀錄
 		"scope", "sources", "citekeys", "generated_at", "model", "ai_model", "ai_generated", "date", "period_start", "period_end",
 		"previous_report", "moved", "chase_candidates", "chase_new", "chase_seeds", "candidates_csv", "openalex_requests",
+		"chase_round", "chase_rounds_no_new",
+		// 檢索驗證
+		"benchmark_found", "benchmark_total", "benchmark_unverifiable", "benchmark_date",
 		// 評讀總表
 		"appraisal_verified", "appraisal_unverified", "appraisal_csv", "appraisal_word",
 		// 主題搜尋機器人

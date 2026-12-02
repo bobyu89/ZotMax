@@ -320,6 +320,19 @@
 			// Always judged, for the frontmatter full_text and the Notion "Full Text" column
 			checkFullText: true,
 		});
+		// 撤稿提醒 (retraction.js): Zotero's retraction data; null when none, off or unavailable (never throws)
+		data.retraction = await ZB.retraction.forItem(item);
+		// refreshNotes (撤稿提醒): only notes that already exist are rewritten; an item without one gets no new note.
+		// Looked up before the full text and images are prepared (no rename here; the lookup below does that)
+		if (action.existingOnly) {
+			let route = ZB.core.resolveRoute(data, settings.rules, settings.defaults);
+			let existing = settings.vaultPath ? await resolveObsidianPath(settings, ZB.core.noteFolder(settings, route, data),
+				ZB.core.noteBasename(data, settings.filenameFormat), data, { index: ctx.obsidianIndex }) : null;
+			// The item's own note (its zotero_key), never a note of the user's that happens to have the same name
+			if (!(existing && (await noteOwner(existing.path)) === `${data.libraryPath}/${data.key}`)) {
+				return { route, skipped: true, messages: [] };
+			}
+		}
 		let notesMarkdown = notesFor(settings, data);
 
 		// A failing step doesn't stop the others; errors are reported together at the end
@@ -955,6 +968,23 @@
 		return run(items, { targets: batch.action.targets, ai: batch.action.ai, resumed: true });
 	}
 
+	/**
+	 * 撤稿提醒 (retraction.js): rewrite the Obsidian notes of these items that already exist (no new notes, the AI note
+	 * reused, nothing else touched). Does nothing without a vault. Resolves to run's { ok, failed } (failed: the refs
+	 * whose rewrite failed, for retraction.js to try again), or undefined when nothing ran.
+	 */
+	async function refreshNotes(items) {
+		let settings;
+		try {
+			settings = await readSettings();
+		}
+		catch (e) {
+			return;
+		}
+		if (!settings.vaultPath) return;
+		return run(items, { targets: ["obsidian"], ai: "reuse", silent: true, existingOnly: true });
+	}
+
 	/** Tools menu: forget the unfinished batch. */
 	function discardBatch() {
 		writePendingBatch(null);
@@ -964,7 +994,8 @@
 
 	/**
 	 * @param {Zotero.Item[]} items
-	 * @param {object} action { targets: ["notion","obsidian"], ai: "missing"|"regenerate"|"reuse"|"none", silent }
+	 * @param {object} action { targets: ["notion","obsidian"], ai: "missing"|"regenerate"|"reuse"|"none", silent, existingOnly }
+	 * Resolves to { ok, failed: ["libraryID/KEY"] } once the items were tried (undefined when nothing ran).
 	 */
 	function run(items, action) {
 		// Serialize runs so manual and automatic syncs never interleave
@@ -1089,6 +1120,8 @@
 		};
 		let ok = 0;
 		let failures = [];
+		// "libraryID/KEY" of the failed items (refreshNotes hands them back to retraction.js)
+		let failedRefs = [];
 		let quotes = { total: 0, verified: 0, notFound: 0, unchecked: 0 };
 		// Full text sent to the AI as trimmed Markdown (fulltext.js): characters before and after
 		let trimmed = { items: 0, raw: 0, sent: 0, cut: [] };
@@ -1105,6 +1138,15 @@
 			};
 			try {
 				let result = await syncItem(item, action, settings, ctx);
+				// existingOnly without a note: neither synced nor failed
+				if (result.skipped) {
+					if (line) line.setProgress(100);
+					if (batch) {
+						batch.remaining.splice(batch.remaining.indexOf(itemRef(item)), 1);
+						writePendingBatch(batch);
+					}
+					continue;
+				}
 				ok++;
 				let known = syncedThisSession.get(itemRef(item)) || {};
 				syncedThisSession.set(itemRef(item), {
@@ -1129,6 +1171,7 @@
 			catch (e) {
 				Zotero.logError(e);
 				failures.push(`${title}：${e.message || e}`);
+				failedRefs.push(itemRef(item));
 				if (batch) batch.failed.push(itemRef(item));
 				if (line) {
 					line.setText(`${title} — ${e.message || e}`);
@@ -1201,6 +1244,7 @@
 				Zotero.logError(e);
 			}
 		}
+		return { ok, failed: failedRefs };
 	}
 
 	/** 「全文：送出 38,900 字（原本 52,300 字，省下 26%：References、Funding）」, or "" when nothing was trimmed. */
@@ -1824,6 +1868,10 @@
 		// Automatic PubMed checks (off unless enabled in the settings)
 		ZB.pubmedWatch.init();
 		ZB.topicBot.init();
+		// 檢索日誌 (search-log.js): notices batches tagged 來源/… for 「補記一筆」; nothing pops up
+		ZB.searchLog.init();
+		// 撤稿提醒 (retraction.js): rewrites existing notes when Zotero finds a retraction; a sweep 90 s after startup
+		ZB.retraction.init();
 		// Polling of AI batches submitted earlier (ai-batch.js)
 		ZB.aiBatch.init();
 		// 讀懂統計: the button in the PDF reader's text-selection popup (stats-explainer.js)
@@ -1872,6 +1920,8 @@
 		ZB.bibliography.shutdown();
 		ZB.pubmedWatch.shutdown();
 		ZB.topicBot.shutdown();
+		ZB.searchLog.shutdown();
+		ZB.retraction.shutdown();
 		ZB.aiBatch.shutdown();
 	}
 
@@ -1894,6 +1944,8 @@
 		notifyFeatureOff,
 		// for appraisal-form.js
 		markSelfModified,
+		// for retraction.js
+		refreshNotes,
 		// for review-draft.js
 		recordAIUsage, runUsageLine, retryStatus,
 		// for ai-batch.js

@@ -557,3 +557,24 @@ test("gradeForPath / scaffoldOn: the planet collection's GRADE table as ratings 
 		globalThis.Zotero = saved.Zotero;
 	}
 });
+
+test("撤稿提醒: 「先讀、先引用」 and the weekly quests never suggest a retracted paper", () => {
+	let records = archipelago();
+	// A is the strongest paper (CEBM 1); retracted, it drops out of the outline's key papers
+	records.find(r => r.title === "A").retracted = true;
+	let pl = P.findPlanets(records)[0];
+	let ex = pl.islands.find(is => is.name === "運動");
+	assert.deepEqual(P.keyPapers(ex.records).map(k => k.title), ["B", "C"]);
+	// F is 用藥's only unread paper: retracted, 用藥 gets no read quest
+	let base = P.pickQuests(P.findPlanets(archipelago())[0]);
+	assert.ok(base.some(q => q.title === "F"));
+	let withF = archipelago();
+	withF.find(r => r.title === "F").retracted = true;
+	let picked = P.pickQuests(P.findPlanets(withF)[0]);
+	assert.ok(!picked.some(q => q.title === "F"), "never a quest");
+	assert.ok(picked.length >= 1, "the other islands still get theirs");
+	// The flag comes from the note's frontmatter (dashboard.noteRecord)
+	let fm = core.managedFrontmatter({ title: "R", creators: [], year: "2024", libraryPath: "library", key: "KR", collections: ["碩論/跌倒/運動"], itemType: "journalArticle",
+		retraction: { date: "2023-01-01" } }, {});
+	assert.equal(d.noteRecord(core.splitFrontmatter(core.buildFrontmatter(fm, null)).frontmatter, "Zotero/R.md").retracted, true);
+});

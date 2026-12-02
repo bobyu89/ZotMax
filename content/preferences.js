@@ -123,6 +123,24 @@
 		}
 	}
 
+	// ---------- 撤稿提醒 (retraction.js) ----------
+
+	/** Whether this Zotero provides the retraction data (Zotero.Retractions); never an error. */
+	function retractionStatus() {
+		let status = document.getElementById("zb-retraction-status");
+		if (!status) return;
+		let available = false;
+		try {
+			available = !!Zotero.ZoteroBridge.retraction.available();
+		}
+		catch (e) {
+			available = false;
+		}
+		status.textContent = available
+			? "Zotero 的撤稿資料可以讀到。"
+			: "⚠️ 撤稿資料不可用：這個 Zotero 版本沒有提供撤稿資料（Zotero.Retractions），ZotMax 目前無法標示撤稿研究。";
+	}
+
 	// ---------- secrets (login manager via Zotero.ZoteroBridge.secrets) ----------
 
 	let pendingSaves = new Map(); // input id → { timer, save }
@@ -1121,6 +1139,7 @@
 			updateProviderBoxes();
 			renderUsage();
 			loadSecrets();
+			retractionStatus();
 			if (!hasFeatures) applyDisclosure();
 			// Tabs and search (after the switches, whose names the empty tabs list)
 			let hasNav = setupNav();

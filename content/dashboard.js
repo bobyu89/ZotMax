@@ -38,6 +38,8 @@
 	const MARK_START_RE = /^%% zotero-bridge:start.*%%[ \t]*$/m;
 	const MARK_END_RE = /^%% zotero-bridge:end %%[ \t]*$/m;
 	const ISSUE_LABELS = {
+		// 撤稿提醒 (retraction.js): first, so a retracted paper leads its line
+		retracted: "⛔ 已撤稿",
 		noAI: "無 AI 筆記",
 		scanned: "掃描檔待 OCR",
 		noDOI: "期刊文章缺 DOI",
@@ -148,6 +150,9 @@
 			// "library/ABCD1234" (zotero-adapter zoteroKeyFor): the Zotero item the note belongs to
 			zoteroKey: asText(f.zotero_key),
 			suspectNames: suspectChineseNames(title, authors),
+			// 撤稿提醒 (retraction.js): Zotero marks the item retracted
+			retracted: asText(f.retraction) === "retracted",
+			retractionDate: asText(f.retraction_date),
 		};
 	}
 
@@ -213,6 +218,7 @@
 
 	function issuesOf(r) {
 		let issues = [];
+		if (r.retracted) issues.push("retracted");
 		if (!r.hasAI) issues.push("noAI");
 		if (isScanned(r)) issues.push("scanned");
 		if (r.itemType === "journalArticle" && !r.doi) issues.push("noDOI");
@@ -298,8 +304,9 @@
 		let byAdded = (a, b) => (dateOf(a.dateAdded) || 0) - (dateOf(b.dateAdded) || 0) || a.title.localeCompare(b.title);
 		let unread = notes.filter(r => r.status === core.STATUSES[0]).sort(byAdded);
 
+		// A retracted paper (撤稿提醒) first, so the plain layout's first MAX_ISSUES never leave it out
 		let withIssues = notes.map(r => ({ record: r, issues: issuesOf(r) })).filter(x => x.issues.length)
-			.sort((a, b) => b.issues.length - a.issues.length || byAdded(a.record, b.record));
+			.sort((a, b) => !!b.record.retracted - !!a.record.retracted || b.issues.length - a.issues.length || byAdded(a.record, b.record));
 		let issueCounts = {};
 		for (let k of Object.keys(ISSUE_LABELS)) issueCounts[k] = withIssues.filter(x => x.issues.includes(k)).length;
 
@@ -695,7 +702,9 @@
 			parts.push("沒有發現資料品質問題。");
 		}
 		else {
-			parts.push(Object.entries(ISSUE_LABELS).map(([k, label]) => `${label} ${stats.issueCounts[k]}`).join(" · "));
+			// 已撤稿 only when there is one, so a library without retractions reads as before
+			parts.push(Object.entries(ISSUE_LABELS).filter(([k]) => k !== "retracted" || stats.issueCounts[k])
+				.map(([k, label]) => `${label} ${stats.issueCounts[k]}`).join(" · "));
 			parts.push(stats.issues.slice(0, MAX_ISSUES).map(({ record, issues }) => {
 				let detail = issues.map(k => (k === "zhNames" ? `${ISSUE_LABELS[k]}（${record.suspectNames.join("、")}）` : ISSUE_LABELS[k]));
 				return `- ⚠️ ${wikilink(record.link, record.title)}：${detail.join("、")}`;
@@ -704,7 +713,8 @@
 				+ "> - 無 AI 筆記：在 Zotero 選取文獻 → 右鍵 → ZotMax → 同步（沒有 AI 筆記才產生）\n"
 				+ "> - 掃描檔：用 OCR 工具替 PDF 加上文字層後重新同步，或讓 AI 直接讀 PDF（設定 → AI 文獻筆記 → 掃描版 PDF 直接傳給 AI 讀）\n"
 				+ "> - 缺 DOI：在 Zotero 補上 DOI 欄位\n"
-				+ "> - 中文作者姓名可疑：在 Zotero 把作者改成「姓／名」兩欄或單欄全名（例如 陳／美玲）");
+				+ "> - 中文作者姓名可疑：在 Zotero 把作者改成「姓／名」兩欄或單欄全名（例如 陳／美玲）"
+				+ (stats.issueCounts.retracted ? "\n> - ⛔ 已撤稿：打開筆記讀頂端的撤稿說明，這篇在你的回顧裡要怎麼處理？（ZotMax 不會刪除條目）" : ""));
 		}
 		return parts.join("\n\n");
 	}
@@ -1186,7 +1196,7 @@
 
 	return {
 		NOTE_NAME, BASE_NAME, ISSUE_LABELS,
-		parseFrontmatter, suspectChineseNames, noteRecord, projectRecord, aggregate, usageReport,
+		parseFrontmatter, suspectChineseNames, noteRecord, issuesOf, projectRecord, aggregate, usageReport,
 		buildStatusPie, share, kpi, wikilink, cell, bestLevel, statusBar, lastRows, todoBoard, foldSection, metaCallout, boardDashboard, listCard, termKey, overviewBoard, splitTerms, gapMap, gapMapSection, chartsBoard, yearRows, monthRows, sparkline, buildDashboardSection, buildDashboardNote, buildDashboardBase,
 		literatureRecords, projectRecords, update, afterSync, runFromMenu,
 	};
