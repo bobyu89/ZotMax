@@ -700,7 +700,7 @@
 	/**
 	 * A complete appraisal record (what the Zotero child note and the web page store):
 	 * { format, version, tool, answers, overall, overallNote, verified, verifiedAt, reviewer,
-	 *   dual, answersB, overallB, reviewerB, aiTool, updatedAt, coach? }
+	 *   dual, answersB, overallB, reviewerB, aiTool, updatedAt, askAdvisor?, coach? }
 	 */
 	function normalizeRecord(obj) {
 		let r = obj && typeof obj === "object" ? obj : {};
@@ -722,6 +722,10 @@
 			aiTool: String(r.aiTool || "").trim(),
 			updatedAt: String(r.updatedAt || ""),
 		};
+		// 想問老師 (advisor.js): the items the user flagged for the advisor, only ids of this tool; only present when there are any
+		let known = new Set(tool ? tool.items.map(i => i.id) : []);
+		let ask = Array.isArray(r.askAdvisor) ? [...new Set(r.askAdvisor.map(String))].filter(id => known.has(id)) : [];
+		if (ask.length) out.askAdvisor = ask;
 		// 評讀陪練 runs (appraisal-coach.js), kept as plain JSON; only present when there are any
 		let coach = Array.isArray(r.coach) ? r.coach.filter(x => x && typeof x === "object" && !Array.isArray(x)) : [];
 		if (coach.length) out.coach = JSON.parse(JSON.stringify(coach.slice(-MAX_COACH_RUNS)));

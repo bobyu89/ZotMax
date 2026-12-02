@@ -521,3 +521,70 @@ test("文獻評讀表: changing the tool after own answers asks first; discard r
 	assert.deepEqual(env.errors, []);
 	await vm.runInContext("shutdown()", env.context);
 });
+
+test("指導教授會議: 想問老師 on a closed item (feature on only), saved with the form; 評讀者 B's name; the synced note unchanged", async () => {
+	let vault = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-vault-"));
+	let env = makeEnv({
+		fetch: async () => { throw new Error("no network"); },
+		prefs: { "extensions.zotero-bridge.llm.enabled": false, "extensions.zotero-bridge.obsidian.vaultPath": vault, "extensions.zotero-bridge.obsidian.folder": "Zotero" },
+	});
+	await vm.runInContext(`startup({ id: "zb", version: "0", rootURI: ${JSON.stringify(ROOT_URI)} })`, env.context);
+	let ZB = env.context.ZB;
+	let item = new env.MockItem("journalArticle", { title: "Exercise and falls", year: "2022", citationKey: "smith2022", creators: [{ lastName: "Smith", creatorType: "author" }] });
+	aiNote(env, item, "<h2>一句話摘要</h2><p>運動降低跌倒。</p>", { study_design: "RCT", appraisal_tool: null });
+	let doc = new JSDOM("<div id=b></div>").window.document;
+	let body = doc.getElementById("b");
+	let render = () => env.panes[0].onRender({ doc, body, item, setSectionSummary: () => {} });
+	render();
+	let row = () => body.querySelector("[data-zb-appraisal]");
+	row().querySelector('[data-zb-action="toggle"]').click();
+	assert.equal(row().querySelector("select").value, "casp-rct");
+	// One box per closed item, none ticked
+	let boxes = [...row().querySelectorAll("[data-zb-ask]")];
+	assert.deepEqual(boxes.map(b => b.getAttribute("data-zb-ask")), [...ZB.appraisalTools.getTool("casp-rct").items.filter(i => !i.open).map(i => i.id)]);
+	assert.ok(boxes.every(b => !b.checked));
+	let label = boxes[0].closest("label");
+	assert.equal(label.textContent.trim(), "想問老師");
+	assert.equal(label.title, "標記後，進度報告的候選問題會列出這一題，預設不勾");
+	row().querySelector('[data-zb-item="3"] [data-zb-answer="不清楚"]').click();
+	let ask = id => row().querySelector(`[data-zb-ask="${id}"]`);
+	ask("3").checked = true;
+	ask("3").dispatchEvent(new doc.defaultView.Event("change"));
+	ask("5").checked = true;
+	ask("5").dispatchEvent(new doc.defaultView.Event("change"));
+	ask("5").checked = false;
+	ask("5").dispatchEvent(new doc.defaultView.Event("change"));
+	assert.equal(ask("3").checked, true, "kept after the redraw");
+	assert.match(row().textContent, /有尚未儲存的修改/);
+	// 雙人評讀: who B is
+	assert.equal(row().querySelector("[data-zb-reviewer-b]"), null, "only with dual appraisal");
+	let dual = row().querySelector('[data-zb-action="dual"]');
+	dual.checked = true;
+	dual.dispatchEvent(new doc.defaultView.Event("change"));
+	let b = row().querySelector("[data-zb-reviewer-b]");
+	assert.equal(b.getAttribute("placeholder"), "例如：指導教授");
+	assert.match(b.parentNode.textContent, /^評讀者 B：/);
+	b.value = "指導教授";
+	b.dispatchEvent(new doc.defaultView.Event("input"));
+	row().querySelector('[data-zb-action="save"]').click();
+	await new Promise(r => setTimeout(r, 20));
+	assert.deepEqual(env.errors, []);
+	let saved = ZB.appraisalForm.loadRecord(item);
+	assert.deepEqual([...saved.askAdvisor], ["3"]);
+	assert.equal(saved.reviewerB, "指導教授");
+	// The synced note shows the form as before: no 想問老師 anywhere
+	await ZB.main.run([item], { targets: ["obsidian"], ai: "reuse" });
+	let md = fs.readFileSync(path.join(vault, "Zotero", "smith2022.md"), "utf8");
+	assert.match(md, /文獻評讀表/);
+	assert.match(md, /\*\*雙人評讀\*\*：評讀者 A／B（指導教授）/);
+	assert.doesNotMatch(md, /想問老師|askAdvisor/);
+
+	// Switched off: no boxes (the flags stay in the record)
+	ZB.features.setEnabled("advisorMeeting", false);
+	render();
+	row().querySelector('[data-zb-action="toggle"]').click();
+	assert.equal(row().querySelectorAll("[data-zb-ask]").length, 0);
+	assert.deepEqual([...ZB.appraisalForm.loadRecord(item).askAdvisor], ["3"]);
+	assert.deepEqual(env.errors, []);
+	await vm.runInContext("shutdown()", env.context);
+});

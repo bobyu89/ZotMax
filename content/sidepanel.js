@@ -51,7 +51,7 @@
 	const REFRESH_DELAY_MS = 250;
 	// Settings the panel shows (besides the feature switches): a change renders it again
 	const WATCHED_PREFS = ["annotations.colorMeanings", "classify.parentName", "searchLinks.paneLinks", "status.tagPrefix",
-		"obsidian.vaultPath", "obsidian.vaultName", "obsidian.folder", "obsidian.filenameFormat", "routing.rules"];
+		"obsidian.vaultPath", "obsidian.vaultName", "obsidian.folder", "obsidian.filenameFormat", "routing.rules", "advisor.quoteFlags"];
 
 	// zh-TW text of the panel's Fluent messages (identical to locale/zh-TW; tests check). Shown as is
 	// until Fluent translates the element (and in tests, where there is no Fluent)
@@ -346,6 +346,16 @@
 			body.append(h(doc, "div", { class: "zb-sp-findings" },
 				t(doc, "p", "findings", null, { class: "zb-sp-label" }),
 				h(doc, "ul", { class: "zb-sp-list" }, ...kp.findings.map(f => h(doc, "li", {}, plain(f))))));
+		}
+		// 指導教授會議 (advisor.js): the AI note's ⚠️ sentences, each with 「想問老師」
+		if (ai && featureOn("advisorMeeting") && ZB().advisor) {
+			try {
+				let block = ZB().advisor.quoteFlagsBlock(doc, ctx.item, ai.md);
+				if (block) body.append(block);
+			}
+			catch (e) {
+				log(e);
+			}
 		}
 		if (ai) {
 			let note = fullNote(ctx);

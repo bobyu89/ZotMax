@@ -161,6 +161,14 @@ zotero-bridge-cmd-search-log =
     .label = Search log (current collection)…
 zotero-bridge-cmd-search-validation =
     .label = Search validation: benchmark recall (current collection)…
+zotero-bridge-cmd-decision-log =
+    .label = Decision log: add an entry…
+zotero-bridge-cmd-defense-bank =
+    .label = Defense questions: update the prep note
+zotero-bridge-cmd-draft-check =
+    .label = Check my draft…
+zotero-bridge-cmd-gap-card =
+    .label = Gap argument cards (current collection)…
 zotero-bridge-search-menu =
     .label = Search Medical Databases
 zotero-bridge-search-db =
@@ -257,6 +265,9 @@ zotero-bridge-section-screening = Screening
 zotero-bridge-section-retraction = Retraction alerts
 zotero-bridge-section-ai = AI service
 zotero-bridge-section-usage = AI usage this month
+zotero-bridge-section-advisor = Advisor meetings
+zotero-bridge-section-draft-check = Draft synthesis check
+zotero-bridge-section-gap-cards = Gap argument cards
 
 ## 設定精靈, the first-run setup wizard (content/setup.js, setup.xhtml)
 zotero-bridge-setup-title = ZotMax Setup
@@ -453,6 +464,7 @@ zotero-bridge-feature-requires =
         [aiNotes] Turn on “AI literature notes” first.
         [autoClassify] Turn on “Auto-classification” first.
         [appraisalForm] Turn on “Appraisal form” first.
+        [dashboard] Turn on “Research dashboard” first.
        *[concepts] Turn on “Concept cards” first.
     }
 zotero-bridge-feature-sync = Sync to Obsidian / Notion
@@ -509,6 +521,12 @@ zotero-bridge-feature-classify-ai = AI topic classification
 zotero-bridge-feature-classify-ai-desc = Lets an AI decide which of your topics each item belongs to, from title and abstract; you see the item count and estimated cost first.
 zotero-bridge-feature-appraisal-coach = Appraisal coach
 zotero-bridge-feature-appraisal-coach-desc = Once you have answered the appraisal form yourself, an AI answers it from the paper alone and the items where it differs are listed with its quotes; whether to change anything is your call. Estimated cost first.
+zotero-bridge-feature-advisor-meeting = Advisor meetings
+zotero-bridge-feature-advisor-meeting-desc = Candidate questions for your advisor in the progress-report dialog (unticked; from your appraisals, screening and GRADE records); an append-only decision log for the methods chapter; a rule-based defense question bank with sources, answered by you; a “do this today” line on the home page. Rules only, no network, no AI.
+zotero-bridge-feature-draft-check = Draft synthesis check
+zotero-bridge-feature-draft-check-desc = Checks your draft in 40 寫作 or pasted text: runs of paragraphs that each cite one paper, several citations without comparison, wording stronger than the evidence, citations outside the included list. The result is a separate note with one question per finding; your draft is never changed. Pandoc and plain-text APA citations. No network, no AI.
+zotero-bridge-feature-gap-cards = Gap argument cards
+zotero-bridge-feature-gap-cards-desc = Cards for the gaps on a topic page that can be argued (an intervention × outcome pair nobody studied, RCTs but no systematic review): nearby studies and a PubMed count first, then your own reasons. Gaps come from the AI notes' words, not a systematic search. Counting connects to PubMed; no AI.
 
 ## Settings → tabs, search and showSection (preferences.xhtml, preferences.js)
 zotero-bridge-prefs-search-label = Find a setting

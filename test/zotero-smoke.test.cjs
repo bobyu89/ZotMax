@@ -351,12 +351,12 @@ test("full sync from the item menu writes Notion, Obsidian and the AI note", asy
 		["zotero-bridge-collection", "main/library/collection"], ["zotero-bridge-tools", "main/menubar/tools"]]);
 	assert.equal(env.panes[0].paneID, "zotero-bridge-ai-note");
 	// The ZotMax submenus (items and collections) end with the AI group: AI notes, then the drafts
-	// (review-draft.js), then 匯出給 Gemini Notebook (gemini-export.js)
+	// (review-draft.js), then 匯出給 Gemini Notebook (gemini-export.js); the collection menu also has 缺口論證卡 (gap-cards.js)
 	for (let i of [0, 1]) {
 		// The item menu also has 「AI 筆記（複製貼上）」 (manual-ai.js) after 重新產生
 		let tail = i === 0
 			? ["zotero-bridge-menu-regenerate", "zotero-bridge-cmd-manual-ai", "zotero-bridge-menu-synthesis", "zotero-bridge-menu-review-draft", "zotero-bridge-cmd-gemini-export"]
-			: ["zotero-bridge-menu-regenerate", "zotero-bridge-menu-synthesis", "zotero-bridge-menu-review-draft", "zotero-bridge-cmd-gemini-export"];
+			: ["zotero-bridge-menu-regenerate", "zotero-bridge-menu-synthesis", "zotero-bridge-menu-review-draft", "zotero-bridge-cmd-gap-card", "zotero-bridge-cmd-gemini-export"];
 		assert.deepEqual([...env.menus[i].menus[0].menus.slice(-(tail.length + 2)).map(m => m.l10nID || m.menuType)],
 			["separator", "zotero-bridge-toolbar-group-ai", ...tail]);
 	}

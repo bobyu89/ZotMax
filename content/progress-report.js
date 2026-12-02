@@ -8,9 +8,14 @@
  *   - 系統性回顧進度: each Reviews/*.md PRISMA count now and its change since the previous report
  *     (a snapshot is kept per report), with what still awaits screening;
  *   - 寫作進度: Drafts/*.md updated in the period and the words of the user's own text in them
- *     (outside the plugin's %% zotero-bridge %% regions), with the change since the last report;
+ *     (outside the plugin's %% zotero-bridge %% regions), with the change since the last report; with
+ *     草稿綜整健檢 on, one line on its health notes (draft-check.js frontmatter);
  *   - 新文獻追蹤: the PubMed watch's daily digests (新文獻/<date>.md) in the period;
  *   - 問題與下次目標: from the dialog, and the previous report's 下次目標 as a 上次目標回顧 checklist.
+ *     指導教授會議 (advisor.js, while its switch is on): the dialog lists rule-based 想問老師 candidates, all
+ *     unticked; the ticked ones join the questions. A question tagged 【決定】 gets a checkbox (`2. [ ] 【決定】…`);
+ *     the previous report's unticked ones are carried into the questions, the ticked ones offered for the decision
+ *     log. A report without tags is exactly what it was before (numbered questions, no checkbox).
  * Optionally (off by default) one LLM call writes a short 本期摘要 from those facts only; numbers it
  * uses that are not in the facts are flagged. Exports: a Lua filter + Pandoc command for Word, plain
  * text on the clipboard for LINE/Email, and a Notion child page of the synthesis parent.
@@ -51,6 +56,8 @@
 	const QUESTIONS_HEADING = "本次想討論的問題";
 	const GOALS_HEADING = "下次目標";
 	const REVIEW_GOALS_HEADING = "上次目標回顧";
+	// A question to settle with the advisor: numbered with a checkbox (advisor.js TAGS)
+	const DECIDE_TAG = "【決定】";
 	const SUMMARY_HEADING = "本期摘要（AI 整理）";
 	const PANDOC_HEADING = "Pandoc 指令";
 	const USER_SECTION = "## ✍️ 我的筆記\n\n";
@@ -442,6 +449,21 @@
 		return goals.map(g => ({ text: g.text, done: states.has(g.text) ? states.get(g.text) : g.done }));
 	}
 
+	/**
+	 * 本次想討論的問題: the textarea's lines, then the candidates the user ticked in the dialog (advisor.js) with their
+	 * tag and links, a picked text already inside a textarea line skipped. picked: [{ text, tag, links: [{ target, label }] }]
+	 */
+	function questionLines(textLines, picked) {
+		let out = (textLines || []).slice();
+		for (let p of picked || []) {
+			let text = String(p.text || "").replace(/\s+/g, " ").trim();
+			if (!text || out.some(l => l.includes(text))) continue;
+			let links = (p.links || []).filter(l => l && l.target).map(l => link(l.target, l.label));
+			out.push(`${p.tag ? `【${p.tag}】` : ""}${text}${links.length ? `（${links.join("、")}）` : ""}`);
+		}
+		return out;
+	}
+
 	// ---------- Markdown (pure) ----------
 
 	function link(target, text) {
@@ -546,6 +568,7 @@
 		let parts = ["## 寫作進度"];
 		if (!w.total) {
 			parts.push("Drafts 資料夾還沒有草稿。");
+			if (w.checks && w.checks.length) parts.push(draftCheckLine(w.checks));
 			return parts.join("\n\n");
 		}
 		parts.push(`Drafts 共 ${w.total} 份，本期更新 **${w.updated.length}** 份。`);
@@ -557,7 +580,15 @@
 			}).join("\n"));
 		}
 		parts.push("字數只算插件自動產生區塊以外、你自己寫的文字（不含標題；中文每字算 1，英文每個單字算 1）；括號內是和上次報告相比的變化。");
+		if (w.checks && w.checks.length) parts.push(draftCheckLine(w.checks));
 		return parts.join("\n\n");
+	}
+
+	/** 草稿綜整健檢 (draft-check.js): 「草稿健檢：2 份，待看 5 項（最近：[[…|…]]）」. checks: [{ link, name, open, checkedAt }] */
+	function draftCheckLine(checks) {
+		let latest = checks.slice().sort((a, b) => String(b.checkedAt || "").localeCompare(String(a.checkedAt || "")))[0];
+		let open = checks.reduce((n, c) => n + (Number(c.open) || 0), 0);
+		return `草稿健檢：${checks.length} 份，待看 ${open} 項（最近：${link(latest.link, latest.name)}）`;
 	}
 
 	function pubmedSection(p) {
@@ -584,7 +615,11 @@
 			? g.previous.map(x => `- [${x.done ? "x" : " "}] ${x.text}`).join("\n")
 			: (g.hasPrevious ? "上次報告沒有列出下次目標。" : "這是第一份報告。"));
 		parts.push(`### ${QUESTIONS_HEADING}`);
-		parts.push(g.questions.length ? g.questions.map((q, i) => `${i + 1}. ${q}`).join("\n") : PLACEHOLDER);
+		// 【決定】 questions get a checkbox, ticked when the user ticked it in today's note (a same-day rebuild)
+		let states = g.questionStates || new Map();
+		parts.push(g.questions.length
+			? g.questions.map((q, i) => (q.startsWith(DECIDE_TAG) ? `${i + 1}. [${states.get(q) ? "x" : " "}] ${q}` : `${i + 1}. ${q}`)).join("\n")
+			: PLACEHOLDER);
 		parts.push(`### ${GOALS_HEADING}`);
 		parts.push(g.next.length ? g.next.map(x => `- [${x.done ? "x" : " "}] ${x.text}`).join("\n") : PLACEHOLDER);
 		return parts.join("\n\n");
@@ -623,6 +658,9 @@
 				.replace(/^#\s+(.*)$/, "$1")
 				.replace(/^(\s*)[-*]\s+\[[xX]\]\s+/, "$1☑ ")
 				.replace(/^(\s*)[-*]\s+\[ \]\s+/, "$1☐ ")
+				// 【決定】 questions keep their number
+				.replace(/^(\s*\d+[.)]\s+)\[[xX]\]\s+/, "$1☑ ")
+				.replace(/^(\s*\d+[.)]\s+)\[ \]\s+/, "$1☐ ")
 				.replace(/^(\s*)[-*]\s+/, "$1・")
 				.replace(/^>\s?/, "");
 			out.push(s);
@@ -951,7 +989,8 @@ end
 	function buildNotionMarkdown(sectionsMd, summary, meta) {
 		let parts = [`> 報告期間 ${meta.period.start} 至 ${meta.period.end}${meta.previous ? `（上次報告 ${meta.previous.date}）` : ""}。由 ZotMax 依 Zotero 與 Obsidian 的資料產生。`];
 		if (summary) parts.push(`## ${SUMMARY_HEADING}\n\n${summary.text}`);
-		parts.push(stripWikilinks(sectionsMd));
+		// 【決定】 questions keep their number; Notion has no numbered to-do, so the box is a ☐／☑ character
+		parts.push(stripWikilinks(sectionsMd).replace(/^(\s*\d+[.)]\s+)\[([ xX])\]\s+/gm, (all, num, mark) => `${num}${mark === " " ? "☐" : "☑"} `));
 		return parts.join("\n\n");
 	}
 
@@ -1208,6 +1247,32 @@ end
 		return out.sort((a, b) => a.date.localeCompare(b.date));
 	}
 
+	/**
+	 * 草稿綜整健檢 (draft-check.js, while its switch is on): the health notes in the draftChecks folder, from their
+	 * frontmatter (type draft-check): [{ link, name, open, checkedAt }]; [] otherwise.
+	 */
+	async function draftChecks(settings) {
+		if (!featureOn("draftCheck")) return [];
+		let dirParts = core.vaultFolder(settings, "draftChecks");
+		if (!dirParts) return [];
+		let out = [];
+		for (let child of await children(PathUtils.join(settings.vaultPath, ...dirParts))) {
+			let name = PathUtils.filename(child);
+			if (name.startsWith(".") || !/\.md$/i.test(name)) continue;
+			try {
+				let f = dashboard.parseFrontmatter((await readFrontmatter(child)) || "");
+				let text = v => (Array.isArray(v) ? v.join(", ") : String(v === undefined || v === null ? "" : v).trim());
+				if (text(f.type) !== "draft-check") continue;
+				let relPath = [...dirParts, name].join("/");
+				out.push({ link: relPath.replace(/\.md$/i, ""), name: text(f.draft_name) || name.replace(/\.md$/i, ""), open: Number(text(f.findings_open)) || 0, checkedAt: text(f.checked_at) });
+			}
+			catch (e) {
+				Zotero.debug(`ZotMax: progress report skipped ${child}: ${e}`);
+			}
+		}
+		return out;
+	}
+
 	/** Each island's 開發度 change in the period (planet.js, while its switch is on); null otherwise. */
 	function islandChanges(period) {
 		let P = scope.ZB && scope.ZB.planet;
@@ -1277,6 +1342,14 @@ end
 			}
 		}
 		let nextStates = new Map(parseChecklist(extractSection(ctx.currentNote || "", GOALS_HEADING)).map(g => [g.text, g.done]));
+		let questionStates = new Map(parseChecklist(extractSection(ctx.currentNote || "", QUESTIONS_HEADING)).map(g => [g.text, g.done]));
+		let checks = [];
+		try {
+			checks = await draftChecks(settings);
+		}
+		catch (e) {
+			Zotero.logError(e);
+		}
 		return {
 			reading: {
 				finished,
@@ -1289,7 +1362,7 @@ end
 			reviews: diffPrisma(reviews, prev ? prev.prisma : null),
 			hasSnapshot: !!prev,
 			reviewSnapshot: prismaSnapshot(reviews),
-			writing: { total: drafts.length, updated },
+			writing: { total: drafts.length, updated, checks },
 			draftWords: Object.fromEntries(drafts.map(d => [d.relPath, d.words])),
 			referenceDoc,
 			pubmed: {
@@ -1301,7 +1374,8 @@ end
 			goals: {
 				hasPrevious: !!ctx.previous,
 				previous: carryOverGoals(previousNote, ctx.currentNote || ""),
-				questions: parseLines(answer.questions),
+				questions: questionLines(parseLines(answer.questions), answer.picked),
+				questionStates,
 				next: parseLines(answer.goals).map(text => ({ text, done: nextStates.get(text) || false })),
 			},
 		};
@@ -1314,9 +1388,10 @@ end
 	const HTML_NS = "http://www.w3.org/1999/xhtml";
 
 	/**
-	 * The dialog: period, sections, questions, next goals, the optional AI paragraph and outputs.
-	 * Resolves { period, sections, questions, goals, ai, copy, notion } or null (cancelled). Falls back
-	 * to two Services.prompt fields (questions and goals, separated by 「；」) where a modal <dialog> can't be shown.
+	 * The dialog: period, sections, 想問老師 candidates, questions, 上次已決定的事, next goals, 先自己核對, the optional
+	 * AI paragraph and outputs. Resolves { period, sections, questions, goals, ai, copy, notion, picked, decisions,
+	 * candidatesOpen } or null (cancelled). Every candidate and every decided item starts unticked. Falls back to two
+	 * Services.prompt fields (questions and goals, separated by 「；」) where a modal <dialog> can't be shown.
 	 */
 	function askOptions(win, init) {
 		let doc = win && win.document;
@@ -1369,8 +1444,116 @@ end
 			let sectionBoxes = SECTIONS.map(([k, label]) => [k, checkbox(label, init.sections[k] !== false)]);
 			let sectionWrap = el("div", "margin: 10px 0 0;");
 			sectionWrap.append(el("div", "font-weight: 600;", "包含的段落"), ...sectionBoxes.map(([, c]) => c.wrap));
-			let questions = area(QUESTIONS_HEADING, "每行一個問題，會列在報告中。", init.questions, "例如：研究對象的納入條件要不要排除失智症病人？");
+			let small = "opacity: 0.75; font-size: 0.92em; margin: 2px 0 4px;";
+			let A = scope.ZB && scope.ZB.advisor;
+			let select = (options, value, label) => {
+				let sel = el("select", "font: inherit;");
+				if (label) {
+					sel.setAttribute("title", label);
+					sel.setAttribute("aria-label", label);
+				}
+				for (let [v, text] of options) {
+					let o = el("option", "", text);
+					o.value = v;
+					sel.append(o);
+				}
+				sel.value = value;
+				return sel;
+			};
+			// 想問老師的候選問題 (advisor.js): rules over the user's records, every box unticked
+			let candidates = init.candidates || [];
+			let candRows = [];
+			let candWrap = null;
+			if (candidates.length) {
+				candWrap = el("details", "margin: 10px 0 0;");
+				candWrap.setAttribute("data-zb-candidates", "");
+				if (init.candidatesOpen !== false) candWrap.setAttribute("open", "");
+				candWrap.append(el("summary", "font-weight: 600; cursor: pointer;", `想問老師的候選問題（${candidates.length} 條，預設不勾）`),
+					el("div", small, "從你的評讀、評讀陪練、雙人評讀、PRISMA 和 GRADE 紀錄用規則整理出來的，不是 AI。要問什麼、要不要問，由你決定：勾選的才會放進「本次想討論的問題」，文字可以改。"));
+				for (let c of candidates) {
+					let row = el("div", "margin: 6px 0;");
+					row.setAttribute("data-zb-candidate", c.id);
+					let line = el("div", "display: flex; align-items: center; gap: 6px;");
+					let box = el("input");
+					box.setAttribute("type", "checkbox");
+					box.checked = false;
+					let text = el("input", "flex: 1; min-width: 0; font: inherit;");
+					text.setAttribute("type", "text");
+					text.value = c.text;
+					text.disabled = true;
+					box.addEventListener("change", () => {
+						text.disabled = !box.checked;
+					});
+					let tag = select([["", "（無）"], ["決定", "【決定】"], ["卡關", "【卡關】"]], "", "標籤");
+					line.append(box, text, tag);
+					row.append(line, el("div", "opacity: 0.75; font-size: 0.85em; margin: 1px 0 0 1.6em;",
+						`為什麼列出來：${c.why} · ${(c.links || []).map(l => l.label).join("、")}`));
+					candWrap.append(row);
+					candRows.push({ c, box, text, tag });
+				}
+				if (init.more > 0) candWrap.append(el("div", small, `另有 ${init.more} 條沒有列出（每類最多幾條）。`));
+				candWrap.append(el("div", small, "【決定】是要請老師拍板的事：下次產生報告時，還沒打勾的會自動帶過來，打勾的可以記進決策紀錄。"));
+			}
+			let tagged = Array.isArray(init.carry);
+			let questions = area(QUESTIONS_HEADING, tagged
+				? "每行一個問題，會列在報告中。開頭加【決定】或【卡關】可以標記；上次標【決定】還沒打勾的已經帶過來了，不需要可以刪掉。"
+				: "每行一個問題，會列在報告中。", init.questions, "例如：研究對象的納入條件要不要排除失智症病人？");
+			// 上次已決定的事: the previous report's ticked 【決定】 questions, offered (unticked) for the decision log
+			let decided = init.decided || [];
+			let decRows = [];
+			let decWrap = null;
+			if (decided.length && A) {
+				decWrap = el("div", "margin: 10px 0 0;");
+				decWrap.setAttribute("data-zb-decided", "");
+				decWrap.append(el("div", "font-weight: 600;", "上次已決定的事：要記進決策紀錄嗎？"),
+					el("div", small, `這些是上次報告裡標【決定】、而且你打勾的問題。勾選的會加到 ${init.decisionLogPath || "40 寫作/決策紀錄.md"}（只增不改），日期是上次報告的日期。`));
+				for (let d of decided) {
+					let row = el("div", "margin: 6px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;");
+					row.setAttribute("data-zb-decided-item", d.qhash);
+					let box = el("input");
+					box.setAttribute("type", "checkbox");
+					box.checked = false;
+					let input = (value, placeholder, label) => {
+						let i = el("input", "flex: 1; min-width: 10em; font: inherit;");
+						i.setAttribute("type", "text");
+						i.setAttribute("placeholder", placeholder);
+						i.setAttribute("aria-label", label);
+						i.value = value;
+						return i;
+					};
+					let decision = input(d.text, "例如：只納入 2015 年以後的研究", "決定");
+					let reason = input("", "例如：指引在 2015 年改版", "理由");
+					let by = select(A.DECISION_BY.map(v => [v, v]), "指導教授", "誰提出");
+					let category = select(A.DECISION_CATEGORIES.map(v => [v, v]), "其他", "類別");
+					row.append(box, el("span", "", "決定"), decision, el("span", "", "理由"), reason, el("span", "", "誰提出"), by, el("span", "", "類別"), category);
+					decWrap.append(row);
+					decRows.push({ d, box, decision, reason, by, category });
+				}
+			}
 			let goals = area(GOALS_HEADING, "每行一個目標；下次產生報告時會變成「上次目標回顧」勾選清單。", init.goals, "例如：完成第二章文獻探討初稿\n標題摘要篩選完 50 篇");
+			// 先自己核對: the AI notes' unverified sentences, the user's own to-do (never in the report)
+			let todos = init.todos || [];
+			let todoWrap = null;
+			if (todos.length && A) {
+				todoWrap = el("details", "margin: 10px 0 0;");
+				todoWrap.setAttribute("data-zb-todos", "");
+				todoWrap.append(el("summary", "font-weight: 600; cursor: pointer;", `先自己核對（${todos.length} 篇，不會放進報告）`),
+					el("div", small, "AI 筆記裡這些句子在全文裡沒找到。先自己回原文核對；核對後還是不確定，可以在 ZotMax 面板把那一句標「想問老師」。"));
+				for (let t of todos) {
+					let row = el("div", "display: flex; align-items: center; gap: 6px; margin: 3px 0;");
+					let add = el("button", "", "加到下次目標");
+					add.setAttribute("type", "button");
+					add.setAttribute("data-zb-todo-goal", t.ref || "");
+					add.addEventListener("click", () => {
+						let goal = A.todoGoal(t);
+						let value = goals.area.value.replace(/\s+$/, "");
+						if (!value.split("\n").includes(goal)) goals.area.value = value ? `${value}\n${goal}` : goal;
+						add.disabled = true;
+					});
+					row.append(el("span", "flex: 1;", A.todoLine(t)), add);
+					todoWrap.append(row);
+				}
+			}
 			let ai = checkbox("加上 AI 寫的「本期摘要」（只依報告中的資料；會產生少量 API 費用，產生前會先確認）", false, !init.aiAvailable);
 			let copy = checkbox("完成後複製純文字（貼到 LINE／Email）", init.copy !== false);
 			let notion = checkbox("同時寫入 Notion 頁面（文獻比較表的 Notion 父頁面底下）", init.notion && init.notionAvailable, !init.notionAvailable);
@@ -1381,8 +1564,8 @@ end
 			let ok = el("button", "font-weight: 600;", "產生報告");
 			for (let b of [cancel, ok]) b.setAttribute("type", "button");
 			buttons.append(cancel, ok);
-			dialog.append(el("div", "font-size: 1.15em; font-weight: 600;", "產生進度報告（給指導教授）"),
-				periodRow, periodHint, sectionWrap, questions.wrap, goals.wrap, outWrap, buttons);
+			dialog.append(...[el("div", "font-size: 1.15em; font-weight: 600;", "產生進度報告（給指導教授）"),
+				periodRow, periodHint, sectionWrap, candWrap, questions.wrap, decWrap, goals.wrap, todoWrap, outWrap, buttons].filter(Boolean));
 			cancel.addEventListener("click", () => dialog.close("cancel"));
 			ok.addEventListener("click", () => dialog.close("ok"));
 			dialog.addEventListener("close", () => {
@@ -1395,6 +1578,14 @@ end
 						ai: ai.box.checked && !ai.box.disabled,
 						copy: copy.box.checked,
 						notion: notion.box.checked && !notion.box.disabled,
+						picked: candRows.filter(r => r.box.checked)
+							.map(r => ({ id: r.c.id, text: r.text.value.replace(/\s+/g, " ").trim(), tag: r.tag.value, links: r.c.links || [] }))
+							.filter(p => p.text),
+						decisions: decRows.filter(r => r.box.checked && r.decision.value.trim()).map(r => ({
+							date: r.d.date, decision: r.decision.value.replace(/\s+/g, " ").trim(), reason: r.reason.value.replace(/\s+/g, " ").trim(),
+							by: r.by.value, category: r.category.value, source: r.d.source || null, qhash: r.d.qhash,
+						})),
+						candidatesOpen: candWrap ? candWrap.open : init.candidatesOpen,
 					}
 					: null;
 				dialog.remove();
@@ -1461,6 +1652,8 @@ end
 		}
 		let saved = parseOptions(pref(OPTIONS_PREF));
 		let notionAvailable = !!(settings.notionToken && settings.notionSynthesisParent);
+		let prevFile = files.filter(f => f.date === prevDate)[0];
+		let previous = prevDate ? { date: prevDate, link: [...reportParts(settings), prevDate].join("/"), path: prevFile ? prevFile.path : "" } : null;
 		let init = {
 			period: { start: period.start, end: period.end },
 			previousDate: prevDate,
@@ -1472,19 +1665,59 @@ end
 			notion: saved.notion === true,
 			notionAvailable,
 		};
+		if (featureOn("advisorMeeting") && ZB.advisor) await advisorInit(settings, init, previous, currentNote, saved);
 		let answer = await (runtime.ask || askOptions)(Zotero.getMainWindow(), init);
 		if (!answer) return null;
 		answer.period = normalizePeriod(answer.period && answer.period.start, answer.period && answer.period.end, at);
 		answer.sections = sectionFlags(answer.sections);
 		try {
-			setPref(OPTIONS_PREF, JSON.stringify({ sections: answer.sections, copy: !!answer.copy, notion: !!answer.notion }));
+			let options = { sections: answer.sections, copy: !!answer.copy, notion: !!answer.notion };
+			// The 候選問題 list's open state; kept as it was when the list was not shown this time
+			let open = typeof answer.candidatesOpen === "boolean" ? answer.candidatesOpen : saved.candidatesOpen;
+			if (typeof open === "boolean") options.candidatesOpen = open;
+			setPref(OPTIONS_PREF, JSON.stringify(options));
 		}
 		catch (e) {
 			Zotero.logError(e);
 		}
-		let prevFile = files.filter(f => f.date === prevDate)[0];
-		let previous = prevDate ? { date: prevDate, link: [...reportParts(settings), prevDate].join("/"), path: prevFile ? prevFile.path : "" } : null;
 		return ZB.main.enqueue(() => generate(settings, answer, { date: today, previous, previousEntry: previousEntry(history, today), currentNote }));
+	}
+
+	/**
+	 * 指導教授會議 (advisor.js): the dialog's 想問老師 candidates, 先自己核對 and 上次已決定的事, and the previous report's
+	 * unticked 【決定】 questions added to init.questions. Each part in its own try: a failure leaves it out.
+	 */
+	async function advisorInit(settings, init, previous, currentNote, saved) {
+		let A = scope.ZB.advisor;
+		Object.assign(init, { candidates: [], more: 0, todos: [], carry: [], decided: [], candidatesOpen: saved.candidatesOpen !== false });
+		try {
+			let unclearMin = Math.min(10, Math.max(2, Number.parseInt(pref("advisor.unclearMin"), 10) || 2));
+			let found = A.candidateQuestions(await A.candidateFacts(settings, init.period), { unclearMin });
+			if (pref("advisor.candidates") !== false) Object.assign(init, { candidates: found.candidates, more: found.more });
+			init.todos = found.todos;
+		}
+		catch (e) {
+			Zotero.logError(e);
+		}
+		try {
+			let previousNote = previous && previous.path ? await IOUtils.readUTF8(previous.path) : "";
+			let logParts = core.vaultFolder(settings, "writing");
+			let logPath = PathUtils.join(settings.vaultPath, ...logParts, A.DECISIONS_FILE);
+			let logText = (await IOUtils.exists(logPath)) ? await IOUtils.readUTF8(logPath) : "";
+			let { carry, decided } = A.decisionCarry(previousNote, currentNote, logText);
+			init.carry = carry;
+			let have = parseLines(init.questions);
+			let added = carry.filter(l => !have.includes(l));
+			if (added.length) init.questions = [...have, ...added].join("\n");
+			if (pref("advisor.decisionLog") !== false && previous) {
+				let source = { target: previous.link, label: `進度報告 ${previous.date}` };
+				init.decided = decided.map(d => Object.assign({}, d, { date: d.date || previous.date, source }));
+				init.decisionLogPath = [...core.LAYOUTS[core.structureOf(settings)].writing, A.DECISIONS_FILE].join("/");
+			}
+		}
+		catch (e) {
+			Zotero.logError(e);
+		}
 	}
 
 	function confirmText(settings, prompt) {
@@ -1612,6 +1845,19 @@ end
 			await writeIfChanged(PathUtils.join(dir, FILTER_FILE), PANDOC_FILTER);
 			outputs.unshift(`Obsidian（${paths.relPath}）`);
 
+			// 上次已決定的事 the user ticked: appended to the decision log (advisor.js); a failure never fails the report
+			let decisions = Array.isArray(answer.decisions) ? answer.decisions : [];
+			if (decisions.length && ZB.advisor) {
+				try {
+					let rel = await ZB.advisor.appendDecisions(settings, decisions);
+					notes.push(`已記進決策紀錄 ${decisions.length} 筆（${rel}）`);
+				}
+				catch (e) {
+					Zotero.logError(e);
+					notes.push(`⚠️ 無法記進決策紀錄：${e.message || e}`);
+				}
+			}
+
 			try {
 				setPref(HISTORY_PREF, JSON.stringify(updateHistory(history, {
 					date: ctx.date, relPath: paths.relPath, periodStart: period.start, periodEnd: period.end,
@@ -1676,7 +1922,7 @@ end
 		parseStatusLog, capStatusLog, appendStatusLog, readingChanges,
 		parseHistory, updateHistory, previousEntry, reviewRecord, prismaSnapshot, diffPrisma,
 		userText, countWords, draftRecord, digestSummary,
-		parseLines, extractSection, parseChecklist, carryOverGoals,
+		parseLines, extractSection, parseChecklist, carryOverGoals, questionLines,
 		buildSections, toPlainText, stripWikilinks, buildSummaryPrompt, estimateSummaryCost, processSummary,
 		reportPaths, pickReferenceDoc, buildRegion, reportBoard, buildReportNote, buildPlainReport, buildNotionMarkdown,
 		// Zotero

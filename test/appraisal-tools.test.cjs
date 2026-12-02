@@ -273,3 +273,16 @@ test("UMD: loads in a browser-like page as window.ZBAppraisalTools without Zoter
 	vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "content", "appraisal-tools.js"), "utf8"), vm.createContext(plugin));
 	assert.equal(typeof plugin.ZB.appraisalTools.summarize, "function");
 });
+
+test("normalizeRecord: 想問老師 (askAdvisor) only when non-empty, deduped, only the tool's item ids; an old record normalizes identically", () => {
+	let old = { tool: "casp-rct", answers: { 3: "不清楚" }, overall: "納入", reviewer: "我", updatedAt: "2026-10-01T00:00:00Z" };
+	let plain = tools.normalizeRecord(old);
+	assert.equal("askAdvisor" in plain, false);
+	assert.equal(tools.toJSON(old), tools.toJSON(Object.assign({}, old, { askAdvisor: [] })), "an empty list leaves no trace");
+	let r = tools.normalizeRecord(Object.assign({}, old, { askAdvisor: ["3", 3, "4a", "99", "", "4a"], coach: [{ at: "x", items: [] }] }));
+	assert.deepEqual(r.askAdvisor, ["3", "4a"]);
+	assert.deepEqual(Object.keys(r).slice(-3), ["updatedAt", "askAdvisor", "coach"], "after updatedAt, before coach");
+	assert.deepEqual(tools.fromJSON(tools.toJSON(r)).askAdvisor, ["3", "4a"], "round trip");
+	assert.equal("askAdvisor" in tools.normalizeRecord({ tool: "nope", askAdvisor: ["1"] }), false, "an unknown tool keeps no ids");
+	assert.equal("askAdvisor" in tools.normalizeRecord({ tool: "casp-rct", askAdvisor: "3" }), false);
+});

@@ -158,6 +158,14 @@ zotero-bridge-cmd-search-log =
     .label = 檢索日誌（目前分類）…
 zotero-bridge-cmd-search-validation =
     .label = 檢索驗證：基準文獻回收率（目前分類）…
+zotero-bridge-cmd-decision-log =
+    .label = 決策紀錄：新增一筆…
+zotero-bridge-cmd-defense-bank =
+    .label = 口試問題庫：更新「口試準備」
+zotero-bridge-cmd-draft-check =
+    .label = 檢查我的草稿（草稿綜整健檢）…
+zotero-bridge-cmd-gap-card =
+    .label = 缺口論證卡（目前分類）…
 zotero-bridge-search-menu =
     .label = 在醫學資料庫搜尋
 zotero-bridge-search-db =
@@ -254,6 +262,9 @@ zotero-bridge-section-screening = 篩選
 zotero-bridge-section-retraction = 撤稿提醒
 zotero-bridge-section-ai = AI 服務
 zotero-bridge-section-usage = 本月 AI 用量
+zotero-bridge-section-advisor = 指導教授會議
+zotero-bridge-section-draft-check = 草稿綜整健檢
+zotero-bridge-section-gap-cards = 缺口論證卡
 
 ## 設定精靈, the first-run setup wizard (content/setup.js, setup.xhtml)
 zotero-bridge-setup-title = ZotMax 設定精靈
@@ -450,6 +461,7 @@ zotero-bridge-feature-requires =
         [aiNotes] 要先打開「AI 文獻筆記」才會生效。
         [autoClassify] 要先打開「文獻自動分類」才會生效。
         [appraisalForm] 要先打開「文獻評讀表」才會生效。
+        [dashboard] 要先打開「研究儀表板」才會生效。
        *[concepts] 要先打開「概念卡片」才會生效。
     }
 zotero-bridge-feature-sync = 同步到 Obsidian／Notion
@@ -506,6 +518,12 @@ zotero-bridge-feature-classify-ai = AI 主題分類
 zotero-bridge-feature-classify-ai-desc = 自動分類時讓 AI 依標題和摘要判斷文獻屬於你列的哪些主題；執行前先告訴你篇數和預估費用。
 zotero-bridge-feature-appraisal-coach = 評讀陪練
 zotero-bridge-feature-appraisal-coach-desc = 自己答完評讀表後，請 AI 只看原文獨立作答，列出跟你不同的題目和原文依據；要不要改由你決定。執行前先告訴你預估費用。
+zotero-bridge-feature-advisor-meeting = 指導教授會議
+zotero-bridge-feature-advisor-meeting-desc = 進度報告對話框列出可勾選的「想問老師」候選問題（預設不勾，從你的評讀、篩選和 GRADE 紀錄整理）；決策紀錄只增不改，可用在方法章；口試問題庫依專案狀態出題、附出處，答案你自己寫；首頁的星球卡加上「今天先做這件」。全部用規則，不連網，也不呼叫 AI。
+zotero-bridge-feature-draft-check = 草稿綜整健檢
+zotero-bridge-feature-draft-check-desc = 檢查你在 40 寫作 的草稿或貼上的文字：連續幾段各只引用一篇、多篇引用卻沒有比較、用語比證據強、引用不在納入清單。結果寫成另一則健檢筆記，每項只問一個問題，不改你的草稿。支援 Pandoc 引文和純文字 APA 引文。不連網，也不呼叫 AI。
+zotero-bridge-feature-gap-cards = 缺口論證卡
+zotero-bridge-feature-gap-cards-desc = 替主題頁上可以論證的缺口（還沒有研究的介入 × 結果組合、有 RCT 卻沒有系統性回顧）建立論證卡：列出附近的研究和 PubMed 筆數，先確認不是漏找，再由你寫為什麼重要。缺口是從 AI 筆記的字詞推算的，不是系統性檢索。查筆數會連到 PubMed，不呼叫 AI。
 
 ## Settings → tabs, search and showSection (preferences.xhtml, preferences.js)
 zotero-bridge-prefs-search-label = 找設定

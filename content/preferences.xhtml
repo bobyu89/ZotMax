@@ -611,5 +611,35 @@
 			</hbox>
 			<html:p class="zb-hint" data-l10n-id="zotero-bridge-gemini-cap-hint">Gemini Notebook 每本筆記本約 50 個來源（依方案而異），每個上傳的檔案算一個來源。</html:p>
 		</groupbox>
+
+		<groupbox data-zb-section="advisor" data-zb-feature="advisorMeeting">
+			<label data-search-strings-raw="advisor, supervisor, meeting, decision log, defense, viva, oral exam, 指導教授, 進度報告, 想問老師, 決策紀錄, 口試, 今天先做這件"><html:h2>指導教授會議</html:h2></label>
+			<description>全部用規則整理你自己的資料，不呼叫 AI、不連網；要問什麼、要不要問，由你決定。決策紀錄和口試準備寫在 Obsidian 的 40 寫作（舊版資料夾結構是「寫作」）。</description>
+			<checkbox preference="extensions.zotero-bridge.advisor.candidates" label="進度報告的對話框列出「想問老師」候選問題（預設不勾、最多 6 條）：評讀陪練還沒決定的題目、雙人評讀不一致的題目、你標了「想問老師」的項目、同一題在幾篇都判「不清楚」、PRISMA 提醒和 GRADE 降級沒寫理由"/>
+			<hbox align="center">
+				<label value="同一題在"/>
+				<html:input type="text" preference="extensions.zotero-bridge.advisor.unclearMin" style="width: 3em"/>
+				<label value="篇以上都判「不清楚」才合併成一條（「不清楚」常常是正確答案：原文真的沒寫）"/>
+			</hbox>
+			<checkbox preference="extensions.zotero-bridge.advisor.decisionLog" label="決策紀錄：決策紀錄.md 只增不改（日期、決定、理由、誰提出），可用在方法章的計畫偏離與年份、語言限制理由"/>
+			<checkbox preference="extensions.zotero-bridge.advisor.defenseBank" label="口試問題庫：依專案狀態出題、每題附出處（PRISMA-S、GRADE、CASP），答案你寫在 口試準備.md"/>
+			<checkbox preference="extensions.zotero-bridge.advisor.todayPick" label="首頁的星球卡加上「今天先做這件」：從本週任務挑一件"/>
+		</groupbox>
+
+		<groupbox data-zb-section="draftCheck" data-zb-feature="draftCheck">
+			<label data-search-strings-raw="draft check, literature review, synthesis, citation, APA, Pandoc, 草稿, 健檢, 綜整, 逐篇摘要, 引用"><html:h2>草稿綜整健檢</html:h2></label>
+			<description>快速指令 → 檢查我的草稿：讀 40 寫作 裡你自己的文字（ZotMax 自動產生的區塊不算）或你貼上的文字，結果寫成 40 寫作/草稿健檢 裡的另一則筆記，不改你的草稿。認得 Pandoc 引文（[@citekey]）和純文字 APA 引文（Wang 等人（2020）、(Wang et al., 2020)、王小明（2021）），用第一作者＋年份對照 Zotero。</description>
+			<hbox align="center">
+				<label value="連續"/>
+				<html:input type="text" preference="extensions.zotero-bridge.draftCheck.runLength" style="width: 3em"/>
+				<label value="段（或以上）每段只引用一篇時提醒（2–10）"/>
+			</hbox>
+		</groupbox>
+
+		<groupbox data-zb-section="gapCards" data-zb-feature="gapCards">
+			<label data-search-strings-raw="research gap, gap card, problematization, applicability, 缺口, 論證, 研究缺口, 證據缺口地圖, 漏找"><html:h2>缺口論證卡</html:h2></label>
+			<description>在 Zotero 分類上按右鍵 → ZotMax → 缺口論證卡（目前分類）…：只針對可以論證的缺口（還沒有研究的「介入 × 結果」組合、有 RCT 卻沒有系統性回顧），你點了才建立卡片，存在 30 評讀與綜整/缺口論證。缺口是從 AI 筆記的字詞推算的，不是系統性檢索；「已確認不是漏找」由你自己勾，理由由你寫。</description>
+			<checkbox preference="extensions.zotero-bridge.gapCards.pubmedCount" label="建立論證卡時，查 PubMed「介入 AND 結果」的筆數（會連到 NCBI；關掉時只給檢索式）"/>
+		</groupbox>
 	</vbox>
 </vbox>

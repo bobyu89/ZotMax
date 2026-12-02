@@ -312,6 +312,10 @@ test("a manual sync writes the dashboard and its .base; 快速指令 or the tool
 	for (let h of ["> [!zm-board] 證據", "> [!zm-board] 研究缺口與下一步", "## 🗺️ 證據缺口地圖", "> [!zm-ref]- 結論方向與介入", "> [!zm-ref]- 趨勢與常見詞", "> [!zm-ref]- 文獻（2 篇）"]) assert.ok(topic.includes(h), h);
 	assert.match(topic, /\| \[\[Zotero\/Author1 2024 - Study 1 of fall prevention in hospitals\\\|Study 1 of fall prevention in hospitals\]\] \| 2024 \| RCT \| L2 \|/);
 	assert.match(topic, /\*\*1 篇還沒有 AI 筆記\*\*/);
+	// 缺口論證卡 is on (guided), but one AI note has no gap to argue: no card lines, no card
+	assert.equal(ZB.features.isEnabled("gapCards"), true);
+	assert.doesNotMatch(topic, /缺口論證卡|還沒有卡片/);
+	assert.ok(!fs.existsSync(path.join(env.vault, "Zotero", "Reviews", "缺口論證")));
 	for (let [, target] of (home + topic).matchAll(/\[\[([^|\]\\]+)(?:\\?\||\]\])/g)) {
 		assert.ok(fs.existsSync(path.join(env.vault, /\.(base|canvas)$/.test(target) ? target : target + ".md")), target);
 	}
