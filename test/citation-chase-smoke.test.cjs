@@ -15,7 +15,7 @@ const ROOT = path.join(__dirname, "..");
 const ROOT_URI = "file://" + ROOT + "/";
 
 // The parts of Zotero, Gecko and the plugin scope that citation searching touches (from screening-smoke)
-function makeEnv({ prefs, fetch, confirm = () => true, lookup = {} }) {
+function makeEnv({ prefs, fetch, confirm = () => true, lookup = {}, confirmEx = () => 1 }) {
 	let items = new Map();
 	let nextID = 100;
 	let menus = [];
@@ -24,6 +24,7 @@ function makeEnv({ prefs, fetch, confirm = () => true, lookup = {} }) {
 	let errors = [];
 	let confirms = [];
 	let translations = [];
+	let confirmExCalls = [];
 
 	class MockItem {
 		constructor(type, fields = {}) {
@@ -172,13 +173,21 @@ function makeEnv({ prefs, fetch, confirm = () => true, lookup = {} }) {
 					vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
 				},
 			},
-			prompt: { confirm: (win, title, text) => { confirms.push(text); return confirm(text); } },
+			prompt: {
+				confirm: (win, title, text) => { confirms.push(text); return confirm(text); },
+				// nsIPromptService constants and confirmEx (引文追蹤輪次: which seeds the next round uses)
+				BUTTON_POS_0: 1, BUTTON_POS_1: 256, BUTTON_POS_2: 65536, BUTTON_TITLE_IS_STRING: 127, BUTTON_POS_0_DEFAULT: 0,
+				confirmEx: (win, title, text, flags, b0, b1, b2) => {
+					confirmExCalls.push({ title, text, buttons: [b0, b1, b2] });
+					return confirmEx(text, [b0, b1, b2]);
+				},
+			},
 			logins: { searchLoginsAsync: async () => [], addLoginAsync: async l => l, modifyLoginAsync: async () => {}, removeLoginAsync: async () => {} },
 		},
 	});
 	vm.runInContext(fs.readFileSync(path.join(ROOT, "bootstrap.js"), "utf8"), context, { filename: "bootstrap.js" });
 	return {
-		context, MockItem, items, menus, progressLines, descriptions, errors, confirms, translations, prefStore, addCollection,
+		context, MockItem, items, menus, progressLines, descriptions, errors, confirms, confirmExCalls, translations, prefStore, addCollection,
 		setActiveCollection: (c) => { activeCollection = c; },
 	};
 }
@@ -204,6 +213,7 @@ async function setup(opts = {}) {
 	let env = makeEnv({
 		fetch: api.fetch,
 		confirm: opts.confirm,
+		confirmEx: opts.confirmEx,
 		lookup: opts.lookup || {},
 		prefs: Object.assign({
 			"extensions.zotero-bridge.obsidian.vaultPath": vault,
@@ -350,7 +360,9 @@ test("chase from the collection menu, tick candidates, import them, then PRISMA 
 	assert.match(env.progressLines.at(-1).text, /｜其他方法：辨識 2 → 全文評估 1 → 納入 1（共納入 3）$/);
 	assert.ok(fs.readFileSync(path.join(env.vault, "Zotero", "Reviews", "跌倒預防 SR.md"), "utf8").includes("Exercise for preventing falls"), "evidence table lists the new study");
 
-	// Chasing again (toolbar or 快速指令, the selected collection): the imports are now in the review; ticks and notes stay
+	// Chasing again (toolbar or 快速指令, the selected collection): the imports are now in the review; ticks and notes stay.
+	// Round 2 asks which seeds to use: all of them again here (the rounds have their own test)
+	ZB.citationChase.runtime.confirmRound = () => "all";
 	ZB.commands.execute("chase-included");
 	await settle(() => /chase_new: 0/.test(fs.readFileSync(notePath, "utf8")));
 	let rerun = fs.readFileSync(notePath, "utf8");

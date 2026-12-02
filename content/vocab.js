@@ -627,7 +627,7 @@
 
 	// ---------- the 檢索詞表 section (DOM) ----------
 
-	let uid = 0;
+	let idCounter = 0;
 
 	/**
 	 * Draw the 檢索詞表 into `root` (a section of the card window). state: { card, vocab (mergeSeed of the stored one
@@ -645,7 +645,7 @@
 			if (content !== undefined) e.textContent = content;
 			return e;
 		};
-		let id = name => `zb-vc-${name}-${++uid}`;
+		let id = name => `zb-vc-${name}-${++idCounter}`;
 		let st = {
 			card: state.card || {},
 			labels: state.labels || null,
@@ -781,8 +781,9 @@
 				if (st.concepts) {
 					let alias = el("button", { type: "button", class: "zb-vc-alias" }, "把勾選的詞加進概念卡別名…");
 					alias.addEventListener("click", () => openAliasDialog(k, alias));
-					details.append(el("div", { class: "zb-pc-links" }, undefined));
-					details.lastChild.append(alias);
+					let row = el("div", { class: "zb-pc-links zb-vc-alias-row" });
+					row.append(alias);
+					details.append(row);
 					b.alias = alias;
 				}
 				elementsBox.append(details);
@@ -897,8 +898,9 @@
 			if (st.search) {
 				let lookup = el("button", { type: "button", class: "zb-vc-mesh-lookup" }, "查 MeSH（連到 NCBI）");
 				lookup.addEventListener("click", () => meshLookup(k, lookup, meshStatus));
-				row.append(el("div", { class: "zb-pc-links" }));
-				row.lastChild.append(lookup);
+				let buttons = el("div", { class: "zb-pc-links" });
+				buttons.append(lookup);
+				row.append(buttons);
 				blocks[k].lookup = lookup;
 			}
 			else {
@@ -1252,9 +1254,7 @@
 			keys = next;
 			if (changes.seed) {
 				let before = JSON.stringify(vocab);
-				let after = syncSeed(vocab, changes.seed, keys);
-				for (let k of keys) if (!vocab[k] && after[k] === undefined && changes.seed[k]) after[k] = clone(changes.seed[k]);
-				vocab = after;
+				vocab = syncSeed(vocab, changes.seed, keys);
 				if (!redraw && before !== JSON.stringify(vocab)) {
 					for (let k of keys) {
 						drawTerms(k, "zh");
