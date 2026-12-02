@@ -1129,14 +1129,17 @@
 					let preset = F.currentPreset();
 					let mode = t(preset === "guided" ? "modeGuided" : preset === "advanced" ? "modeAdvanced" : "modeCustomName");
 					let w = await targets(deps);
-					let provider = pref("llm.provider") === "openai" ? "openai" : "anthropic";
-					let key = await hasSecret(deps, KEY_NAMES[provider]);
+					let stored = pref("llm.provider");
+					// 網頁版（複製貼上）不需要 key；其他服務商照實際存的顯示，不再一律當成 Claude
+					let manual = stored === "manual";
+					let provider = KEY_NAMES[stored] ? stored : "anthropic";
+					let key = manual || (await hasSecret(deps, KEY_NAMES[provider]));
 					if (!alive()) return;
 					let notes = [w.obsidian ? "Obsidian" : "", w.notion ? "Notion" : ""].filter(Boolean).join(" + ");
 					summary.replaceChildren(
 						h("li", {}, t("summaryMode", { name: mode })),
 						h("li", {}, notes ? t("summaryNotes", { name: notes }) : t("summaryNotesNone")),
-						h("li", {}, key ? t("summaryAI", { name: PROVIDER_NAMES[provider] }) : t("summaryAINone")));
+						h("li", {}, key ? t("summaryAI", { name: manual ? t("aiManual") : PROVIDER_NAMES[provider] }) : t("summaryAINone")));
 				})();
 				return { el, ready, nextLabel: "finish", skip: false, next: async () => true, last: true };
 			},

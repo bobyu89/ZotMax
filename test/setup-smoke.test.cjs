@@ -853,6 +853,31 @@ test("略過 everywhere writes nothing but setup.done at the end; a reopened wiz
 	assert.deepEqual(env.errors, []);
 });
 
+test("完成 summary names the provider actually saved: OpenRouter, OpenAI, 網頁版 AI (not always Claude)", async () => {
+	const cases = [
+		["openrouter", "openrouterKey", "AI：OpenRouter"],
+		["openai", "openaiKey", "AI：OpenAI"],
+		["manual", null, "AI：不用 key：網頁版 AI（複製貼上）"],
+		["openrouter", null, "AI：不使用（不花錢）"],
+	];
+	for (let [provider, secret, line] of cases) {
+		let env = await setup({
+			prefs: { [P + "llm.provider"]: provider },
+			logins: secret ? [{ origin: "chrome://zotero-bridge", httpRealm: "Zotero Bridge", username: secret, password: "sk-or-v1-0123456789abcdef0123456789abcdef" }] : [],
+		});
+		let { view, doc } = await openWizard(env);
+		await view.next();
+		for (let step of ["mode", "notes", "ai", "try"]) {
+			doc.getElementById("zb-su-skip").click();
+			await waitFor(() => view.step() !== step, `${step} skipped`);
+		}
+		assert.equal(view.step(), "done");
+		await waitFor(() => doc.querySelectorAll("#zb-su-summary li").length === 3, "the summary");
+		assert.equal(doc.querySelectorAll("#zb-su-summary li")[2].textContent, line, `${provider} ${secret || "no key"}`);
+		assert.deepEqual(env.errors, []);
+	}
+});
+
 test("closing half way (Esc, or the window's close button) keeps what was confirmed and marks it done", async () => {
 	let env = await setup();
 	let { dialog, view, doc } = await openWizard(env);
