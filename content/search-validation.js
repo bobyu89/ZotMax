@@ -909,7 +909,7 @@
 			: "還沒有存下的 PubMed 檢索式（檢索日誌、主題搜尋機器人或 PubMed 追蹤）；把你在 PubMed 用的檢索式貼在這裡。");
 		body.append(queryBox, select, area);
 		// 2. The benchmark papers
-		body.append(label("基準文獻", "預設勾選：全文納入，而且不是從這個資料庫匯入的（例如引文追蹤、其他資料庫或指導教授給的；同一篇的重複副本從這個資料庫匯入的也不算）。沒有 PMID 的列在「無法自動驗證」，不算進分母。用這個檢索式自己找到的文獻來驗證，回收率一定是 100%。"));
+		body.append(label("基準文獻", "預設勾選：全文納入，而且不是從這個資料庫匯入的（例如引文追蹤、其他資料庫或指導教授給的；「找重複」配成一組的，只要其中一筆是從這個資料庫匯入就不勾）。沒有 PMID 的會列在「無法自動驗證」，不算進分母。用這個檢索式自己找到的文獻來驗證，回收率一定是 100%。"));
 		if (info.warning) {
 			let w = el("div", "margin: 4px 0; font-weight: 600;", `⚠️ ${info.warning}`);
 			w.setAttribute("role", "note");

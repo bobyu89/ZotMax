@@ -390,7 +390,7 @@ test("the dialog: the form's strings and defaults, 開始驗證, the result view
 	assert.ok(text().includes("用你確定該被找到的「基準文獻」檢查 PubMed 檢索式找回了幾篇。回收率是相對的"));
 	assert.ok(text().includes("這裡改的只用在這次驗證，不會改你存的檢索式。"));
 	assert.ok(text().includes("預設勾選：全文納入，而且不是從這個資料庫匯入的"));
-	assert.ok(text().includes("沒有 PMID 的列在「無法自動驗證」，不算進分母。"));
+	assert.ok(text().includes("「找重複」配成一組的，只要其中一筆是從這個資料庫匯入就不勾）。沒有 PMID 的會列在「無法自動驗證」，不算進分母。"));
 	assert.ok(text().includes("沒有 PMID 的，先用 DOI 到 PubMed 找一次"));
 	let select = dialog.querySelector("select");
 	assert.deepEqual([...select.options].map(o => o.textContent), ["主題搜尋機器人的檢索式", "自己貼上…"]);
