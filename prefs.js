@@ -159,7 +159,7 @@ pref("extensions.zotero-bridge.searchLinks.meshHelper", true);
 // profiles that used the plugin before the switches existed; 2 gives 進階 profiles the v0.10.0 switches:
 // 全文筆記, 文獻自動分類, 工具列按鈕, AI 標重點 and AI 主題分類; 3 the v0.12.0 switches: 評讀陪練;
 // 4 the v0.14.0 switch: 中文文獻補強; 5 the v0.17.0 switch: 匯出給 Gemini Notebook; … 9 the v0.40.0 switch: 檢索日誌與 PRISMA-S;
-// 10 the v0.41.0 switches: 撤稿提醒 and 檢索驗證)
+// 10 the v0.41.0 switches: 撤稿提醒 and 檢索驗證; 11 the v0.42.0 switches: 指導教授會議, 草稿綜整健檢 and 缺口論證卡)
 pref("extensions.zotero-bridge.features.version", 0);
 pref("extensions.zotero-bridge.feature.sync", true);
 pref("extensions.zotero-bridge.feature.bibliography", true);
@@ -189,6 +189,21 @@ pref("extensions.zotero-bridge.feature.grade", true);
 pref("extensions.zotero-bridge.feature.searchLog", true);
 pref("extensions.zotero-bridge.feature.retraction", true);
 pref("extensions.zotero-bridge.feature.searchValidation", true);
+pref("extensions.zotero-bridge.feature.advisorMeeting", true);
+pref("extensions.zotero-bridge.feature.draftCheck", true);
+pref("extensions.zotero-bridge.feature.gapCards", true);
+// 指導教授會議 (content/advisor.js): candidates in the 進度報告 dialog, 「不清楚」 merged from this many papers,
+// the decision log, the defense question bank, 首頁's 今天先做這件, and the ⚠️ sentences flagged 想問老師 (≤ 100)
+pref("extensions.zotero-bridge.advisor.candidates", true);
+pref("extensions.zotero-bridge.advisor.unclearMin", "2");
+pref("extensions.zotero-bridge.advisor.decisionLog", true);
+pref("extensions.zotero-bridge.advisor.defenseBank", true);
+pref("extensions.zotero-bridge.advisor.todayPick", true);
+pref("extensions.zotero-bridge.advisor.quoteFlags", "[]");
+// 草稿綜整健檢 (content/draft-check.js): flag this many consecutive single-citation paragraphs (2–10)
+pref("extensions.zotero-bridge.draftCheck.runLength", "3");
+// 缺口論證卡 (content/gap-cards.js): count PubMed hits for intervention AND outcome when a card is made
+pref("extensions.zotero-bridge.gapCards.pubmedCount", true);
 // 撤稿提醒 (content/retraction.js): rewrite the existing notes of items whose retraction state changed; the refs already written
 pref("extensions.zotero-bridge.retraction.refreshNotes", true);
 pref("extensions.zotero-bridge.retraction.seen", "[]");

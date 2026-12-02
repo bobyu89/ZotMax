@@ -578,3 +578,81 @@ test("撤稿提醒: 「先讀、先引用」 and the weekly quests never suggest
 		retraction: { date: "2023-01-01" } }, {});
 	assert.equal(d.noteRecord(core.splitFrontmatter(core.buildFrontmatter(fm, null)).frontmatter, "Zotero/R.md").retracted, true);
 });
+
+test("缺口論證卡 in the seas: seasOf carries the pair (text unchanged), a badge per sea with the index, none without; the map file keeps near and text", () => {
+	let { pl, data } = dataFor(archipelago());
+	assert.ok(data.seas.length);
+	for (let s of data.seas) {
+		assert.equal(s.text, `${s.i.name} × ${s.o.name}：0 篇`);
+		assert.deepEqual(Object.keys(s.i), ["key", "name"]);
+	}
+	let first = data.seas[0];
+	let gapIndex = new Map([[`pair:${first.i.key}×${first.o.key}`, { link: "Z/缺口論證/跌倒 — x", label: "已確認不是漏找" }]]);
+	for (let layout of ["board", "classic"]) {
+		let off = P.planetSection(pl, data, { layout });
+		assert.ok(off.includes(`🌊 未探索海域：${data.seas.map(s => s.text).join("、")}`), layout);
+		assert.doesNotMatch(off, /論證卡/);
+		let on = P.planetSection(pl, data, { layout, gapIndex });
+		assert.ok(on.includes(`🌊 未探索海域：${first.text}（[[Z/缺口論證/跌倒 — x|論證卡：已確認不是漏找]]）`), layout);
+		if (data.seas[1]) assert.ok(on.includes(`、${data.seas[1].text}（還沒有論證卡）`));
+		assert.equal(on.replace(/（\[\[[^\]]+\]\]）|（還沒有論證卡）/g, ""), off);
+	}
+	let html = P.fillTemplate("<x>" + P.MARK + "</x>", data);
+	let json = JSON.parse(/<x>(.*)<\/x>/.exec(html)[1]);
+	assert.deepEqual(json.seas, data.seas.map(s => ({ near: s.near, text: s.text })), "the map's data as before");
+	assert.ok(data.seas[0].i, "the data itself keeps the pair");
+});
+
+test("缺口論證卡 in the outline: the gap prompt asks to check for a missed search first only with the feature on", () => {
+	let s = { verdict: { label: "多數有效" }, directions: {}, steps: [{ gap: true, short: "缺口：衛教 × 跌倒" }] };
+	assert.equal(P.writingPrompts({ papers: 4, best: "2" }, s).find(q => q.startsWith("缺口：")),
+		"缺口：缺口：衛教 × 跌倒。為什麼重要？誰會在乎？既有研究背後有什麼你不同意的假設？（Sandberg & Alvesson, 2011）");
+	assert.equal(P.writingPrompts({ papers: 4, best: "2" }, s, { gapCards: true }).find(q => q.startsWith("缺口：")),
+		"缺口：缺口：衛教 × 跌倒。先確認不是漏找（缺口論證卡），再寫：為什麼重要？誰會在乎？既有研究背後有什麼你不同意的假設？（Sandberg & Alvesson, 2011）");
+	let off = dataFor(archipelago()).data;
+	let on = dataFor(archipelago(), { gapCards: true }).data;
+	assert.deepEqual(Object.keys(on), Object.keys(off), "no new data in the map");
+	let gappy = on.islands.findIndex(is => is.prompts.some(q => q.startsWith("缺口：")));
+	assert.ok(gappy >= 0);
+	assert.ok(on.islands[gappy].prompts.some(q => q.includes("先確認不是漏找（缺口論證卡）")));
+	assert.ok(!off.islands[gappy].prompts.some(q => q.includes("缺口論證卡")));
+	assert.deepEqual(dataFor(archipelago(), { gapCards: false }).data.islands, off.islands);
+});
+
+test("☀️ 今天先做這件: todayPick takes 核對評讀, then 補 AI 筆記, then 讀完 across the planets; 首頁 shows it first, or nothing as before", () => {
+	let q = (kind, title, island, done = "") => ({ kind, link: `Z/${title}`, title, island, done });
+	let list = [
+		{ planet: "跌倒", entry: { week: "2026-10-19", items: [q("read", "R1", "運動"), q("ai", "A1", "衛教"), q("verify", "V0", "運動", "2026-10-20T00:00:00Z")] } },
+		{ planet: "壓傷", entry: { week: "2026-10-19", items: [q("read", "R2", "敷料"), q("verify", "V1", "翻身")] } },
+	];
+	assert.deepEqual(P.todayPick(list), { kind: "verify", link: "Z/V1", title: "V1", island: "翻身", planet: "壓傷" }, "a done one is skipped; verify across planets first");
+	list[1].entry.items[1].done = "2026-10-21T00:00:00Z";
+	assert.equal(P.todayPick(list).title, "A1", "then ai");
+	list[0].entry.items[1].done = "x";
+	assert.deepEqual(P.todayPick(list), { kind: "read", link: "Z/R1", title: "R1", island: "運動", planet: "跌倒" }, "then read, in planet order");
+	list[0].entry.items[0].done = "x";
+	list[1].entry.items[0].done = "x";
+	assert.equal(P.todayPick(list), null, "all done");
+	assert.equal(P.todayPick([]), null);
+	assert.equal(P.todayPick([{ planet: "x", entry: null }]), null);
+
+	let { data } = dataFor(archipelago());
+	let planets = [{ name: "跌倒", link: "Z/00 跌倒 總覽", data }];
+	let today = { kind: "verify", link: "Zotero/A", title: "A", island: "運動", planet: "跌倒" };
+	let board = P.homePlanets(planets, "board", { today });
+	assert.ok(board.startsWith("> [!zm-board] 🪐 我的星球\n> > [!zm-next|wide] ☀️ 今天先做這件\n> > 核對評讀 [[Zotero/A|A]] · 運動（星球「跌倒」）\n"
+		+ "> > 從本週任務挑一件：先核對評讀，再補 AI 筆記，最後讀完。做完後更新研究儀表板會自動打勾。\n>\n> > [!zm-topic] [[Z/00 跌倒 總覽|跌倒]]\n"), board);
+	let classic = P.homePlanets(planets, "classic", { today });
+	assert.ok(classic.startsWith("## 🪐 我的星球\n\n**☀️ 今天先做這件**：核對評讀 [[Zotero/A|A]]（星球「跌倒」› 運動）。從本週任務挑一件；做完後更新研究儀表板會自動打勾。\n\n- [[Z/00 跌倒 總覽|跌倒]]："), classic);
+	for (let layout of ["board", "classic"]) {
+		assert.equal(P.homePlanets(planets, layout, { today: null }), P.homePlanets(planets, layout), layout);
+		assert.doesNotMatch(P.homePlanets(planets, layout), /今天先做這件/);
+	}
+	assert.equal(P.homePlanets([], "board", { today, suggest: "跌倒" }), P.homePlanets([], "board", { suggest: "跌倒" }), "no planet: the hint as before");
+	// A pick from real quests: the planet's own week
+	let pl = P.findPlanets(archipelago())[0];
+	let entry = P.updateQuests(null, pl, NOW).entry;
+	let pick = P.todayPick([{ planet: pl.name, entry }]);
+	assert.ok(pick && entry.items.some(i => i.link === pick.link && i.kind === pick.kind));
+	for (let w of ["你不懂", "不懂", "錯誤", "分數"]) assert.ok(!board.includes(w) && !classic.includes(w), w);
+});

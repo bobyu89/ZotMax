@@ -11,6 +11,11 @@
  *                                  map) and 📚 文獻 (every paper with its design, level, direction and status).
  *   …/00 <name> 證據地圖.canvas    the topic as an Obsidian Canvas: the page on top, the papers grouped by direction.
  *
+ * With 缺口論證卡 on (gap-cards.js, feature gapCards) the cards are refreshed first and 研究缺口與下一步 lists the
+ * topic's arguable gaps with each card's status (a card is only ever made from the command); with 指導教授會議's
+ * 今天先做這件 on, 首頁's 「🪐 我的星球」 starts with one quest to do today (planet.js todayPick). Both off: the pages
+ * are what they were before 0.42.0.
+ *
  * Where the files go is core.js's vault layout (organized or flat); a note in two collections shows up on both topic
  * pages. Built together with the 研究儀表板 (dashboard.js update(), pref dashboard.topicPages) from the notes'
  * frontmatter only: no network, no AI. Only the %% zotero-bridge:start/end %% block is rewritten; 「✍️ 我的筆記」
@@ -325,8 +330,9 @@
 		return parts.join("\n\n");
 	}
 
-	function gapSection(s) {
-		return ["## 🕳️ 研究缺口與下一步", s.steps.map(x => `- ${x.text}`).join("\n"), gapMapSection(s.map, { level: 3 })].join("\n\n");
+	/** 研究缺口與下一步 (classic); gapCards: 「🧭 缺口論證卡」 from gap-cards.js gapLines (with the feature on). */
+	function gapSection(s, gapCards) {
+		return ["## 🕳️ 研究缺口與下一步", s.steps.map(x => `- ${x.text}`).join("\n"), ...(gapCards ? [gapCards] : []), gapMapSection(s.map, { level: 3 })].join("\n\n");
 	}
 
 	function sortForList(a, b) {
@@ -412,9 +418,9 @@
 		return cards.length ? board("證據", cards) : "";
 	}
 
-	/** 「研究缺口與下一步」 as the amber card, the steps in their priority. */
-	function stepsBoard(s) {
-		return board("研究缺口與下一步", [[`> [!zm-next|wide] 下一步（${s.steps.length}）`, ...s.steps.map(x => `> - ${x.text}`)].join("\n")]);
+	/** 「研究缺口與下一步」 as the amber card, the steps in their priority; gapCards: the 「🧭 缺口論證卡」 card after it. */
+	function stepsBoard(s, gapCards) {
+		return board("研究缺口與下一步", [[`> [!zm-next|wide] 下一步（${s.steps.length}）`, ...s.steps.map(x => `> - ${x.text}`)].join("\n"), ...(gapCards ? [gapCards] : [])]);
 	}
 
 	/** A section folded under a title of its own (its "## …" heading dropped). */
@@ -445,7 +451,7 @@
 			topicOverview(s, "board"),
 			meta.planet || "",
 			evidenceBoard(topic, s),
-			stepsBoard(s),
+			stepsBoard(s, meta.gapCards),
 			gapMapSection(s.map, { level: 2, board: true }),
 			foldAs("結論方向與介入", directionSection(s)),
 			foldAs("趨勢與常見詞", trendSection(s)),
@@ -461,7 +467,8 @@
 	/**
 	 * A topic page's managed region. meta: { now, layout, homeLink, dashboardLink, organized, canvasLink,
 	 * bot: the collection's topic bot (topic-bot.js botSummaries()), planet: 「🪐 星球」 (planet.js planetSection) on a
-	 * planet's page, backLink: 「🪐 回到星球」 on an island's page }
+	 * planet's page, backLink: 「🪐 回到星球」 on an island's page, gapCards: 「🧭 缺口論證卡」 (gap-cards.js gapLines, in
+	 * the page's layout) }
 	 */
 	function topicSection(topic, s, meta = {}) {
 		if (meta.layout === "board") return boardTopic(topic, s, meta);
@@ -479,7 +486,7 @@
 				: "> 筆記沒有搬動，一篇在幾個分類，就會出現在幾個主題頁。",
 			...(links ? [`> ${links}`] : []),
 		].join("\n");
-		return [info, topicOverview(s, meta.layout), meta.planet || "", directionSection(s), trendSection(s), gapSection(s), paperSection(topic.records)].filter(Boolean).join("\n\n");
+		return [info, topicOverview(s, meta.layout), meta.planet || "", directionSection(s), trendSection(s), gapSection(s, meta.gapCards), paperSection(topic.records)].filter(Boolean).join("\n\n");
 	}
 
 	/** The managed region of a topic page whose collection has no notes now. */
@@ -774,20 +781,8 @@
 		let done = new Set();
 		let bots = topicBots();
 		let botFor = path => bots.find(b => b.path === path) || null;
-		// 星球與島嶼 (planet.js): a planet whose notes all sit in its sub-collections still gets a page
 		let P = planetModule();
-		// 文獻自動分類 (classify.js) files its suggestions under its own folder: not an island
-		let planets = P ? P.findPlanets(ctx.records, { skip: [String(pref("classify.parentName") || "").trim() || "自動分類"] }) : [];
-		let groups = groupTopics(ctx.records);
-		for (let pl of planets) {
-			if (!groups.some(t => t.path === pl.path)) groups.push({ path: pl.path, name: pl.name, parent: pl.parent, records: pl.records });
-		}
-		groups.sort((a, b) => b.records.length - a.records.length || a.path.localeCompare(b.path, "zh-Hant"));
-		let pages = assignFiles(groups).map(({ topic, file }) => {
-			let page = core.topicPage(settings, topic.path, file);
-			topic.link = [...page.dirParts, page.name].join("/");
-			return { topic, page };
-		});
+		let { planets, pages } = topicGroups(settings, ctx.records);
 		let linkOf = (path) => {
 			let hit = pages.find(x => x.topic.path === path);
 			return hit ? hit.topic.link : "";
@@ -813,6 +808,8 @@
 					quests: q.entry, questLog: (history.quests || []).filter(x => x.planet === pl.path), noteLink: l => core.obsidianURI(vaultName, l), now,
 					// 📝 the outline's 主張鷹架 and the planet's GRADE certainty (grade.js)
 					scaffold: P.scaffoldOn(), grade: P.gradeForPath(pl.path), gradeOn: P.gradeOn(),
+					// 🧭 缺口論證卡: the gap prompt asks to check for a missed search first
+					gapCards: gapCardsOn(),
 				});
 				history = P.nextHistory(history, pl, pl.islands.map((island, k) => ({ island, n: data.islands[k] })), now);
 				worlds.set(pl.path, { planet: pl, data, quests: q.entry });
@@ -825,6 +822,11 @@
 			P.saveHistory(history);
 			P.saveQuests(Object.fromEntries(planets.filter(pl => quests[pl.path]).map(pl => [pl.path, quests[pl.path]])));
 		}
+		// 🧭 缺口論證卡: every card's facts and status from the notes first (offline), for the pages' badges
+		let G = gapCardsOn() ? scope.ZB.gapCards : null;
+		let gapIndex = G ? await G.refreshAll(settings, { records: ctx.records, aliases: ctx.aliases, now, topicFor: path => (pages.find(x => x.topic.path === path) || {}).topic || null }) : null;
+		// ☀️ 今天先做這件: the planets' quests in 首頁's order
+		let todayList = [];
 		for (let { topic, page } of pages) {
 			let stats = topicStats(topic, { aliases: ctx.aliases, now });
 			entries.push({ topic, stats });
@@ -864,8 +866,10 @@
 					// 🪐 星球 Canvas: the same planet inside Obsidian (phones too)
 					let planetCanvasLink = await P.writeCanvas(dir, page.dirParts, page.name,
 						P.planetCanvas(world.planet, world.data, { links, pageLink: topic.link, botLink, now }));
-					planetMd = P.planetSection(world.planet, world.data, { layout: ctx.layout, links, mapURL: map.url, canvasLink: planetCanvasLink, botLink, quests: world.quests });
+					planetMd = P.planetSection(world.planet, world.data, Object.assign({ layout: ctx.layout, links, mapURL: map.url, canvasLink: planetCanvasLink, botLink, quests: world.quests },
+						G ? { gapIndex: G.gapIndexFor(gapIndex, topic.path) } : {}));
 					homePlanets.push({ name: topic.name, link: topic.link, canvasLink: planetCanvasLink, mapURL: map.url, data: world.data });
+					todayList.push({ planet: topic.name, entry: world.quests });
 				}
 				catch (e) {
 					Zotero.logError(e);
@@ -875,8 +879,18 @@
 			let island = home && P.islandOf(home, topic.path);
 			let backLink = island
 				? P.backLink(linkOf(home.path), home.name, island.path === topic.path ? worlds.get(home.path).data.islands[home.islands.indexOf(island)].dev : null) : "";
+			let gapCards = "";
+			if (G) {
+				try {
+					gapCards = G.gapLines(G.arguableGaps(stats, topic, { maxPairs: 3 }), gapIndex, { layout: ctx.layout, collection: topic.path });
+				}
+				catch (e) {
+					Zotero.logError(e);
+				}
+			}
 			let existing = await readIfExists(path);
-			let text = buildPage(existing, topicSection(topic, stats, { now, layout: ctx.layout, homeLink, dashboardLink, organized, canvasLink, bot: botFor(topic.path), planet: planetMd, backLink }), topic.name,
+			let text = buildPage(existing, topicSection(topic, stats, Object.assign({ now, layout: ctx.layout, homeLink, dashboardLink, organized, canvasLink, bot: botFor(topic.path), planet: planetMd, backLink },
+				gapCards ? { gapCards } : {})), topic.name,
 				{ type: "topic", zotero_collection: topic.path, studies: stats.total, updated: now.toISOString() });
 			if (await writeIfChanged(path, text, existing)) written++;
 		}
@@ -900,13 +914,57 @@
 		let section = homeSection({
 			now, layout: ctx.layout, stats: ctx.stats, entries, unfiled, reviews: ctx.reviews, dashboardLink, organized, records: ctx.records,
 			conceptIndex: await conceptIndexLink(settings), latestReport: ctx.latestReport, baseLink, bots,
-			planets: P ? P.homePlanets(homePlanets, ctx.layout, { suggest: planetSuggestion(entries) }) : "",
+			planets: P ? P.homePlanets(homePlanets, ctx.layout, Object.assign({ suggest: planetSuggestion(entries) }, todayOn() ? { today: P.todayPick(todayList) } : {})) : "",
 		});
 		let homePath = PathUtils.join(settings.vaultPath, ...folderParts, homeName + ".md");
 		let existing = await readIfExists(homePath);
 		let text = buildPage(existing, section, HOME_NAME, { type: "home", updated: now.toISOString() });
 		if (await writeIfChanged(homePath, text, existing)) written++;
 		return { home: rel(homeName + ".md"), topics: entries.length, written, organized, planets: maps };
+	}
+
+	/**
+	 * The topics with pages and the planets (星球與島嶼, planet.js; a planet whose notes all sit in its sub-collections
+	 * still gets a page): { planets, pages: [{ topic (with its vault link), page }] }, most notes first. gap-cards.js
+	 * counts a collection the same way.
+	 */
+	function topicGroups(settings, records) {
+		let P = planetModule();
+		// 文獻自動分類 (classify.js) files its suggestions under its own folder: not an island
+		let planets = P ? P.findPlanets(records, { skip: [String(pref("classify.parentName") || "").trim() || "自動分類"] }) : [];
+		let groups = groupTopics(records);
+		for (let pl of planets) {
+			if (!groups.some(t => t.path === pl.path)) groups.push({ path: pl.path, name: pl.name, parent: pl.parent, records: pl.records });
+		}
+		groups.sort((a, b) => b.records.length - a.records.length || a.path.localeCompare(b.path, "zh-Hant"));
+		let pages = assignFiles(groups).map(({ topic, file }) => {
+			let page = core.topicPage(settings, topic.path, file);
+			topic.link = [...page.dirParts, page.name].join("/");
+			return { topic, page };
+		});
+		return { planets, pages };
+	}
+
+	/** 缺口論證卡 (gap-cards.js) while its switch is on; false when the module or the switch is missing. */
+	function gapCardsOn() {
+		try {
+			let ZB = scope.ZB;
+			return !!(ZB && ZB.gapCards && ZB.features && ZB.features.isEnabled("gapCards"));
+		}
+		catch (e) {
+			return false;
+		}
+	}
+
+	/** 首頁's ☀️ 今天先做這件: 指導教授會議 on and its option advisor.todayPick not off. */
+	function todayOn() {
+		try {
+			let ZB = scope.ZB;
+			return !!(ZB && ZB.features && ZB.features.isEnabled("advisorMeeting")) && pref("advisor.todayPick") !== false;
+		}
+		catch (e) {
+			return false;
+		}
 	}
 
 	/** The biggest topic without sub-collections that could be a planet (≥ 6 notes), for 首頁's hint; "" otherwise. */
@@ -982,6 +1040,6 @@
 		HOME_NAME, TOPIC_FOLDER, DIRECTIONS, UNJUDGED, MAX_CARDS,
 		topicFileName, groupTopics, tally, verdict, termGroups, trendOf, topicStats, nextSteps,
 		topicOverview, topicSection, boardTopic, evidenceBoard, directionSquares, designLabel, staleSection, topicCard, topicsBlock, quickLinks, quickLinkBar, homeSection, boardHome, startHere, evidenceCanvas, canvasIsOurs, buildPage, assignFiles,
-		writeAll, afterDashboard,
+		writeAll, afterDashboard, topicGroups, gapCardsOn,
 	};
 });

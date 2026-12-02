@@ -9,6 +9,18 @@ test("sanitizeFilename strips invalid characters and trailing dots", () => {
 	assert.equal(core.sanitizeFilename("x".repeat(200)).length, 120);
 });
 
+test("LAYOUTS: the 0.42.0 kinds writing, draftChecks and gapCards in both structures", () => {
+	assert.deepEqual(core.LAYOUTS.organized.writing, ["40 寫作"]);
+	assert.deepEqual(core.LAYOUTS.organized.draftChecks, ["40 寫作", "草稿健檢"]);
+	assert.deepEqual(core.LAYOUTS.organized.gapCards, ["30 評讀與綜整", "缺口論證"]);
+	assert.deepEqual(core.LAYOUTS.flat.writing, ["寫作"]);
+	assert.deepEqual(core.LAYOUTS.flat.draftChecks, ["寫作", "草稿健檢"]);
+	assert.deepEqual(core.LAYOUTS.flat.gapCards, ["Reviews", "缺口論證"]);
+	// The progress reports and drafts stay where they were
+	assert.deepEqual(core.LAYOUTS.organized.reports, ["40 寫作", "進度報告"]);
+	assert.deepEqual(core.LAYOUTS.flat.drafts, ["Drafts"]);
+});
+
 test("noteBasename formats", () => {
 	let d = sampleItem();
 	assert.equal(core.noteBasename(d, "citekey"), "chen2024effects");

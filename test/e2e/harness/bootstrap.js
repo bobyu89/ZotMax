@@ -19,7 +19,7 @@ const PANE_TABS = {
 	organize: ["fulltext", "colors", "concepts", "classify"],
 	search: ["searchLinks", "ncbi", "pubmedWatch", "citationChase", "topicBot", "searchLog", "searchValidation"],
 	appraise: ["screening", "retraction", "pico"],
-	ai: ["ai", "usage", "geminiNotebook"],
+	ai: ["ai", "usage", "geminiNotebook", "advisor", "draftCheck", "gapCards"],
 };
 const E2E_PREF = "extensions.zb-e2e.";
 const ZB_PREF = "extensions.zotero-bridge.";
@@ -378,7 +378,7 @@ const TESTS = [
 				classify: ["parseRules", "evaluate", "parseTopics", "suggest", "defaultPicks", "planApply", "apply", "undoLast", "readLastRun", "review", "renderReview", "run"],
 				zhMeta: ["analyze", "itemData", "findingsFor", "paneCount", "buildPlan", "defaultPicks", "review", "renderReview", "apply", "undoLast", "readLastRun", "run"],
 				obsidianStyle: ["css", "versionOf", "enableIn", "install", "afterSync", "describe"],
-				planet: ["findPlanets", "planetData", "levelHint", "fillTemplate", "planetSection", "planetCanvas", "writeMap", "writeCanvas", "openForCollection", "init"],
+				planet: ["findPlanets", "planetData", "levelHint", "fillTemplate", "planetSection", "planetCanvas", "writeMap", "writeCanvas", "openForCollection", "init", "todayPick"],
 				planetBuild: ["proposeIslands", "planBuild", "readLast", "run", "undoLast"],
 				topics: ["groupTopics", "topicStats", "topicSection", "homeSection", "buildPage", "writeAll", "afterDashboard"],
 				vaultLayout: ["planMigration", "linkMap", "rewriteLinks", "plan", "apply", "detect", "relocate", "afterMoves", "run"],
@@ -402,6 +402,10 @@ const TESTS = [
 				appraisalForm: ["renderPaneRow", "syncInfo", "saveRecord", "stateFor", "exportSummary", "exportCollections"],
 				appraisalCoach: ["readiness", "buildPrompt", "parseResponse", "verifyItems", "compare", "decide", "summaryLine", "run", "runFromCommand", "renderRowButton", "renderFormSection", "blockedReason"],
 				progressReport: ["run", "askOptions", "logStatusChange", "latestReport"],
+				advisor: ["candidateQuestions", "decisionCarry", "parseDecisions", "appendDecision", "candidateFacts", "quoteFlagsBlock", "addDecision", "updateDefense"],
+				defenseQuestions: ["defenseQuestions", "defenseNote", "parseAnswers"],
+				draftCheck: ["draftParagraphs", "extractCitations", "checkDraft", "healthNote", "open", "run"],
+				gapCards: ["arguableGaps", "gapQuery", "buildCard", "cardStatus", "thinRationale", "cardIndex", "refreshAll", "open"],
 				features: ["isEnabled", "rawValue", "applyPreset", "currentPreset", "snapshot", "restore", "migrate", "gateMenus"],
 				commands: ["get", "execute", "fromWindow", "fromContext", "isVisible", "availability", "paletteEntries", "search", "normalize", "openSettings"],
 				menus: ["register", "buildEntries", "toolsEntries"],

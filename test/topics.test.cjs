@@ -256,3 +256,32 @@ test("主題搜尋機器人 on the topic page (a button with what waits) and on 
 	assert.equal(T.startHere([], { now: NOW, layout: "board", bots: [bots[2]] }), "");
 	assert.match(T.homeSection({ now: NOW, layout: "board", stats: null, entries: [], bots }), /🤖 搜尋機器人的新候選（16 篇）/);
 });
+
+test("缺口論證卡 on the topic page: 研究缺口與下一步 lists the arguable gaps with each card's status (both layouts); without them the page is as before", () => {
+	const G = require("../content/gap-cards.js");
+	let topic = T.groupTopics(falls())[0];
+	let s = T.topicStats(topic, { now: NOW });
+	let gaps = G.arguableGaps(s, topic, { maxPairs: 3 });
+	let index = new Map([["碩論/跌倒\u0000pair:多因子介入×跌倒自我效能", { link: "Zotero/Reviews/缺口論證/跌倒 — 多因子介入 × 跌倒自我效能", label: "已確認不是漏找", gapLabel: "多因子介入 × 跌倒自我效能" }]]);
+	let meta = { now: NOW, homeLink: "Zotero/首頁" };
+	let classicLines = G.gapLines(gaps, index, { layout: "classic", collection: topic.path });
+	let classic = T.topicSection(topic, s, Object.assign({ layout: "classic", gapCards: classicLines }, meta));
+	let steps = classic.indexOf("## 🕳️ 研究缺口與下一步");
+	let cards = classic.indexOf("**🧭 缺口論證卡**（只列可以論證的缺口：還沒有研究的「介入 × 結果」組合、有 RCT 卻沒有系統性回顧）");
+	assert.ok(steps > 0 && cards > steps && cards < classic.indexOf("### 🗺️ 證據缺口地圖"), "after the steps, before the gap map");
+	assert.ok(classic.includes("\n- 多因子介入 × 跌倒自我效能：[[Zotero/Reviews/缺口論證/跌倒 — 多因子介入 × 跌倒自我效能|已確認不是漏找]]\n"));
+	assert.ok(classic.includes("\n- 有 RCT 但沒有系統性回顧：還沒有卡片\n"));
+	assert.ok(classic.includes("\n\n建立卡片：在 Zotero 分類「跌倒」上按右鍵 → ZotMax ▸ 缺口論證卡（目前分類）…\n\n### 🗺️ 證據缺口地圖"));
+	let board = T.topicSection(topic, s, Object.assign({ layout: "board", gapCards: G.gapLines(gaps, index, { layout: "board", collection: topic.path }) }, meta));
+	assert.match(board, /> > - \*\*\d+ 篇待讀\*\*。\n>\n> > \[!zm-next\|wide\] 🧭 缺口論證卡（3）\n> > 只列可以論證的缺口：/);
+	assert.ok(board.includes("\n> > - 多因子介入 × 跌倒自我效能：[[Zotero/Reviews/缺口論證/跌倒 — 多因子介入 × 跌倒自我效能|已確認不是漏找]]\n"));
+	assert.ok(board.includes("\n> >\n> > 建立卡片：在 Zotero 分類「跌倒」上按右鍵"));
+	assert.ok(board.indexOf("🧭 缺口論證卡（3）") < board.indexOf("## 🗺️ 證據缺口地圖"));
+	// Off (no lines): exactly the page without them
+	for (let layout of ["classic", "board"]) {
+		let off = T.topicSection(topic, s, Object.assign({ layout }, meta));
+		assert.equal(T.topicSection(topic, s, Object.assign({ layout, gapCards: "" }, meta)), off);
+		assert.doesNotMatch(off, /缺口論證卡/);
+	}
+	assert.equal(T.gapCardsOn(), false, "no ZB.gapCards in Node: off");
+});

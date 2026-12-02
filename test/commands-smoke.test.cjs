@@ -386,7 +386,8 @@ test("catalog: unique IDs, every command and variant runnable, real switches, ke
 	same(C.GROUPS.map(g => g.label), ["同步", "整理", "找文獻", "篩選與評讀", "AI 輔助與寫作"]);
 	for (let g of C.GROUPS) assert.equal(ftlText(zh, g.l10n), g.label);
 	same(C.SECTIONS.map(s => s.id), ["features", "sync", "obsidian", "notion", "routing", "autosync", "status", "apaZh", "bibliography",
-		"concepts", "fulltext", "colors", "classify", "searchLinks", "ncbi", "pubmedWatch", "citationChase", "topicBot", "searchLog", "searchValidation", "screening", "retraction", "pico", "ai", "usage", "geminiNotebook"]);
+		"concepts", "fulltext", "colors", "classify", "searchLinks", "ncbi", "pubmedWatch", "citationChase", "topicBot", "searchLog", "searchValidation", "screening", "retraction", "pico", "ai", "usage", "geminiNotebook",
+		"advisor", "draftCheck", "gapCards"]);
 	for (let s of C.SECTIONS) {
 		assert.equal(ftlText(zh, s.l10n), s.label, `section ${s.id}`);
 		assert.ok(ftlText(en, s.l10n), `en-US section ${s.id}`);
@@ -477,8 +478,9 @@ test("right-click and Tools menus: one ZotMax submenu each, workflow groups, two
 		"zotero-bridge-cmd-search-log", "zotero-bridge-cmd-search-validation",
 		"—", "# zotero-bridge-toolbar-group-appraise",
 		"zotero-bridge-screen-tools-dedup", "zotero-bridge-screen-tools-prisma", "zotero-bridge-appraisal-tools-summary", "zotero-bridge-cmd-pico-card", "zotero-bridge-cmd-pico-table", "zotero-bridge-cmd-grade",
+		// 缺口論證卡 (0.42.0) is on in 研究生引導 too
 		"—", "# zotero-bridge-toolbar-group-ai",
-		"zotero-bridge-menu-regenerate",
+		"zotero-bridge-menu-regenerate", "zotero-bridge-cmd-gap-card",
 	]);
 	// 進階: the AI writing and citation searching commands join their groups
 	env.ZB.features.applyPreset("advanced");
@@ -494,7 +496,7 @@ test("right-click and Tools menus: one ZotMax submenu each, workflow groups, two
 		"zotero-bridge-chase-tools-included", "zotero-bridge-chase-tools-import",
 		"zotero-bridge-cmd-topic-bot-setup", "zotero-bridge-cmd-topic-bot-run", "zotero-bridge-cmd-topic-bot-import", "zotero-bridge-cmd-search-log", "zotero-bridge-cmd-search-validation",
 		"zotero-bridge-screen-tools-dedup", "zotero-bridge-screen-tools-prisma", "zotero-bridge-appraisal-tools-summary", "zotero-bridge-cmd-pico-card", "zotero-bridge-cmd-pico-table", "zotero-bridge-cmd-grade",
-		"zotero-bridge-menu-regenerate", "zotero-bridge-menu-synthesis", "zotero-bridge-menu-review-draft", "zotero-bridge-cmd-gemini-export",
+		"zotero-bridge-menu-regenerate", "zotero-bridge-menu-synthesis", "zotero-bridge-menu-review-draft", "zotero-bridge-cmd-gap-card", "zotero-bridge-cmd-gemini-export",
 	]);
 	// Tools: 設定… and 快速指令… always; the batch entries only while they apply
 	let tools = env.menus.find(o => o.menuID === "zotero-bridge-tools").menus;
@@ -727,7 +729,7 @@ test("palette search: Chinese and English keywords, case- and width-insensitive,
 	let all = C.search(entries, "  ");
 	assert.equal(all.length, entries.length);
 	assert.equal(all[0].id, "sync");
-	assert.equal(all.at(-1).id, "settings:geminiNotebook");
+	assert.equal(all.at(-1).id, "settings:gapCards");
 	// Switched-off commands are found too, after the ones that can run when they score the same
 	env.ZB.features.setEnabled("synthesis", false);
 	let off = C.paletteEntries(C.fromWindow(env.win, "palette"));

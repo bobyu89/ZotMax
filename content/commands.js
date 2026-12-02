@@ -584,8 +584,27 @@
 			} },
 		{ id: "progress-report", group: "ai", l10n: "zotero-bridge-menu-progress-report", label: "產生進度報告（給指導教授）",
 			features: ["progressReport"], needs: null, menus: [],
-			keywords: ["進度", "進度報告", "progress", "progress report", "指導教授", "advisor", "supervisor", "meeting", "會議", "meeting notes"],
+			keywords: ["進度", "進度報告", "progress", "progress report", "指導教授", "advisor", "supervisor", "meeting", "會議", "meeting notes", "想問老師", "候選問題", "決定", "卡關"],
 			run: () => ZB().progressReport.run() },
+		// 指導教授會議 (advisor.js): the append-only decision log and the defense question bank, both in 40 寫作
+		{ id: "decision-log", group: "ai", l10n: "zotero-bridge-cmd-decision-log", label: "決策紀錄：新增一筆…",
+			features: ["advisorMeeting"], needs: null, menus: [],
+			keywords: ["決策紀錄", "決定", "decision", "decision log", "指導教授", "advisor", "方法章", "計畫偏離", "deviation", "年份限制", "語言限制"],
+			run: sel => ZB().advisor.addDecision(sel && sel.window) },
+		{ id: "defense-bank", group: "ai", l10n: "zotero-bridge-cmd-defense-bank", label: "口試問題庫：更新「口試準備」",
+			features: ["advisorMeeting"], needs: null, menus: [],
+			keywords: ["口試", "口試準備", "問題庫", "defense", "viva", "oral exam", "委員", "prisma-s", "grade", "casp"],
+			run: () => ZB().advisor.updateDefense() },
+		// 草稿綜整健檢 (draft-check.js): a draft in 40 寫作 or pasted text; the draft itself is never written
+		{ id: "draft-check", group: "ai", l10n: "zotero-bridge-cmd-draft-check", label: "檢查我的草稿（草稿綜整健檢）…",
+			features: ["draftCheck"], needs: null, menus: [],
+			keywords: ["草稿", "健檢", "檢查", "綜整", "draft", "check", "文獻探討", "literature review", "逐篇摘要", "引用", "citation", "apa", "pandoc", "word"],
+			run: sel => ZB().draftCheck.open(sel && sel.window) },
+		// 缺口論證卡 (gap-cards.js): the arguable gaps of the selected collection's topic
+		{ id: "gap-card", group: "ai", l10n: "zotero-bridge-cmd-gap-card", label: "缺口論證卡（目前分類）…",
+			features: ["gapCards"], needs: null, menus: ["collection"],
+			keywords: ["缺口", "研究缺口", "gap", "research gap", "論證", "證據缺口地圖", "漏找", "pubmed", "為什麼重要"],
+			run: sel => ZB().gapCards.open(targetCollections(sel)[0] || null, sel && sel.window) },
 		{ id: "concepts-ai", group: "ai", l10n: "zotero-bridge-menu-concepts-ai", label: "為概念卡片產生 AI 綜整…",
 			features: ["conceptsAI"], needs: null, menus: [],
 			keywords: [...KW.ai, "概念", "概念卡片", "concept", "綜整", "synthesis", "summary"],
@@ -682,6 +701,9 @@
 			keywords: ["用量", "費用", "usage", "cost", "token", "花費"] },
 		{ id: "geminiNotebook", label: "Gemini Notebook", features: ["geminiExport"],
 			keywords: ["gemini", "gemini notebook", "notebooklm", "匯出", "export", "上傳", "upload", "來源", "sources", "google"] },
+		{ id: "advisor", label: "指導教授會議", features: ["advisorMeeting"], keywords: ["指導教授", "想問老師", "決策紀錄", "口試", "今天先做這件", "advisor"] },
+		{ id: "draftCheck", label: "草稿綜整健檢", features: ["draftCheck"], keywords: ["草稿", "健檢", "綜整", "draft check", "引用"] },
+		{ id: "gapCards", label: "缺口論證卡", features: ["gapCards"], keywords: ["缺口", "論證", "gap", "漏找"] },
 	];
 	for (let s of SECTIONS) {
 		// aiBatch → ai-batch, pubmedWatch → pubmed-watch

@@ -16,6 +16,9 @@
  *            the vault already has, is written to the user's own disk and is never uploaded.
  *   日誌     the island log: notes added, AI notes generated, topic-bot imports and island level-ups (kept in the
  *            pref planet.history: each island's last 開發度 and the level-ups of the last weeks).
+ *   今天先做這件  首頁's one quest for today (todayPick, while 指導教授會議's option advisor.todayPick is on): of this
+ *            week's open quests, 核對評讀 first, then 補 AI 筆記, then 讀完. A sea shows its 缺口論證卡 status
+ *            (gap-cards.js) while that feature is on.
  *
  * The functions down to "Zotero" are pure (Node tests); the rest needs Zotero.
  */
@@ -225,7 +228,8 @@
 
 	/**
 	 * Unexplored seas: intervention × outcome pairs among the planet's best-studied ones that no paper has, each
-	 * next to the island whose papers study that intervention most. [{ near, text }]
+	 * next to the island whose papers study that intervention most. [{ near, text, i, o }] (i, o: { key, name } of the
+	 * gap map, for the 缺口論證卡 badge; the map file gets near and text only)
 	 */
 	function seasOf(planetRecords, islands, aliases) {
 		let map = gapMap(planetRecords, { aliases, maxRows: 4, maxCols: 4 });
@@ -243,7 +247,7 @@
 						near = is.id;
 					}
 				}
-				out.push({ near, text: `${r.name} × ${c.name}：0 篇` });
+				out.push({ near, text: `${r.name} × ${c.name}：0 篇`, i: { key: r.key, name: r.name }, o: { key: c.key, name: c.name } });
 				if (out.length >= MAX_SEAS) return out;
 			}
 		}
@@ -598,7 +602,8 @@
 	/**
 	 * The questions an island's paragraph in the literature review should answer, from its numbers and topicStats:
 	 * whether the results agree, how strong the evidence is, what is missing. Questions, never the paragraph itself.
-	 * more (主張鷹架, while the switch is on): { claim: true, contrast: qualityContrast(), setting: settingOf(card) }.
+	 * more (主張鷹架, while the switch is on): { claim: true, contrast: qualityContrast(), setting: settingOf(card) };
+	 * more.gapCards (缺口論證卡 on): the gap prompt asks to check for a missed search on the card first.
 	 */
 	function writingPrompts(n, s, more = {}) {
 		let out = [];
@@ -619,7 +624,11 @@
 		}
 		let gaps = s ? s.steps.filter(x => x.gap).map(x => x.short) : [];
 		// Not only "no one has studied it" (gap-spotting): what the field takes for granted (problematization; Sandberg & Alvesson, 2011)
-		if (gaps.length) out.push(`缺口：${gaps.slice(0, 2).join("；")}。為什麼重要？誰會在乎？既有研究背後有什麼你不同意的假設？（Sandberg & Alvesson, 2011）`);
+		if (gaps.length) {
+			out.push(more.gapCards
+				? `缺口：${gaps.slice(0, 2).join("；")}。先確認不是漏找（缺口論證卡），再寫：為什麼重要？誰會在乎？既有研究背後有什麼你不同意的假設？（Sandberg & Alvesson, 2011）`
+				: `缺口：${gaps.slice(0, 2).join("；")}。為什麼重要？誰會在乎？既有研究背後有什麼你不同意的假設？（Sandberg & Alvesson, 2011）`);
+		}
 		if (more.setting) out.push(settingPrompt(more.setting));
 		if (n.papers < 3) out.push(`只有 ${n.papers} 篇：先確認是不是漏找，再決定這座島要寫成一段還是併進別段。`);
 		return out;
@@ -680,7 +689,8 @@
 	 *   bot: topic-bot.js botSummaries() entry | null, botLink, aliases, levelUps, series (planet.history),
 	 *   quests: updateQuests().entry, questLog: completed quests (history.quests), noteLink(vault link) → URL, now,
 	 *   scaffold: 主張鷹架 in the outline (claim, direction groups, quality contrast, certainty, setting; default on),
-	 *   grade: [{ outcome, rating }] from the planet's GRADE table | null, gradeOn: the GRADE feature (default on) }
+	 *   grade: [{ outcome, rating }] from the planet's GRADE table | null, gradeOn: the GRADE feature (default on),
+	 *   gapCards: 缺口論證卡 on (the gap prompt's wording) }
 	 */
 	function planetData(planet, opts = {}) {
 		let now = opts.now || new Date();
@@ -703,7 +713,7 @@
 				hint: levelHint(n).text,
 				trend: trendOf((opts.series || {})[is.path], n.dev),
 				verdict: s ? s.verdict.label : "",
-				prompts: writingPrompts(n, s, scaffold ? { claim: true, contrast: qualityContrast(is.records), setting } : {}),
+				prompts: writingPrompts(n, s, Object.assign(scaffold ? { claim: true, contrast: qualityContrast(is.records), setting } : {}, opts.gapCards ? { gapCards: true } : {})),
 				key: keyPapers(is.records, opts.designLabel).map(k => Object.assign(k, { url: opts.noteLink ? opts.noteLink(k.link) : "" })),
 				groups: scaffold ? directionGroups(is.records) : [],
 				link: link(is.path),
@@ -770,11 +780,12 @@
 		return tour;
 	}
 
-	/** The template with the data in place; the JSON can't close the script tag. */
+	/** The template with the data in place; the JSON can't close the script tag. The seas keep near and text only. */
 	function fillTemplate(template, data) {
 		let text = String(template || "");
 		if (!text.includes(MARK)) throw new Error("planet.html has no data marker");
-		let json = JSON.stringify(data).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+		let map = Array.isArray(data.seas) ? Object.assign({}, data, { seas: data.seas.map(s => ({ near: s.near, text: s.text })) }) : data;
+		let json = JSON.stringify(map).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
 		return text.replace(MARK, () => json);
 	}
 
@@ -874,7 +885,8 @@
 
 	/**
 	 * 「🪐 星球」 on the planet's topic page. data: planetData(planet); meta: { layout, links: { collection path →
-	 * wikilink target }, mapURL, canvasLink (vault), botLink (vault), quests: updateQuests().entry }.
+	 * wikilink target }, mapURL, canvasLink (vault), botLink (vault), quests: updateQuests().entry, gapIndex: the
+	 * planet's 缺口論證卡 (gap-cards.js gapIndexFor: gap id → { link, label }) while that feature is on }.
 	 */
 	function planetSection(planet, data, meta = {}) {
 		let links = meta.links || {};
@@ -883,7 +895,7 @@
 		let head = `🪐 星球：${data.title}（${data.islands.length} 座島 · ${data.kpis.papers} 篇 · 已讀 ${data.kpis.readPct}%）`;
 		let hidden = planet.hidden ? `另有 ${planet.hidden} 個較小的子分類沒有畫成島` : "";
 		let top = [mapLink(meta.mapURL), meta.canvasLink ? wikilink(meta.canvasLink, "🪐 星球 Canvas") : "", FORMULA, hidden].filter(Boolean).join(" · ");
-		let seaLine = data.seas.length ? `🌊 未探索海域：${data.seas.map(s => s.text).join("、")}` : "";
+		let seaLine = data.seas.length ? `🌊 未探索海域：${data.seas.map(s => s.text + seaBadge(s, meta.gapIndex)).join("、")}` : "";
 		let harborLine = data.harbor && meta.botLink
 			? `⛵ 港口：${wikilink(meta.botLink, "搜尋機器人")}待看 ${data.harbor.pending} 篇${data.harbor.high ? `（⭐⭐⭐ ${data.harbor.high}）` : ""}` : "";
 		if (meta.layout !== "board") {
@@ -917,9 +929,45 @@
 		return `> [!zm-board] ${head}\n` + body.split("\n").map(l => (l.trim() ? `> ${l}` : ">")).join("\n") + (outline ? `\n\n${outline}` : "");
 	}
 
+	/** A sea's 缺口論證卡: 「（[[card|論證卡：已確認不是漏找]]）」 or 「（還沒有論證卡）」; "" without the index (feature off). */
+	function seaBadge(sea, gapIndex) {
+		if (!gapIndex || !sea.i || !sea.o) return "";
+		let e = gapIndex.get(`pair:${sea.i.key}×${sea.o.key}`);
+		return e ? `（${wikilink(e.link, `論證卡：${e.label}`)}）` : "（還沒有論證卡）";
+	}
+
+	const TODAY_ORDER = ["verify", "ai", "read"];
+	const TODAY_NOTE = "從本週任務挑一件：先核對評讀，再補 AI 筆記，最後讀完。做完後更新研究儀表板會自動打勾。";
+
+	/**
+	 * ☀️ 今天先做這件: of this week's open quests across the planets (list: [{ planet: name, entry: updateQuests().entry }]
+	 * in 首頁's order), the first 核對評讀, else the first 補 AI 筆記, else the first 讀完 (planet order, then item order).
+	 * { kind, link, title, island, planet } or null when every quest is done.
+	 */
+	function todayPick(list) {
+		for (let kind of TODAY_ORDER) {
+			for (let p of list || []) {
+				let items = (p && p.entry && Array.isArray(p.entry.items)) ? p.entry.items : [];
+				let hit = items.find(i => i && i.kind === kind && !i.done);
+				if (hit) return { kind, link: hit.link, title: hit.title, island: hit.island, planet: p.planet };
+			}
+		}
+		return null;
+	}
+
+	/** The pick as a card inside 「🪐 我的星球」 (看板) or the line under its heading (classic). */
+	function todayBlock(t, layout) {
+		let verb = QUEST_VERBS[t.kind] || t.kind;
+		if (layout !== "board") {
+			return `**☀️ 今天先做這件**：${verb} ${wikilink(t.link, t.title)}（星球「${t.planet}」› ${t.island}）。從本週任務挑一件；做完後更新研究儀表板會自動打勾。`;
+		}
+		return [`> [!zm-next|wide] ☀️ 今天先做這件`, `> ${verb} ${wikilink(t.link, t.title)} · ${t.island}（星球「${t.planet}」）`, `> ${TODAY_NOTE}`].join("\n");
+	}
+
 	/**
 	 * 首頁's 「🪐 我的星球」: one card per planet (看板) or one line (classic) — islands, papers, how many at each stage,
-	 * the least developed island and what it needs, links to the Canvas and the map.
+	 * the least developed island and what it needs, links to the Canvas and the map. opts.today: todayPick() (指導教授會議's
+	 * 今天先做這件), first in the block.
 	 * list: [{ name, link (page), canvasLink, mapURL, data: planetData() }]
 	 */
 	function homePlanets(list, layout, opts = {}) {
@@ -929,7 +977,7 @@
 		let lowest = data => data.islands.slice().sort((a, b) => a.dev - b.dev || b.papers - a.papers)[0];
 		let links = p => [p.canvasLink ? wikilink(p.canvasLink, "🪐 Canvas") : "", p.mapURL ? mapLink(p.mapURL).replace("🗺️ 開啟群島地圖", "🗺️ 地圖") : ""].filter(Boolean).join(" · ");
 		if (layout !== "board") {
-			return ["## 🪐 我的星球", list.map((p) => {
+			return ["## 🪐 我的星球", ...(opts.today ? [todayBlock(opts.today, layout)] : []), list.map((p) => {
 				let low = lowest(p.data);
 				return `- ${wikilink(p.link, p.name)}：${p.data.islands.length} 座島、${p.data.kpis.papers} 篇（${stages(p.data)}）${low ? `；最需要開墾：${low.name}（${low.hint}）` : ""}${links(p) ? ` · ${links(p)}` : ""}`;
 			}).join("\n")].join("\n\n");
@@ -945,6 +993,7 @@
 			].filter(Boolean);
 			return [`> [!zm-topic] ${wikilink(p.link, p.name)}`, ...lines.map((l, k) => `> ${l}${k < lines.length - 1 ? "  " : ""}`)].join("\n");
 		});
+		if (opts.today) cards.unshift(todayBlock(opts.today, layout));
 		return `> [!zm-board] 🪐 我的星球\n` + cards.join("\n\n").split("\n").map(l => (l.trim() ? `> ${l}` : ">")).join("\n");
 	}
 
@@ -1183,7 +1232,7 @@
 		MARK, MAP_SUFFIX, FORMULA, MAX_ISLANDS, runtime,
 		CANVAS_SUFFIX,
 		findPlanets, planetOf, islandOf, devOf, stageOf, stageLabel, levelHint, numbers, houses, islandTerms, bridgesOf, seasOf, islandLog, nextHistory,
-		weekStart, questDone, pickQuests, updateQuests, recordQuests, questsIn, questText, questLines,
+		weekStart, questDone, pickQuests, updateQuests, recordQuests, questsIn, questText, questLines, todayPick,
 		keyPapers, writingPrompts, outlineSection, directionGroups, qualityContrast, settingOf, certaintyLines, settingPrompt, outcomeRating, CLAIM_PROMPT, CEBM_NOTE, CEBM_NOTE_OFF,
 		islandProgress, progressLine, trendOf,
 		planetData, tourOf, fillTemplate, mapNote, mapLink, planetCanvas, canvasIsOurs, planetSection, homePlanets, backLink,

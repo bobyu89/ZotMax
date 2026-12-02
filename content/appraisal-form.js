@@ -40,6 +40,12 @@
 	}
 
 	/** 評讀陪練 (appraisal-coach.js), when loaded: its synced line and its parts of the form. */
+	// 指導教授會議 (features.js): the 想問老師 boxes on the form; always on when this file runs without the switches (Node tests)
+	function advisorOn() {
+		let f = scope.ZB && scope.ZB.features;
+		return !f || f.isEnabled("advisorMeeting");
+	}
+
 	function coachModule() {
 		if (scope.ZB && scope.ZB.appraisalCoach) return scope.ZB.appraisalCoach;
 		if (typeof module === "object" && module.exports) {
@@ -823,6 +829,21 @@
 		}));
 		dualLabel.append(dualBox, " 雙人評讀（評讀者 B）");
 		opts.append(dualLabel);
+		// Who B is (the record kept reviewerB; the form had no field for it): the advisor, a classmate…
+		if (r.dual) {
+			let bLabel = el(doc, "label", "評讀者 B：", "font-size: 0.9em;");
+			let bInput = el(doc, "input", null, "width: 8em;");
+			bInput.setAttribute("type", "text");
+			bInput.setAttribute("placeholder", "例如：指導教授");
+			bInput.setAttribute("data-zb-reviewer-b", "");
+			bInput.value = r.reviewerB || "";
+			bInput.addEventListener("input", () => {
+				r.reviewerB = bInput.value;
+				st.dirty = true;
+			});
+			bLabel.append(bInput);
+			opts.append(bLabel);
+		}
 		panel.append(opts);
 
 		// Items
@@ -842,6 +863,22 @@
 			label.title = `${item0.textEn}${item0.hint ? ` — ${item0.hint}` : ""}`;
 			head.append(label);
 			if (item0.open) head.append(el(doc, "span", "（開放式題目：在評析根據寫下結果）", "font-size: 0.85em; color: var(--fill-secondary);"));
+			// 想問老師 (advisor.js): the progress report's dialog lists the flagged items as candidates, unticked
+			else if (advisorOn()) {
+				let askLabel = el(doc, "label", null, "font-size: 0.85em; margin-inline-start: 6px; white-space: nowrap;");
+				askLabel.title = "標記後，進度報告的候選問題會列出這一題，預設不勾";
+				let askBox = el(doc, "input");
+				askBox.setAttribute("type", "checkbox");
+				askBox.setAttribute("data-zb-ask", item0.id);
+				askBox.checked = (r.askAdvisor || []).includes(item0.id);
+				askBox.addEventListener("change", () => change(() => {
+					let ids = (r.askAdvisor || []).filter(id => id !== item0.id);
+					if (askBox.checked) ids.push(item0.id);
+					r.askAdvisor = ids;
+				}));
+				askLabel.append(askBox, " 想問老師");
+				head.append(askLabel);
+			}
 			box.append(head);
 			if (item0.hint) box.append(el(doc, "div", `看什麼：${item0.hint}`, "font-size: 0.8em; color: var(--fill-secondary); margin: 1px 0 2px;"));
 			let buttons = (reviewer) => {
