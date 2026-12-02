@@ -21,13 +21,17 @@
    2. 等 release workflow 跑完，核對 v0.40.0 asset 的 sha256 = updates.json 的 update_hash。
    3. 重開分支：`git fetch -q origin main claude/nice-cerf-7tnr4g && git checkout -q -B claude/nice-cerf-7tnr4g origin/main && git merge -q -s ours --no-ff origin/claude/nice-cerf-7tnr4g -m "Restart … after #48"`（加 Co-Authored-By 與 Claude-Session trailer），push。
    4. 取消訂閱 PR。
-5. ~~0.41.0~~（已完成，在 PR #48）。下一版是 **0.42.0**（K 指導教授迴圈、L 草稿綜整健檢、M 缺口論證卡；規格在 roadmap-research-report.md 與 proposals-and-verdicts.md #5／#14／#19、#11、#12）。原第 5 項：**下一版 0.41.0**（計畫文件「0.41.0：證據完整性」）：
+5. ~~0.41.0~~（已合併 #48）。~~0.42.0~~（K/L/M 完成、審查修正、README/DESIGN，草稿 PR 待合併；設計 `docs/dev/0.42.0-design.md`）。下一版是 **0.43.0**（N 評讀導讀與我的術語本、O 研究工具卡；規格 roadmap-research-report.md 0.43.0、proposals-and-verdicts.md #17、#13）。原：下一版是 **0.42.0**（K 指導教授迴圈、L 草稿綜整健檢、M 缺口論證卡；規格在 roadmap-research-report.md 與 proposals-and-verdicts.md #5／#14／#19、#11、#12）。原第 5 項：**下一版 0.41.0**（計畫文件「0.41.0：證據完整性」）：
    - G 撤稿旗標第一階段（`Zotero.Retractions` 包 try、frontmatter、⛔、PRISMA `retractedIncluded`、增量同步要能改舊筆記的受管理 frontmatter）
    - H 基準文獻回收率與引文追蹤輪次（不做 capture–recapture）
    - I PICO 檢索詞表（Entry Terms 取自 esummary `ds_meshterms`）
    - J 機器人「臨床指引」層級與「可能影響 GRADE」標記
    - 規格與審查意見：`docs/dev/roadmap-research-report.md`（第 3 節）與 `docs/dev/proposals-and-verdicts.md`（#1、#9、#16、#4／#18 的保留部分）。
    - 做法沿用 0.39.0／0.40.0：一位 agent 先寫設計與檔案分工 → 分批實作 → 每部分兩位審查者（正確性、規格／教練原則）→ 修正 → 補文件 → 改版號、`npm run build`、刪舊 xpi、`npm test` → commit、push、草稿 PR、訂閱。
+
+## 0.42.0 需要 BOB 確認的事（目前照預設）
+
+見 `docs/dev/0.42.0-design.md` §7 的 7 題：研究生引導是否開進度報告、扁平結構的「寫作」資料夾、想問老師標記存 pref、決策日期、Word .docx、缺口卡 PubMed 查詢預設開、口試題的 Sandberg & Alvesson 出處。
 
 ## 0.40.0 需要 BOB 確認的事
 
