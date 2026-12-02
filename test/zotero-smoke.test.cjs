@@ -1702,6 +1702,9 @@ test("settings pane: closing it saves a pending key and unregisters its pref obs
 // ---------- 撤稿提醒 (0.41.0) ----------
 
 // Zotero.Retractions as zotero/zotero xpcom/retractions.js exposes it: flag 1 = hidden by the user
+// Values from the plugin's realm, compared by structure
+const plain = v => JSON.parse(JSON.stringify(v));
+
 function retractionsMock() {
 	let flags = new Map();
 	let data = new Map();
@@ -1750,7 +1753,7 @@ test("撤稿提醒: sync writes the keys and the callout; the sweep rewrites onl
 	R.flags.set(c.id, 0);
 	let refs = [a, b, c].map(i => `1/${i.key}`).sort();
 	let result = await ZB.retraction.sweep();
-	assert.deepEqual(result, { added: refs, removed: [], refreshed: 3 });
+	assert.deepEqual(plain(result), { added: refs, removed: [], refreshed: 3 });
 	assert.match(read("a2024.md"), /^retraction: "retracted"$/m);
 	assert.doesNotMatch(read("a2024.md"), /^retraction_date/m, "no date from getData: the key alone");
 	assert.match(read("a2024.md"), /> \[!danger\] ⛔ 這篇已撤稿（Retraction Watch）\n/);
@@ -1759,7 +1762,7 @@ test("撤稿提醒: sync writes the keys and the callout; the sweep rewrites onl
 	assert.deepEqual(JSON.parse(env.prefStore["extensions.zotero-bridge.retraction.seen"]), refs);
 	// Nothing changed: a second sweep does nothing
 	let before = read("a2024.md");
-	assert.deepEqual(await ZB.retraction.sweep(), { added: [], removed: [], refreshed: 0 });
+	assert.deepEqual(plain(await ZB.retraction.sweep()), { added: [], removed: [], refreshed: 0 });
 	assert.equal(read("a2024.md"), before);
 
 	// The user hides A's flag in Zotero: the 'modify' notification schedules a sweep, which takes both keys away
@@ -1770,18 +1773,18 @@ test("撤稿提醒: sync writes the keys and the callout; the sweep rewrites onl
 	observer.ref.notify("refresh", "item", [a.id]);
 	assert.equal(timers.filter(t => t.ms === 30000 && !t.cleared).length, 1, "one pending sweep");
 	result = await ZB.retraction.sweep();
-	assert.deepEqual(result.removed, [`1/${a.key}`]);
+	assert.deepEqual(plain(result.removed), [`1/${a.key}`]);
 	assert.doesNotMatch(read("a2024.md"), /retraction|撤稿|⛔/);
 	assert.match(read("a2024.md"), /我的心得/);
 
 	// Without the internal map: each library that has retractions is asked
 	let map = R._retractedItems;
 	delete R._retractedItems;
-	assert.deepEqual(await ZB.retraction.retractedRefs(), [b, c].map(i => `1/${i.key}`).sort());
+	assert.deepEqual(plain(await ZB.retraction.retractedRefs()), [b, c].map(i => `1/${i.key}`).sort());
 	R._retractedItems = map;
 	// A trashed item is not counted
 	c.deleted = true;
-	assert.deepEqual(await ZB.retraction.retractedRefs(), [`1/${b.key}`]);
+	assert.deepEqual(plain(await ZB.retraction.retractedRefs()), [`1/${b.key}`]);
 	c.deleted = false;
 
 	// refreshNotes off: no sweep
@@ -1815,7 +1818,7 @@ test("撤稿提醒: without the vault the sweep rewrites nothing and records wha
 	let ZB = env.context.ZB;
 	let a = new env.MockItem("journalArticle", { title: "A", year: "2024", creators: [] });
 	R.flags.set(a.id, 0);
-	assert.deepEqual(await ZB.retraction.sweep(), { added: [`1/${a.key}`], removed: [], refreshed: 1 });
+	assert.deepEqual(plain(await ZB.retraction.sweep()), { added: [`1/${a.key}`], removed: [], refreshed: 1 });
 	assert.equal(env.prefStore["extensions.zotero-bridge.retraction.seen"], JSON.stringify([`1/${a.key}`]));
 	// A rewrite that throws: the seen list is not updated
 	let b = new env.MockItem("journalArticle", { title: "B", year: "2024", creators: [] });
@@ -1825,7 +1828,7 @@ test("撤稿提醒: without the vault the sweep rewrites nothing and records wha
 	assert.equal(await ZB.retraction.sweep(), null);
 	assert.equal(env.prefStore["extensions.zotero-bridge.retraction.seen"], JSON.stringify([`1/${a.key}`]));
 	ZB.main.refreshNotes = refresh;
-	assert.deepEqual((await ZB.retraction.sweep()).added, [`1/${b.key}`], "retried");
+	assert.deepEqual(plain((await ZB.retraction.sweep()).added), [`1/${b.key}`], "retried");
 	await vm.runInContext("shutdown()", env.context);
 });
 
