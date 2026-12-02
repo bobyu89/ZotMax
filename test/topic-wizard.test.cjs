@@ -384,3 +384,107 @@ test("lookupMesh: 「\"word\"[MeSH Terms]」 first (a plain MeSH search lists ne
 		PW.runtime.fetch = savedFetch;
 	}
 });
+
+test("the 查證 button: whenever a ticked English word has no answer (the first lookup, words ticked after it, lookups that failed); only those words are asked", () => {
+	let list = W.addTyped([], "older adults; exercise*; tai chi", "p").list;
+	let targets = W.meshTargets(list);
+	// Nothing asked yet: every word
+	assert.deepEqual(W.meshPending(targets, {}).map(t => t.t), ["older adults", "exercise*", "tai chi"]);
+	assert.equal(W.lookupLabel(targets, {}), "到 NLM 查證 3 個英文詞（連到 NCBI）");
+	// Answered (a truncated word is skipped, also an answer): no button
+	let results = {
+		"older adults": W.classifyMesh("older adults", [AGED], false),
+		"exercise*": { status: "skipped", heading: null, related: [], text: "有截字（*），不查 MeSH。", flag: "" },
+		"tai chi": W.classifyMesh("tai chi", [], false),
+	};
+	assert.deepEqual(W.meshPending(targets, results), []);
+	assert.equal(W.lookupLabel(targets, results), "");
+	// A word ticked after the lookup: only it, the earlier answers stay
+	let more = W.addTyped(list, "qigong", "i").list;
+	let t2 = W.meshTargets(more);
+	assert.deepEqual(W.meshPending(t2, results).map(t => t.t), ["qigong"]);
+	assert.equal(W.lookupLabel(t2, results), "查證新勾的詞：1 個英文詞（連到 NCBI）");
+	// A lookup that failed is asked again
+	let failed = Object.assign({}, results, { "tai chi": { status: "error", heading: null, related: [], text: "這次沒有查成（HTTP 500）", flag: "" } });
+	assert.deepEqual(W.meshPending(targets, failed).map(t => t.t), ["tai chi"]);
+	assert.equal(W.lookupLabel(targets, failed), "再查一次沒查成的 1 個英文詞（連到 NCBI）");
+	assert.equal(W.lookupLabel(t2, failed), "查證新勾的詞：2 個英文詞（含 1 個上次沒查成的）（連到 NCBI）");
+	// Every word failed the first time: 再查一次
+	assert.equal(W.lookupLabel(W.meshTargets(W.addTyped([], "falls", "o").list), { falls: failed["tai chi"] }), "再查一次沒查成的 1 個英文詞（連到 NCBI）");
+});
+
+test("the card's caps in the wizard: ≤ 20 English and ≤ 10 Chinese words, ≤ 5 headings ticked per element, said in words; buildVocab then drops nothing", () => {
+	assert.deepEqual(W.LIMITS, { zh: V.CAPS.zh, en: V.CAPS.en, mesh: V.CAPS.mesh });
+	assert.deepEqual(W.LIMITS, { zh: 10, en: 20, mesh: 5 });
+	let labels = { p: "P 族群", i: "I 介入", c: "C 對照", o: "O 結果" };
+	// Typed words: the first 20 English words ticked, the rest listed unticked and named
+	let en = Array.from({ length: 22 }, (_, i) => `word ${i + 1}`);
+	let typed = W.addTyped([], en.join("; "), "p");
+	assert.equal(typed.added, 22);
+	assert.equal(typed.list.filter(t => t.on).length, 20);
+	assert.deepEqual(typed.list.filter(t => !t.on).map(t => t.t), ["word 21", "word 22"]);
+	assert.deepEqual(typed.over, [{ el: "p", kind: "en", t: "word 21" }, { el: "p", kind: "en", t: "word 22" }]);
+	assert.equal(W.capMessage(typed.over, labels),
+		"P 族群最多勾 20 個英文詞（PICO 問題卡的檢索詞表也只放 20 個）：「word 21」「word 22」沒有勾上；要用的話，先取消勾選同一要素的另一個英文詞。");
+	// Chinese words count on their own (10); other elements have their own room
+	let zhWords = Array.from({ length: 11 }, (_, i) => `詞語${"一二三四五六七八九十甲"[i]}`).join("；");
+	let zh = W.addTyped(W.addTyped([], en.slice(0, 20).join("; "), "o").list, zhWords, "c");
+	assert.deepEqual(zh.over.map(o => [o.el, o.kind, o.t]), [["c", "zh", "詞語甲"]]);
+	// The list has room for a full element (20 English and 10 中文 words); the 31st word is left out and named
+	assert.equal(W.MAX_PER_ELEMENT, 30);
+	let full = W.addTyped(W.addTyped([], en.slice(0, 20).join("; "), "p").list, zhWords, "p");
+	assert.deepEqual([full.list.filter(t => t.on).length, full.over, full.noRoom], [30, [], ["詞語甲"]]);
+	assert.deepEqual(W.addTyped(zh.list, "tai chi", "i").over, []);
+	// A word already listed but unticked is not ticked again past the cap
+	let again = W.addTyped(typed.list, "word 21", "p");
+	assert.deepEqual([again.again, again.list.find(t => t.t === "word 21").on, again.over.length], [1, false, 1]);
+	// A full list (MAX_PER_ELEMENT) leaves a typed word out, and says so
+	// Ticks from the dialog: the earlier 20 stay, the one just ticked is undone and named
+	let ticked21 = W.applyTicks(typed.list, { [typed.list[20].id]: true });
+	let capped = W.capTicks(ticked21, typed.list);
+	assert.equal(capped.list.filter(t => t.on && t.el === "p" && t.lang === "en").length, 20);
+	assert.deepEqual(capped.over, [{ el: "p", kind: "en", t: "word 21" }]);
+	assert.equal(capped.list.find(t => t.t === "word 1").on, true, "an earlier tick is kept");
+	// A word moved into a full element is the one undone
+	let other = W.addTyped(typed.list, "walking", "i").list;
+	let moved = W.capTicks(W.applyTicks(other, {}, { [other.at(-1).id]: "p" }), other);
+	assert.deepEqual(moved.over, [{ el: "p", kind: "en", t: "walking" }]);
+	assert.deepEqual(W.capTicks(typed.list, typed.list).over, [], "within the caps: nothing undone");
+	// Headings: ≤ 5 per element; the one just ticked is undone, earlier picks stay
+	let six = ["Aged", "Frail Elderly", "Aged, 80 and over", "Independent Living", "Nursing Homes", "Homebound Persons"].map((h, i) => ({ uid: `6800000${i}`, ui: `D00000${i}`, heading: h, entryTerms: [] }));
+	let words6 = W.addTyped([], six.map((_, i) => `older people ${i}`).join("; "), "p").list;
+	let results = Object.fromEntries(W.meshTargets(words6).map((t, i) => [t.key, W.classifyMesh(t.t, [six[i]], false)]));
+	let before = { headings: Object.fromEntries(six.slice(0, 5).map(h => [W.pickKey("p", h), true])), entries: {} };
+	let after = { headings: Object.assign({}, before.headings, { [W.pickKey("p", six[5])]: true }), entries: {} };
+	let cp = W.capPicks(words6, results, after, before);
+	assert.deepEqual(cp.over, [{ el: "p", kind: "mesh", t: "Homebound Persons" }]);
+	assert.equal(W.pickedHeadings(words6, results, cp.picks).length, 5);
+	assert.equal(W.capMessage(cp.over, labels),
+		"P 族群最多勾 5 個 MeSH 主題詞（PICO 問題卡的檢索詞表也只放 5 個）：「Homebound Persons」沒有勾上；要用的話，先取消勾選同一要素的另一個 MeSH 主題詞。");
+	// Within the caps the card gets every ticked word and heading: nothing is dropped between the wizard and the card
+	let v = W.buildVocab(capped.list, results, cp.picks);
+	assert.equal(v.p.en.length, 20);
+	assert.deepEqual(W.buildVocab(words6, results, cp.picks).p.mesh.map(h => h.heading), six.slice(0, 5).map(h => h.heading));
+	// More than MAX_MESH_TERMS ticked English words: the rest are named, not looked up
+	let many = W.addTyped(W.addTyped([], en.slice(0, 20).join("; "), "p").list, "tai chi; qigong", "i").list;
+	assert.equal(W.meshTargets(many).length, W.MAX_MESH_TERMS);
+	assert.deepEqual(W.meshBeyond(many), ["tai chi", "qigong"]);
+	// An answer longer than the list holds: the words left out are counted
+	assert.equal(W.mergeTerms([], Array.from({ length: 30 }, (_, i) => ({ el: "o", t: `outcome ${i}` })), "paste:grok").full, 30 - W.MAX_PER_ELEMENT);
+});
+
+test("mergeLeft / cardLeftLine: words the card has no room for (its own words fill the element) are named before and after recording", () => {
+	let card = { p: { zh: [], en: Array.from({ length: 19 }, (_, i) => ({ t: `card word ${i}`, src: "card", on: true })), mesh: [], cinahl: [] } };
+	let list = W.addTyped([], "older adults; elderly; seniors", "p").list;
+	let built = W.buildVocab(list, {}, {});
+	let left = W.mergeLeft(card, built);
+	assert.deepEqual(left, [{ el: "p", kind: "en", t: "elderly" }, { el: "p", kind: "en", t: "seniors" }]);
+	let labels = { p: "P 族群", i: "I 介入", c: "C 對照", o: "O 結果" };
+	assert.equal(W.cardLeftLine(left, labels), "PICO 問題卡的檢索詞表每個要素最多放 10 個中文詞、20 個英文詞、5 個 MeSH 主題詞，卡片原本的詞已經佔滿：P 族群的英文詞「elderly」「seniors」不會加進卡片（檢索式和機器人照樣用它們）。");
+	assert.match(W.cardLeftLine(left, labels, true), /「seniors」沒有加進卡片/);
+	assert.deepEqual(W.mergeLeft(null, built), [], "an empty card has room");
+	assert.equal(W.cardLeftLine([], labels), "");
+	// A word the card already has (ticked or not) needs no room
+	let has = { p: { zh: [], en: Array.from({ length: 20 }, (_, i) => ({ t: i ? `card word ${i}` : "Older Adults", src: "card", on: false })), mesh: [], cinahl: [] } };
+	assert.deepEqual(W.mergeLeft(has, W.buildVocab(W.addTyped([], "older adults", "p").list, {}, {})), []);
+});

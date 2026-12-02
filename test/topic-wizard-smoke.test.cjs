@@ -590,3 +590,193 @@ test("the HTML dialog: steps with aria-current, labelled fields, the copy button
 	assert.equal(doc.querySelector("dialog"), null, "closed and removed");
 	same(env.net.log, [], "no request at all");
 });
+
+test("MeSH can be checked again: words ticked after a lookup and lookups that failed get the button; only they are asked, earlier answers and picks stay, one throttle", async () => {
+	let env = await setup();
+	let { ZB, collection } = env;
+	// NLM fails once for "accidental falls"
+	let failOnce = true;
+	let failed = [];
+	ZB.pubmedWatch.runtime.fetch = async (url) => {
+		let term = new URL(url).searchParams.get("term") || "";
+		if (failOnce && term === '"accidental falls"[MeSH Terms]') {
+			failOnce = false;
+			failed.push(term);
+			return { status: 500, ok: false, headers: { get: () => null }, text: async () => "" };
+		}
+		return env.net.fetch(url);
+	};
+	let agedKey = m => m.targets.find(t => t.t === "older adults").offer.find(h => h.heading === "Aged").keys.p;
+	let seen = script(env, {
+		topic: [{ action: "next", topic: TOPIC, answer: "" }],
+		terms: [
+			{ action: "add", text: "older adults", el: "p" },
+			{ action: "add", text: "accidental falls", el: "o" },
+			{ action: "next" },
+			// Back from MeSH: one more word
+			{ action: "add", text: "exercise", el: "i" },
+			{ action: "next" },
+		],
+		mesh: [
+			(m) => {
+				assert.equal(m.lookup, "到 NLM 查證 2 個英文詞（連到 NCBI）");
+				return { action: "lookup" };
+			},
+			(m) => {
+				// One answered, one failed: the button stays, for the failed word only
+				same(m.targets.map(t => [t.t, t.result.status]), [["older adults", "related"], ["accidental falls", "error"]]);
+				assert.match(m.targets[1].result.text, /^這次沒有查成（PubMed 連線失敗（HTTP 500））：按上面的按鈕再查一次。$/);
+				assert.equal(m.lookup, "再查一次沒查成的 1 個英文詞（連到 NCBI）");
+				return { action: "back", picks: { headings: { [agedKey(m)]: true }, entries: {} } };
+			},
+			(m) => {
+				// The word ticked since and the failed one; the earlier answer and the pick stay
+				assert.equal(m.lookup, "查證新勾的詞：2 個英文詞（含 1 個上次沒查成的）（連到 NCBI）");
+				assert.equal(m.pending, 2);
+				same(m.targets.map(t => [t.t, t.result ? t.result.status : null]), [["older adults", "related"], ["accidental falls", "error"], ["exercise", null]]);
+				assert.equal(m.picks.headings[agedKey(m)], true);
+				return { action: "lookup", picks: m.picks };
+			},
+			(m) => {
+				same(m.targets.map(t => [t.t, t.result.status]), [["older adults", "related"], ["accidental falls", "heading"], ["exercise", "heading"]]);
+				assert.equal(m.lookup, "", "every word answered: no button");
+				assert.equal(m.pending, 0);
+				return { action: "next", picks: m.picks };
+			},
+		],
+		query: [{ action: "cancel" }],
+	});
+	await ZB.topicWizard.open(collection);
+	same(env.errors, []);
+	same(failed, ['"accidental falls"[MeSH Terms]']);
+	// The second lookup asked only the new and the failed word; "older adults" was asked once
+	same(env.net.mesh().map(u => u.searchParams.get("term") || `esummary ${u.searchParams.get("id")}`), [
+		'"older adults"[MeSH Terms]', "older adults", "esummary 68000368",
+		'"accidental falls"[MeSH Terms]', "esummary 68000058",
+		'"exercise"[MeSH Terms]', "esummary 68015444",
+	]);
+	assert.equal(env.throttles(), 1, "one throttle for both lookups");
+	assert.equal(views(seen, "query")[0].query, '("Aged"[Mesh] OR "older adults"[tiab]) AND (exercise[tiab]) AND ("accidental falls"[tiab])');
+	assert.equal(views(seen, "query")[0].message, "");
+});
+
+test("the card's caps: a tick past 20 English words is undone and named (the step stays), the query keeps every ticked word; a full card names what it has no room for", async () => {
+	let env = await setup();
+	let { ZB, collection } = env;
+	// The card already holds 19 English words in P
+	let card = ZB.pico.emptyCard();
+	card.vocab = { p: { zh: [], en: Array.from({ length: 19 }, (_, i) => ({ t: `card word ${i + 1}`, src: "mine", on: false })), mesh: [], cinahl: [] } };
+	ZB.pico.saveCard(collection, card);
+	let words = Array.from({ length: 21 }, (_, i) => `word ${i + 1}`);
+	let seen = script(env, {
+		topic: [{ action: "next", topic: TOPIC, answer: "" }],
+		terms: [
+			{ action: "add", text: words.join("; "), el: "p" },
+			// The 21st ticked again in the dialog and 下一步
+			m => ({ action: "next", ticks: { [m.terms.find(t => t.t === "word 21").id]: true } }),
+			{ action: "next" },
+		],
+		mesh: [{ action: "next" }],
+		query: [{ action: "next" }],
+		bot: [{ action: "skip" }],
+		done: [{ action: "close" }],
+	});
+	await ZB.topicWizard.open(collection);
+	same(env.errors, []);
+	let terms = views(seen, "terms");
+	const OVER = "P 族群最多勾 20 個英文詞（PICO 問題卡的檢索詞表也只放 20 個）：「word 21」沒有勾上；要用的話，先取消勾選同一要素的另一個英文詞。";
+	// Typed: 20 ticked, the 21st listed unticked and named
+	assert.equal(terms[1].message, "加入 21 個詞（你自己輸入的，已勾選）。");
+	assert.equal(terms[1].error, OVER);
+	assert.equal(terms[1].terms.filter(t => t.on).length, 20);
+	same(terms[1].caps, { zh: 10, en: 20, mesh: 5 });
+	// Ticked in the dialog anyway: undone, said, and the step stays
+	assert.equal(terms[2].error, OVER);
+	assert.equal(terms[2].terms.find(t => t.t === "word 21").on, false);
+	assert.deepEqual(seen.filter(s => s.view !== "busy").map(s => s.view), ["topic", "terms", "terms", "terms", "mesh", "query", "bot", "done"]);
+	// The query has every ticked word: nothing dropped on the way
+	let query = views(seen, "query")[0].query;
+	for (let w of words.slice(0, 20)) assert.ok(query.includes(`"${w}"[tiab]`), `${w} in the query`);
+	assert.doesNotMatch(query, /word 21/);
+	// The card had room for one more: step 5 says which words will not fit, the done view repeats it
+	let bot = views(seen, "bot")[0];
+	assert.equal(bot.cardLeft, `PICO 問題卡的檢索詞表每個要素最多放 10 個中文詞、20 個英文詞、5 個 MeSH 主題詞，卡片原本的詞已經佔滿：P 族群的英文詞${words.slice(1, 20).map(w => `「${w}」`).join("")}不會加進卡片（檢索式和機器人照樣用它們）。`);
+	let done = views(seen, "done")[0].lines;
+	assert.ok(done.includes("已寫進「跌倒」的 PICO 問題卡：研究主題、1 個勾選的詞（檢索詞表）。"), done.join("\n"));
+	assert.ok(done.includes(bot.cardLeft.replace("不會加進卡片", "沒有加進卡片")));
+	let saved = ZB.pico.cardFor(collection);
+	assert.equal(saved.vocab.p.en.length, 20);
+	same(saved.vocab.p.en.at(-1), { t: "word 1", src: "mine", on: true });
+});
+
+test("the HTML dialog: the 查證 button comes back for a word ticked after the lookup; a tick past the cap is undone at once and said; no colours of its own", async () => {
+	let env = await setup();
+	let { ZB, collection } = env;
+	let win = dialogWindow();
+	let doc = win.document;
+	let done = ZB.topicWizard.open(collection, win);
+	await flush();
+	let dialog = doc.querySelector('dialog[data-zb="topic-wizard"]');
+	let click = async (text) => {
+		let b = [...dialog.querySelectorAll("button")].find(x => (text instanceof RegExp ? text.test(x.textContent) : x.textContent === text));
+		assert.ok(b, `button ${text}`);
+		b.click();
+		await flush();
+	};
+	let type = async (text, el) => {
+		doc.getElementById("zb-tw-typed").value = text;
+		dialog.querySelector('select[aria-label="放在哪個要素"]').value = el;
+		await click("加入");
+	};
+	let buttons = () => [...dialog.querySelectorAll("button")].map(b => b.textContent);
+	doc.getElementById("zb-tw-topic").value = TOPIC;
+	await click("下一步：關鍵字");
+	// 21 English words typed into P: 20 ticked, the alert names the 21st
+	await type(Array.from({ length: 21 }, (_, i) => `word ${i + 1}`).join("; "), "p");
+	assert.match(doc.getElementById("zb-tw-error").textContent, /^P 族群最多勾 20 個英文詞.*「word 21」沒有勾上/);
+	assert.equal(dialog.querySelectorAll("input[type=checkbox][data-term]:checked").length, 20);
+	assert.match(dialog.textContent, /（已勾英文 20／20、中文 0／10）/);
+	assert.match(dialog.textContent, /每個要素最多勾 20 個英文詞、10 個中文詞，和 PICO 問題卡的檢索詞表一樣/);
+	// At the moment of ticking: the 21st box is unticked again and said; after unticking another it can be ticked
+	let box = label => [...dialog.querySelectorAll("input[type=checkbox][data-term]")].find(b => doc.querySelector(`label[for="${b.id}"]`).textContent === label);
+	doc.getElementById("zb-tw-error").textContent = "";
+	box("word 21").checked = true;
+	box("word 21").dispatchEvent(new win.Event("change"));
+	assert.equal(box("word 21").checked, false);
+	assert.match(doc.getElementById("zb-tw-error").textContent, /「word 21」沒有勾上/);
+	box("word 2").checked = false;
+	box("word 2").dispatchEvent(new win.Event("change"));
+	box("word 21").checked = true;
+	box("word 21").dispatchEvent(new win.Event("change"));
+	assert.equal(box("word 21").checked, true);
+	assert.match(dialog.textContent, /（已勾英文 20／20、中文 0／10）/);
+	// Leave two English words for MeSH
+	for (let b of dialog.querySelectorAll("input[type=checkbox][data-term]")) b.checked = ["older adults"].includes(doc.querySelector(`label[for="${b.id}"]`).textContent);
+	await type("older adults", "p");
+	await type("accidental falls", "o");
+	await click("下一步：查證 MeSH");
+	assert.ok(buttons().includes("到 NLM 查證 2 個英文詞（連到 NCBI）"), buttons().join(" | "));
+	await click("到 NLM 查證 2 個英文詞（連到 NCBI）");
+	await flush();
+	assert.equal(doc.querySelector('[aria-current="step"]').textContent, "3 MeSH");
+	assert.ok(!buttons().some(t => /查證|再查一次/.test(t)), "everything answered: no button");
+	assert.match(dialog.textContent, /✅ NLM MeSH 主題詞：Accidental Falls（D000058）/);
+	// Back, one more word: the button is back for it alone
+	await click("上一步");
+	await type("exercise", "i");
+	await click("下一步：查證 MeSH");
+	assert.ok(buttons().includes("查證新勾的詞：1 個英文詞（連到 NCBI）"), buttons().join(" | "));
+	let before = env.net.mesh().length;
+	await click("查證新勾的詞：1 個英文詞（連到 NCBI）");
+	await flush();
+	same(env.net.mesh().slice(before).map(u => u.searchParams.get("term") || "esummary"), ['"exercise"[MeSH Terms]', "esummary"]);
+	assert.match(dialog.textContent, /✅ NLM MeSH 主題詞：Exercise（D015444）/);
+	assert.match(dialog.textContent, /✅ NLM MeSH 主題詞：Accidental Falls（D000058）/, "the earlier answer stays");
+	assert.equal(env.throttles(), 1);
+	// No colour of its own: the words carry errors and flags (DESIGN.md)
+	assert.doesNotMatch(dialog.outerHTML, /#[0-9a-f]{3,8}\b/i, "no hex colour");
+	assert.doesNotMatch(doc.getElementById("zb-tw-error").getAttribute("style"), /color/);
+	assert.match(doc.getElementById("zb-tw-error").getAttribute("style"), /font-weight: 600/);
+	dialog.dispatchEvent(new win.Event("cancel", { cancelable: true }));
+	assert.equal(await done, null);
+});

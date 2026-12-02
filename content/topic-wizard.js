@@ -44,8 +44,13 @@
 	const ELEMENTS = ["p", "i", "c", "o"];
 	const STEPS = ["主題", "關鍵字", "MeSH", "檢索式與筆數", "每日機器人", "紀錄"];
 	const MAX_TOPIC = 300;
-	const MAX_PER_ELEMENT = 25;
+	// What the PICO card's 檢索詞表 keeps per element (vocab.js CAPS): the wizard lets no more be ticked, so nothing
+	// ticked here is dropped from the query or the card
+	const LIMITS = { zh: vocab.CAPS.zh, en: vocab.CAPS.en, mesh: vocab.CAPS.mesh };
+	// Words listed per element: room for a full card element's 中文 and English words
+	const MAX_PER_ELEMENT = LIMITS.zh + LIMITS.en;
 	const MAX_MESH_TERMS = 20;
+	const KIND_NAMES = { zh: "中文詞", en: "英文詞", mesh: "MeSH 主題詞" };
 	const MAX_ENTRY_SHOWN = 12;
 	const RECENT_DAYS = 30;
 	const FORMAT_START = "ZOTMAX-KEYWORDS";
@@ -438,12 +443,14 @@
 
 	/**
 	 * Words found in an answer added to the list: new words **unticked** (source sourceId), a word already there in the
-	 * same element gains the source and keeps its tick; ≤ MAX_PER_ELEMENT per element. → { list, added }.
+	 * same element gains the source and keeps its tick; ≤ MAX_PER_ELEMENT per element (full: the words left out for it).
+	 * → { list, added, full }.
 	 */
 	function mergeTerms(list, found, sourceId) {
 		let out = copyList(list);
 		let id = nextID(out);
 		let added = 0;
+		let full = 0;
 		for (let f of found || []) {
 			let el = ELEMENTS.includes(f.el) ? f.el : "x";
 			let t = cleanExtracted(f.t);
@@ -455,34 +462,98 @@
 				hit.meshClaim = hit.meshClaim || (!!f.meshClaim && !hasHan(t));
 				continue;
 			}
-			if (out.filter(x => x.el === el).length >= MAX_PER_ELEMENT) continue;
+			if (out.filter(x => x.el === el).length >= MAX_PER_ELEMENT) {
+				full++;
+				continue;
+			}
 			out.push({ id: `t${id++}`, el, t, lang: hasHan(t) ? "zh" : "en", sources: [sourceId], meshClaim: !!f.meshClaim && !hasHan(t), on: false });
 			added++;
 		}
-		return { list: out, added };
+		return { list: out, added, full };
 	}
 
-	/** Words the user typed into an element: the user's own, ticked (a word already there is ticked and gains 「我加的」). */
+	function tickedCount(list, el, lang) {
+		return (list || []).filter(t => t.on && t.el === el && t.lang === lang).length;
+	}
+
+	/**
+	 * Words the user typed into an element: the user's own, ticked (a word already there is ticked and gains 「我加的」).
+	 * A word the element has no tick left for (LIMITS, the card's caps) is listed unticked (over); one the list has no
+	 * room for (MAX_PER_ELEMENT) is left out (noRoom). → { list, added, again, over: [{ el, kind, t }], noRoom: [t] }.
+	 */
 	function addTyped(list, text, el) {
 		let out = copyList(list);
 		let id = nextID(out);
 		let target = ELEMENTS.includes(el) ? el : "p";
 		let added = 0;
 		let again = 0;
+		let over = [];
+		let noRoom = [];
+		let room = lang => tickedCount(out, target, lang) < LIMITS[lang];
 		for (let x of termsOf(text)) {
 			let key = vocab.termKey(x.t);
 			let hit = out.find(w => w.el === target && vocab.termKey(w.t) === key);
 			if (hit) {
-				hit.on = true;
 				if (!hit.sources.includes("mine")) hit.sources.push("mine");
+				if (!hit.on && !room(hit.lang)) over.push({ el: target, kind: hit.lang, t: hit.t });
+				else hit.on = true;
 				again++;
 				continue;
 			}
-			if (out.filter(w => w.el === target).length >= MAX_PER_ELEMENT) continue;
-			out.push({ id: `t${id++}`, el: target, t: x.t, lang: hasHan(x.t) ? "zh" : "en", sources: ["mine"], meshClaim: false, on: true });
+			if (out.filter(w => w.el === target).length >= MAX_PER_ELEMENT) {
+				noRoom.push(x.t);
+				continue;
+			}
+			let lang = hasHan(x.t) ? "zh" : "en";
+			let on = room(lang);
+			if (!on) over.push({ el: target, kind: lang, t: x.t });
+			out.push({ id: `t${id++}`, el: target, t: x.t, lang, sources: ["mine"], meshClaim: false, on });
 			added++;
 		}
-		return { list: out, added, again };
+		return { list: out, added, again, over, noRoom };
+	}
+
+	/**
+	 * The card's caps on the ticks (LIMITS: ≤ 10 中文 and ≤ 20 English words ticked per element, as vocab.js keeps):
+	 * words over a cap are unticked, the ones just ticked or just moved there first, so earlier ticks stay.
+	 * before: the list as it was. → { list, over: [{ el, kind, t }] }.
+	 */
+	function capTicks(list, before) {
+		let out = copyList(list);
+		let was = new Map((before || []).map(t => [t.id, t.on ? t.el : ""]));
+		let over = [];
+		for (let el of ELEMENTS) {
+			for (let lang of ["zh", "en"]) {
+				let on = out.filter(t => t.on && t.el === el && t.lang === lang);
+				if (on.length <= LIMITS[lang]) continue;
+				let kept = [...on.filter(t => was.get(t.id) === el), ...on.filter(t => was.get(t.id) !== el)].slice(0, LIMITS[lang]);
+				for (let t of on) {
+					if (kept.includes(t)) continue;
+					t.on = false;
+					over.push({ el, kind: lang, t: t.t });
+				}
+			}
+		}
+		return { list: out, over };
+	}
+
+	/**
+	 * What a cap kept from being ticked ([{ el, kind: zh|en|mesh, t }]), in words, one sentence per element and kind;
+	 * "" when nothing.
+	 */
+	function capMessage(over, labels) {
+		let groups = [];
+		for (let o of over || []) {
+			let g = groups.find(x => x.el === o.el && x.kind === o.kind);
+			if (!g) groups.push(g = { el: o.el, kind: o.kind, words: [] });
+			if (!g.words.includes(o.t)) g.words.push(o.t);
+		}
+		return groups.map((g) => {
+			// 「個 MeSH 主題詞」: a space before a Latin word
+			let what = (/^[A-Za-z]/.test(KIND_NAMES[g.kind]) ? " " : "") + KIND_NAMES[g.kind];
+			let label = (labels && labels[g.el]) || g.el.toUpperCase();
+			return `${label}最多勾 ${LIMITS[g.kind]} 個${what}（PICO 問題卡的檢索詞表也只放 ${LIMITS[g.kind]} 個）：${g.words.map(w => `「${w}」`).join("")}沒有勾上；要用的話，先取消勾選同一要素的另一個${what}。`;
+		}).join(" ");
 	}
 
 	/** The dialog's ticks ({ id: bool }) and moves ({ id: element }) applied; anything else unchanged. */
@@ -518,8 +589,11 @@
 
 	// ---------- MeSH (pure) ----------
 
-	/** The ticked English words of P, I, C, O, each once (by termKey): [{ key, t, claim, els }], ≤ MAX_MESH_TERMS. */
-	function meshTargets(list) {
+	/**
+	 * The ticked English words of P, I, C, O, each once (by termKey): [{ key, t, claim, els }], ≤ MAX_MESH_TERMS
+	 * (opts.all: every one, for meshBeyond).
+	 */
+	function meshTargets(list, opts = {}) {
 		let out = [];
 		for (let t of list || []) {
 			if (!t.on || t.lang !== "en" || !ELEMENTS.includes(t.el)) continue;
@@ -530,10 +604,37 @@
 				if (!hit.els.includes(t.el)) hit.els.push(t.el);
 				continue;
 			}
-			if (out.length >= MAX_MESH_TERMS) continue;
+			if (out.length >= MAX_MESH_TERMS && !opts.all) continue;
 			out.push({ key, t: t.t, claim: !!t.meshClaim, els: [t.el] });
 		}
 		return out;
+	}
+
+	/** The ticked English words past MAX_MESH_TERMS: not looked up (the mesh step names them), free words only. */
+	function meshBeyond(list) {
+		return meshTargets(list, { all: true }).slice(MAX_MESH_TERMS).map(t => t.t);
+	}
+
+	/** The words a 查證 asks NLM about: targets with no answer yet, or whose lookup failed (asked again). */
+	function meshPending(targets, results) {
+		return (targets || []).filter((t) => {
+			let r = results && results[t.key];
+			return !r || r.status === "error";
+		});
+	}
+
+	/**
+	 * The 查證 button's words: the first lookup, words ticked after it, lookups that failed; "" when every target has an
+	 * answer (no button).
+	 */
+	function lookupLabel(targets, results) {
+		let pending = meshPending(targets, results);
+		if (!pending.length) return "";
+		let failed = pending.filter(t => results && results[t.key]).length;
+		let answered = (targets || []).length - pending.length;
+		if (failed === pending.length) return `再查一次沒查成的 ${failed} 個英文詞（連到 NCBI）`;
+		if (!answered && !failed) return `到 NLM 查證 ${pending.length} 個英文詞（連到 NCBI）`;
+		return `查證新勾的詞：${pending.length} 個英文詞${failed ? `（含 ${failed} 個上次沒查成的）` : ""}（連到 NCBI）`;
 	}
 
 	function uiText(h) {
@@ -608,6 +709,28 @@
 		return out;
 	}
 
+	/**
+	 * The card's cap on the headings (LIMITS.mesh per element, as vocab.js keeps): headings over it unticked, the ones
+	 * just ticked first (before: the picks as they were). → { picks, over: [{ el, kind: "mesh", t }] }.
+	 */
+	function capPicks(list, results, picks, before) {
+		let p = { headings: Object.assign({}, picks && picks.headings), entries: Object.assign({}, picks && picks.entries) };
+		let had = (before && before.headings) || {};
+		let all = pickedHeadings(list, results, p);
+		let over = [];
+		for (let el of ELEMENTS) {
+			let mine = all.filter(x => x.el === el);
+			if (mine.length <= LIMITS.mesh) continue;
+			let kept = [...mine.filter(x => had[x.key]), ...mine.filter(x => !had[x.key])].slice(0, LIMITS.mesh);
+			for (let x of mine) {
+				if (kept.includes(x)) continue;
+				p.headings[x.key] = false;
+				over.push({ el, kind: "mesh", t: x.h.heading });
+			}
+		}
+		return { picks: p, over };
+	}
+
 	// ---------- the vocab, the query and the records (pure) ----------
 
 	/**
@@ -665,6 +788,43 @@
 			}
 		}
 		return vocab.normalizeVocab(out);
+	}
+
+	/**
+	 * What of the wizard's words and headings the card has no room for (its 檢索詞表 already holds CAPS of its own
+	 * words in that element): [{ el, kind: zh|en|mesh, t }]. The query and the bot still use them.
+	 */
+	function mergeLeft(existing, built) {
+		let merged = mergeVocab(existing, built) || {};
+		let left = [];
+		for (let k of ELEMENTS) {
+			let e = built && built[k];
+			if (!e) continue;
+			let m = merged[k] || {};
+			for (let kind of ["zh", "en"]) {
+				for (let t of e[kind] || []) {
+					if (t.on && !(m[kind] || []).some(x => vocab.termKey(x.t) === vocab.termKey(t.t))) left.push({ el: k, kind, t: t.t });
+				}
+			}
+			for (let h of e.mesh || []) {
+				if (h.on && !(m.mesh || []).some(x => (h.ui && x.ui === h.ui) || vocab.termKey(x.heading) === vocab.termKey(h.heading))) left.push({ el: k, kind: "mesh", t: h.heading });
+			}
+		}
+		return left;
+	}
+
+	/** mergeLeft in words (before step 5 records, and in the done view); "" when the card has room for everything. */
+	function cardLeftLine(left, labels, done) {
+		if (!(left || []).length) return "";
+		let parts = [];
+		for (let o of left) {
+			let label = `${(labels && labels[o.el]) || o.el.toUpperCase()}的${o.kind === "mesh" ? " " : ""}${KIND_NAMES[o.kind]}`;
+			let g = parts.find(x => x.label === label);
+			if (!g) parts.push(g = { label, words: [] });
+			g.words.push(`「${o.t}」`);
+		}
+		return `PICO 問題卡的檢索詞表每個要素最多放 ${LIMITS.zh} 個中文詞、${LIMITS.en} 個英文詞、${LIMITS.mesh} 個 MeSH 主題詞，卡片原本的詞已經佔滿：`
+			+ `${parts.map(g => `${g.label}${g.words.join("")}`).join("；")}${done ? "沒有" : "不會"}加進卡片（檢索式和機器人照樣用它們）。`;
 	}
 
 	/**
@@ -864,7 +1024,8 @@
 		let r = mergeTerms(state.terms, parsed.terms, sourceId);
 		state.terms = r.list;
 		if (!r.added && !parsed.terms.length) return "沒有讀到關鍵字：請確認貼上的是 AI 的回答，或照上面的提示詞再問一次。";
-		return `從${/^[A-Za-z]/.test(label) ? " " : ""}${label}讀到 ${r.added} 個新詞（${parsed.format === "fixed" ? "固定格式" : "一般回答，盡量讀出"}），全部預設不勾：讀過再勾選你要用的。`;
+		let full = r.full ? ` 另有 ${r.full} 個詞沒有列出：每個要素的清單最多 ${MAX_PER_ELEMENT} 個詞。` : "";
+		return `從${/^[A-Za-z]/.test(label) ? " " : ""}${label}讀到 ${r.added} 個新詞（${parsed.format === "fixed" ? "固定格式" : "一般回答，盡量讀出"}），全部預設不勾：讀過再勾選你要用的。${full}`;
 	}
 
 	function stepsOf(index) {
@@ -879,13 +1040,14 @@
 		return {
 			topic: () => Object.assign(base(0), { lead: LEAD, topic: state.topic, answer: state.answer, site: state.site, sites: SITES }),
 			terms: () => Object.assign(base(1), {
-				topic: state.topic, prompt: promptText(state.topic), sites: SITES, site: state.site, provider: ctx.provider, labels, elements: [...ELEMENTS, "x"],
+				topic: state.topic, prompt: promptText(state.topic), sites: SITES, site: state.site, provider: ctx.provider, labels, elements: [...ELEMENTS, "x"], caps: LIMITS,
 				terms: state.terms.map(t => Object.assign({}, t, { sourceLabels: t.sources.map(s => sourceLabel(s, srcOpts)) })),
 			}),
 			mesh: () => {
 				let targets = meshTargets(state.terms);
 				return Object.assign(base(2), {
-					looked: state.looked, labels, picks: state.picks,
+					looked: state.looked, labels, picks: state.picks, caps: LIMITS,
+					lookup: lookupLabel(targets, state.results), pending: meshPending(targets, state.results).length, beyond: meshBeyond(state.terms),
 					targets: targets.map((t) => {
 						let r = state.results[t.key] || null;
 						return Object.assign({}, t, {
@@ -949,8 +1111,17 @@
 				let aiHint = !llm || llm.enabled === false ? "AI 文獻筆記目前關閉：匯入後只同步書目。"
 					: llm.manual ? "目前是網頁版 AI（複製貼上）：匯入後不會自動產生，請在文獻上按右鍵 → AI 筆記（複製貼上）。"
 						: !llm.apiKey ? "還沒有填 AI 的 API key：匯入後不會產生 AI 筆記。" : "";
+				let left = [];
+				try {
+					let c = P.cardFor(collection);
+					left = mergeLeft(c && c.vocab, buildVocab(s.terms, s.results, s.picks));
+				}
+				catch (e) {
+					Zotero.logError(e);
+				}
 				return {
 					name: collection.name, query: s.query, exists: !!bot, current: bot ? bot.query : "", pubmedOff: !!bot && !bot.sources.pubmed,
+					cardLeft: cardLeftLine(left, ctx.labels),
 					botOn: featureOn("topicBot"), aiNotes: pref("topicWizard.aiNotes") !== false, aiHint, logOn: featureOn("searchLog"),
 				};
 			},
@@ -987,9 +1158,13 @@
 				if (step === "terms") {
 					let a = await ui.show("terms", M.terms());
 					if (!a || a.action === "cancel") break;
-					state.terms = applyTicks(state.terms, a.ticks, a.moves);
-					state.error = "";
+					// The card's caps: a tick past them is undone and said, never dropped later without a word
+					let capped = capTicks(applyTicks(state.terms, a.ticks, a.moves), state.terms);
+					state.terms = capped.list;
+					state.error = capMessage(capped.over, ctx.labels);
 					state.message = "";
+					// A tick the caps undid keeps the user on this step, so they see which word was left out
+					if (capped.over.length && (a.action === "back" || a.action === "next")) continue;
 					if (a.action === "back") {
 						step = "topic";
 					}
@@ -999,7 +1174,7 @@
 					}
 					else if (a.action === "provider") {
 						if (!provider) {
-							state.error = "沒有設定 AI 服務：用上面的免 key 方式，或自己輸入。";
+							state.error = [state.error, "沒有設定 AI 服務：用上面的免 key 方式，或自己輸入。"].filter(Boolean).join(" ");
 							continue;
 						}
 						await busy(`請 ${provider.replace(/（.*$/, "")} 建議關鍵字中…（只送出研究主題）`);
@@ -1015,8 +1190,12 @@
 					else if (a.action === "add") {
 						let r = addTyped(state.terms, a.text, a.el);
 						state.terms = r.list;
-						state.message = r.added ? `加入 ${r.added} 個詞（你自己輸入的，已勾選）。`
-							: r.again ? "這些詞已經在清單裡：已幫你勾選。" : "沒有加入新詞：請輸入關鍵字（不是整句話），幾個詞用「;」分開。";
+						let ticked = r.added + r.again - r.over.length;
+						state.message = r.added ? `加入 ${r.added} 個詞（你自己輸入的${ticked ? "，已勾選" : ""}）。`
+							: r.again ? (ticked ? "這些詞已經在清單裡：已幫你勾選。" : "這些詞已經在清單裡。")
+								: r.noRoom.length ? "" : "沒有加入新詞：請輸入關鍵字（不是整句話），幾個詞用「;」分開。";
+						let noRoom = r.noRoom.length ? `${ctx.labels[a.el] || ctx.labels.p}的清單已經有 ${MAX_PER_ELEMENT} 個詞：${r.noRoom.map(w => `「${w}」`).join("")}沒有加入。` : "";
+						state.error = [state.error, capMessage(r.over, ctx.labels), noRoom].filter(Boolean).join(" ");
 					}
 					else if (a.action === "next") {
 						if (!state.terms.some(t => t.on && ELEMENTS.includes(t.el))) {
@@ -1030,18 +1209,22 @@
 				if (step === "mesh") {
 					let a = await ui.show("mesh", M.mesh());
 					if (!a || a.action === "cancel") break;
-					if (a.picks) state.picks = { headings: Object.assign({}, a.picks.headings), entries: Object.assign({}, a.picks.entries) };
-					state.error = "";
+					// ≤ LIMITS.mesh headings per element, as the card keeps
+					let capped = capPicks(state.terms, state.results, a.picks || state.picks, state.picks);
+					state.picks = capped.picks;
+					state.error = capMessage(capped.over, ctx.labels);
 					state.message = "";
+					if (capped.over.length && (a.action === "back" || a.action === "next")) continue;
 					if (a.action === "back") step = "terms";
 					else if (a.action === "lookup") {
-						let targets = meshTargets(state.terms);
-						await busy("到 NLM 查證 MeSH 中…");
+						// Only the words without an answer: the first lookup, words ticked since, lookups that failed;
+						// earlier answers stay, and every request goes through the wizard's one throttle
+						let targets = meshPending(meshTargets(state.terms), state.results);
+						if (!targets.length) continue;
+						await busy(`到 NLM 查證 ${targets.length} 個英文詞的 MeSH 中…`);
 						try {
 							state.session = state.session || await ncbiSession();
 							for (let t of targets) {
-								let old = state.results[t.key];
-								if (old && old.status !== "error") continue;
 								if (/\*/.test(t.t)) {
 									state.results[t.key] = { status: "skipped", heading: null, related: [], text: "有截字（*），不查 MeSH。", flag: "" };
 									continue;
@@ -1050,7 +1233,7 @@
 									state.results[t.key] = classifyMesh(t.t, await lookupMesh(t.t, state.session), t.claim);
 								}
 								catch (e) {
-									state.results[t.key] = { status: "error", heading: null, related: [], text: `查不到：${e.message || e}`, flag: "" };
+									state.results[t.key] = { status: "error", heading: null, related: [], text: `這次沒有查成（${e.message || e}）：按上面的按鈕再查一次。`, flag: "" };
 								}
 							}
 							state.looked = true;
@@ -1061,7 +1244,9 @@
 						}
 					}
 					else if (a.action === "next") {
-						state.message = state.looked ? "" : "沒有查證 MeSH：檢索式只用你勾選的自由詞。";
+						let pending = meshPending(meshTargets(state.terms), state.results).length;
+						state.message = !state.looked ? "沒有查證 MeSH：檢索式只用你勾選的自由詞。"
+							: pending ? `還有 ${pending} 個英文詞沒有查證 MeSH：它們只當自由詞（[tiab]）用。` : "";
 						let b = buildQuery(buildVocab(state.terms, state.results, state.picks), shape);
 						if (b.query !== state.built && !state.edited) state.query = b.query;
 						state.built = b.query;
@@ -1182,7 +1367,9 @@
 		try {
 			let P = ZB().pico;
 			let card = P.cardFor(collection) || P.emptyCard();
-			let merged = mergeVocab(card.vocab, buildVocab(state.terms, state.results, state.picks));
+			let built = buildVocab(state.terms, state.results, state.picks);
+			let left = mergeLeft(card.vocab, built);
+			let merged = mergeVocab(card.vocab, built);
 			if (merged) {
 				merged.updatedAt = now.toISOString();
 				card.vocab = merged;
@@ -1190,7 +1377,9 @@
 			card.topic = topicRecord({ topic: state.topic, sources, query: state.query, edited: state.edited, count: tested ? state.detail.count : null, bot: botAction, now });
 			P.saveCard(collection, card);
 			let words = state.terms.filter(t => t.on && ELEMENTS.includes(t.el)).length;
-			lines.push(`已寫進「${name}」的 PICO 問題卡：研究主題、${words} 個勾選的詞${mesh.length ? `、${mesh.length} 個 MeSH 主題詞` : ""}（檢索詞表）。`);
+			let onCard = [...new Set(picked.filter(p => !left.some(x => x.kind === "mesh" && x.el === p.el && x.t === p.h.heading)).map(p => p.h.heading))];
+			lines.push(`已寫進「${name}」的 PICO 問題卡：研究主題、${words - left.filter(x => x.kind !== "mesh").length} 個勾選的詞${onCard.length ? `、${onCard.length} 個 MeSH 主題詞` : ""}（檢索詞表）。`);
+			if (left.length) lines.push(cardLeftLine(left, vocab.elementLabels(card, P.fieldLabels(card)), true));
 		}
 		catch (e) {
 			Zotero.logError(e);
@@ -1217,9 +1406,12 @@
 	// ---------- the dialog ----------
 
 	const HTML_NS = "http://www.w3.org/1999/xhtml";
-	const DIALOG_STYLE = "width: min(720px, 96vw); max-height: 90vh; overflow: auto; box-sizing: border-box; padding: 14px 16px; border: 1px solid rgba(128,128,128,0.5); border-radius: 8px; background: Canvas; color: CanvasText; font: message-box;";
+	const DIALOG_STYLE = "width: min(720px, 96vw); max-height: 90vh; overflow: auto; box-sizing: border-box; padding: 14px 16px; border: 1px solid var(--fill-quinary, rgba(128,128,128,0.5)); border-radius: 8px; background: Canvas; color: CanvasText; font: message-box;";
 	const MUTED = "opacity: 0.8; font-size: 0.92em; margin: 4px 0;";
 	const ROW = "display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 6px 0;";
+	// Errors and warnings: the words carry them, in Ink at 600 (DESIGN.md: no red text, no colour of its own)
+	const STRONG = "font-weight: 600;";
+	const DIVIDER = "border-top: 1px solid var(--fill-quinary, rgba(128,128,128,0.3)); padding: 6px 0;";
 
 	/** One HTML <dialog> for every view; null when the window has none. */
 	function htmlUI(win) {
@@ -1304,7 +1496,7 @@
 			let heading = el("h2", { id: "zb-tw-step", tabindex: "-1", style: "font-size: 1.05em; margin: 6px 0;" }, `第 ${m.step + 1} 步：${STEPS[m.step]}`);
 			dialog.append(title, steps, heading);
 			let status = el("p", { id: "zb-tw-status", role: "status", "aria-live": "polite", style: MUTED }, m.message || "");
-			let alert = el("p", { id: "zb-tw-error", role: "alert", style: "color: #c62828; margin: 4px 0;" }, m.error || "");
+			let alert = el("p", { id: "zb-tw-error", role: "alert", style: `${STRONG} margin: 4px 0;` }, m.error || "");
 			let bar = el("div", { style: "display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 12px;" });
 			let focus = heading;
 			let cancel = answer({ action: "cancel" })("取消");
@@ -1339,6 +1531,8 @@
 			if (view === "terms") {
 				let boxes = [];
 				let selects = [];
+				let rows = [];
+				let counts = [];
 				let collect = () => ({
 					ticks: Object.fromEntries(boxes.map(([id, b]) => [id, b.checked])),
 					moves: Object.fromEntries(selects.map(([id, s]) => [id, s.value])),
@@ -1393,10 +1587,33 @@
 				let ticked = m.terms.filter(t => t.on).length;
 				listSec.append(el("h3", { id: "zb-tw-list", style: "font-size: 1em; margin: 10px 0 4px;" }, `關鍵字（${m.terms.length} 個，已勾選 ${ticked} 個）`));
 				listSec.append(el("p", { style: MUTED }, "AI 給的詞預設都不勾：讀過再勾。標「AI 說是 MeSH」的詞，下一步一樣到 NLM 查證。"));
+				let caps = m.caps || LIMITS;
+				listSec.append(el("p", { style: MUTED }, `每個要素最多勾 ${caps.en} 個英文詞、${caps.zh} 個中文詞，和 PICO 問題卡的檢索詞表一樣；勾滿了要先取消一個，才能勾別的。`));
+				// The ticks per element and language, as the boxes and the element selects say now
+				let tickedNow = (k, lang) => rows.filter(r => r.box.checked && r.move.value === k && r.lang === lang).length;
+				let countText = k => `（已勾英文 ${tickedNow(k, "en")}／${caps.en}、中文 ${tickedNow(k, "zh")}／${caps.zh}）`;
+				let refresh = () => {
+					for (let [k, span] of counts) span.textContent = countText(k);
+				};
+				// The card's caps at the moment of ticking: a tick past them is undone and said (the open() loop checks again)
+				let guard = (r) => {
+					let k = r.move.value;
+					if (r.box.checked && ELEMENTS.includes(k) && tickedNow(k, r.lang) > caps[r.lang]) {
+						r.box.checked = false;
+						alert.textContent = capMessage([{ el: k, kind: r.lang, t: r.text }], m.labels);
+					}
+					refresh();
+				};
 				for (let k of m.elements) {
 					let list = m.terms.filter(t => t.el === k);
 					if (!list.length) continue;
-					listSec.append(el("h4", { style: "font-size: 0.95em; margin: 8px 0 2px;" }, m.labels[k]));
+					let h4 = el("h4", { style: "font-size: 0.95em; margin: 8px 0 2px;" }, m.labels[k]);
+					if (ELEMENTS.includes(k)) {
+						let span = el("span", { style: "font-weight: normal;" });
+						counts.push([k, span]);
+						h4.append(span);
+					}
+					listSec.append(h4);
 					let ul = el("ul", { style: "list-style: none; padding: 0; margin: 0;" });
 					for (let t of list) {
 						let li = el("li", { style: ROW + " margin: 2px 0;" });
@@ -1406,11 +1623,16 @@
 						boxes.push([t.id, cb.box]);
 						let move = select(m.elements.map(e => [e, m.labels[e]]), t.el, `「${t.t}」放在哪個要素`);
 						selects.push([t.id, move]);
+						let r = { text: t.t, lang: t.lang === "zh" ? "zh" : "en", box: cb.box, move };
+						rows.push(r);
+						cb.box.addEventListener("change", () => guard(r));
+						move.addEventListener("change", () => guard(r));
 						li.append(cb.wrap, tags, move);
 						ul.append(li);
 					}
 					listSec.append(ul);
 				}
+				refresh();
 				dialog.append(a, b, c, listSec, status, alert);
 				bar.append(answer(null, false, act("back"))("上一步"), cancel, answer(null, true, act("next"))("下一步：查證 MeSH"));
 				dialog.append(bar);
@@ -1419,6 +1641,16 @@
 			if (view === "mesh") {
 				let heads = [];
 				let entries = [];
+				let caps = m.caps || LIMITS;
+				// ≤ caps.mesh headings per element at the moment of ticking (the open() loop checks again)
+				let guardHead = (key, heading, box) => {
+					let k = key.split("|")[0];
+					if (!box.checked) return;
+					let on = new Set(heads.filter(([hk, b]) => b.checked && hk.split("|")[0] === k).map(([hk]) => hk));
+					if (on.size <= caps.mesh) return;
+					box.checked = false;
+					alert.textContent = capMessage([{ el: k, kind: "mesh", t: heading }], m.labels);
+				};
 				let collect = () => ({
 					picks: {
 						headings: Object.fromEntries(heads.map(([k, b]) => [k, b.checked])),
@@ -1426,11 +1658,15 @@
 					},
 				});
 				let act = action => () => Object.assign({ action }, collect());
-				dialog.append(el("p", { style: MUTED }, "AI 說的 MeSH 不直接採用：每個勾選的英文詞都到美國國家醫學圖書館（NLM）的 MeSH 查證。要用的主題詞由你勾選（預設不勾）；勾選的 Entry Terms 會當自由詞（[tiab]）。"));
+				dialog.append(el("p", { style: MUTED }, `AI 說的 MeSH 不直接採用：每個勾選的英文詞都到美國國家醫學圖書館（NLM）的 MeSH 查證。要用的主題詞由你勾選（預設不勾），每個要素最多 ${caps.mesh} 個，和 PICO 問題卡的檢索詞表一樣；勾選的 Entry Terms 會當自由詞（[tiab]）。`));
 				if (!m.targets.length) dialog.append(el("p", {}, "沒有勾選英文詞：PubMed 檢索式需要英文。回上一步勾選或輸入英文詞。"));
-				else if (!m.looked) dialog.append(answer(null, true, act("lookup"))(`到 NLM 查證 ${m.targets.length} 個英文詞（連到 NCBI）`));
+				// Whenever a ticked word has no answer yet (ticked after a lookup, or its lookup failed)
+				else if (m.lookup) dialog.append(answer(null, true, act("lookup"))(m.lookup));
+				if ((m.beyond || []).length) {
+					dialog.append(el("p", { style: MUTED }, `一次最多查證 ${m.targets.length} 個英文詞；另外 ${m.beyond.length} 個不查 MeSH，只當自由詞（[tiab]）用：${m.beyond.join("、")}。`));
+				}
 				for (let t of m.targets) {
-					let box = el("div", { style: "border-top: 1px solid rgba(128,128,128,0.3); padding: 6px 0;" });
+					let box = el("div", { style: DIVIDER });
 					box.append(el("div", { style: "font-weight: 600;" }, `${t.t}（${t.els.map(e => m.labels[e]).join("、")}）`));
 					if (!t.result) {
 						box.append(el("div", { style: MUTED }, t.claim ? "AI 說是 MeSH：還沒查證。" : "還沒查證。"));
@@ -1438,12 +1674,13 @@
 						continue;
 					}
 					box.append(el("div", {}, t.result.text));
-					if (t.result.flag) box.append(el("div", { style: "color: #b26a00; margin: 2px 0;" }, t.result.flag));
+					if (t.result.flag) box.append(el("div", { style: `${STRONG} margin: 2px 0;` }, t.result.flag));
 					for (let h of t.offer) {
 						for (let e of t.els) {
 							let key = h.keys[e];
 							let cb = checkbox(`用這個 MeSH 主題詞：${h.heading}${h.ui ? `（${h.ui}）` : ""}${t.els.length > 1 ? `，放在 ${m.labels[e]}` : ""}`, m.picks.headings && m.picks.headings[key]);
 							heads.push([key, cb.box]);
+							cb.box.addEventListener("change", () => guardHead(key, h.heading, cb.box));
 							let row = el("div", { style: ROW });
 							row.append(cb.wrap);
 							box.append(row);
@@ -1508,6 +1745,7 @@
 				row.append(ai.wrap);
 				dialog.append(row);
 				if (m.aiHint) dialog.append(el("p", { style: MUTED }, m.aiHint));
+				if (m.cardLeft) dialog.append(el("p", { style: STRONG }, m.cardLeft));
 				dialog.append(el("p", { style: MUTED }, `也會把研究主題、關鍵字來源和檢索式記到 PICO 問題卡${m.logOn ? "和檢索日誌（探索）" : ""}。`), status, alert);
 				let create = () => ({ action: "create", aiNotes: ai.box.checked });
 				bar.append(answer({ action: "back" })("上一步"), cancel, answer({ action: "skip" })("先不建立機器人，只記錄"),
@@ -1555,10 +1793,11 @@
 	}
 
 	return {
-		FEATURE, TITLE, STEPS, SITES, ELEMENTS, FORMAT_START, FORMAT_END, PROVIDER_SYSTEM, MAX_PER_ELEMENT, MAX_MESH_TERMS, RECENT_DAYS, NEED_COLLECTION, runtime,
+		FEATURE, TITLE, STEPS, SITES, ELEMENTS, FORMAT_START, FORMAT_END, PROVIDER_SYSTEM, MAX_PER_ELEMENT, MAX_MESH_TERMS, LIMITS, RECENT_DAYS, NEED_COLLECTION, runtime,
 		// pure
-		promptText, cleanExtracted, termsOf, parseFixed, parseFree, parseAnswer, topicFromAnswer, mergeTerms, addTyped, applyTicks,
-		sourceLabel, usedSources, meshTargets, meshMapped, classifyMesh, meshFlag, offered, pickKey, pickedHeadings, buildVocab, buildQuery, mergeVocab,
+		promptText, cleanExtracted, termsOf, parseFixed, parseFree, parseAnswer, topicFromAnswer, mergeTerms, addTyped, applyTicks, capTicks, capMessage,
+		sourceLabel, usedSources, meshTargets, meshBeyond, meshPending, lookupLabel, meshMapped, classifyMesh, meshFlag, offered, pickKey, pickedHeadings, capPicks,
+		buildVocab, buildQuery, mergeVocab, mergeLeft, cardLeftLine,
 		botFields, topicRecord, logNotes, logEntry, testView, localDate,
 		// Zotero
 		providerOf, lookupMesh, testCount, finish, open, htmlUI,
