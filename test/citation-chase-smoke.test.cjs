@@ -15,7 +15,7 @@ const ROOT = path.join(__dirname, "..");
 const ROOT_URI = "file://" + ROOT + "/";
 
 // The parts of Zotero, Gecko and the plugin scope that citation searching touches (from screening-smoke)
-function makeEnv({ prefs, fetch, confirm = () => true, lookup = {} }) {
+function makeEnv({ prefs, fetch, confirm = () => true, lookup = {}, confirmEx = () => 1 }) {
 	let items = new Map();
 	let nextID = 100;
 	let menus = [];
@@ -24,6 +24,7 @@ function makeEnv({ prefs, fetch, confirm = () => true, lookup = {} }) {
 	let errors = [];
 	let confirms = [];
 	let translations = [];
+	let confirmExCalls = [];
 
 	class MockItem {
 		constructor(type, fields = {}) {
@@ -172,13 +173,21 @@ function makeEnv({ prefs, fetch, confirm = () => true, lookup = {} }) {
 					vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
 				},
 			},
-			prompt: { confirm: (win, title, text) => { confirms.push(text); return confirm(text); } },
+			prompt: {
+				confirm: (win, title, text) => { confirms.push(text); return confirm(text); },
+				// nsIPromptService constants and confirmEx (引文追蹤輪次: which seeds the next round uses)
+				BUTTON_POS_0: 1, BUTTON_POS_1: 256, BUTTON_POS_2: 65536, BUTTON_TITLE_IS_STRING: 127, BUTTON_POS_0_DEFAULT: 0,
+				confirmEx: (win, title, text, flags, b0, b1, b2) => {
+					confirmExCalls.push({ title, text, buttons: [b0, b1, b2] });
+					return confirmEx(text, [b0, b1, b2]);
+				},
+			},
 			logins: { searchLoginsAsync: async () => [], addLoginAsync: async l => l, modifyLoginAsync: async () => {}, removeLoginAsync: async () => {} },
 		},
 	});
 	vm.runInContext(fs.readFileSync(path.join(ROOT, "bootstrap.js"), "utf8"), context, { filename: "bootstrap.js" });
 	return {
-		context, MockItem, items, menus, progressLines, descriptions, errors, confirms, translations, prefStore, addCollection,
+		context, MockItem, items, menus, progressLines, descriptions, errors, confirms, confirmExCalls, translations, prefStore, addCollection,
 		setActiveCollection: (c) => { activeCollection = c; },
 	};
 }
@@ -204,6 +213,7 @@ async function setup(opts = {}) {
 	let env = makeEnv({
 		fetch: api.fetch,
 		confirm: opts.confirm,
+		confirmEx: opts.confirmEx,
 		lookup: opts.lookup || {},
 		prefs: Object.assign({
 			"extensions.zotero-bridge.obsidian.vaultPath": vault,
@@ -350,7 +360,9 @@ test("chase from the collection menu, tick candidates, import them, then PRISMA 
 	assert.match(env.progressLines.at(-1).text, /｜其他方法：辨識 2 → 全文評估 1 → 納入 1（共納入 3）$/);
 	assert.ok(fs.readFileSync(path.join(env.vault, "Zotero", "Reviews", "跌倒預防 SR.md"), "utf8").includes("Exercise for preventing falls"), "evidence table lists the new study");
 
-	// Chasing again (toolbar or 快速指令, the selected collection): the imports are now in the review; ticks and notes stay
+	// Chasing again (toolbar or 快速指令, the selected collection): the imports are now in the review; ticks and notes stay.
+	// Round 2 asks which seeds to use: all of them again here (the rounds have their own test)
+	ZB.citationChase.runtime.confirmRound = () => "all";
 	ZB.commands.execute("chase-included");
 	await settle(() => /chase_new: 0/.test(fs.readFileSync(notePath, "utf8")));
 	let rerun = fs.readFileSync(notePath, "utf8");
@@ -414,4 +426,130 @@ test("selected items without a collection, OpenAlex failures, the request cap an
 	let fresh = await setup({});
 	assert.equal(await fresh.context.ZB.citationChase.importChecked(review(fresh).collection), null);
 	assert.match(fresh.descriptions.at(-1), /找不到 Zotero\/Reviews\/跌倒預防 SR 引文追蹤\.md：請先執行「引文追蹤」/);
+});
+
+// 引文追蹤輪次: W11 (imported after round 1) cites W30
+function roundsDB() {
+	let db = openAlexDB();
+	db.works.push(work(11, { display_name: "Exercise for preventing falls in older people", cited_by_count: 0, referenced_works: ["https://openalex.org/W30"] }));
+	db.refs.W11 = [work(30, { display_name: "A trial found in round two", doi: "https://doi.org/10.5555/w30" })];
+	return db;
+}
+
+test("rounds: round 1 without a question, imports recorded in the latest round, round 2 offers only the newly included, the signal, the round CSVs", async () => {
+	let answer = "new";
+	let infos = [];
+	let env = await setup({ db: roundsDB(), lookup: LOOKUP, confirmEx: () => 0 });
+	let ZB = env.context.ZB;
+	let cc = ZB.citationChase;
+	cc.runtime.confirmRound = (info) => {
+		infos.push(info);
+		return answer;
+	};
+	let { inc1, inc2, collection } = review(env);
+	let notePath = path.join(env.vault, ...NOTE);
+	let dir = path.dirname(notePath);
+
+	// Round 1: every included study, no question
+	await cc.chaseCollection(collection);
+	assert.equal(infos.length, 0);
+	let note = fs.readFileSync(notePath, "utf8");
+	assert.match(note, /^chase_round: 1$/m);
+	assert.match(note, /^chase_rounds_no_new: 0$/m, "the round just run has candidates nobody has looked at yet");
+	let rounds = cc.decodeRounds(note);
+	assert.equal(rounds.length, 1);
+	assert.deepEqual(JSON.parse(JSON.stringify([rounds[0].n, rounds[0].mode, rounds[0].direction, rounds[0].seeds, rounds[0].candidates, rounds[0].imported])),
+		[1, "all", "both", [`1/${inc1.key}`, `1/${inc2.key}`], 2, []]);
+	assert.match(note, /> > 第 1 輪 · \d{4}-\d{2}-\d{2} · 雙向 · 種子 2 · 候選 2 · 匯入 0 · 新納入 0 · 待篩 0/, "看板: the chart card");
+	assert.ok(fs.existsSync(path.join(dir, "跌倒預防 SR 引文追蹤 第 1 輪.csv")));
+	assert.ok(fs.existsSync(path.join(dir, "跌倒預防 SR 引文追蹤.csv")));
+
+	// Import a ticked candidate: its ref goes into round 1's imported, in the same write as ✅ 已匯入
+	fs.writeFileSync(notePath, note.replace(/- \[ \] \*\*Exercise/, "- [x] **Exercise"));
+	await cc.importChecked(collection);
+	let imported = collection.members.at(-1);
+	note = fs.readFileSync(notePath, "utf8");
+	assert.match(note, /^- \[x\] ✅ 已匯入 \*\*Exercise/m);
+	assert.deepEqual(JSON.parse(JSON.stringify(cc.decodeRounds(note)[0].imported)), [`1/${imported.key}`]);
+
+	// Screened and included: round 2 offers only that one
+	imported.tags.push("篩選/全文/納入");
+	env.api.log.length = 0;
+	await cc.chaseCollection(collection);
+	assert.equal(infos.length, 1);
+	assert.equal(infos[0].text, "第 2 輪引文追蹤：上一輪之後新納入 1 篇（全文納入共 3 篇，前幾輪已用 2 篇當種子）。");
+	assert.deepEqual([infos[0].n, infos[0].fresh, infos[0].total], [2, 1, 3]);
+	assert.ok(env.api.log.every(u => !/doi:10\.5555\/w1\?|pmid:222/.test(u)), "the old seeds are not asked again");
+	assert.ok(env.api.log.some(u => u.includes("/works/doi:10.5555/w11")));
+	note = fs.readFileSync(notePath, "utf8");
+	assert.match(note, /^chase_round: 2$/m);
+	assert.match(note, /^chase_rounds_no_new: 0$/m);
+	rounds = cc.decodeRounds(note);
+	assert.deepEqual(JSON.parse(JSON.stringify(rounds.map(r => [r.n, r.mode, r.seeds.length, r.candidates]))), [[1, "all", 2, 2], [2, "new", 1, 1]]);
+	assert.match(note, /種子 1（只用新納入）/);
+	assert.match(note, /新納入 1/, "round 1's import is now included");
+	assert.ok(fs.existsSync(path.join(dir, "跌倒預防 SR 引文追蹤 第 2 輪.csv")));
+	assert.match(note, /- \[ \] \*\*A trial found in round two\*\*/);
+
+	// Round 3: nothing new to seed; the signal; a ticked line not imported yet. 取消 makes no request.
+	fs.writeFileSync(notePath, note.replace("- [ ] **A trial found", "- [x] **A trial found"));
+	answer = null;
+	env.api.log.length = 0;
+	assert.equal(await cc.chaseCollection(collection), null);
+	assert.equal(env.api.log.length, 0);
+	let text = infos[1].text;
+	assert.equal(infos[1].fresh, 0);
+	assert.match(text, /^第 3 輪引文追蹤：上一輪之後新納入 0 篇（全文納入共 3 篇，前幾輪已用 3 篇當種子）。\n\n沒有新納入的研究可以當種子。\n\n/);
+	assert.match(text, /訊號：最近 1 輪引文追蹤沒有新納入的研究（第 2 輪：候選 1 篇、匯入 0 篇）。可能已飽和——這只是訊號/);
+	assert.match(text, /上一輪清單還有 1 篇勾選了但還沒匯入：查詢後清單會換成這一輪的（上一輪的 CSV 會保留）。$/);
+	for (let w of ["可以停", "停止搜尋", "不用再查", "查完了", "已完整"]) assert.ok(!text.includes(w));
+
+	// The real dialog (Services.prompt.confirmEx): with k = 0 only 全部重查／取消
+	cc.runtime.confirmRound = null;
+	await cc.chaseCollection(collection);
+	let call = env.confirmExCalls.at(-1);
+	assert.deepEqual(call.buttons, ["全部 3 篇重查", "取消", null]);
+	assert.equal(call.title, "ZotMax：引文追蹤");
+	note = fs.readFileSync(notePath, "utf8");
+	assert.match(note, /^chase_round: 3$/m);
+	assert.deepEqual(JSON.parse(JSON.stringify(cc.decodeRounds(note).map(r => [r.n, r.mode, r.seeds.length]))), [[1, "all", 2], [2, "new", 1], [3, "all", 3]]);
+	// Round 3 found new candidates nobody has looked at: still open, so no signal (round 2's streak is not 「最近 1 輪」)
+	assert.equal(cc.decodeRounds(note).at(-1).candidates, 2);
+	assert.ok(!note.includes("可能已飽和"));
+	assert.match(note, /^chase_rounds_no_new: 0$/m);
+
+	// Selected items of the collection: a round of their own, no question
+	let before = env.confirmExCalls.length;
+	await cc.chaseItems([inc1], collection);
+	assert.equal(env.confirmExCalls.length, before);
+	note = fs.readFileSync(notePath, "utf8");
+	assert.deepEqual(JSON.parse(JSON.stringify(cc.decodeRounds(note).at(-1))).mode, "items");
+	assert.match(note, /^chase_round: 4$/m);
+	assert.deepEqual(env.errors, []);
+});
+
+test("rounds: k > 0 offers 用新納入的／全部重查／取消; the option off writes exactly 0.40.0's note", async () => {
+	let env = await setup({ db: roundsDB(), lookup: LOOKUP, confirmEx: () => 1 });
+	let cc = env.context.ZB.citationChase;
+	let { collection } = review(env);
+	await cc.chaseCollection(collection);
+	let notePath = path.join(env.vault, ...NOTE);
+	let fresh = paper(env, 9, { DOI: "10.5555/w11", tags: ["篩選/全文/納入"] });
+	collection.members.push(fresh);
+	env.api.log.length = 0;
+	assert.equal(await cc.chaseCollection(collection), null, "取消 (the button Esc lands on)");
+	assert.deepEqual(env.confirmExCalls.at(-1).buttons, ["用新納入的 1 篇", "取消", "全部 3 篇重查"]);
+	assert.equal(env.api.log.length, 0);
+	assert.equal(cc.decodeRounds(fs.readFileSync(notePath, "utf8")).length, 1);
+
+	let off = await setup({ db: roundsDB(), prefs: { "extensions.zotero-bridge.citationChase.rounds": false }, confirmEx: () => { throw new Error("no question"); } });
+	let r = review(off);
+	await off.context.ZB.citationChase.chaseCollection(r.collection);
+	await off.context.ZB.citationChase.chaseCollection(r.collection);
+	let plain = fs.readFileSync(path.join(off.vault, ...NOTE), "utf8");
+	assert.ok(!plain.includes("zotmax-chase-rounds"));
+	assert.ok(!/chase_round/.test(plain));
+	assert.ok(!plain.includes("追蹤輪次"));
+	assert.ok(!fs.readdirSync(path.join(off.vault, "Zotero", "Reviews")).some(f => /第 \d+ 輪/.test(f)));
+	assert.deepEqual(off.confirmExCalls, []);
 });

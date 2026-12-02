@@ -433,3 +433,173 @@ test("OpenAlex API key (optional): sent as api_key on every request, never kept 
 	const bot = require("../content/topic-bot.js");
 	assert.match(bot.citingURL("W1", "2026-01-01", { email: "me@example.com", apiKey: "k-123" }), /&mailto=me%40example\.com&api_key=k-123$/);
 });
+
+test("notePath is exported for screening.js's search health check (a chase note counts as citation searching)", async () => {
+	assert.equal(typeof cc.notePath, "function");
+	// With a 來源/引文追蹤 record the health check stays silent about citation searching
+	let cfg = s.normalizeConfig({});
+	let prisma = s.computePrisma([
+		{ id: 1, key: "A", title: "A", tags: ["篩選/標題摘要/納入", "篩選/全文/納入", "來源/PubMed"] },
+		{ id: 2, key: "B", title: "B", tags: ["篩選/全文/排除", "來源/引文追蹤"] },
+	], cfg);
+	assert.ok(!s.searchHealth({ prisma, cfg, log: null }).flags.some(f => f.code === "noCitationChasing"));
+	assert.ok(s.searchHealth({ prisma: s.computePrisma([prisma.included[0]], cfg), cfg, log: null }).flags.some(f => f.code === "noCitationChasing"));
+});
+
+// ---------- 引文追蹤輪次 ----------
+
+// H's words that never appear (any 「飽和」 only inside 「可能已飽和」)
+const H_BANNED = ["查完了", "已完整", "足夠", "合格", "不及格", "分數", "紅燈", "綠燈", "可以停", "停止搜尋", "不用再查"];
+
+function noBanned(text) {
+	for (let w of H_BANNED) assert.ok(!text.includes(w), `banned word ${w}`);
+	for (let m of text.matchAll(/飽和/g)) assert.equal(text.slice(Math.max(0, m.index - 3), m.index), "可能已", "every 飽和 is 可能已飽和");
+}
+
+function round(n, fields = {}) {
+	return cc.normalizeRound(Object.assign({ n, at: `2026-11-0${n}T08:00:00.000Z`, direction: "both", mode: n === 1 ? "all" : "new", seeds: [], candidates: 10, requests: 5, imported: [] }, fields));
+}
+
+test("rounds: normalizeRound coerces; encode/decode round trip with %% inside; broken or missing blocks are []", () => {
+	assert.deepEqual(cc.normalizeRound({ n: "2", at: "2026-11-02T08:00:00.000Z", direction: "sideways", mode: "?", seeds: ["1/A", "1/A", "", null], candidates: "-3", imported: "x" }), {
+		n: 2, date: "2026-11-02", at: "2026-11-02T08:00:00.000Z", direction: "both", mode: "all", seeds: ["1/A"], candidates: 0, requests: 0, imported: [],
+	});
+	assert.equal(cc.normalizeRound(null).n, 1, "never throws");
+	let rounds = [round(1, { seeds: ["1/A", "1/B"], imported: ["1/X%%"] }), round(2, { seeds: ["1/C"], direction: "backward" })];
+	let block = cc.encodeRounds(rounds);
+	assert.match(block, /^%% zotmax-chase-rounds\n\{"v":1,"rounds":\[.*\]\}\n%%$/);
+	assert.ok(!block.split("\n")[1].includes("%"), "no % in the JSON line");
+	let note = `# N\n\n${core.MARK_START}\n\ntext\n\n${block}\n\n${core.MARK_END}\n`;
+	assert.deepEqual(cc.decodeRounds(note), rounds);
+	assert.equal(cc.decodeRounds(note)[0].imported[0], "1/X%%");
+	assert.deepEqual(cc.decodeRounds(cc.encodeRounds([round(2), round(1)])).map(r => r.n), [1, 2], "oldest first");
+	assert.deepEqual(cc.decodeRounds("%% zotmax-chase-rounds\n{nope\n%%"), []);
+	assert.deepEqual(cc.decodeRounds("no block"), []);
+	assert.deepEqual(cc.decodeRounds(undefined), []);
+});
+
+test("rounds: nextSeeds offers the included studies never used as a seed", () => {
+	let rounds = [round(1, { seeds: ["1/A", "1/B"] }), round(2, { seeds: ["1/C"], mode: "items" })];
+	assert.deepEqual(cc.nextSeeds(["1/A", "1/B", "1/C", "1/D", "1/E"], rounds), { n: 3, fresh: ["1/D", "1/E"], used: 3 });
+	assert.deepEqual(cc.nextSeeds(["1/A", "1/B"], rounds), { n: 3, fresh: [], used: 2 });
+	assert.deepEqual(cc.nextSeeds(["1/A"], []), { n: 1, fresh: ["1/A"], used: 0 });
+});
+
+test("rounds: roundStats counts the imported refs' decisions; decisionOf; saturationSignal is only a signal", () => {
+	let states = { "1/I1": "include", "1/I2": "include", "1/O1": "out", "1/O2": "out", "1/P1": "pending", "1/M1": "missing" };
+	let stateOf = ref => states[ref] || "missing";
+	let rounds = [
+		round(1, { seeds: ["1/A", "1/B"], candidates: 120, imported: ["1/I1", "1/I2", "1/O1"] }),
+		round(2, { seeds: ["1/I1", "1/I2"], candidates: 40, imported: ["1/O2", "1/M1"], direction: "backward" }),
+		round(3, { seeds: ["1/I2"], candidates: 0, imported: [] }),
+	];
+	let stats = cc.roundStats(rounds, stateOf);
+	assert.deepEqual(stats.map(x => [x.n, x.seeds, x.candidates, x.imported, x.included, x.pending]), [[1, 2, 120, 3, 2, 0], [2, 2, 40, 2, 0, 0], [3, 1, 0, 0, 0, 0]]);
+	// Two zero rounds at the end → k = 2
+	let signal = cc.saturationSignal(stats);
+	assert.equal(signal.rounds, 2);
+	assert.equal(signal.text, "訊號：最近 2 輪引文追蹤沒有新納入的研究（第 3 輪：候選 0 篇、匯入 0 篇）。可能已飽和——這只是訊號，要不要再追一輪由你判斷；你的判斷和理由可以寫在 PRISMA 筆記的屬性 search_stop_reason。");
+	assert.match(signal.text, /可能已飽和/);
+	assert.match(signal.text, /只是訊號/);
+	noBanned(signal.text);
+	// Something still waiting for screening → no signal yet
+	let pending = cc.roundStats([...rounds.slice(0, 2), round(3, { imported: ["1/P1"] })], stateOf);
+	assert.equal(cc.saturationSignal(pending), null);
+	// The latest round brought a new included study → no signal
+	assert.equal(cc.saturationSignal(cc.roundStats([round(1, { imported: ["1/I1"] })], stateOf)), null);
+	assert.equal(cc.saturationSignal([]), null);
+	let st = (tags) => cc.decisionOf(s.readState(tags, s.normalizeConfig({})));
+	assert.equal(st(["篩選/全文/納入"]), "include");
+	assert.equal(st(["篩選/標題摘要/排除"]), "out");
+	assert.equal(st(["篩選/全文/排除"]), "out");
+	assert.equal(st(["篩選/全文/無法取得"]), "out");
+	assert.equal(st(["篩選/重複", "篩選/全文/納入"]), "out");
+	assert.equal(st(["篩選/標題摘要/納入"]), "pending");
+	assert.equal(st([]), "pending");
+});
+
+test("rounds: the 追蹤輪次 table (plain) and chart card (看板) with the signal", () => {
+	let stats = [
+		{ n: 1, date: "2026-11-01", direction: "both", mode: "all", seeds: 5, candidates: 120, imported: 8, included: 3, pending: 2 },
+		{ n: 2, date: "2026-11-15", direction: "backward", mode: "new", seeds: 3, candidates: 40, imported: 2, included: 0, pending: 0 },
+		{ n: 3, date: "2026-11-20", direction: "forward", mode: "items", seeds: 1, candidates: 0, imported: 0, included: 0, pending: 0 },
+	];
+	let signal = cc.saturationSignal(stats);
+	let plain = cc.roundsSection(stats, signal);
+	assert.equal(plain, [
+		"## 追蹤輪次",
+		["| 輪次 | 日期 | 方向 | 種子 | 候選 | 匯入 | 新納入 | 待篩 |", "|---|---|---|---|---:|---:|---:|---:|",
+			"| 第 1 輪 | 2026-11-01 | 雙向 | 5 | 120 | 8 | 3 | 2 |",
+			"| 第 2 輪 | 2026-11-15 | ← 參考文獻 | 3（只用新納入） | 40 | 2 | 0 | 0 |",
+			"| 第 3 輪 | 2026-11-20 | → 被引用 | 1（所選文獻） | 0 | 0 | 0 | 0 |"].join("\n"),
+		signal.text,
+	].join("\n\n"));
+	let board = cc.roundsSection(stats, signal, { layout: "board" });
+	assert.match(board, /^> \[!zm-board\] 引文追蹤輪次\n> > \[!zm-chart\|wide\] 追蹤輪次\n/);
+	assert.ok(board.includes("> > 第 2 輪 · 2026-11-15 · ← 參考文獻 · 種子 3（只用新納入） · 候選 40 · 匯入 2 · 新納入 0 · 待篩 0"));
+	assert.ok(board.includes("可能已飽和"));
+	assert.ok(!cc.roundsSection(stats.slice(0, 1), null).includes("訊號"));
+	noBanned(plain);
+	noBanned(board);
+});
+
+test("rounds: replaceRounds swaps the block, or adds it before the managed block's end; nothing without markers", () => {
+	let note = `# N\n\n${core.MARK_START}\n\n- [x] a\n\n${core.MARK_END}\n\n## ✍️ 我的筆記\n\nmine\n`;
+	let added = cc.replaceRounds(note, [round(1)]);
+	assert.ok(added.includes(`- [x] a\n\n${cc.encodeRounds([round(1)])}\n\n${core.MARK_END}\n\n## ✍️ 我的筆記\n\nmine\n`), added);
+	let swapped = cc.replaceRounds(added, [round(1, { imported: ["1/Z"] })]);
+	assert.deepEqual(cc.decodeRounds(swapped)[0].imported, ["1/Z"]);
+	assert.equal(swapped.match(/zotmax-chase-rounds/g).length, 1);
+	assert.equal(cc.replaceRounds("no markers", [round(1)]), "no markers");
+});
+
+test("checklists inside callouts: parseChecked and markImported read lines that start with >", () => {
+	let text = [
+		core.MARK_START, "",
+		"> [!zm-ref]- 已過期（2 篇）",
+		"> - [x] **Old one**｜[10.5555/old](https://doi.org/10.5555/old)",
+		">- [x] **Tight**｜[PMID 77](https://pubmed.ncbi.nlm.nih.gov/77/)",
+		"> > - [ ] **Nested unticked**｜[10.5555/n](https://doi.org/10.5555/n)",
+		"> > * [X] **Nested**｜[10.5555/nest](https://doi.org/10.5555/nest)",
+		"", core.MARK_END,
+	].join("\n");
+	assert.deepEqual(cc.parseChecked(text).map(c => [c.key, c.title]), [["doi:10.5555/old", "Old one"], ["pmid:77", "Tight"], ["doi:10.5555/nest", "Nested"]]);
+	let marked = cc.markImported(text, new Set(["doi:10.5555/old", "pmid:77", "doi:10.5555/nest"]));
+	assert.match(marked, /^> - \[x\] ✅ 已匯入 \*\*Old one\*\*/m);
+	assert.match(marked, /^>- \[x\] ✅ 已匯入 \*\*Tight\*\*/m);
+	assert.match(marked, /^> > \* \[X\] ✅ 已匯入 \*\*Nested\*\*/m);
+	assert.deepEqual(cc.parseChecked(marked).map(c => c.imported), [true, true, true]);
+});
+
+test("rounds off (or no rounds given): the section and the frontmatter are exactly 0.40.0's", () => {
+	let run = sampleRun();
+	let meta = { name: "跌倒預防 SR", title: "跌倒預防 SR：引文追蹤", collectionKey: "library/collections/C1", uri: "", generatedAt: "2026-10-08T00:00:00Z", csvPath: "x.csv", email: "" };
+	let fm = cc.frontmatterFor(run, meta);
+	assert.deepEqual(Object.keys(fm), ["title", "type", "zotero_collection", "collection_path", "zotero", "chase_seeds", "chase_candidates", "chase_new",
+		"openalex_requests", "candidates_csv", "last_generated"]);
+	for (let layout of ["plain", "board"]) {
+		let section = cc.buildChaseSection(run, Object.assign({ layout }, meta));
+		assert.ok(!section.includes("zotmax-chase-rounds"), layout);
+		assert.ok(!section.includes("追蹤輪次"), layout);
+	}
+	// With rounds: the table before 查詢結果 (plain) or after the 引文追蹤 block (看板), the data block last, two scalars
+	let list = [round(1, { candidates: 3 }), round(2, { candidates: 0 })];
+	let stats = cc.roundStats(list, () => "missing");
+	let rounds = { list, stats, signal: cc.saturationSignal(stats) };
+	let fm2 = cc.frontmatterFor(run, Object.assign({ rounds }, meta));
+	assert.equal(fm2.chase_round, 2);
+	assert.equal(fm2.chase_rounds_no_new, 2);
+	assert.deepEqual(Object.keys(fm2).slice(8, 10), ["chase_round", "chase_rounds_no_new"]);
+	assert.equal(cc.frontmatterFor(run, Object.assign({}, meta, { rounds: { list, stats, signal: null } })).chase_rounds_no_new, 0);
+	let plain = cc.buildChaseSection(run, Object.assign({ rounds }, meta));
+	assert.ok(plain.indexOf("## 追蹤輪次") < plain.indexOf("## 查詢結果"));
+	assert.ok(plain.endsWith(cc.encodeRounds(list)));
+	let board = cc.buildChaseSection(run, Object.assign({ rounds, layout: "board" }, meta));
+	assert.ok(board.indexOf("> [!zm-board] 引文追蹤\n") < board.indexOf("> [!zm-board] 引文追蹤輪次"));
+	assert.ok(board.indexOf("> [!zm-board] 引文追蹤輪次") < board.indexOf("> [!zm-board] 候選概況"));
+	assert.ok(board.endsWith(cc.encodeRounds(list)));
+	let note = s.buildReviewNote(null, fm2, fm2.title, plain);
+	assert.deepEqual(cc.decodeRounds(note), list);
+	assert.match(note, /^chase_round: 2$/m);
+	noBanned(plain);
+});

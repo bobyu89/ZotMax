@@ -323,3 +323,41 @@ test("collection summary (看板): 評讀概況 cards, weak items, the traffic l
 	assert.match(classic, /\ncssclasses: \[\]\n/);
 	assert.match(classic, /\n> \[!info\] 由 ZotMax 依分類/);
 });
+
+test("撤稿提醒 in the collection summary: ⛔ on every Obsidian label, 〔已撤稿〕 in the Word version, the legend once any study is retracted", () => {
+	let entries = [
+		{ citation: "Chen, 2024", title: "Fall prevention RCT", link: "Zotero/chen2024", record: verifiedRecord(), source: "form", retracted: true },
+		{ citation: "Lee, 2021", title: "Falls", link: "", record: form.prefill(AI_MD, AI_DATA), source: "ai" },
+		{ citation: "Wu, 2020", title: "Nothing", link: "", record: null, source: "none", retracted: true },
+	];
+	let paths = form.summaryPaths(["Zotero", "Reviews"], "跌倒實證 評讀總表");
+	let meta = { name: "跌倒實證", generatedAt: "2026-10-08T00:00:00Z", uri: "zotero://select/library/collections/C1", title: "跌倒實證：文獻評讀總表", paths, collectionKey: "1/C1" };
+	const LEGEND = "⛔ 已撤稿：Zotero 的撤稿資料（Retraction Watch）標示這篇已撤稿。這篇在你的回顧裡要怎麼處理？";
+	let body = form.summaryBody(entries, meta);
+	assert.match(body, /^> \[!info\] [^\n]+\n(?:> [^\n]+\n)*> ⛔ 已撤稿：Zotero 的撤稿資料（Retraction Watch）標示這篇已撤稿。這篇在你的回顧裡要怎麼處理？\n\n/);
+	assert.match(body, /\| \[\[Zotero\/chen2024\\\|⛔ Chen, 2024\]\] \| ✅ \|/, "traffic lights");
+	assert.match(body, /### \[\[Zotero\/chen2024\\\|⛔ Chen, 2024\]\]\n/, "per-study table");
+	assert.match(body, /\| \[\[Zotero\/chen2024\\\|⛔ Chen, 2024\]\] \| CASP/, "kappa");
+	assert.match(body, /- \[\[Zotero\/chen2024\\\|⛔ Chen, 2024\]\]：2\./, "disagreements");
+	assert.match(body, /## 沒有評讀資料的文獻\n\n- ⛔ Wu, 2020/);
+	assert.match(body, /\| Lee, 2021 \| ✅ \|/, "the others unchanged");
+	let board = form.summaryBody(entries, meta, { layout: "board" });
+	assert.ok(board.includes(`> ${LEGEND}\n`), "the legend in the folded meta");
+	assert.match(board, /\| \[\[Zotero\/chen2024\\\|⛔ Chen, 2024\]\] \| ✅ \|/);
+	assert.match(board, /\*\*\[\[Zotero\/chen2024\\\|⛔ Chen, 2024\]\]\*\* · /);
+	assert.match(board, /- ⛔ Wu, 2020/);
+	let word = form.wordDocument(entries, meta);
+	assert.doesNotMatch(word, /⛔/);
+	assert.match(word, /\n〔已撤稿〕：Zotero 的撤稿資料（Retraction Watch）標示這篇已撤稿。這篇在你的回顧裡要怎麼處理？\n/);
+	assert.match(word, /\| 〔已撤稿〕Chen, 2024 \| ✓ \|/);
+	assert.match(word, /### 〔已撤稿〕Chen, 2024\n/);
+	assert.match(word, /- 〔已撤稿〕Chen, 2024：2\./);
+	// No retracted study: exactly as before
+	let clean = entries.map(e => Object.assign({}, e, { retracted: false }));
+	let none = entries.map(e => { let x = Object.assign({}, e); delete x.retracted; return x; });
+	for (let opts of [{}, { layout: "board" }, { word: true }]) {
+		assert.equal(form.summaryBody(clean, meta, opts), form.summaryBody(none, meta, opts));
+		assert.doesNotMatch(form.summaryBody(clean, meta, opts), /撤稿|⛔/);
+	}
+	for (let w of ["不要引用", "請刪除", "已排除", "必須排除"]) assert.ok(!body.includes(w) && !word.includes(w), w);
+});

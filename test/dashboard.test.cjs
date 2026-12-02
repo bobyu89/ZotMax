@@ -111,7 +111,7 @@ test("aggregate: reading progress, collections, evidence, data quality, unread a
 		["Scanned old paper", ["noAI", "scanned"]],
 		["Cohort of falls", ["noDOI"]],
 	]);
-	assert.deepEqual(s.issueCounts, { noAI: 2, scanned: 2, noDOI: 2, zhNames: 1 });
+	assert.deepEqual(s.issueCounts, { retracted: 0, noAI: 2, scanned: 2, noDOI: 2, zhNames: 1 });
 	// Last 7 days, newest first
 	assert.deepEqual(s.added.map(r => r.title), ["Cited RCT", "RCT of hourly rounding"]);
 	assert.equal(d.aggregate([], { now: NOW }).total, 0);
@@ -185,7 +185,8 @@ test("buildDashboardSection: every section, links and tables", () => {
 	assert.match(md, /掃描檔（全文 none／partial，建議先 OCR 再產生 AI 筆記）：\*\*2\*\* 篇/);
 	assert.match(md, /\| none：掃描版（沒有文字層） \| 1 \|/);
 	assert.match(md, /- \[\[Zotero\/c\|長期照護機構跌倒預防\]\] — 2024-01-05 加入（已 1007 天）/);
-	assert.match(md, /無 AI 筆記 2 · 掃描檔待 OCR 2 · 期刊文章缺 DOI 2 · 中文作者姓名可疑 1/);
+	assert.match(md, /\n無 AI 筆記 2 · 掃描檔待 OCR 2 · 期刊文章缺 DOI 2 · 中文作者姓名可疑 1\n/, "no 已撤稿 count without a retracted paper");
+	assert.doesNotMatch(md, /已撤稿/);
 	assert.match(md, /- ⚠️ \[\[Zotero\/c\|長期照護機構跌倒預防\]\]：無 AI 筆記、掃描檔待 OCR、期刊文章缺 DOI、中文作者姓名可疑（陳, 美玲）/);
 	assert.match(md, /這 7 天新增 \*\*2\*\* 篇：\n\n- \[\[Zotero\/e\|Cited RCT\]\] — 2026-10-07 加入（已引用）/);
 	assert.match(md, /Bases 檢視：\[\[Zotero\/研究儀表板\.base\|研究儀表板\.base\]\]/);
@@ -398,4 +399,29 @@ test("the 看板 dashboard: the folded update note, 總覽, 圖表, 待處理 ca
 	assert.equal(boardMap.indexOf("列是介入"), boardMap.lastIndexOf("列是介入"), "the how-to only once");
 	assert.ok(boardMap.indexOf("| 介入 ＼ 結果") < boardMap.indexOf("列是介入"), "the table first");
 	assert.match(d.gapMapSection(map), /> \[!warning\] 這是字詞層級的整理/);
+});
+
+test("撤稿提醒: noteRecord reads retraction/retraction_date; 已撤稿 leads the issues; the 資料要補 lists show 「⛔ 已撤稿」", () => {
+	let flagged = d.noteRecord(noteFM({ title: "Retracted RCT", dateAdded: "2026-10-02T00:00:00Z", retraction: { date: "2023-04-15", reasons: [], urls: [] } }, AI, "已讀"), "Zotero/r.md");
+	assert.equal(flagged.retracted, true);
+	assert.equal(flagged.retractionDate, "2023-04-15");
+	let plain = sample()[0];
+	assert.equal(plain.retracted, false);
+	assert.equal(plain.retractionDate, "");
+	assert.equal(Object.keys(d.ISSUE_LABELS)[0], "retracted");
+	assert.equal(d.ISSUE_LABELS.retracted, "⛔ 已撤稿");
+	assert.deepEqual(d.issuesOf(flagged), ["retracted"]);
+	let noAI = d.noteRecord(noteFM({ title: "Retracted, no AI", doi: "", retraction: { date: "" } }), "Zotero/r2.md");
+	assert.deepEqual(d.issuesOf(noAI), ["retracted", "noAI", "noDOI"]);
+	let stats = d.aggregate([...sample(), flagged], { now: NOW });
+	assert.equal(stats.issueCounts.retracted, 1);
+	let md = d.buildDashboardSection(stats, { now: NOW });
+	assert.match(md, /\n⛔ 已撤稿 1 · 無 AI 筆記 2 · /);
+	assert.match(md, /- ⚠️ \[\[Zotero\/r\|Retracted RCT\]\]：⛔ 已撤稿\n/);
+	assert.equal(stats.issues[0].record, flagged, "a retracted paper leads the list, so the first 20 never leave it out");
+	assert.match(md, /> - ⛔ 已撤稿：[^\n]*這篇在你的回顧裡要怎麼處理？/);
+	let board = d.buildDashboardSection(stats, { now: NOW, layout: "board" });
+	assert.match(board, /> > \[!zm-issues\] 資料要補（4）\n> > ⛔ 已撤稿 1 · /);
+	assert.match(board, /\[\[Zotero\/r\|Retracted RCT\]\]：⛔ 已撤稿/);
+	for (let w of ["不要引用", "請刪除", "已排除", "必須排除"]) assert.ok(!md.includes(w) && !board.includes(w), w);
 });

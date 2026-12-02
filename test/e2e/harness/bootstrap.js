@@ -17,8 +17,8 @@ const PANE_TABS = {
 	features: ["features"],
 	sync: ["obsidian", "notion", "routing", "autosync", "status", "apaZh", "bibliography"],
 	organize: ["fulltext", "colors", "concepts", "classify"],
-	search: ["searchLinks", "ncbi", "pubmedWatch", "citationChase", "topicBot"],
-	appraise: ["screening", "pico"],
+	search: ["searchLinks", "ncbi", "pubmedWatch", "citationChase", "topicBot", "searchLog", "searchValidation"],
+	appraise: ["screening", "retraction", "pico"],
 	ai: ["ai", "usage", "geminiNotebook"],
 };
 const E2E_PREF = "extensions.zb-e2e.";
@@ -389,8 +389,14 @@ const TESTS = [
 					"findGoogleDrive", "chooseDestination", "destination"],
 				pico: ["normalizeCard", "composeQuestion", "checkCard", "matchCard", "cardMarkdown", "tableRow", "tableMarkdown", "tableCSV", "tableHTML", "noteSection", "renderCard", "renderTable",
 					"cardFor", "saveCard", "deleteCard", "prismaSection", "openCard", "exportTable", "cardDialog", "tableDialog"],
-				citationChase: ["chaseCollection", "chaseItems", "importChecked"],
-				topicBot: ["parseEFetch", "scoreCandidate", "buildBotNote", "islandProfiles", "suggestIsland", "readBots", "botFor", "setup", "run", "runAll", "islandsFor", "importChecked", "init", "shutdown"],
+				citationChase: ["chaseCollection", "chaseItems", "importChecked", "decodeRounds", "nextSeeds", "roundStats"],
+				topicBot: ["parseEFetch", "scoreCandidate", "buildBotNote", "islandProfiles", "suggestIsland", "readBots", "botFor", "setup", "run", "runAll", "islandsFor", "importChecked", "init", "shutdown", "testDetail",
+					"outcomeTerms", "gradeFlag"],
+				searchLog: ["normalizeEntry", "mergeEntries", "reconcile", "prismaS", "buildLogNote", "read", "append", "summaryFor", "entryForm", "open", "exportPrismaS", "init", "shutdown"],
+				searchValidation: ["queryChoices", "pickDefaults", "benchmarkTerm", "recallResult", "missedTerms", "overlapTable", "buildValidationNote", "savedQueries", "open", "run"],
+				retraction: ["available", "isRetracted", "forItem", "retractedRefs", "sweep", "init", "shutdown"],
+				vocab: ["normalizeVocab", "seedVocab", "pubmedQuery", "cinahlQuery", "zhQuery", "keywordTable", "addAliasTerms", "renderVocab"],
+				queryCheck: ["tokenize", "parse", "lint", "explainTranslation", "countSentence", "picoHints", "isUserQuery", "checkTest"],
 				searchLinks: ["buildTarget", "itemTargets", "noteCallout", "calloutFor", "renderPaneRow", "quickSearch", "menuTargets", "relatedFor", "showMore", "openTarget"],
 				aiBatch: ["submit", "check", "cancelAll", "init", "shutdown", "batchParams", "parseResults"],
 				appraisalForm: ["renderPaneRow", "syncInfo", "saveRecord", "stateFor", "exportSummary", "exportCollections"],
@@ -404,7 +410,8 @@ const TESTS = [
 				toolbar: ["init", "add", "remove", "shutdown", "update"],
 				sidepanel: ["init", "register", "render", "refreshAll", "addStylesheet", "removeStylesheet", "shutdown", "targetItem"],
 				statsExplainer: ["init", "register", "shutdown", "explain", "explainCurrentSelection", "simplify", "saveToNote", "paneView", "renderPane", "onSelectionPopup", "methodsExcerpt", "checkExplanation", "appendStatsNote"],
-				main: ["init", "shutdown", "run", "readSettings", "renderPane", "noteLinks", "saveQuietly", "renameNotionColumns", "notionClient", "prepareFullText", "batchStatus", "listNotionPages", "createNotionDatabase", "createNotionDatabaseFromSettings"],
+				main: ["init", "shutdown", "run", "readSettings", "renderPane", "noteLinks", "saveQuietly", "renameNotionColumns", "notionClient", "prepareFullText", "batchStatus", "listNotionPages", "createNotionDatabase", "createNotionDatabaseFromSettings",
+					"refreshNotes"],
 			};
 			let missing = [];
 			for (let [mod, fns] of Object.entries(MODULES)) {

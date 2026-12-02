@@ -301,3 +301,74 @@ test("markObsidianNoteDeleted only touches the frontmatter when the markers were
 	assert.match(marked, /^status: "已刪除"$/m);
 	assert.equal(core.markObsidianNoteDeleted("no frontmatter", {}), "no frontmatter");
 });
+
+// ---------- 撤稿提醒 (0.41.0) ----------
+
+const RETRACTED = { date: "2023-04-15", reasons: ["Falsification/Fabrication of Data", "Concerns/Issues About Results"], urls: ["https://retractionwatch.com/x"], noticeDOI: "10.1000/notice.1", noticePMID: "195582" };
+const G_BANNED = ["不要引用", "請刪除", "已排除", "必須排除", "查完了", "已完整", "足夠", "合格", "不及格", "紅燈", "綠燈"];
+const NAV = { home: "Zotero/00 首頁", topics: [{ link: "Zotero/10 文獻/跌倒/00 跌倒 總覽", label: "跌倒" }] };
+
+test("retraction: managedFrontmatter has retraction and retraction_date only while the item is flagged", () => {
+	let fm = core.managedFrontmatter(Object.assign(sampleItem(), { retraction: RETRACTED }));
+	assert.equal(fm.retraction, "retracted");
+	assert.equal(fm.retraction_date, "2023-04-15");
+	// No date: the key alone
+	fm = core.managedFrontmatter(Object.assign(sampleItem(), { retraction: { date: "", reasons: [], urls: [] } }));
+	assert.equal(fm.retraction, "retracted");
+	assert.equal(fm.retraction_date, "");
+	for (let data of [sampleItem(), Object.assign(sampleItem(), { retraction: null })]) {
+		let text = core.buildObsidianNote(null, data, { now: "2026-12-02T00:00:00Z" });
+		assert.doesNotMatch(core.splitFrontmatter(text).frontmatter, /^retraction/m, "keys absent");
+		assert.doesNotMatch(text, /撤稿|⛔/);
+	}
+	assert.ok(core.MANAGED_KEYS.includes("retraction") && core.MANAGED_KEYS.includes("retraction_date"));
+});
+
+test("retraction: an unflagged note is byte-identical to one built without the field, in both layouts and on re-sync", () => {
+	for (let layout of ["board", "plain"]) {
+		let opts = { aiMarkdown: AI_MD, aiModel: "m", now: "2026-12-02T00:00:00Z", layout, nav: NAV };
+		let before = core.buildObsidianNote(null, sampleItem(), opts);
+		assert.equal(core.buildObsidianNote(null, Object.assign(sampleItem(), { retraction: null }), opts), before, layout);
+		let edited = before + "我的想法\n";
+		assert.equal(core.buildObsidianNote(edited, Object.assign(sampleItem(), { retraction: null }), opts), core.buildObsidianNote(edited, sampleItem(), opts));
+	}
+});
+
+test("retraction: the red callout sits right after the nav bar (board and plain), asks, never orders; an unflagged re-sync removes it", () => {
+	for (let layout of ["board", "plain"]) {
+		let data = Object.assign(sampleItem(), { retraction: RETRACTED });
+		let text = core.buildObsidianNote(null, data, { aiMarkdown: AI_MD, now: "2026-12-02T00:00:00Z", layout, nav: NAV });
+		let { frontmatter, body } = core.splitFrontmatter(text);
+		assert.match(frontmatter, /^retraction: "retracted"$/m);
+		assert.match(frontmatter, /^retraction_date: "2023-04-15"$/m);
+		let nav = body.indexOf("> [!zm-nav]");
+		let callout = body.indexOf("> [!danger] ⛔ 這篇已撤稿（Retraction Watch，2023-04-15）");
+		let next = body.indexOf(layout === "board" ? "[!zm-board]" : "> [!abstract] 重點");
+		assert.ok(nav > 0 && callout > nav && next > callout, `${layout}: nav, callout, then the board / 重點`);
+		assert.match(body, /\n> 撤稿原因：Falsification\/Fabrication of Data；Concerns\/Issues About Results\n/);
+		assert.match(body, /這篇在你的回顧裡要怎麼處理？/);
+		assert.match(body, /ZotMax 不會刪除條目，也不會改篩選標籤。/);
+		assert.match(body, /^> \[撤稿說明\]\(https:\/\/retractionwatch\.com\/x\) · \[撤稿聲明（DOI）\]\(https:\/\/doi\.org\/10\.1000\/notice\.1\) · \[撤稿聲明（PubMed）\]\(https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/195582\/\)$/m);
+		for (let w of G_BANNED) assert.ok(!body.includes(w), `${layout}: ${w}`);
+		// Without the nav bar it opens the managed block
+		let bare = core.buildObsidianNote(null, data, { layout });
+		assert.match(bare, /%% zotero-bridge:start[^\n]*%%\n\n> \[!danger\] ⛔ 這篇已撤稿/);
+		// Zotero no longer flags it (the user hid it): both keys and the callout go, the user's part stays
+		let edited = text.replace("---\n", "---\nmy_key: 1\n") + "我的想法\n";
+		let after = core.buildObsidianNote(edited, sampleItem(), { aiMarkdown: AI_MD, now: "2026-12-02T00:00:00Z", layout, nav: NAV });
+		assert.doesNotMatch(after, /^retraction/m);
+		assert.doesNotMatch(after, /撤稿|⛔/);
+		assert.match(after, /^my_key: 1$/m);
+		assert.match(after, /我的想法\n$/);
+	}
+});
+
+test("retractionCallout: no date, no reasons, no links leave their parts out", () => {
+	let c = core.retractionCallout({ date: "", reasons: [], urls: [] });
+	assert.equal(c.split("\n")[0], "> [!danger] ⛔ 這篇已撤稿（Retraction Watch）");
+	assert.doesNotMatch(c, /撤稿原因|撤稿說明\]|撤稿聲明/);
+	assert.equal(c.split("\n").length, 3);
+	// Links: http(s) only, deduped, numbered
+	assert.deepEqual(core.retractionLinks({ urls: ["https://a", "javascript:x", "https://a", "http://b"], noticeDOI: "", noticePMID: "x" }),
+		[{ label: "撤稿說明", url: "https://a" }, { label: "撤稿說明 2", url: "http://b" }]);
+});

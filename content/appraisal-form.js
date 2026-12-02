@@ -29,6 +29,8 @@
 	const HTML_NS = "http://www.w3.org/1999/xhtml";
 	const MARK_START_RE = /^%% zotero-bridge:start.*%%[ \t]*$/m;
 	const MARK_END_RE = /^%% zotero-bridge:end %%[ \t]*$/m;
+	// 撤稿提醒 (retraction.js LEGEND), for when this file runs without it (Node tests)
+	const RETRACTION_LEGEND = "⛔ 已撤稿：Zotero 的撤稿資料（Retraction Watch）標示這篇已撤稿。這篇在你的回顧裡要怎麼處理？";
 	const KAPPA_FORMULA = "Cohen's κ = (p_o − p_e) ÷ (1 − p_e)；p_o 為兩位評讀者答案相同的題目比例，p_e = Σ（A 選該答案的比例 × B 選該答案的比例），依「是／否／不清楚／不適用」四類計算，只計入雙方都作答的題目（不含開放式題目）。總計 κ 合併所有文獻的題目計算。解讀依 Landis & Koch（1977）：≤ 0.20 輕微、0.21–0.40 尚可、0.41–0.60 中等、0.61–0.80 高度、> 0.80 幾乎完全一致。";
 
 	// ---------- records (pure) ----------
@@ -375,8 +377,21 @@
 		return core.boardBlock("評讀概況", cards);
 	}
 
+	/** A study's label text: ⛔ before a retracted one (〔已撤稿〕 in the Word version, which has no emoji). */
+	function citeText(e, word) {
+		return (e.retracted ? (word ? "〔已撤稿〕" : "⛔ ") : "") + e.citation;
+	}
+
+	/** The retraction legend for the meta lines when any study is retracted ("" otherwise). */
+	function retractionLegend(entries, word) {
+		if (!entries.some(e => e.retracted)) return "";
+		let r = scope && scope.ZB && scope.ZB.retraction;
+		let legend = (r && r.LEGEND) || RETRACTION_LEGEND;
+		return word ? legend.replace(/^⛔ 已撤稿/, "〔已撤稿〕") : legend;
+	}
+
 	/**
-	 * The summary's content. entries: [{ citation, title, link, record (or null), source: "form"|"ai"|"none" }].
+	 * The summary's content. entries: [{ citation, title, link, record (or null), source: "form"|"ai"|"none", retracted }].
 	 * opts.word: Word/Pandoc version (no callouts, wikilinks or emoji); opts.layout "board": cards first,
 	 * the per-study forms and the rest folded; meta: { name, generatedAt, uri, paths }
 	 */
@@ -384,17 +399,20 @@
 		let word = !!opts.word;
 		if (!word && opts.layout === "board") return boardSummaryBody(entries, meta);
 		let c = counts(entries);
-		let label = e => (!word && e.link ? `[[${e.link}\\|${cell(e.citation)}]]` : cell(e.citation));
+		let label = e => (!word && e.link ? `[[${e.link}\\|${cell(citeText(e))}]]` : cell(citeText(e, word)));
+		let legend = retractionLegend(entries, word);
 		let out = [];
 		if (!word) {
 			out.push([
 				`> [!info] 由 ZotMax 依分類「${meta.name}」的 ${c.total} 篇文獻於 ${String(meta.generatedAt || "").slice(0, 10)} 產生；重新產生只會覆寫這個區塊。`,
 				meta.uri ? `> Zotero：[開啟分類](${meta.uri})` + (meta.paths ? ` · CSV：\`${meta.paths.csv}\` · Word 版：\`${meta.paths.word}\`` : "") : "",
 				"> 「AI 初評」是 AI 筆記的評讀結果，尚未經研究者核對；請在 Zotero 條目窗格的文獻評讀表逐題確認後勾選「我已核對」。",
+				legend ? `> ${legend}` : "",
 			].filter(Boolean).join("\n"));
 		}
 		else {
 			out.push(`依 Zotero 分類「${meta.name}」的 ${c.total} 篇文獻產生（${String(meta.generatedAt || "").slice(0, 10)}）。標示「AI 初評」者尚未經研究者核對。`);
+			if (legend) out.push(legend);
 		}
 
 		out.push("## 評讀概況", [
@@ -414,7 +432,7 @@
 			out.push(`### ${g.tool.name}（${g.entries.length} 篇）`);
 			out.push(tools.trafficLightMatrix(g.tool, g.entries.map(e => ({
 				// trafficLightMatrix escapes the | itself
-				label: word ? e.citation : (e.link ? `[[${e.link}|${e.citation}]]` : e.citation),
+				label: word ? citeText(e, true) : (e.link ? `[[${e.link}|${citeText(e)}]]` : citeText(e)),
 				answers: e.record.answers, overall: e.record.overall, verified: e.record.verified,
 			})), { plain: word }));
 			out.push(word ? `題號：${itemKey(g.tool)}` : `> [!note]- 題號對照\n> ${itemKey(g.tool)}`);
@@ -439,7 +457,7 @@
 				`| **合計** |  | ${kappaCells(ag.overall).join(" | ")} |`].join("\n"));
 			out.push("### 不一致的題目");
 			out.push(ag.disagreements.length
-				? ag.disagreements.map(d => `- ${word ? cell(d.entry.citation) : label(d.entry)}：${d.id}. ${d.text}（A ${d.a}／B ${d.b}）`).join("\n")
+				? ag.disagreements.map(d => `- ${word ? cell(citeText(d.entry, true)) : label(d.entry)}：${d.id}. ${d.text}（A ${d.a}／B ${d.b}）`).join("\n")
 				: "- 兩位評讀者的答案完全一致。");
 		}
 
@@ -463,11 +481,12 @@
 	/** 看板 version of summaryBody: the folded meta, 評讀概況, the traffic lights open, the rest folded. */
 	function boardSummaryBody(entries, meta) {
 		let c = counts(entries);
-		let label = e => (e.link ? `[[${e.link}\\|${cell(e.citation)}]]` : cell(e.citation));
+		let label = e => (e.link ? `[[${e.link}\\|${cell(citeText(e))}]]` : cell(citeText(e)));
 		let out = [core.metaFold(`🧭 評讀總表 · ${meta.name} · ${c.total} 篇 · ${String(meta.generatedAt || "").slice(0, 10)} 產生`, [
 			`由 ZotMax 依分類「${meta.name}」的文獻產生；重新產生只會覆寫這個區塊。`,
 			meta.uri ? `Zotero：[開啟分類](${meta.uri})` + (meta.paths ? ` · CSV：\`${meta.paths.csv}\` · Word 版：\`${meta.paths.word}\`` : "") : "",
 			"「AI 初評」是 AI 筆記的評讀結果，尚未經研究者核對；請在 Zotero 條目窗格的文獻評讀表逐題確認後勾選「我已核對」。",
+			retractionLegend(entries, false),
 		].filter(Boolean)), summaryBoard(entries, meta)];
 		let groups = byTool(entries);
 		out.push("## 評讀燈號總表", tools.legend({ plain: false }));
@@ -475,7 +494,7 @@
 		for (let g of groups) {
 			out.push(`### ${g.tool.name}（${g.entries.length} 篇）`);
 			out.push(tools.trafficLightMatrix(g.tool, g.entries.map(e => ({
-				label: e.link ? `[[${e.link}|${e.citation}]]` : e.citation,
+				label: e.link ? `[[${e.link}|${citeText(e)}]]` : citeText(e),
 				answers: e.record.answers, overall: e.record.overall, verified: e.record.verified,
 			})), { plain: false }));
 			out.push(`> [!zm-meta]- 題號對照\n> ${itemKey(g.tool)}`);
@@ -1059,7 +1078,11 @@
 			let entries = index.get(`${lib.path}/${item.key}`) || [];
 			if (entries.length) link = entries[0].relParts.join("/").replace(/\.md$/i, "");
 		}
-		return { item, citation: synthesis.shortCitation(data), title: data.title, link, record, source: saved ? "form" : record ? "ai" : "none" };
+		return {
+			item, citation: synthesis.shortCitation(data), title: data.title, link, record, source: saved ? "form" : record ? "ai" : "none",
+			// 撤稿提醒 (retraction.js): false when the switch is off or Zotero has no retraction data
+			retracted: !!(z.retraction && z.retraction.isRetracted(item)),
+		};
 	}
 
 	function exportSummary(collection) {

@@ -201,7 +201,7 @@ test("boardInfo: the tool, one light per scored item in order, counts and state 
 test("CSS snippet: header with the version, a grid board, one look for every card, tiles, the PICO grid, the folded groups, compact properties, phones", () => {
 	let css = style.css();
 	assert.equal(style.versionOf(css), style.VERSION);
-	assert.equal(style.VERSION, 10);
+	assert.equal(style.VERSION, 11);
 	assert.match(css, /\.zm-review \.metadata-property:is\([^)]*\[data-property-key\^="prisma_"\][^)]*\[data-property-key\^="grade_"\]\n\) \{\n\tdisplay: none;/, "the review pages hide their own keys");
 	assert.doesNotMatch(css.slice(css.indexOf(".zm-review .metadata-property")).split("}")[0], /"tags"/);
 	assert.match(css, /\.zm-concept \.metadata-property:is\([^)]*\[data-property-key="concept_types"\][^)]*\) \{\n\tdisplay: none;/, "a concept card keeps only its aliases and the user's properties");
@@ -243,6 +243,12 @@ test("CSS snippet: header with the version, a grid board, one look for every car
 	for (let k of style.HIDDEN_PROPERTIES) assert.ok(css.includes(`[data-property-key="${k}"]`), k);
 	assert.ok(!style.HIDDEN_PROPERTIES.includes("tags") && !style.HIDDEN_PROPERTIES.includes("status"));
 	assert.deepEqual([...style.HIDDEN_PROPERTIES].sort(), [...core.MANAGED_KEYS.filter(k => k !== "tags"), "status_synced"].sort(), "in step with MANAGED_KEYS");
+	// 撤稿提醒 (0.41.0): hidden like the other managed keys; the red callout is the visible signal
+	for (let k of ["retraction", "retraction_date"]) assert.ok(style.HIDDEN_PROPERTIES.includes(k) && core.MANAGED_KEYS.includes(k), k);
+	// 引文追蹤輪次 and 檢索驗證 (0.41.0): the review pages' own keys
+	for (let k of ["chase_round", "chase_rounds_no_new", "benchmark_found", "benchmark_total", "benchmark_unverifiable", "benchmark_date"]) {
+		assert.ok(style.REVIEW_PROPERTIES.includes(k) && css.includes(`[data-property-key="${k}"]`), k);
+	}
 	assert.match(css, /\.zotmax-note \.inline-title \{/);
 	// Phones and tablets
 	assert.match(css, /\.is-mobile \.callout\[data-callout="zm-board"\] \{\n\tpadding: 8px 8px 10px;/, "tighter on phones and tablets");

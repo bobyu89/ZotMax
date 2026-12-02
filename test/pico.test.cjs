@@ -1,7 +1,8 @@
 // PICO 問題卡 and PICO 表 (content/pico.js), the pure parts: cards (normalizing, question types, the composed
 // sentence, the 聚焦檢查 rules, the search string through search-links.js, the card as Markdown), the word match of a
 // paper against the card, table rows from AI-note data and a verified form, the Markdown, CSV, HTML and clipboard
-// versions, the managed note with its frontmatter, file names and the dialog text.
+// versions, the managed note with its frontmatter, file names and the dialog text; the 檢索詞表 (vocab.js) on the card
+// and in the note; ⛔ for retracted items (retraction.js) in every version of the table.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
@@ -189,8 +190,8 @@ test("tableMarkdown: one row per study, wikilinks when asked, the 對照本題 c
 
 test("tableCSV: a UTF-8 BOM, CRLF, every column, formulas defused", () => {
 	let csv = P.tableCSV(rows().concat([P.tableRow({ record: { creators: [], title: "=SUM(A1)", year: "2001" }, study: null, md: "" })]));
-	assert.ok(csv.startsWith("﻿文獻,作者,年份,標題,期刊,DOI,研究設計,樣本數,場域,國家,P 族群,I 介入,C 對照,O 結果,測量工具,主要結果,CEBM 證據等級,JBI 證據等級,評讀工具,評讀結果,評讀狀態,對照本題,Zotero\r\n"));
-	assert.match(csv, /\r\n"Lee & Chen, 2021","Lee, Anna; Chen, Mei",2021,Exercise and falls: a randomized trial,Geriatric Nursing,10\.1016\/j\.gerinurse\.2021\.01\.001,RCT,120,內科病房,Taiwan,65 歲以上住院病人,護理師主導跌倒預防運動,常規照護,跌倒發生率、跌倒自我效能,Morse Fall Scale,"跌倒率下降 30%（RR 0\.70, 95% CI 0\.55–0\.89）；自我效能提升",2,1\.c,CASP RCT,納入,已核對,P✓ I✓ C✓ O✓,zotero:\/\/select\/library\/items\/ABCD1234\r\n/);
+	assert.ok(csv.startsWith("﻿文獻,作者,年份,標題,期刊,DOI,研究設計,樣本數,場域,國家,P 族群,I 介入,C 對照,O 結果,測量工具,主要結果,CEBM 證據等級,JBI 證據等級,評讀工具,評讀結果,評讀狀態,對照本題,撤稿,Zotero\r\n"));
+	assert.match(csv, /\r\n"Lee & Chen, 2021","Lee, Anna; Chen, Mei",2021,Exercise and falls: a randomized trial,Geriatric Nursing,10\.1016\/j\.gerinurse\.2021\.01\.001,RCT,120,內科病房,Taiwan,65 歲以上住院病人,護理師主導跌倒預防運動,常規照護,跌倒發生率、跌倒自我效能,Morse Fall Scale,"跌倒率下降 30%（RR 0\.70, 95% CI 0\.55–0\.89）；自我效能提升",2,1\.c,CASP RCT,納入,已核對,P✓ I✓ C✓ O✓,,zotero:\/\/select\/library\/items\/ABCD1234\r\n/);
 	assert.match(csv, /\r\n"'=SUM\(A1\), 2001",,2001,'=SUM\(A1\),/, "a cell starting with = gets a leading apostrophe (quoted when it also holds a comma)");
 	assert.ok(csv.endsWith("\r\n"));
 });
@@ -463,4 +464,115 @@ test("checkCard: qualitative questions get the qualitative terms and CINAHL; dia
 	assert.equal(P.checkCard(Object.assign({}, dxCard, { c: "金標準的敏感度" })).find(f => /診斷準確度/.test(f.text)).field, "c");
 	assert.ok(!P.checkCard({ type: "treatment", p: "x", o: "sensitivity" }).some(f => /診斷準確度/.test(f.text)), "only for diagnosis questions");
 	assert.ok(!P.checkCard(CARD).some(f => /診斷準確度/.test(f.text)));
+});
+
+// ---------- 0.41.0: the 檢索詞表 (vocab.js) on the card, and ⛔ for retracted items ----------
+
+const V = require("../content/vocab.js");
+
+/** CARD with a 檢索詞表: the card's words, the MeSH heading for O ticked, a typed CINAHL heading. */
+function vocabCard() {
+	let v = V.seedVocab(CARD);
+	v = V.applyMesh(v, "o", [{ concept: "falls", headings: [{ uid: "68000058", ui: "D000058", heading: "Accidental Falls", entryTerms: ["Falls, Accidental"] }] }]);
+	v = V.toggle(v, "o", "mesh", 0, true);
+	v = V.withTerm(v, "o", "cinahl", "Accidental Falls");
+	return Object.assign({}, CARD, { vocab: v });
+}
+
+test("normalizeCard: keeps the 檢索詞表, drops an empty one; a card without one normalizes exactly as in 0.40.0; cardHasContent ignores it", () => {
+	let old = P.normalizeCard(CARD);
+	assert.deepEqual(Object.keys(old), ["type", "mode", "p", "i", "c", "o", "t", "setting", "question", "notes", "updatedAt"], "the 0.40.0 shape");
+	assert.equal("vocab" in old, false);
+	assert.equal("vocab" in P.normalizeCard(Object.assign({}, CARD, { vocab: { p: { zh: [], en: [] } } })), false, "an empty one is dropped");
+	assert.equal("vocab" in P.normalizeCard(Object.assign({}, CARD, { vocab: "junk" })), false);
+	let c = P.normalizeCard(vocabCard());
+	assert.deepEqual(c.vocab.o.mesh.map(h => [h.heading, h.on]), [["Accidental Falls", true]]);
+	assert.deepEqual(c.vocab.o.cinahl, [{ t: "Accidental Falls", on: true, verified: false }]);
+	assert.deepEqual(P.normalizeCard(c), c, "stable");
+	assert.equal(P.cardHasContent({ vocab: vocabCard().vocab }), false, "words in the 檢索詞表 alone are not a card");
+	assert.ok(JSON.stringify(c).length < 2048, "small enough for pico.cards");
+});
+
+test("cardMarkdown: the keyword table only with opts.vocab and a ticked word, after the search strings; the PRISMA version (no opts.vocab) unchanged", () => {
+	let card = vocabCard();
+	let withTable = P.cardMarkdown(card, { heading: "## 本題 PICO", query: P.cardQuery(card), vocab: true });
+	assert.match(withTable, /檢索式（原文詞彙）：`[^`]+`\n\n## 檢索詞表（方法章用）\n\n\| 要素 \| 中文關鍵字 \|/);
+	assert.match(withTable, /\| O 結果 \| 跌倒發生率 \| falls \| Accidental Falls \| Accidental Falls（未核對） \| \[樂詞網\]\(https:\/\/terms\.naer\.edu\.tw\/search\/\?query_term=/);
+	assert.match(withTable, /查證。\n\n備註：次要結果/, "the notes after the table");
+	// What prismaSection writes (no opts.vocab): byte-identical to the card without a 檢索詞表
+	assert.equal(P.cardMarkdown(card, { query: P.cardQuery(card) }), P.cardMarkdown(CARD, { query: P.cardQuery(CARD) }));
+	assert.equal(P.cardMarkdown(CARD, { vocab: true }), P.cardMarkdown(CARD, {}), "no 檢索詞表: nothing added");
+	let unticked = Object.assign({}, CARD, { vocab: V.toggle(V.toggle(V.seedVocab({ p: "老人 elderly" }), "p", "zh", 0, false), "p", "en", 0, false) });
+	assert.doesNotMatch(P.cardMarkdown(unticked, { vocab: true }), /檢索詞表/, "nothing ticked: no table");
+	// 意義／經驗: Co, with pico.js's labels
+	let meaning = { type: "meaning", p: "家屬", i: "照顧經驗 caregiving", c: "加護病房" };
+	meaning.vocab = V.seedVocab(meaning);
+	assert.match(P.cardMarkdown(meaning, { vocab: true }), /\n\| Co 情境 \| 加護病房 \| — \|/);
+});
+
+test("noteSection: the keyword table under 本題 PICO (plain) and as a folded block after the 本題 PICO board (看板)", () => {
+	let card = vocabCard();
+	let meta = { scopeName: "跌倒回顧", generatedAt: "2026-12-02T01:00:00.000Z", links: false, query: P.cardQuery(card), screened: null };
+	let plain = P.noteSection(rows(), card, meta);
+	assert.match(plain, /\n\n## 本題 PICO\n\n[\s\S]*\n\n## 檢索詞表（方法章用）\n\n[\s\S]*\n\n## PICO 表（2 篇）/);
+	let board = P.noteSection(rows(), card, Object.assign({}, meta, { layout: "board" }));
+	assert.match(board, /\n> \[!zm-board\] 本題 PICO\n[\s\S]*\n\n> \[!zm-ref\]- 檢索詞表（方法章用）\n> \| 要素 \| 中文關鍵字 \|[\s\S]*\n\n> \[!zm-board\] 文獻\n/);
+	assert.doesNotMatch(board, /## 檢索詞表/, "the fold has no heading of its own");
+	assert.doesNotMatch(P.noteSection(rows(), CARD, meta), /檢索詞表/);
+	assert.doesNotMatch(P.noteSection(rows(), CARD, Object.assign({}, meta, { layout: "board" })), /檢索詞表/);
+});
+
+function retractedRows() {
+	return P.sortRows([
+		P.tableRow({ record: Object.assign({}, RECORD, { retracted: true }), study: STUDY, md: MD, link: "Zotero/Lee 2021", card: CARD }),
+		P.tableRow({ record: { creators: [{ lastName: "Wong", creatorType: "author" }], title: "No data yet", year: "2020", retracted: true }, study: null, md: "" }),
+		P.tableRow({ record: { creators: [{ lastName: "Yu", creatorType: "author" }], title: "Fine", year: "2022" }, study: STUDY, md: "" }),
+	]);
+}
+
+test("retracted items (retraction.js): tableRow carries it; ⛔ before the citation in Markdown (link text too), HTML and TSV and the no-data list; a 撤稿 CSV column", () => {
+	assert.equal(P.tableRow({ record: RECORD, study: STUDY, md: "" }).retracted, false);
+	let list = retractedRows();
+	assert.deepEqual(list.map(r => [r.citation, r.retracted]), [["Lee & Chen, 2021", true], ["Wong, 2020", true], ["Yu, 2022", false]]);
+	assert.equal(P.citeCell(list[0]), "⛔ Lee & Chen, 2021");
+	assert.equal(P.citeCell(list[2]), "Yu, 2022");
+	let md = P.tableMarkdown(list, { links: true }).split("\n");
+	assert.match(md[2], /^\| \[\[Zotero\/Lee 2021\\\|⛔ Lee & Chen, 2021\]\] \| RCT/);
+	assert.match(md[3], /^\| ⛔ Wong, 2020 \| （沒有 AI 筆記的結構化資料） \|/);
+	assert.match(md[4], /^\| Yu, 2022 \|/);
+	let html = P.tableFragment(list, null);
+	assert.match(html, /<td>⛔ Lee &amp; Chen, 2021<\/td>/);
+	assert.match(html, /<td>Yu, 2022<\/td>/);
+	let tsv = P.tableTSV(list, null).split("\n");
+	assert.match(tsv[1], /^⛔ Lee & Chen, 2021\t/);
+	let csv = P.tableCSV(list).split("\r\n");
+	let head = csv[0].replace(/^﻿/, "").split(",");
+	assert.deepEqual(head.slice(-3), ["對照本題", "撤稿", "Zotero"]);
+	assert.match(csv[1], /^"Lee & Chen, 2021",.*,已撤稿,zotero:\/\/select\/library\/items\/ABCD1234$/, "the citation itself stays plain in the CSV");
+	assert.match(csv[3], /^"Yu, 2022",.*,,$/);
+	assert.ok(P.CSV_COLUMNS.findIndex(([h]) => h === "撤稿") === P.CSV_COLUMNS.length - 2);
+});
+
+test("retracted items: the legend once, right after the table (看板: in the update fold), only when a row is retracted", () => {
+	let meta = { scopeName: "跌倒回顧", generatedAt: "2026-12-02T01:00:00.000Z", links: false, query: null, screened: null };
+	let legend = "⛔ 已撤稿：Zotero 的撤稿資料（Retraction Watch）標示這篇已撤稿。這篇在你的回顧裡要怎麼處理？";
+	assert.equal(P.RETRACTION_LEGEND, legend);
+	let plain = P.noteSection(retractedRows(), CARD, meta);
+	assert.match(plain, /\n\| Yu, 2022 \|[^\n]*\n\n⛔ 已撤稿：Zotero 的撤稿資料（Retraction Watch）標示這篇已撤稿。這篇在你的回顧裡要怎麼處理？\n\n「對照本題」只是字詞比對/);
+	assert.equal(plain.split(legend).length, 2, "once");
+	assert.match(plain, /\n## 沒有結構化資料的文獻\n\n- ⛔ Wong, 2020\n/);
+	assert.doesNotMatch(P.noteSection(rows(), CARD, meta), /⛔|已撤稿/);
+	let board = P.noteSection(retractedRows(), CARD, Object.assign({}, meta, { layout: "board" }));
+	assert.match(board, /^> \[!zm-meta\]- 🧭 PICO 表[^\n]*\n(?:> [^\n]*\n)*> ⛔ 已撤稿：Zotero 的撤稿資料/);
+	assert.equal(board.split(legend).length, 2);
+	assert.match(board, /\n> \[!zm-ref\]- 沒有結構化資料的文獻（1）\n> - ⛔ Wong, 2020\n/);
+	assert.doesNotMatch(P.noteSection(rows(), CARD, Object.assign({}, meta, { layout: "board" })), /⛔|已撤稿/);
+	// The module's own LEGEND when it is loaded
+	globalThis.ZB = { retraction: { LEGEND: "LEGEND FROM retraction.js" } };
+	try {
+		assert.match(P.noteSection(retractedRows(), null, meta), /\n\nLEGEND FROM retraction\.js/);
+	}
+	finally {
+		delete globalThis.ZB;
+	}
 });

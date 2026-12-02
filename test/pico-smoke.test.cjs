@@ -5,7 +5,9 @@
 // note, the CSV and the HTML into Downloads or the vault's Reviews folder (the note's managed block rewritten, the
 // user's part kept), the dialog after it with 複製成表格 putting the table on the clipboard; the PRISMA note carrying
 // 本題 PICO; the switch hiding both commands; and the GRADE 證據確定性 window (grade.xhtml, grade.js) built on the
-// same collection, its rating, and the Summary of Findings files.
+// same collection, its rating, and the Summary of Findings files. 0.41.0: the card window's 檢索詞表 (vocab.js: ticks,
+// the three strings, 查 MeSH and Entry Terms through stubs, CINAHL 未核對, the alias dialog writing only ticked words,
+// the option and 醫學資料庫搜尋連結 off) and ⛔ for retracted items in the exported table.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -320,6 +322,26 @@ test("card window: labels and hints by type, the composed sentence, the live 聚
 	assert.equal(env.copied.pop().text, '"older inpatients" AND "nurse-led exercise" AND falls');
 	[...root.querySelectorAll(".zb-pc-link")].find(b => b.textContent === "PubMed").click();
 	assert.equal(env.launched.pop(), "https://pubmed.ncbi.nlm.nih.gov/?term=%22older%20inpatients%22%20AND%20%22nurse-led%20exercise%22%20AND%20falls");
+	// 檢索日誌: no 「📝 記一筆」 after PubMed; one right after 華藝 (once), opening the form for this card's collection
+	assert.equal(root.querySelectorAll(".zb-pc-log").length, 0);
+	let forms = [];
+	ZB.searchLog.runtime.form = (prefill, opts) => {
+		forms.push([prefill, opts.collection]);
+		return null;
+	};
+	let airiti = [...root.querySelectorAll(".zb-pc-link")].find(b => /^華藝/.test(b.textContent));
+	airiti.click();
+	airiti.click();
+	assert.equal(root.querySelectorAll(".zb-pc-log").length, 1, "once per target");
+	assert.equal(airiti.nextSibling.className, "zb-pc-log");
+	assert.equal(airiti.nextSibling.textContent, "📝 記一筆");
+	airiti.nextSibling.click();
+	for (let i = 0; i < 50 && !forms.length; i++) await new Promise(r => setTimeout(r, 2));
+	assert.equal(forms.length, 1);
+	assert.equal(forms[0][0].database, "華藝線上圖書館");
+	assert.equal(forms[0][0].query, '65 歲以上住院病人 older inpatients AND 護理師主導運動 nurse-led exercise AND 跌倒發生率 falls');
+	assert.equal(forms[0][1], env.collection, "the card's collection");
+	env.copied.length = 0;
 	save.click();
 	let result = await running;
 	assert.equal(result.saved.p, "65 歲以上住院病人 older inpatients");
@@ -399,6 +421,21 @@ test("card window: the search targets top-down in the 6S layers, the two modes, 
 	assert.equal(env.copied.pop().text, '"older adults" AND exercise');
 	[...layers()[0].querySelectorAll(".zb-pc-link")].find(b => b.textContent === "實證護理").click();
 	assert.equal(env.launched.pop(), "https://ebn.example.tw/s?kw=%22older%20adults%22%20AND%20exercise");
+	// 檢索日誌: the user's own guideline pages (grey literature) get 「📝 記一筆」 too, prefilled as a website
+	let own = [...layers()[0].querySelectorAll(".zb-pc-link")].find(b => b.textContent === "實證護理");
+	assert.equal(own.nextSibling && own.nextSibling.className, "zb-pc-log", "a custom guideline page offers 記一筆");
+	assert.equal([...layers()[0].querySelectorAll(".zb-pc-link")].find(b => b.textContent === "臺灣護理學會（複製）").nextSibling.className, "zb-pc-log");
+	let forms = [];
+	ZB.searchLog.runtime.form = (prefill) => {
+		forms.push(prefill);
+		return null;
+	};
+	own.nextSibling.click();
+	for (let i = 0; i < 50 && !forms.length; i++) await new Promise(r => setTimeout(r, 2));
+	assert.equal(forms.length, 1);
+	assert.equal(forms[0].database, "實證護理");
+	assert.equal(forms[0].method, "website");
+	ZB.searchLog.runtime.form = null;
 	// Switching to 臨床問題: every layer says this layer may be enough
 	clinical.checked = true;
 	clinical.dispatchEvent(new doc.defaultView.Event("change", { bubbles: true }));
@@ -561,7 +598,7 @@ test("table window and export: the collection, its card, Downloads without a vau
 	let csv = env.mem.files.get(path.join(DOWNLOADS, "跌倒預防 PICO 表.csv"));
 	assert.ok(csv.startsWith("﻿文獻,作者,年份"));
 	assert.match(csv, /\r\n"Lee, 2021","Lee, Anna",2021,Nurse-led exercise and falls in hospital,Journal of Fall Research,10\.1000\/jfr\.2021\.1,RCT,120,內科病房,Taiwan,65 歲以上住院病人,/);
-	assert.match(csv, /,納入,已核對,P✓ I✓ C✓ O✓,zotero:\/\/select\/library\/items\/KEY100\r\n/);
+	assert.match(csv, /,納入,已核對,P✓ I✓ C✓ O✓,,zotero:\/\/select\/library\/items\/KEY100\r\n/);
 	let html = env.mem.files.get(path.join(DOWNLOADS, "跌倒預防 PICO 表.html"));
 	assert.match(html, /^<!DOCTYPE html>\n<html lang="zh-TW">/);
 	assert.match(html, /<td>Lee, 2021<\/td><td>RCT，N = 120<\/td>/);
@@ -808,5 +845,326 @@ test("GRADE into the vault: the Reviews folder; switched off it says so", async 
 	assert.equal(ZB.commands.isVisible(ZB.commands.get("grade")), false);
 	assert.equal(await ZB.grade.open(env.collection), null);
 	assert.match(env.descriptions.join("\n"), /「GRADE 證據確定性」目前關閉/);
+	assert.deepEqual(env.errors, []);
+});
+
+// ---------- 0.41.0: PICO 檢索詞表 (vocab.js) ----------
+
+const VOCAB_CARD = { type: "treatment", p: "65 歲以上住院病人 older inpatients", i: "護理師主導運動 nurse-led exercise", o: "跌倒發生率 falls", question: "Q?" };
+const FALLS_MESH = { uid: "68000058", ui: "D000058", heading: "Accidental Falls", scopeNote: "Falls due to slipping or tripping which may result in injury.", entryTerms: ["Falls, Accidental", "Falls", "Slip and Fall"] };
+
+/** The card window opened on the collection, with 查 MeSH and Entry Terms stubbed (search-links.js, NCBI). */
+async function openVocab(env, count = 1) {
+	let { ZB } = env;
+	env.meshCalls = env.meshCalls || [];
+	env.entryCalls = env.entryCalls || [];
+	ZB.searchLinks.suggestMesh = async (q) => {
+		env.meshCalls.push(q);
+		return { blocks: [{ concept: "falls", headings: [FALLS_MESH] }], query: "", requests: [] };
+	};
+	ZB.searchLinks.meshEntryTerms = async (uid) => {
+		env.entryCalls.push(uid);
+		return FALLS_MESH.entryTerms;
+	};
+	env.selection.collection = env.collection;
+	let running = ZB.commands.execute("pico-card", ZB.commands.fromWindow(null, "toolbar"));
+	let root = await openedDialog(env, "zb-pico-card", count);
+	return { running, root, doc: root.ownerDocument };
+}
+
+const vocabBlock = (root, key) => root.querySelector(`.zb-vc-element[data-zb-vocab="${key}"]`);
+const chips = (block, kind) => [...block.querySelectorAll(`.zb-vc-row[data-zb-kind="${kind}"] .zb-vc-chip`)];
+const chip = (block, kind, text) => chips(block, kind).find(li => li.querySelector("label").textContent === text);
+const vocabQuery = (root, name) => root.querySelector(`[data-zb-vocab-query="${name}"] .zb-pc-query`).textContent;
+
+function addWord(block, kind, text) {
+	let input = block.querySelector(`.zb-vc-row[data-zb-kind="${kind}"] input[data-zb-add]`);
+	input.value = text;
+	input.dispatchEvent(new input.ownerDocument.defaultView.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+}
+
+async function until(fn, what) {
+	for (let i = 0; i < 200; i++) {
+		if (fn()) return;
+		await new Promise(r => setTimeout(r, 5));
+	}
+	throw new Error(`never happened: ${what}`);
+}
+
+// I's banned words: 「翻譯」 only in 「ZotMax 不翻譯」, never 「自動加入」
+function assertCleanText(text) {
+	assert.doesNotMatch(String(text).replace(/ZotMax 不翻譯/g, ""), /翻譯/);
+	assert.doesNotMatch(String(text), /自動加入|查完了|已完整|足夠|合格|紅燈|綠燈/);
+}
+
+test("檢索詞表: between 聚焦檢查 and the database search; the card's words ticked; a tick changes the strings; 查 MeSH adds headings unticked; Entry Terms; CINAHL 未核對; 儲存 keeps it; the 6S layers unchanged", async () => {
+	let env = await setup();
+	let { ZB } = env;
+	ZB.pico.saveCard(env.collection, VOCAB_CARD);
+	let { running, root, doc } = await openVocab(env);
+	let section = root.querySelector(".zb-vc");
+	assert.ok(section, "the option is on by default");
+	assert.equal(section.querySelector("h2").textContent, "檢索詞表");
+	assert.equal(section.getAttribute("aria-labelledby"), section.querySelector("h2").id);
+	assert.ok(section.previousElementSibling.querySelector("#zb-pc-check-h"), "after 聚焦檢查");
+	assert.ok(section.nextElementSibling.querySelector("#zb-pc-search-h"), "before 帶到資料庫搜尋：先上層");
+	assert.match(section.querySelector(".zb-vc-lead").textContent, /ZotMax 不翻譯，也不從 MeSH 猜 CINAHL 主題詞。$/);
+	assert.equal(section.querySelector(".zb-vc-usage").textContent, "還沒有存下的檢索式（檢索日誌、主題搜尋機器人或 PubMed 追蹤），先拿問題卡的檢索式對照。");
+	assert.deepEqual([...section.querySelectorAll(".zb-vc-element > summary")].map(s => s.textContent),
+		["P 族群：65 歲以上住院病人 older inpatients", "I 介入：護理師主導運動 nurse-led exercise", "O 結果：跌倒發生率 falls"]);
+	assert.ok([...section.querySelectorAll(".zb-vc-element")].every(d => d.open), "open by default");
+	let P_ = vocabBlock(root, "p");
+	let O = vocabBlock(root, "o");
+	let zh = chip(P_, "zh", "65 歲以上住院病人");
+	assert.equal(zh.querySelector("input").checked, true);
+	assert.equal(zh.querySelector(".zb-vc-src").textContent, "問題卡");
+	assert.equal(zh.querySelector(".zb-vc-mark").textContent, "已在檢索式", "against the card's own string");
+	assert.equal(zh.querySelector(".zb-vc-naer").textContent, "樂詞網");
+	assert.equal(chip(P_, "en", "older inpatients").querySelector(".zb-vc-naer"), null, "樂詞網 only for Chinese words");
+	let layersBefore = root.querySelector('[data-zb-query="en"]').textContent;
+	assert.equal(vocabQuery(root, "pubmed"), '("older inpatients"[tiab]) AND ("nurse-led exercise"[tiab]) AND (falls[tiab])');
+	assert.equal(vocabQuery(root, "zh"), '(65 歲以上住院病人 OR "older inpatients") AND (護理師主導運動 OR "nurse-led exercise") AND (跌倒發生率 OR "falls")');
+	// A word of the user's own (Enter adds it), then a tick off: the PubMed string follows
+	addWord(O, "en", "fall*");
+	let mine = chip(O, "en", "fall*");
+	assert.equal(mine.querySelector(".zb-vc-src").textContent, "我加的");
+	assert.equal(mine.querySelector(".zb-vc-mark").textContent, "還沒用到");
+	assert.equal(vocabQuery(root, "pubmed"), '("older inpatients"[tiab]) AND ("nurse-led exercise"[tiab]) AND (falls[tiab] OR fall*[tiab])');
+	chip(O, "en", "falls").querySelector("input").click();
+	assert.equal(vocabQuery(root, "pubmed"), '("older inpatients"[tiab]) AND ("nurse-led exercise"[tiab]) AND (fall*[tiab])');
+	chip(O, "en", "falls").querySelector("input").click();
+	// 查 MeSH: the ticked English words of O go to NCBI; the heading comes back unticked, the string is unchanged
+	let lookup = O.querySelector(".zb-vc-mesh-lookup");
+	assert.equal(lookup.textContent, "查 MeSH（連到 NCBI）");
+	lookup.click();
+	assert.equal(O.querySelector(".zb-vc-mesh-status").textContent, "查詢 MeSH 中…");
+	await until(() => O.querySelector(".zb-vc-heading"), "the heading");
+	assert.deepEqual(env.meshCalls, ["falls, fall*"]);
+	let heading = O.querySelector(".zb-vc-heading");
+	assert.equal(heading.querySelector("label").textContent, "Accidental Falls [Mesh]");
+	assert.equal(heading.querySelector("input").checked, false, "suggested, not ticked");
+	assert.match(heading.querySelector(".zb-vc-scope").textContent, /^Falls due to slipping/);
+	assert.match(O.querySelector(".zb-vc-mesh-status").textContent, /^找到 1 個 MeSH 主題詞（還沒勾選）/);
+	assert.equal(vocabQuery(root, "pubmed"), '("older inpatients"[tiab]) AND ("nurse-led exercise"[tiab]) AND (falls[tiab] OR fall*[tiab])');
+	heading.querySelector("input").click();
+	assert.equal(vocabQuery(root, "pubmed"), '("older inpatients"[tiab]) AND ("nurse-led exercise"[tiab]) AND ("Accidental Falls"[Mesh] OR falls[tiab] OR fall*[tiab])');
+	// Entry Terms: folded; the list came with 查 MeSH, so opening asks NCBI nothing
+	let entry = heading.querySelector(".zb-vc-entry");
+	assert.equal(entry.open, false);
+	assert.equal(entry.querySelector("summary").textContent, "Entry Terms（已勾 0／共 3）");
+	entry.open = true;
+	await new Promise(r => setTimeout(r, 20));
+	assert.deepEqual(env.entryCalls, []);
+	let slip = [...entry.querySelectorAll("li")].find(li => li.textContent === "Slip and Fall");
+	assert.equal(slip.querySelector("input").checked, false);
+	slip.querySelector("input").click();
+	assert.equal(entry.querySelector("summary").textContent, "Entry Terms（已勾 1／共 3）");
+	assert.match(vocabQuery(root, "pubmed"), /OR "Slip and Fall"\[tiab\]\)$/);
+	// CINAHL: typed by the user, 未核對 until checked; never derived from the MeSH heading
+	assert.equal(vocabQuery(root, "cinahl"), '(TI ("older inpatients") OR AB ("older inpatients")) AND (TI ("nurse-led exercise") OR AB ("nurse-led exercise")) AND (TI (falls OR fall* OR "Slip and Fall") OR AB (falls OR fall* OR "Slip and Fall"))');
+	addWord(O, "cinahl", "Accidental Falls");
+	let ci = O.querySelector('[data-zb-cinahl="Accidental Falls"]');
+	assert.equal(ci.querySelector(".zb-vc-unchecked").textContent, "未核對");
+	assert.equal(ci.querySelector(".zb-vc-verified + label").textContent, "已在 CINAHL Headings 核對");
+	assert.match(vocabQuery(root, "cinahl"), /AND \(MH "Accidental Falls\+" OR TI \(falls/);
+	assert.equal(root.querySelector(".zb-vc-unverified").textContent, "有 1 個 CINAHL 主題詞還沒核對：Accidental Falls");
+	// The buttons: copy, PubMed, 華藝 (opens its start page and copies), 樂詞網
+	root.querySelector('[data-zb-vocab-query="pubmed"] .zb-vc-copy').click();
+	assert.equal(env.copied.pop().text, vocabQuery(root, "pubmed"));
+	root.querySelector('[data-zb-open="pubmed"]').click();
+	assert.equal(env.launched.pop(), "https://pubmed.ncbi.nlm.nih.gov/?term=" + ZB.searchLinks.encodeQuery(vocabQuery(root, "pubmed")));
+	root.querySelector('[data-zb-open="airiti"]').click();
+	assert.equal(env.launched.pop(), "https://www.airitilibrary.com/");
+	assert.equal(env.copied.pop().text, vocabQuery(root, "zh"));
+	assert.equal(root.querySelector('[data-zb-open="ndltd"]').textContent, "開啟臺灣博碩士論文（複製檢索式）");
+	assert.match(root.querySelector('[data-zb-vocab-query="zh"]').textContent, /華藝和臺灣博碩士論文的欄位與布林語法和 PubMed 不同/);
+	zh.querySelector(".zb-vc-naer").click();
+	assert.equal(env.launched.pop(), "https://terms.naer.edu.tw/search/?query_term=65%20%E6%AD%B2%E4%BB%A5%E4%B8%8A%E4%BD%8F%E9%99%A2%E7%97%85%E4%BA%BA&query_field=title&query_op=and");
+	// 方法章關鍵字表: Word (HTML + text) and Markdown
+	env.copied.length = 0;
+	root.querySelector(".zb-vc-table-word").click();
+	assert.match(env.copied[0].html, /<td>O 結果<\/td><td>跌倒發生率<\/td><td>falls、fall\*、Slip and Fall<\/td><td>Accidental Falls<\/td><td>Accidental Falls（未核對）<\/td>/);
+	assert.match(env.copied[0].text, /^要素\t中文關鍵字/);
+	root.querySelector(".zb-vc-table-md").click();
+	assert.match(env.copied[1].text, /^## 檢索詞表（方法章用）\n/);
+	// A P/I/O edit: the card's words follow once the field is left
+	let o = doc.getElementById("zb-pc-o");
+	type(o, "跌倒傷害 fall injury");
+	o.dispatchEvent(new doc.defaultView.Event("change", { bubbles: true }));
+	assert.deepEqual(chips(O, "zh").map(li => li.querySelector("label").textContent), ["跌倒傷害"]);
+	assert.deepEqual(chips(O, "en").map(li => li.querySelector("label").textContent), ["fall*", "fall injury"], "the user's own word stays");
+	assert.equal(O.querySelector("summary").textContent, "O 結果：跌倒傷害 fall injury");
+	// The 6S layers still use the card's fields
+	type(o, "跌倒發生率 falls");
+	o.dispatchEvent(new doc.defaultView.Event("change", { bubbles: true }));
+	assert.equal(root.querySelector('[data-zb-query="en"]').textContent, layersBefore, "the 檢索詞表 does not feed the layers");
+	assertCleanText(section.textContent);
+	root.querySelector(".zb-cl-apply").click();
+	let saved = (await running).saved;
+	let stored = JSON.parse(env.prefStore[P + "pico.cards"])[CARD_KEY];
+	assert.deepEqual(stored.vocab, JSON.parse(JSON.stringify(saved.vocab)));
+	assert.deepEqual(stored.vocab.o.mesh, [{ heading: "Accidental Falls", ui: "D000058", uid: "68000058", on: true, entryCount: 3, entry: [{ t: "Slip and Fall", src: "entry", on: true }] }]);
+	assert.deepEqual(stored.vocab.o.cinahl, [{ t: "Accidental Falls", on: true, verified: false }]);
+	assert.deepEqual(stored.vocab.o.en.map(t => [t.t, t.src, t.on]), [["fall*", "mine", true], ["falls", "card", true]]);
+	assert.equal(stored.vocab.updatedAt, new Date(2026, 9, 13, 9, 0).toISOString());
+	assert.deepEqual(Object.keys(stored).slice(0, 11), ["type", "mode", "p", "i", "c", "o", "t", "setting", "question", "notes", "updatedAt"]);
+	assert.deepEqual(env.errors, []);
+});
+
+test("檢索詞表: a stored heading fetches its Entry Terms once on first open; the saved queries mark the words; off switches and options", async () => {
+	let env = await setup();
+	let { ZB } = env;
+	let vocab = { o: { zh: [{ t: "跌倒發生率", src: "card", on: true }], en: [{ t: "falls", src: "card", on: true }],
+		mesh: [{ heading: "Accidental Falls", ui: "D000058", uid: "68000058", on: true, entryCount: 3, entry: [{ t: "Slip and Fall", src: "entry", on: true }] }], cinahl: [] } };
+	ZB.pico.saveCard(env.collection, Object.assign({}, VOCAB_CARD, { vocab }));
+	// 檢索驗證 (search-validation.js) gives the saved queries the marks compare with
+	ZB.searchValidation = Object.assign({}, ZB.searchValidation, {
+		savedQueries: async c => (c === env.collection ? [{ id: "bot", kind: "bot", label: "主題搜尋機器人的檢索式", query: '"Accidental Falls"[Mesh] AND exercise[tiab]', database: "PubMed", date: "" }] : []),
+	});
+	let { running, root } = await openVocab(env);
+	assert.equal(root.querySelector(".zb-vc-usage").textContent, "「已在檢索式」對照的是：主題搜尋機器人的檢索式");
+	let O = vocabBlock(root, "o");
+	assert.equal(chip(O, "en", "falls").querySelector(".zb-vc-mark").textContent, "已在檢索式", "inside 「Accidental Falls」");
+	assert.equal(chip(vocabBlock(root, "p"), "en", "older inpatients").querySelector(".zb-vc-mark").textContent, "還沒用到");
+	assert.equal(O.querySelector(".zb-vc-heading .zb-vc-mark").textContent, "已在檢索式");
+	assert.equal(O.querySelector(".zb-vc-heading input").checked, true, "the stored tick");
+	let entry = O.querySelector(".zb-vc-entry");
+	assert.equal(entry.querySelector("summary").textContent, "Entry Terms（已勾 1／共 3）");
+	assert.deepEqual([...entry.querySelectorAll("li label")].map(l => l.textContent), ["Slip and Fall"], "only the ticked one is stored");
+	entry.open = true;
+	entry.dispatchEvent(new root.ownerDocument.defaultView.Event("toggle"));
+	await until(() => entry.querySelectorAll("li").length === 3, "the full list");
+	assert.deepEqual(env.entryCalls, ["68000058"]);
+	assert.deepEqual([...entry.querySelectorAll("li")].map(li => [li.textContent, li.querySelector("input").checked]), [["Slip and Fall", true], ["Falls, Accidental", false], ["Falls", false]]);
+	entry.open = false;
+	entry.open = true;
+	entry.dispatchEvent(new root.ownerDocument.defaultView.Event("toggle"));
+	await new Promise(r => setTimeout(r, 20));
+	assert.deepEqual(env.entryCalls, ["68000058"], "asked once");
+	assert.equal(env.meshCalls.length, 0);
+	root.querySelector(".zb-cl-cancel").click();
+	await running;
+	assert.deepEqual(env.errors, []);
+
+	// 醫學資料庫搜尋連結 off: no 查 MeSH, no database buttons; the table still works offline
+	let off = await setup({ [P + "feature.searchLinks"]: false });
+	off.ZB.pico.saveCard(off.collection, VOCAB_CARD);
+	let o2 = await openVocab(off);
+	let block = vocabBlock(o2.root, "o");
+	assert.equal(block.querySelector(".zb-vc-mesh-lookup"), null);
+	assert.equal(block.querySelector(".zb-vc-mesh-off").textContent, "要查 MeSH，請在 設定 → 功能 打開「醫學資料庫搜尋連結」。");
+	assert.ok([...o2.root.querySelectorAll(".zb-vc-open")].every(b => b.hidden));
+	assert.equal(vocabQuery(o2.root, "pubmed"), '("older inpatients"[tiab]) AND ("nurse-led exercise"[tiab]) AND (falls[tiab])');
+	o2.root.querySelector(".zb-cl-cancel").click();
+	await o2.running;
+	assert.deepEqual(off.meshCalls, []);
+	assert.deepEqual(off.errors, []);
+	// …and a stored heading's Entry Terms say why they can't be fetched instead of staying silent
+	let offStored = await setup({ [P + "feature.searchLinks"]: false });
+	offStored.ZB.pico.saveCard(offStored.collection, Object.assign({}, VOCAB_CARD, { vocab }));
+	let o4 = await openVocab(offStored);
+	let entryOff = vocabBlock(o4.root, "o").querySelector(".zb-vc-entry");
+	entryOff.open = true;
+	entryOff.dispatchEvent(new o4.root.ownerDocument.defaultView.Event("toggle"));
+	assert.equal(entryOff.querySelector("p[role=status]").textContent, "要看完整的 Entry Terms，請在 設定 → 功能 打開「醫學資料庫搜尋連結」。");
+	assert.deepEqual(offStored.entryCalls, []);
+	o4.root.querySelector(".zb-cl-cancel").click();
+	await o4.running;
+
+	// A new card: words typed into a field and saved without leaving it still reach the stored 檢索詞表
+	let fresh = await setup();
+	let o5 = await openVocab(fresh);
+	type(o5.doc.getElementById("zb-pc-p"), "長者 older adults");
+	o5.root.querySelector(".zb-cl-apply").click();
+	await o5.running;
+	let saved = JSON.parse(fresh.prefStore[P + "pico.cards"])[CARD_KEY];
+	assert.deepEqual(saved.vocab.p.zh.map(t => [t.t, t.src, t.on]), [["長者", "card", true]]);
+	assert.deepEqual(saved.vocab.p.en.map(t => t.t), ["older adults"]);
+	assert.deepEqual(fresh.errors, []);
+
+	// The option off: no 檢索詞表, and 儲存 keeps the stored one as it was
+	let noVocab = await setup({ [P + "pico.vocab"]: false });
+	noVocab.ZB.pico.saveCard(noVocab.collection, Object.assign({}, VOCAB_CARD, { vocab }));
+	let before = JSON.parse(noVocab.prefStore[P + "pico.cards"])[CARD_KEY].vocab;
+	let o3 = await openVocab(noVocab);
+	assert.equal(o3.root.querySelector(".zb-vc"), null);
+	type(o3.doc.getElementById("zb-pc-question"), "改過的問題？");
+	o3.root.querySelector(".zb-cl-apply").click();
+	await o3.running;
+	let after = JSON.parse(noVocab.prefStore[P + "pico.cards"])[CARD_KEY];
+	assert.equal(after.question, "改過的問題？");
+	assert.deepEqual(after.vocab, before);
+	assert.deepEqual(noVocab.errors, []);
+});
+
+test("檢索詞表: 「把勾選的詞加進概念卡別名…」 opens with nothing checked and writes only the checked words to 同義詞合併; Esc closes only the dialog", async () => {
+	let env = await setup({ [P + "concepts.aliases"]: "# 我的同義詞\n跌倒傷害 = 墜床\n" });
+	let { ZB } = env;
+	ZB.pico.saveCard(env.collection, Object.assign({}, VOCAB_CARD, { o: "跌倒 falls" }));
+	let { running, root, doc } = await openVocab(env);
+	let O = vocabBlock(root, "o");
+	addWord(O, "zh", "墜床");
+	addWord(O, "en", "fall*");
+	let button = O.querySelector(".zb-vc-alias");
+	assert.equal(button.textContent, "把勾選的詞加進概念卡別名…");
+	button.click();
+	let dialog = root.querySelector(".zb-vc-dialog");
+	assert.ok(dialog && dialog.hasAttribute("open"));
+	assert.equal(dialog.querySelector("h3").textContent, "把勾選的詞加進概念卡別名");
+	let select = dialog.querySelector("select");
+	assert.equal(dialog.querySelector(`label[for="${select.id}"]`).textContent, "加到哪一組");
+	assert.deepEqual([...select.options].map(o => o.value), ["跌倒", "墜床"]);
+	assert.equal(select.value, "跌倒", "the first Chinese word");
+	let boxes = () => [...dialog.querySelectorAll(".zb-vc-alias-list input")];
+	assert.deepEqual(boxes().map(b => b.value), ["墜床", "falls", "fall*"], "the ticked words other than the group's");
+	assert.ok(boxes().every(b => !b.checked), "nothing checked");
+	let ok = dialog.querySelector(".zb-vc-alias-ok");
+	assert.equal(ok.disabled, true);
+	assertCleanText(dialog.textContent);
+	boxes().find(b => b.value === "fall*").click();
+	boxes().find(b => b.value === "墜床").click();
+	assert.equal(ok.disabled, false);
+	ok.click();
+	await until(() => !root.querySelector(".zb-vc-dialog"), "the dialog closes");
+	assert.equal(env.prefStore[P + "concepts.aliases"], "# 我的同義詞\n跌倒傷害 = 墜床\n跌倒 = fall*", "falls was not checked: not written; 墜床 belongs to another group");
+	assert.equal(root.querySelector(".zb-vc-status").textContent, "已把 1 個詞加到「跌倒」那一組；墜床 已經在「跌倒傷害」那一組，沒有加。概念卡片下次更新時會用到。");
+	// Esc in the dialog: the dialog closes, the card window stays
+	button.click();
+	let again = root.querySelector(".zb-vc-dialog");
+	again.dispatchEvent(new doc.defaultView.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+	assert.equal(root.querySelector(".zb-vc-dialog"), null);
+	assert.equal(env.dialogs[0].closed, false, "the card window is still open");
+	assert.equal(env.prefStore[P + "concepts.aliases"], "# 我的同義詞\n跌倒傷害 = 墜床\n跌倒 = fall*");
+	root.querySelector(".zb-cl-cancel").click();
+	await running;
+	assert.deepEqual(env.errors, []);
+	// 概念卡片 off: no alias button
+	let off = await setup({ [P + "feature.concepts"]: false });
+	off.ZB.pico.saveCard(off.collection, VOCAB_CARD);
+	let o2 = await openVocab(off);
+	assert.ok(o2.root.querySelector(".zb-vc"));
+	assert.equal(o2.root.querySelector(".zb-vc-alias"), null);
+	o2.root.querySelector(".zb-cl-cancel").click();
+	await o2.running;
+});
+
+test("PICO 表 export: entryFor reads Zotero's retraction flag (retraction.js); ⛔ in the note and the HTML, 已撤稿 in the CSV, the question once", async () => {
+	let env = await setup();
+	let { ZB } = env;
+	ZB.retraction = Object.assign({}, ZB.retraction, { isRetracted: item => item === env.lee });
+	ZB.pico.saveCard(env.collection, Object.assign({}, VOCAB_CARD, { vocab: ZB.vocab.seedVocab(VOCAB_CARD) }));
+	let result = await ZB.pico.exportTable([env.lee, env.chen], { name: "跌倒預防", collection: env.collection }, {
+		dialog: async info => ({ folder: info.folder, csv: true, html: true, notion: false }),
+		notice: () => "close",
+	});
+	assert.equal(result.items, 2);
+	let note = env.mem.files.get(DL_NOTE);
+	assert.match(note, /\n\| ⛔ Lee, 2021 \| RCT/);
+	assert.match(note, /\n\| 陳美玲，2023 \|/, "not retracted: no mark");
+	assert.equal(note.split("這篇在你的回顧裡要怎麼處理？").length, 2, "the question once");
+	assert.match(note, /\n## 檢索詞表（方法章用）\n/, "the keyword table under 本題 PICO");
+	let csv = env.mem.files.get(path.join(DOWNLOADS, "跌倒預防 PICO 表.csv"));
+	assert.match(csv, /,已撤稿,zotero:\/\/select\/library\/items\/KEY100\r\n/);
+	assert.match(env.mem.files.get(path.join(DOWNLOADS, "跌倒預防 PICO 表.html")), /<td>⛔ Lee, 2021<\/td>/);
 	assert.deepEqual(env.errors, []);
 });
