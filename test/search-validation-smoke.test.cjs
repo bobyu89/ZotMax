@@ -53,7 +53,7 @@ function pubmedMock() {
 	return { fetch, log };
 }
 
-function makeEnv({ prefs }) {
+function makeEnv({ prefs, dataDir }) {
 	let items = new Map();
 	let nextID = 100;
 	let descriptions = [];
@@ -141,7 +141,7 @@ function makeEnv({ prefs }) {
 		},
 		logError: (e) => { errors.push(e); },
 		debug: () => {},
-		DataDirectory: { dir: os.tmpdir() },
+		DataDirectory: { dir: dataDir },
 	};
 	Zotero.Item = MockItem;
 
@@ -187,7 +187,10 @@ function makeEnv({ prefs }) {
 
 async function setup(opts = {}) {
 	let vault = opts.noVault ? "" : await fsp.mkdtemp(path.join(os.tmpdir(), "zb-validation-"));
-	let env = makeEnv({ prefs: Object.assign(vault ? { [P + "obsidian.vaultPath"]: vault, [P + "obsidian.folder"]: "Zotero" } : {}, opts.prefs) });
+	// The 檢索日誌's working copy lives in the data folder: a fresh one per test
+	let dataDir = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-validation-data-"));
+	// The topic bot's background runs stay off (a saved bot would start one)
+	let env = makeEnv({ dataDir, prefs: Object.assign({ [P + "topicBot.autoRun"]: false }, vault ? { [P + "obsidian.vaultPath"]: vault, [P + "obsidian.folder"]: "Zotero" } : {}, opts.prefs) });
 	await vm.runInContext(`startup({ id: "zotero-bridge@bobyu89.github.io", version: "0.0.0", rootURI: ${JSON.stringify(ROOT_URI)} })`, env.context);
 	let ZB = env.context.ZB;
 	// Loaded by bootstrap.js once its SCRIPTS list has it; load it here otherwise
@@ -244,7 +247,7 @@ test("a validation: the query alone, DOI lookups only for rows without a PMID, t
 		let info = infos[0];
 		assert.equal(info.name, "跌倒預防 SR");
 		assert.deepEqual(plain(info.rows.map(r => [r.citation, r.pmid, r.checked])), [
-			["Lin1, 2022", "300", true], ["Lin2, 2022", "10", true], ["Lin3, 2022", "222", false], ["Lin4, 2022", "", false], ["Lin5, 2022", "", false],
+			["Lin1, 2022", "300", true], ["Lin2, 2022", "10", true], ["Lin3, 2022", "222", false], ["Lin4, 2022", "", false], ["Lin5，2022", "", false],
 			["Lin7, 2022", "777", false],
 		], "the 重複 copy is left out");
 		assert.equal(info.warning, "");
@@ -278,9 +281,9 @@ test("a validation: the query alone, DOI lookups only for rows without a PMID, t
 		assert.match(note, /^benchmark_unverifiable: 1$/m);
 		assert.ok(!/prisma_/.test(note));
 		assert.match(note, /- \[Lin1, 2022（PMID 300）\]\(https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/300\/\)：Accidental Falls（檢索式裡有）、Exercise Therapy（檢索式裡沒有）/);
-		assert.match(note, /### 無法自動驗證\n\n請自己在 PubMed 或原資料庫確認這幾篇找不找得到。\n- Lin5, 2022/);
+		assert.match(note, /### 無法自動驗證\n\n請自己在 PubMed 或原資料庫確認這幾篇找不找得到。\n- Lin5，2022/);
 		assert.match(note, /> \[!zm-ref\]- 資料庫重疊（原始數字）/);
-		assert.ok(note.includes("> | CINAHL | PubMed | 1 |"), "the duplicate group counts as one study found by both");
+		assert.ok(note.includes("> | PubMed | CINAHL | 1 |"), "the duplicate group counts as one study found by both");
 		assert.equal(env.sv.decodeRuns(note).length, 1);
 
 		// A second run is prepended; the user's notes stay
@@ -383,13 +386,13 @@ test("the dialog: the form's strings and defaults, 開始驗證, the result view
 	button("勾選全部全文納入").click();
 	assert.equal(button("開始驗證").disabled, false);
 	// 自己貼上 empties the query: disabled again
-	select.value = "1";
+	select.value = "pasted";
 	select.dispatchEvent(new env.window.Event("change"));
 	assert.equal(button("開始驗證").disabled, true);
 	select.value = "0";
 	select.dispatchEvent(new env.window.Event("change"));
 	button("開始驗證").click();
-	for (let i = 0; i < 300 && !/找回/.test(text()); i++) await new Promise(r => setTimeout(r, 2));
+	for (let i = 0; i < 300 && !/找回 \d/.test(text()); i++) await new Promise(r => setTimeout(r, 2));
 	// All five included: 300 and 222 missed, 10 and 700 (by DOI) found, the 華藝 paper has no PMID
 	assert.match(text(), /找回 2\/4/);
 	assert.ok(text().includes("基準文獻 5 篇：找回 2、漏掉 2；1 篇沒有 PMID，無法自動驗證（列在下面，沒有算進 /4）。"));

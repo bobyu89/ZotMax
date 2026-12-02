@@ -415,6 +415,9 @@
 	margin-top: var(--zb-space-1);
 	overflow-wrap: anywhere;
 }
+.zb-vc-alias-ok {
+	font-weight: 600;
+}
 .zb-vc-dialog-buttons {
 	justify-content: flex-end;
 	flex-wrap: wrap;

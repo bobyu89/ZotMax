@@ -1108,8 +1108,8 @@
 			let boxes = el("div", { class: "zb-vc-alias-list" });
 			set.append(boxes);
 			let buttons = el("div", { class: "zb-cl-buttons zb-vc-dialog-buttons" });
-			let cancel = el("button", { type: "button", class: "zb-cl-cancel" }, "取消");
-			let ok = el("button", { type: "button", class: "zb-cl-apply" }, "加入別名");
+			let cancel = el("button", { type: "button", class: "zb-vc-alias-cancel" }, "取消");
+			let ok = el("button", { type: "button", class: "zb-vc-alias-ok" }, "加入別名");
 			buttons.append(cancel, ok);
 			dialog.append(title, lead, groupRow, set, buttons);
 			let drawBoxes = () => {
