@@ -34,6 +34,8 @@
 	const NOTE_FIND_COUNT = 5;
 	const MAX_MESH_TAGS = 6;
 	const MAX_MESH_CONCEPTS = 4;
+	// Entry Terms kept per MeSH heading (parseMeshSummary; the PICO 檢索詞表 shows them folded)
+	const MAX_ENTRY_TERMS = 60;
 	const MAX_TITLE = 300;
 	// PubMed title lookup without PMID/DOI: at most this many title words, each [ti]
 	const MAX_TITLE_WORDS = 10;
@@ -489,7 +491,11 @@
 			.map(s => s.replace(/[()"]/g, " ").replace(/\s+/g, " ").trim()).filter(Boolean))].slice(0, MAX_MESH_CONCEPTS);
 	}
 
-	/** ESummary (db=mesh) JSON → [{ uid, ui, heading, scopeNote }] for descriptors (ui D…). */
+	/**
+	 * ESummary (db=mesh) JSON → [{ uid, ui, heading, scopeNote, entryTerms }] for descriptors (ui D…). ds_meshterms is
+	 * the heading followed by its Entry Terms, so one esummary gives both (the PICO 檢索詞表, vocab.js); entryTerms:
+	 * the rest of the array, trimmed, deduplicated case-insensitively, at most MAX_ENTRY_TERMS.
+	 */
 	function parseMeshSummary(json) {
 		if (json && json.error) throw new Error(`MeSH：${json.error}`);
 		let r = json && json.result;
@@ -503,7 +509,14 @@
 			let heading = String((d.ds_meshterms || [])[0] || "").trim();
 			if (!heading || (ui && !/^D\d+/.test(ui)) || seen.has(heading.toLowerCase())) continue;
 			seen.add(heading.toLowerCase());
-			out.push({ uid: String(uid), ui, heading, scopeNote: String(d.ds_scopenote || "").trim() });
+			let entrySeen = new Set([heading.toLowerCase()]);
+			let entryTerms = [];
+			for (let t of (d.ds_meshterms || []).slice(1).map(String).map(x => x.trim()).filter(Boolean)) {
+				if (entrySeen.has(t.toLowerCase()) || entryTerms.length >= MAX_ENTRY_TERMS) continue;
+				entrySeen.add(t.toLowerCase());
+				entryTerms.push(t);
+			}
+			out.push({ uid: String(uid), ui, heading, scopeNote: String(d.ds_scopenote || "").trim(), entryTerms });
 		}
 		return out;
 	}
@@ -851,6 +864,26 @@
 		return { blocks, query: buildMeshQuery(blocks), requests: ctx.requests };
 	}
 
+	// One throttle for the Entry Terms lookups, so several headings opened at once still keep NCBI's rate
+	let entryThrottle = null;
+
+	/**
+	 * The Entry Terms of one MeSH heading by its uid (68000058): one esummary db=mesh through pubmed-watch.js's NCBI
+	 * client (email, API key, 3 or 10 requests a second). For headings the PICO 檢索詞表 stored without the list.
+	 */
+	async function meshEntryTerms(uid, opts = {}) {
+		let id = String(uid === null || uid === undefined ? "" : uid).trim();
+		if (!/^\d+$/.test(id)) return [];
+		let pw = pubmedWatch;
+		let ncbi = opts.ncbi || await pw.ncbiSettings();
+		let rate = ncbi.apiKey ? 10 : 3;
+		if (!entryThrottle || entryThrottle.rate !== rate) entryThrottle = { rate, throttle: pw.createThrottle(rate, { sleep: pw.runtime.sleep }) };
+		let ctx = opts.ctx || { throttle: entryThrottle.throttle, requests: [] };
+		let found = parseMeshSummary(await pw.getJSON(pw.eutilsURL("esummary", { db: "mesh", id, retmode: "json" }, ncbi), ctx));
+		let h = found.find(x => x.uid === id) || found[0];
+		return h ? h.entryTerms : [];
+	}
+
 	function describeMesh(mesh) {
 		return mesh.blocks.map(b => `${b.concept} → ${b.headings.length ? b.headings.map(h => h.heading).join("、") : "（沒有對應的 MeSH，只用關鍵字）"}`).join("\n");
 	}
@@ -949,6 +982,6 @@
 		buildTarget, routeSources, sourceLabel, itemInfo, cleanTitle, findQuery, itemTargets, relatedURL,
 		MESH_STOP, meshTerms, meshLookupURL, picoTerms, englishPhrases, picoQuery, meshConcepts, parseMeshSummary, buildMeshQuery,
 		quickEntries, noteCallout, describeSources,
-		runtime, readConfig, openTarget, canLog, logTarget, calloutFor, renderPaneRow, showMore, suggestMesh, quickSearch, menuTargets, relatedFor,
+		runtime, readConfig, openTarget, canLog, logTarget, calloutFor, renderPaneRow, showMore, suggestMesh, meshEntryTerms, quickSearch, menuTargets, relatedFor,
 	};
 });
