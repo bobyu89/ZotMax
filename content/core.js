@@ -1268,22 +1268,25 @@
 	 *        …/00 <collection> 總覽.md (topic page)    <F>/主題/<A／B>.md
 	 *   <F>/10 文獻/未分類/ (no collection)
 	 *   <F>/20 概念/                                 <F>/概念/
-	 *   <F>/30 評讀與綜整/ (+ 文獻比較/)               <F>/Reviews/, <F>/文獻比較/
+	 *   <F>/30 評讀與綜整/ (+ 文獻比較/, 缺口論證/)     <F>/Reviews/ (+ 缺口論證/), <F>/文獻比較/
 	 *   <F>/40 寫作/文獻探討/, 40 寫作/進度報告/        <F>/Drafts/, <F>/進度報告/
+	 *   <F>/40 寫作/ (決策紀錄, 口試準備, 草稿健檢/)     <F>/寫作/ (決策紀錄, 口試準備, 草稿健檢/)
 	 *   <F>/50 新文獻/                               <F>/新文獻/
 	 *   <F>/90 系統/ (.base, references.json)         <F>/
 	 */
 	const LAYOUTS = {
 		organized: {
 			literature: ["10 文獻"], unfiled: ["10 文獻", "未分類"], concepts: ["20 概念"],
-			reviews: ["30 評讀與綜整"], synthesis: ["30 評讀與綜整", "文獻比較"],
-			drafts: ["40 寫作", "文獻探討"], reports: ["40 寫作", "進度報告"], digest: ["50 新文獻"], system: ["90 系統"],
+			reviews: ["30 評讀與綜整"], synthesis: ["30 評讀與綜整", "文獻比較"], gapCards: ["30 評讀與綜整", "缺口論證"],
+			drafts: ["40 寫作", "文獻探討"], reports: ["40 寫作", "進度報告"], writing: ["40 寫作"], draftChecks: ["40 寫作", "草稿健檢"],
+			digest: ["50 新文獻"], system: ["90 系統"],
 			topics: null, home: "00 首頁", dashboard: "01 研究儀表板", attachments: "附件",
 		},
 		flat: {
 			literature: [], unfiled: [], concepts: ["概念"],
-			reviews: ["Reviews"], synthesis: ["文獻比較"],
-			drafts: ["Drafts"], reports: ["進度報告"], digest: ["新文獻"], system: [],
+			reviews: ["Reviews"], synthesis: ["文獻比較"], gapCards: ["Reviews", "缺口論證"],
+			drafts: ["Drafts"], reports: ["進度報告"], writing: ["寫作"], draftChecks: ["寫作", "草稿健檢"],
+			digest: ["新文獻"], system: [],
 			topics: ["主題"], home: "首頁", dashboard: "研究儀表板", attachments: "attachments",
 		},
 	};
@@ -1300,8 +1303,9 @@
 	}
 
 	/**
-	 * A folder of the layout as vault-relative parts: literature, unfiled, concepts, reviews, synthesis, drafts,
-	 * reports, digest, system (topics: flat only, null when organized).
+	 * A folder of the layout as vault-relative parts: literature, unfiled, concepts, reviews, synthesis, gapCards
+	 * (缺口論證卡), drafts, reports, writing (決策紀錄, 口試準備), draftChecks (草稿健檢), digest, system (topics: flat
+	 * only, null when organized).
 	 */
 	function vaultFolder(settings, kind) {
 		let sub = layoutOf(settings)[kind];

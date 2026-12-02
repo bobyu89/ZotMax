@@ -5,7 +5,7 @@
  *   - planMigration() decides, from the files under the default folder and their frontmatter, what goes where:
  *     literature notes into 10 文獻/<Zotero collection> (or 未分類), each full-text note next to its literature
  *     note as "<name> · 全文", the annotation PNGs into that folder's 附件, the topic pages into their collection
- *     folder, 首頁 / 研究儀表板 to 00 / 01, and 概念, Reviews, 文獻比較, Drafts, 進度報告, 新文獻 and the
+ *     folder, 首頁 / 研究儀表板 to 00 / 01, and 概念, Reviews, 文獻比較, Drafts, 進度報告, 寫作, 新文獻 and the
  *     system files (.base, references.json) into 20–90. Only the plugin's own places move: notes the user put
  *     elsewhere, routing-rule folders and the user's own files stay where they are; a taken target is skipped.
  *   - rewriteLinks() / rewriteCanvas() / rewriteBookmarks() update [[wikilinks]], ![[embeds]], Markdown links,
@@ -41,6 +41,8 @@
 	// Flat folders under <F> that move as a whole: [flat parts, layout kind]
 	const FOLDER_MOVES = [
 		[["Reviews"], "reviews"], [["文獻比較"], "synthesis"], [["Drafts"], "drafts"], [["進度報告"], "reports"], [["新文獻"], "digest"],
+		// 決策紀錄, 口試準備 and 草稿健檢/ (0.42.0); 缺口論證/ moves with Reviews
+		[["寫作"], "writing"],
 	];
 
 	// ---------- the plan (pure) ----------
@@ -137,7 +139,7 @@
 			if (taken.has(key(canvas))) add(canvas, [...page.dirParts, page.name.replace(/ 總覽$/, "") + " 證據地圖.canvas"], "topic");
 		}
 
-		// 6. Whole folders: 概念 (when it is the default one), Reviews, 文獻比較, Drafts, 進度報告, 新文獻
+		// 6. Whole folders: 概念 (when it is the default one), Reviews, 文獻比較, Drafts, 進度報告, 新文獻, 寫作
 		let folderMoves = FOLDER_MOVES.map(([from, kind]) => [[...root, ...from], core.vaultFolder(target, kind)]);
 		if (key(conceptsFolder) === key(core.LAYOUTS.flat.concepts)) folderMoves.unshift([[...root, ...conceptsFolder], core.vaultFolder(target, "concepts")]);
 		for (let f of files) {

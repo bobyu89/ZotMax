@@ -128,6 +128,8 @@
 			year: asText(f.year),
 			itemType: asText(f.item_type),
 			doi: asText(f.doi),
+			// 草稿綜整健檢 (draft-check.js): Pandoc [@citekey] citations are matched by this
+			citekey: asText(f.citekey),
 			status,
 			deleted: status === core.DELETED_STATUS || !!f.zotero_deleted,
 			collections: asList(f.collections),

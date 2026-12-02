@@ -33,7 +33,7 @@
 	const PREF = "extensions.zotero-bridge.";
 	// Bumped when a later version needs another one-time migration (see MIGRATIONS)
 	const MIGRATION_PREF = "features.version";
-	const MIGRATION_VERSION = 10;
+	const MIGRATION_VERSION = 11;
 
 	const GROUPS = [
 		{ id: "organize", label: "整理與同步", l10n: "zotero-bridge-feature-group-organize" },
@@ -159,6 +159,15 @@
 		{ id: "progressReport", group: "ai", pref: "feature.progressReport", presets: { guided: false, advanced: true }, usesNetwork: true,
 			label: "進度報告",
 			desc: "整理這段時間讀了什麼、篩選到哪裡、下一步，給指導教授看。報告本身不用 AI；要加 AI「本期摘要」時另外勾選，產生前會先確認費用。" },
+		{ id: "advisorMeeting", group: "ai", pref: "feature.advisorMeeting", presets: { guided: true, advanced: true }, since: 11,
+			label: "指導教授會議",
+			desc: "進度報告對話框列出可勾選的「想問老師」候選問題（預設不勾，從你的評讀、篩選和 GRADE 紀錄整理）；決策紀錄只增不改，可用在方法章；口試問題庫依專案狀態出題、附出處，答案你自己寫；首頁的星球卡加上「今天先做這件」。全部用規則，不連網，也不呼叫 AI。" },
+		{ id: "draftCheck", group: "ai", pref: "feature.draftCheck", presets: { guided: true, advanced: true }, since: 11,
+			label: "草稿綜整健檢",
+			desc: "檢查你在 40 寫作 的草稿或貼上的文字：連續幾段各只引用一篇、多篇引用卻沒有比較、用語比證據強、引用不在納入清單。結果寫成另一則健檢筆記，每項只問一個問題，不改你的草稿。支援 Pandoc 引文和純文字 APA 引文。不連網，也不呼叫 AI。" },
+		{ id: "gapCards", group: "ai", pref: "feature.gapCards", presets: { guided: true, advanced: true }, usesNetwork: true, requires: ["dashboard"], since: 11,
+			label: "缺口論證卡",
+			desc: "替主題頁上可以論證的缺口（還沒有研究的介入 × 結果組合、有 RCT 卻沒有系統性回顧）建立論證卡：列出附近的研究和 PubMed 筆數，先確認不是漏找，再由你寫為什麼重要。缺口是從 AI 筆記的字詞推算的，不是系統性檢索。查筆數會連到 PubMed，不呼叫 AI。" },
 		{ id: "conceptsAI", group: "ai", pref: "feature.conceptsAI", presets: { guided: false, advanced: true },
 			usesAI: true, usesNetwork: true, requires: ["concepts"],
 			label: "概念卡片 AI 綜整",
@@ -363,6 +372,8 @@
 		{ version: 9, run: s => ({ added: FEATURES.filter(f => f.since === 9).map(f => f.id), newSwitches: migrateNewSwitches(s, 9) }) },
 		// v0.41.0: 撤稿提醒 and 檢索驗證 (every switch marked since: 10), the same way as step 2
 		{ version: 10, run: s => ({ added: FEATURES.filter(f => f.since === 10).map(f => f.id), newSwitches: migrateNewSwitches(s, 10) }) },
+		// v0.42.0: 指導教授會議, 草稿綜整健檢 and 缺口論證卡 (every switch marked since: 11), the same way as step 2
+		{ version: 11, run: s => ({ added: FEATURES.filter(f => f.since === 11).map(f => f.id), newSwitches: migrateNewSwitches(s, 11) }) },
 	];
 
 	/**

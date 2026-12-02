@@ -18,6 +18,13 @@ test("layout folders: organized numbers the top folders, flat keeps the old name
 	assert.deepEqual(core.vaultFolder(ORG, "system"), ["Zotero", "90 系統"]);
 	assert.deepEqual(core.vaultFolder(FLAT, "system"), ["Zotero"]);
 	assert.equal(core.vaultFolder(ORG, "topics"), null);
+	// 0.42.0: 決策紀錄 and 口試準備 (writing), 草稿健檢 (draftChecks), 缺口論證卡 (gapCards)
+	assert.deepEqual(core.vaultFolder(ORG, "writing"), ["Zotero", "40 寫作"]);
+	assert.deepEqual(core.vaultFolder(FLAT, "writing"), ["Zotero", "寫作"]);
+	assert.deepEqual(core.vaultFolder(ORG, "draftChecks"), ["Zotero", "40 寫作", "草稿健檢"]);
+	assert.deepEqual(core.vaultFolder(FLAT, "draftChecks"), ["Zotero", "寫作", "草稿健檢"]);
+	assert.deepEqual(core.vaultFolder(ORG, "gapCards"), ["Zotero", "30 評讀與綜整", "缺口論證"]);
+	assert.deepEqual(core.vaultFolder(FLAT, "gapCards"), ["Zotero", "Reviews", "缺口論證"]);
 	assert.equal(core.vaultPage(ORG, "home"), "00 首頁");
 	assert.equal(core.vaultPage(FLAT, "dashboard"), "研究儀表板");
 });
@@ -101,6 +108,30 @@ test("planMigration: every ZotMax file to its organized place; the user's files 
 	assert.equal(to.get("Zotero/碩論/全文/routed.md"), "Zotero/碩論/routed · 全文.md");
 	assert.deepEqual(plan.skipped, []);
 	assert.deepEqual(L.counts(plan.moves), { note: 2, fulltext: 2, image: 1, page: 2, system: 4, topic: 1, folder: 8 });
+});
+
+test("planMigration (0.42.0): the flat 寫作 folder (決策紀錄, 口試準備, 草稿健檢) moves to 40 寫作; 缺口論證 moves with Reviews", () => {
+	let files = [
+		f("Zotero/寫作/決策紀錄.md", { type: "advisor-decisions" }),
+		f("Zotero/寫作/口試準備.md", { type: "defense-prep" }),
+		f("Zotero/寫作/草稿健檢/x 健檢.md", { type: "draft-check" }),
+		f("Zotero/寫作/第二章.md"),
+		f("Zotero/Reviews/缺口論證/跌倒 — 運動 × 跌倒率.md", { type: "gap-card" }),
+	];
+	let plan = L.planMigration(files, { defaults: { obsidianFolder: "Zotero" } });
+	let to = new Map(plan.moves.map(m => [m.from.join("/"), m.to.join("/")]));
+	assert.equal(to.get("Zotero/寫作/決策紀錄.md"), "Zotero/40 寫作/決策紀錄.md");
+	assert.equal(to.get("Zotero/寫作/口試準備.md"), "Zotero/40 寫作/口試準備.md");
+	assert.equal(to.get("Zotero/寫作/草稿健檢/x 健檢.md"), "Zotero/40 寫作/草稿健檢/x 健檢.md");
+	assert.equal(to.get("Zotero/寫作/第二章.md"), "Zotero/40 寫作/第二章.md");
+	assert.equal(to.get("Zotero/Reviews/缺口論證/跌倒 — 運動 × 跌倒率.md"), "Zotero/30 評讀與綜整/缺口論證/跌倒 — 運動 × 跌倒率.md");
+	// The moved places are exactly the layout's: a flat vault's 寫作 kinds, then the organized ones
+	for (let kind of ["writing", "draftChecks", "gapCards"]) {
+		let from = core.vaultFolder(FLAT, kind).join("/");
+		let target = core.vaultFolder(ORG, kind).join("/");
+		assert.ok(plan.moves.some(m => m.from.join("/").startsWith(from + "/") && m.to.join("/").startsWith(target + "/")), kind);
+	}
+	assert.deepEqual(plan.skipped, []);
 });
 
 test("planMigration: a taken target is skipped; a custom concepts folder stays; an organized vault has nothing to do", () => {

@@ -386,7 +386,8 @@ test("catalog: unique IDs, every command and variant runnable, real switches, ke
 	same(C.GROUPS.map(g => g.label), ["同步", "整理", "找文獻", "篩選與評讀", "AI 輔助與寫作"]);
 	for (let g of C.GROUPS) assert.equal(ftlText(zh, g.l10n), g.label);
 	same(C.SECTIONS.map(s => s.id), ["features", "sync", "obsidian", "notion", "routing", "autosync", "status", "apaZh", "bibliography",
-		"concepts", "fulltext", "colors", "classify", "searchLinks", "ncbi", "pubmedWatch", "citationChase", "topicBot", "searchLog", "searchValidation", "screening", "retraction", "pico", "ai", "usage", "geminiNotebook"]);
+		"concepts", "fulltext", "colors", "classify", "searchLinks", "ncbi", "pubmedWatch", "citationChase", "topicBot", "searchLog", "searchValidation", "screening", "retraction", "pico", "ai", "usage", "geminiNotebook",
+		"advisor", "draftCheck", "gapCards"]);
 	for (let s of C.SECTIONS) {
 		assert.equal(ftlText(zh, s.l10n), s.label, `section ${s.id}`);
 		assert.ok(ftlText(en, s.l10n), `en-US section ${s.id}`);
@@ -477,8 +478,9 @@ test("right-click and Tools menus: one ZotMax submenu each, workflow groups, two
 		"zotero-bridge-cmd-search-log", "zotero-bridge-cmd-search-validation",
 		"—", "# zotero-bridge-toolbar-group-appraise",
 		"zotero-bridge-screen-tools-dedup", "zotero-bridge-screen-tools-prisma", "zotero-bridge-appraisal-tools-summary", "zotero-bridge-cmd-pico-card", "zotero-bridge-cmd-pico-table", "zotero-bridge-cmd-grade",
+		// 缺口論證卡 (0.42.0) is on in 研究生引導 too
 		"—", "# zotero-bridge-toolbar-group-ai",
-		"zotero-bridge-menu-regenerate",
+		"zotero-bridge-menu-regenerate", "zotero-bridge-cmd-gap-card",
 	]);
 	// 進階: the AI writing and citation searching commands join their groups
 	env.ZB.features.applyPreset("advanced");
@@ -494,7 +496,7 @@ test("right-click and Tools menus: one ZotMax submenu each, workflow groups, two
 		"zotero-bridge-chase-tools-included", "zotero-bridge-chase-tools-import",
 		"zotero-bridge-cmd-topic-bot-setup", "zotero-bridge-cmd-topic-bot-run", "zotero-bridge-cmd-topic-bot-import", "zotero-bridge-cmd-search-log", "zotero-bridge-cmd-search-validation",
 		"zotero-bridge-screen-tools-dedup", "zotero-bridge-screen-tools-prisma", "zotero-bridge-appraisal-tools-summary", "zotero-bridge-cmd-pico-card", "zotero-bridge-cmd-pico-table", "zotero-bridge-cmd-grade",
-		"zotero-bridge-menu-regenerate", "zotero-bridge-menu-synthesis", "zotero-bridge-menu-review-draft", "zotero-bridge-cmd-gemini-export",
+		"zotero-bridge-menu-regenerate", "zotero-bridge-menu-synthesis", "zotero-bridge-menu-review-draft", "zotero-bridge-cmd-gap-card", "zotero-bridge-cmd-gemini-export",
 	]);
 	// Tools: 設定… and 快速指令… always; the batch entries only while they apply
 	let tools = env.menus.find(o => o.menuID === "zotero-bridge-tools").menus;
@@ -681,6 +683,49 @@ test("Gemini Notebook: the export follows the toolbar selection (items, else the
 	same(env.errors, []);
 });
 
+test("0.42.0: 決策紀錄, 口試問題庫, 草稿綜整健檢 and 缺口論證卡 in the AI group, each behind its switch; 進度報告 finds 想問老師", async () => {
+	let env = await setup();
+	let { ZB } = env;
+	let C = ZB.commands;
+	let { collection } = papers(env);
+	let ids = C.COMMANDS.map(c => c.id);
+	same(ids.slice(ids.indexOf("progress-report"), ids.indexOf("progress-report") + 5), ["progress-report", "decision-log", "defense-bank", "draft-check", "gap-card"]);
+	for (let [id, feature] of [["decision-log", "advisorMeeting"], ["defense-bank", "advisorMeeting"], ["draft-check", "draftCheck"], ["gap-card", "gapCards"]]) {
+		let cmd = C.get(id);
+		assert.equal(cmd.group, "ai", id);
+		same(cmd.features, [feature]);
+		assert.equal(C.isVisible(cmd), true, `${id}: on in 研究生引導`);
+	}
+	same(C.get("gap-card").menus, ["collection"]);
+	for (let id of ["decision-log", "defense-bank", "draft-check"]) same(C.get(id).menus, [], id);
+	// Each runs its module, with the window or the collection
+	let calls = spies(env, ["advisor.addDecision", "advisor.updateDefense", "draftCheck.open", "gapCards.open"]);
+	await C.execute("decision-log", C.fromWindow(env.win, "palette"));
+	await C.execute("defense-bank", C.fromWindow(env.win, "palette"));
+	await C.execute("draft-check", C.fromWindow(env.win, "palette"));
+	env.selection.collection = collection;
+	await C.execute("gap-card", C.fromWindow(env.win, "toolbar"));
+	same(calls.map(c => c[0]), ["advisor.addDecision", "advisor.updateDefense", "draftCheck.open", "gapCards.open"]);
+	assert.equal(calls[0][1], env.win);
+	assert.equal(calls[3][1], collection);
+	// The palette: Chinese and English words
+	let entries = C.paletteEntries(C.fromWindow(env.win, "palette"));
+	let top = q => C.search(entries, q)[0].id;
+	assert.equal(top("決策紀錄"), "decision-log");
+	assert.equal(top("口試準備"), "defense-bank");
+	assert.equal(top("檢查我的草稿"), "draft-check");
+	assert.equal(top("缺口論證"), "gap-card");
+	assert.ok(C.get("progress-report").keywords.includes("想問老師"));
+	assert.ok(C.search(entries, "想問老師").some(e => e.id === "progress-report"));
+	// Off with their switches
+	ZB.features.setEnabled("advisorMeeting", false);
+	assert.equal(C.isVisible(C.get("decision-log")), false);
+	assert.equal(C.isVisible(C.get("defense-bank")), false);
+	ZB.features.setEnabled("dashboard", false);
+	assert.equal(C.isVisible(C.get("gap-card")), false, "缺口論證卡 needs the dashboard");
+	same(env.errors, []);
+});
+
 // ---------- 快速指令 ----------
 
 test("palette search: Chinese and English keywords, case- and width-insensitive, multi-word and fuzzy", async () => {
@@ -727,7 +772,7 @@ test("palette search: Chinese and English keywords, case- and width-insensitive,
 	let all = C.search(entries, "  ");
 	assert.equal(all.length, entries.length);
 	assert.equal(all[0].id, "sync");
-	assert.equal(all.at(-1).id, "settings:geminiNotebook");
+	assert.equal(all.at(-1).id, "settings:gapCards");
 	// Switched-off commands are found too, after the ones that can run when they score the same
 	env.ZB.features.setEnabled("synthesis", false);
 	let off = C.paletteEntries(C.fromWindow(env.win, "palette"));

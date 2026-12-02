@@ -76,6 +76,13 @@ test("noteRecord: fields, AI note and structured data, deleted notes, suspect Ch
 	assert.equal(d.noteRecord("", "Zotero/無標題.md").title, "無標題");
 });
 
+test("noteRecord: citekey (草稿綜整健檢 matches Pandoc [@citekey] by it), \"\" when missing", () => {
+	assert.equal(d.noteRecord(noteFM({ title: "With key", citationKey: "wang2020falls" }), "Zotero/k.md").citekey, "wang2020falls");
+	assert.equal(d.noteRecord(noteFM({ title: "Generated", generatedCitekey: "chen2019" }), "Zotero/k2.md").citekey, "chen2019");
+	assert.equal(d.noteRecord(noteFM({ title: "No key" }), "Zotero/k3.md").citekey, "");
+	assert.equal(d.noteRecord("", "Zotero/無標題.md").citekey, "");
+});
+
 test("suspectChineseNames: only Chinese items, only names that look split or romanized", () => {
 	assert.deepEqual(d.suspectChineseNames("護理人員的工作壓力", ["陳美玲", "歐陽小華", "陳, 美玲", "林 小華", "王", "陳Mei", "Chen, Mei-Ling"]),
 		["陳, 美玲", "林 小華", "王", "陳Mei"]);
