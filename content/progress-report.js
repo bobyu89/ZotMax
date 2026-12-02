@@ -8,7 +8,8 @@
  *   - 系統性回顧進度: each Reviews/*.md PRISMA count now and its change since the previous report
  *     (a snapshot is kept per report), with what still awaits screening;
  *   - 寫作進度: Drafts/*.md updated in the period and the words of the user's own text in them
- *     (outside the plugin's %% zotero-bridge %% regions), with the change since the last report;
+ *     (outside the plugin's %% zotero-bridge %% regions), with the change since the last report; with
+ *     草稿綜整健檢 on, one line on its health notes (draft-check.js frontmatter);
  *   - 新文獻追蹤: the PubMed watch's daily digests (新文獻/<date>.md) in the period;
  *   - 問題與下次目標: from the dialog, and the previous report's 下次目標 as a 上次目標回顧 checklist.
  *     指導教授會議 (advisor.js, while its switch is on): the dialog lists rule-based 想問老師 candidates, all

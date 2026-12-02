@@ -528,3 +528,166 @@ test("檢索健康檢查 switched off (設定 → 篩選): the report drops the 
 	assert.match(line, /；沒有待篩選的文獻；停止搜尋的理由：兩次更新沒有新的納入研究/);
 	assert.doesNotMatch(line, /檢索健康檢查/);
 });
+
+// A main window whose <dialog> works like Zotero's (jsdom has the element, not the modal methods)
+function dialogWindow() {
+	let { window } = new JSDOM("<!doctype html><body></body>");
+	window.HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+	window.HTMLDialogElement.prototype.close = function (rv) {
+		this.removeAttribute("open");
+		this.returnValue = rv || "";
+		this.dispatchEvent(new window.Event("close"));
+	};
+	return window;
+}
+
+test("指導教授會議: unticked candidates in the dialog → a ticked, edited 【決定】 question; the next report carries and logs it; 先自己核對 stays out", async () => {
+	let env = await setup();
+	let ZB = env.ZB;
+	let pr = ZB.progressReport;
+	let dir = path.join(env.vault, "Zotero");
+	let today = localDate(noon(0));
+	let day0 = localDate(noon(-7));
+	let save = (item, r) => ZB.appraisalForm.saveRecord(item, ZB.appraisalTools.normalizeRecord(Object.assign({ tool: "casp-rct" }, r)));
+	let user = answer => ({ answer, note: "", source: "human" });
+	// A: dual appraisal with the advisor as B, an item flagged 想問老師; B and C: item 2 judged 不清楚 in both
+	let a = paper(env, 1, { creators: [{ firstName: "John", lastName: "Smith", creatorType: "author" }], date: "2022", year: "2022" });
+	let b = paper(env, 2);
+	let c = paper(env, 3);
+	await save(a, { answers: { 3: user("不清楚"), 7: user("是") }, askAdvisor: ["3"], dual: true, reviewer: "我", reviewerB: "指導教授", answersB: { 7: user("否") } });
+	await save(b, { answers: { 2: user("不清楚") } });
+	await save(c, { answers: { 2: user("不清楚") } });
+	// D: an AI note with sentences the full text did not have (the user's own to-do)
+	let d = paper(env, 4, { dateAdded: zoteroDate(noon(-9)) });
+	let dn = new env.MockItem("note", { tags: ["zotero-bridge-ai"] });
+	dn.parentID = d.id;
+	d.children.push(dn.id);
+	dn.setNote(`<h1>🤖 AI 文獻筆記</h1>\n<p><em>由 test-model 於 ${noon(-8).toISOString()} 產生（ZotMax）</em></p>\n`
+		+ ZB.markdown.mdToHtml("## 一句話摘要\n\nA summary.\n\n## 可引用的句子\n\n- \"Fear of falling dropped\" (p. 2) ⚠️ 未在全文中找到\n- \"Sessions were weekly\" ⚠️ 無全文可查證\n"));
+	await ZB.main.run([a, b, c, d], { targets: ["obsidian"], ai: "reuse" });
+	assert.deepEqual(env.errors, []);
+
+	let win = dialogWindow();
+	let inits = [];
+	let doc = win.document;
+	let $ = sel => doc.querySelector(sel);
+	let button = text => [...doc.querySelectorAll("button")].find(x => x.textContent === text);
+	pr.runtime.now = () => noon(-7);
+	pr.runtime.ask = async (w, init) => {
+		inits.push(JSON.parse(JSON.stringify(init)));
+		let answer = pr.askOptions(win, init);
+		let details = $("[data-zb-candidates]");
+		assert.equal(details.tagName.toLowerCase(), "details");
+		assert.equal(details.open, true);
+		assert.equal(details.querySelector("summary").textContent, "想問老師的候選問題（3 條，預設不勾）");
+		assert.match(details.textContent, /用規則整理出來的，不是 AI。要問什麼、要不要問，由你決定/);
+		let rows = [...doc.querySelectorAll("[data-zb-candidate]")];
+		assert.deepEqual(rows.map(r => r.getAttribute("data-zb-candidate")), ["flag:library/PAPER001:3", "dual:library/PAPER001:7", "unclear:casp-rct:2"]);
+		assert.ok(rows.every(r => !r.querySelector("input[type=checkbox]").checked), "every box unchecked");
+		assert.ok(rows.every(r => r.querySelector("input[type=text]").disabled));
+		assert.match(rows[1].querySelector("input[type=text]").value, /評讀者 A（我）判「是」、B（指導教授）判「否」/);
+		assert.match(rows[2].textContent, /為什麼列出來：同一題在 2 篇判「不清楚」（「不清楚」常常是正確答案；重複出現才列出） · Author2 2024、Author3 2024/);
+		assert.deepEqual([...rows[0].querySelectorAll("option")].map(o => o.textContent), ["（無）", "【決定】", "【卡關】"]);
+		// Tick two, edit one, tag both 【決定】
+		for (let [i, text] of [[0, "第 3 題的流失要怎麼判讀？"], [1, null]]) {
+			let box = rows[i].querySelector("input[type=checkbox]");
+			box.checked = true;
+			box.dispatchEvent(new win.Event("change"));
+			let input = rows[i].querySelector("input[type=text]");
+			assert.equal(input.disabled, false);
+			if (text) input.value = text;
+			rows[i].querySelector("select").value = "決定";
+		}
+		// 先自己核對: closed, one paper; 「加到下次目標」 adds one goal once
+		let todos = $("[data-zb-todos]");
+		assert.equal(todos.open, false);
+		assert.equal(todos.querySelector("summary").textContent, "先自己核對（1 篇，不會放進報告）");
+		assert.match(todos.textContent, /《Author4 2024》1 句沒查到、1 句沒有全文可查/);
+		let add = todos.querySelector("button");
+		add.click();
+		add.click();
+		assert.equal(add.disabled, true);
+		let goals = [...doc.querySelectorAll("textarea")][1];
+		assert.equal(goals.value, "回原文核對《Author4 2024》AI 筆記裡 2 句沒查到的句子");
+		goals.value = "寫完第二章\n" + goals.value;
+		assert.equal($("[data-zb-decided]"), null, "nothing decided yet");
+		button("產生報告").click();
+		return answer;
+	};
+	let first = await runMenu(env);
+	assert.deepEqual(env.errors, []);
+	assert.equal(inits[0].candidates.length, 3);
+	assert.equal(inits[0].todos.length, 1);
+	let note = fs.readFileSync(path.join(dir, "進度報告", `${day0}.md`), "utf8");
+	assert.match(note, /### 本次想討論的問題\n\n1\. \[ \] 【決定】第 3 題的流失要怎麼判讀？（\[\[Zotero\/Smith 2022 - Study 1 of fall prevention in hospitals\|Smith 2022\]\]）\n2\. \[ \] 【決定】《Smith 2022》第 7 題/);
+	assert.doesNotMatch(note, /Fear of falling|先自己核對|沒有全文可查/, "the to-do is never in the report");
+	assert.match(note, /### 下次目標\n\n- \[ \] 寫完第二章\n- \[ \] 回原文核對《Author4 2024》AI 筆記裡 2 句沒查到的句子\n/);
+	assert.match(JSON.stringify(first.plain), /1\. ☐ 【決定】第 3 題/);
+	assert.equal(JSON.parse(env.prefStore["extensions.zotero-bridge.progressReport.options"]).candidatesOpen, true);
+
+	// At the meeting: the advisor settled the second question; the user ticks it in the note
+	let notePath = path.join(dir, "進度報告", `${day0}.md`);
+	fs.writeFileSync(notePath, note.replace("2. [ ] 【決定】《Smith 2022》", "2. [x] 【決定】《Smith 2022》"));
+
+	// Next report: the unticked one is carried; the ticked one is offered for the decision log (unticked)
+	pr.runtime.now = () => noon(0);
+	pr.runtime.ask = async (w, init) => {
+		inits.push(JSON.parse(JSON.stringify(init)));
+		let answer = pr.askOptions(win, init);
+		let questions = [...doc.querySelectorAll("textarea")][0];
+		assert.match(questions.value, /^【決定】第 3 題的流失要怎麼判讀？（\[\[Zotero\/Smith 2022/);
+		assert.match(questions.closest("label").textContent, /上次標【決定】還沒打勾的已經帶過來了/);
+		let decided = $("[data-zb-decided]");
+		assert.match(decided.textContent, /上次已決定的事：要記進決策紀錄嗎？/);
+		assert.match(decided.textContent, /勾選的會加到 寫作\/決策紀錄\.md（只增不改），日期是上次報告的日期。/);
+		let item = decided.querySelector("[data-zb-decided-item]");
+		let [box] = item.querySelectorAll("input[type=checkbox]");
+		let [decision, reason] = item.querySelectorAll("input[type=text]");
+		let [by, category] = item.querySelectorAll("select");
+		assert.equal(box.checked, false);
+		assert.match(decision.value, /^《Smith 2022》第 7 題/);
+		assert.equal(by.value, "指導教授");
+		assert.equal(category.value, "其他");
+		box.checked = true;
+		decision.value = "第 7 題以指導教授的判讀為準";
+		reason.value = "原文附錄有完整結果";
+		category.value = "納入與排除";
+		$("[data-zb-candidates]").removeAttribute("open");
+		button("產生報告").click();
+		return answer;
+	};
+	await runMenu(env);
+	assert.deepEqual(env.errors, []);
+	assert.equal(inits[1].carry.length, 1);
+	assert.equal(inits[1].decided.length, 1);
+	let log = fs.readFileSync(path.join(dir, "寫作", "決策紀錄.md"), "utf8");
+	assert.match(log, new RegExp(`### ${day0}｜第 7 題以指導教授的判讀為準\\n- 決定：第 7 題以指導教授的判讀為準\\n- 理由：原文附錄有完整結果\\n- 誰提出：指導教授\\n- 類別：納入與排除\\n- 出處：\\[\\[Zotero/進度報告/${day0}\\|進度報告 ${day0}\\]\\]\\n%% q:[0-9a-f]{8} %%\\n$`));
+	assert.ok(env.descriptions.some(t => t === "已記進決策紀錄 1 筆（Zotero/寫作/決策紀錄.md）"), env.descriptions.join("\n"));
+	assert.equal(JSON.parse(env.prefStore["extensions.zotero-bridge.progressReport.options"]).candidatesOpen, false);
+	let second = fs.readFileSync(path.join(dir, "進度報告", `${today}.md`), "utf8");
+	assert.match(second, /### 本次想討論的問題\n\n1\. \[ \] 【決定】第 3 題的流失要怎麼判讀？/);
+
+	// A same-day rebuild: the logged decision is not offered again, the candidates start closed as last time
+	pr.runtime.ask = async (w, init) => {
+		inits.push(JSON.parse(JSON.stringify(init)));
+		return Object.assign({}, init, { ai: false, copy: false, notion: false });
+	};
+	await runMenu(env);
+	assert.deepEqual(inits[2].decided, []);
+	assert.equal(inits[2].candidatesOpen, false);
+	assert.equal(inits[2].questions.split("\n").filter(l => l.startsWith("【決定】第 3 題")).length, 1, "carried once");
+
+	// 先自己核對 only for AI notes of this period or papers being read: D's note is from the last period and D is 待讀
+	assert.deepEqual(inits[2].todos, []);
+	// The option off: no candidates (the carry stays); the switch off: nothing from advisor.js at all
+	env.prefStore["extensions.zotero-bridge.advisor.candidates"] = false;
+	await runMenu(env);
+	assert.deepEqual(inits[3].candidates, []);
+	assert.equal(inits[3].carry.length, 0, "already in today's note");
+	assert.equal(inits[3].questions.split("\n").filter(l => l.startsWith("【決定】第 3 題")).length, 1);
+	ZB.features.setEnabled("advisorMeeting", false);
+	await runMenu(env);
+	assert.equal("candidates" in inits[4], false);
+	assert.equal("carry" in inits[4], false);
+	assert.deepEqual(env.errors, []);
+});

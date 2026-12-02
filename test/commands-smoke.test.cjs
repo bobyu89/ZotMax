@@ -683,6 +683,49 @@ test("Gemini Notebook: the export follows the toolbar selection (items, else the
 	same(env.errors, []);
 });
 
+test("0.42.0: 決策紀錄, 口試問題庫, 草稿綜整健檢 and 缺口論證卡 in the AI group, each behind its switch; 進度報告 finds 想問老師", async () => {
+	let env = await setup();
+	let { ZB } = env;
+	let C = ZB.commands;
+	let { collection } = papers(env);
+	let ids = C.COMMANDS.map(c => c.id);
+	same(ids.slice(ids.indexOf("progress-report"), ids.indexOf("progress-report") + 5), ["progress-report", "decision-log", "defense-bank", "draft-check", "gap-card"]);
+	for (let [id, feature] of [["decision-log", "advisorMeeting"], ["defense-bank", "advisorMeeting"], ["draft-check", "draftCheck"], ["gap-card", "gapCards"]]) {
+		let cmd = C.get(id);
+		assert.equal(cmd.group, "ai", id);
+		same(cmd.features, [feature]);
+		assert.equal(C.isVisible(cmd), true, `${id}: on in 研究生引導`);
+	}
+	same(C.get("gap-card").menus, ["collection"]);
+	for (let id of ["decision-log", "defense-bank", "draft-check"]) same(C.get(id).menus, [], id);
+	// Each runs its module, with the window or the collection
+	let calls = spies(env, ["advisor.addDecision", "advisor.updateDefense", "draftCheck.open", "gapCards.open"]);
+	await C.execute("decision-log", C.fromWindow(env.win, "palette"));
+	await C.execute("defense-bank", C.fromWindow(env.win, "palette"));
+	await C.execute("draft-check", C.fromWindow(env.win, "palette"));
+	env.selection.collection = collection;
+	await C.execute("gap-card", C.fromWindow(env.win, "toolbar"));
+	same(calls.map(c => c[0]), ["advisor.addDecision", "advisor.updateDefense", "draftCheck.open", "gapCards.open"]);
+	assert.equal(calls[0][1], env.win);
+	assert.equal(calls[3][1], collection);
+	// The palette: Chinese and English words
+	let entries = C.paletteEntries(C.fromWindow(env.win, "palette"));
+	let top = q => C.search(entries, q)[0].id;
+	assert.equal(top("決策紀錄"), "decision-log");
+	assert.equal(top("口試準備"), "defense-bank");
+	assert.equal(top("檢查我的草稿"), "draft-check");
+	assert.equal(top("缺口論證"), "gap-card");
+	assert.ok(C.get("progress-report").keywords.includes("想問老師"));
+	assert.ok(C.search(entries, "想問老師").some(e => e.id === "progress-report"));
+	// Off with their switches
+	ZB.features.setEnabled("advisorMeeting", false);
+	assert.equal(C.isVisible(C.get("decision-log")), false);
+	assert.equal(C.isVisible(C.get("defense-bank")), false);
+	ZB.features.setEnabled("dashboard", false);
+	assert.equal(C.isVisible(C.get("gap-card")), false, "缺口論證卡 needs the dashboard");
+	same(env.errors, []);
+});
+
 // ---------- 快速指令 ----------
 
 test("palette search: Chinese and English keywords, case- and width-insensitive, multi-word and fuzzy", async () => {
