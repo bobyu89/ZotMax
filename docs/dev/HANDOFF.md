@@ -1,8 +1,9 @@
-# 交班事項（2026-10-29）
+# 交班事項（2026-12-02 更新）
 
 ## 現在狀態
 
 - **main = 0.39.0**（PR #47 已合併）。v0.39.0 release 已核對：asset sha256 `cdc82319…6b63` = updates.json 的 update_hash。
+- **PR #48 = 0.40.0 ＋ 0.41.0**（BOB 說「繼續製作」，0.41.0 疊在同一分支；兩版一起合併）。0.41.0：G 撤稿提醒、H 檢索驗證與引文追蹤輪次、I PICO 檢索詞表、J 機器人臨床指引層級與可能影響 GRADE，四部分各經一位審查者修正，`npm test` 938/938，README／DESIGN 已更新（設計見 `docs/dev/0.41.0-design.md`）。
 - **0.40.0 = 草稿 PR #48**（分支 `claude/nice-cerf-7tnr4g`）：https://github.com/bobyu89/ZotMax/pull/48
   - 程式、測試、xpi、updates.json 都已推上；本機 `npm test` 857/857 通過。
   - CI 全綠（2026-10-29）；README.md 和 DESIGN.md 已更新（2026-11-02）。
@@ -20,7 +21,7 @@
    2. 等 release workflow 跑完，核對 v0.40.0 asset 的 sha256 = updates.json 的 update_hash。
    3. 重開分支：`git fetch -q origin main claude/nice-cerf-7tnr4g && git checkout -q -B claude/nice-cerf-7tnr4g origin/main && git merge -q -s ours --no-ff origin/claude/nice-cerf-7tnr4g -m "Restart … after #48"`（加 Co-Authored-By 與 Claude-Session trailer），push。
    4. 取消訂閱 PR。
-5. **下一版 0.41.0**（計畫文件「0.41.0：證據完整性」）：
+5. ~~0.41.0~~（已完成，在 PR #48）。下一版是 **0.42.0**（K 指導教授迴圈、L 草稿綜整健檢、M 缺口論證卡；規格在 roadmap-research-report.md 與 proposals-and-verdicts.md #5／#14／#19、#11、#12）。原第 5 項：**下一版 0.41.0**（計畫文件「0.41.0：證據完整性」）：
    - G 撤稿旗標第一階段（`Zotero.Retractions` 包 try、frontmatter、⛔、PRISMA `retractedIncluded`、增量同步要能改舊筆記的受管理 frontmatter）
    - H 基準文獻回收率與引文追蹤輪次（不做 capture–recapture）
    - I PICO 檢索詞表（Entry Terms 取自 esummary `ds_meshterms`）
