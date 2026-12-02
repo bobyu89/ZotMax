@@ -489,7 +489,7 @@
         {
           "version": "0.41.0",
           "update_link": "https://github.com/bobyu89/ZotMax/releases/download/v0.41.0/zotero-bridge-0.41.0.xpi",
-          "update_hash": "sha256:1e54c080b5bda40731764741d5b3cd264161b5c263c4083e2b8fd8f8945ca657",
+          "update_hash": "sha256:fbe68e807a6eed0f0e63356eeef6ce92e7027771cc0232e3bf8ac2b8e4fbf07c",
           "applications": {
             "zotero": {
               "strict_min_version": "10.0",
