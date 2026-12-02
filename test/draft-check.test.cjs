@@ -52,7 +52,7 @@ test("extractCitations: Pandoc groups with locators, narrative keys, an email is
 test("extractCitations: the APA forms, English and Chinese, parenthetical and narrative", () => {
 	let one = (s, index) => dc.extractCitations(s, index).map(c => [c.kind, c.key, c.year, c.narrative]);
 	assert.deepEqual(one("跌倒率下降 (Wang et al., 2020)。"), [["apa", "wang|2020", "2020", false]]);
-	assert.deepEqual(one("(Wang & Li, 2020; Chen, 2019a)"), [["apa", "wang|2020", "2020", false], ["apa", "chen|2019", "2019a", false]]);
+	assert.deepEqual(one("(Wang & Li, 2020; Chen, 2019a)"), [["apa", "wang|2020", "2020", false], ["apa", "chen|2019a", "2019a", false]], "the 2019a letter stays in the key");
 	assert.deepEqual(one("（王小明，2021；陳美玲、林大明，2019）"), [["apa", "王小明|2021", "2021", false], ["apa", "陳美玲|2019", "2019", false]]);
 	assert.deepEqual(one("Wang et al. (2020) found fewer falls."), [["apa", "wang|2020", "2020", true]]);
 	assert.deepEqual(one("Wang 等人（2020）指出運動有幫助。"), [["apa", "wang|2020", "2020", true]]);
@@ -71,6 +71,53 @@ test("extractCitations: the APA forms, English and Chinese, parenthetical and na
 	let glued = dc.extractCitations("研究指出王小明等人（2021）", INDEX)[0];
 	assert.equal(glued.text, "王小明等人（2021）");
 	assert.equal(glued.at, 4);
+});
+
+test("extractCitations: realistic Taiwanese thesis forms — 「、」 lists, 2020a/2020b, 引自, 民國, locators, glued Latin names", () => {
+	let one = (s, index) => dc.extractCitations(s, index).map(c => [c.key, c.narrative]);
+	// Several citations in one parenthesis separated by 「、」 or 「，」 after a year; 「、」 between co-authors is not a split
+	assert.deepEqual(one("（王小明，2021、陳美玲、林大明，2019）"), [["王小明|2021", false], ["陳美玲|2019", false]]);
+	// Two papers by the same author in one year count as two
+	assert.deepEqual(one("(Wang, 2020a; Wang, 2020b)"), [["wang|2020a", false], ["wang|2020b", false]]);
+	assert.deepEqual(one("（陳美玲，2020a、2020b）"), [["陳美玲|2020a", false], ["陳美玲|2020b", false]]);
+	assert.deepEqual(one("(Chen, 2019, 2021)"), [["chen|2019", false], ["chen|2021", false]]);
+	assert.deepEqual(one("陳美玲（2020a, 2020b）指出"), [["陳美玲|2020a", true], ["陳美玲|2020b", true]]);
+	assert.equal(dc.checkDraft("兩篇 (Lee, 2022a; Lee, 2022b) 與 [@chen2019]。", { records: RECORDS }).paragraphs[0].cites.length, 3);
+	assert.deepEqual(dc.resolve(dc.extractCitations("(Lee, 2022a)")[0], INDEX).records.map(r => r.name), ["lee2022a", "lee2022b"], "2022a looks up Lee 2022");
+	// Secondary citations: the source read is a citation of its own; 「如：」 is a prefix
+	assert.deepEqual(one("（王小明，2021，引自陳美玲，2019）"), [["王小明|2021", false], ["陳美玲|2019", false]]);
+	assert.deepEqual(one("(Wang, 2020, as cited in Chen, 2019)"), [["wang|2020", false], ["chen|2019", false]]);
+	assert.deepEqual(one("（引自王小明，2021）（如：陳美玲，2019）"), [["王小明|2021", false], ["陳美玲|2019", false]]);
+	// 民國 years in a parenthetical
+	assert.deepEqual(one("（陳美玲，民109）與（王小明，民國110年）"), [["陳美玲|2020", false], ["王小明|2021", false]]);
+	// Locators after a narrative year; a full-width ；inside Pandoc brackets
+	assert.deepEqual(one("王小明（2021，頁 3）、Wang et al. (2020, p. 5)"), [["王小明|2021", true], ["wang|2020", true]]);
+	assert.deepEqual(one("[見 @wang2020，頁 3；@chen2019]"), [["@wang2020", false], ["@chen2019", false]]);
+	// A Latin name glued to Chinese text; 與 between two Latin names; particles
+	assert.deepEqual(one("此外Wang等人（2020）指出，Chen與Lin（2019）也發現"), [["wang|2020", true], ["chen|2019", true]]);
+	assert.deepEqual(one("van der Berg (2020) 與 De Vries et al. (2019)"), [["van der berg|2020", true], ["de vries|2019", true]]);
+	// 和 inside a Han name is not a connector
+	assert.deepEqual(one("（王和平，2020）"), [["王和平|2020", false]]);
+	// Ordinary words before a year are not authors; 2020 年 is never a citation
+	assert.deepEqual(one("跌倒發生率（2020）為 5%，國內研究（2019）與 Wang 等人的研究（2020）都指出，於 2020 年（民國 109 年）收案。"), []);
+	assert.deepEqual(one("研究指出王明（2021）"), [["王明|2021", true]], "a two-character name after a verb");
+	assert.deepEqual(one("指出歐陽小華（2020）"), [["歐陽小華|2020", true]]);
+	// The text shown to the user is the original, not the masked one
+	assert.equal(dc.extractCitations("(World Health Organization [WHO], 2020)")[0].text, "World Health Organization [WHO], 2020");
+});
+
+test("draftParagraphs: footnote definitions, setext headings and $$ blocks are not paragraphs; a heading ends a run", () => {
+	let paras = dc.draftParagraphs([
+		"句子[^1]。", "", "[^1]: 腳註（Wu, 2016）。", "    續行。", "",
+		"標題", "----", "",
+		"$$", "x = (a, 2020)", "$$", "",
+		"- 項目", "---", "",
+		"最後。",
+	].join("\n"));
+	assert.deepEqual(paras.map(p => p.text), ["句子[^1]。", "項目", "最後。"]);
+	let split = dc.draftParagraphs(["[@a]", "[@b]", "## 下一節", "[@c]", "[@d]"].join("\n\n"));
+	assert.deepEqual(dc.singleSourceRuns(split, 2).map(r => r.map(p => p.n)), [[1, 2], [3, 4]], "not one run of 4 across the heading");
+	assert.deepEqual(dc.singleSourceRuns(split, 3), []);
 });
 
 test("authorKey and firstAuthor: diacritics, case, Han names as they are", () => {
@@ -165,7 +212,7 @@ test("authorLed only inside a run: a lone 「Wang 等人（2020）指出…」 p
 	let led = run.findings.filter(f => f.kind === "authorLed");
 	assert.equal(led.length, 1);
 	assert.deepEqual(led[0].paras, [1, 2]);
-	assert.equal(led[0].question, "第 1、2 段的第一句都以作者開頭：這一段你想讓讀者記住的主張是什麼？");
+	assert.equal(led[0].question, "第 1、2 段的第一句都以作者開頭：每一段你想讓讀者記住的主張是什麼？");
 	let lone = dc.checkDraft("Wang 等人（2020）指出運動有效。\n\n第二段沒有引用。\n\n王小明（2021）也發現類似結果 (Chen, 2019)。", { runLength: 3 });
 	assert.deepEqual(lone.findings.map(f => f.kind), [], "APA 7 author-led sentences alone are normal");
 });
@@ -200,6 +247,8 @@ test("overclaim: 證實 with CEBM 3 at best → flagged; L1 verified → not; L1
 	assert.equal(found[0].question, "第 1 段用了「證實」：引用的研究最強只到 CEBM 3，也還沒有核對過的評讀。這個用語和證據強度相符嗎？這個結果在 GRADE 表的確定性是多少？");
 	assert.equal(found[1].question, "第 3 段用了「Level 1」：引用的研究最強是 CEBM 1，但還沒有核對過的評讀。這個用語和證據強度相符嗎？這個結果在 GRADE 表的確定性是多少？");
 	assert.equal(found[2].question, "第 7 段用了「證明」：引用的研究最強只到 CEBM 4，也還沒有核對過的評讀。這個用語和證據強度相符嗎？這個結果在 GRADE 表的確定性是多少？");
+	// Careful wording is not a claim
+	assert.deepEqual(dc.overclaim(dc.draftParagraphs("目前尚未證實有效 [@wang2020]。\n\n仍無法證明 [@wang2020]。\n\nIt is not proven [@wang2020].\n\nThere is no strong evidence [@wang2020]."), INDEX), []);
 	let noLevel = dc.overclaim(dc.draftParagraphs("衛福部的報告證實了 (衛生福利部, 2020)。"), INDEX);
 	assert.match(noLevel[0].question, /用了「證實」：引用的研究還沒有證據等級，也還沒有核對過的評讀。/);
 	let verifiedWeak = dc.overclaim(dc.draftParagraphs("證實有效 [@chen2019]。"), dc.citeIndex([rec("chen2019", { authors: ["Chen, Mei"], year: "2019", citekey: "chen2019", evidence_level: "3", appraisal_verified: "true" })]));
@@ -213,6 +262,10 @@ test("offList: skipped without an included list; a matched paper outside it is l
 	let found = dc.offList(paras, INDEX, included, "跌倒預防 SR");
 	assert.equal(found.length, 1);
 	assert.equal(found[0].question, "第 1 段引用的 @wang2020 不在「跌倒預防 SR」的納入清單裡：它在這段是背景，還是當作證據？", "unmatched and ambiguous-with-one-included are not listed");
+	let two = dc.offList(dc.draftParagraphs("Wang 等人（2020）與 (Lin, 2021) 都指出。"), INDEX, new Set(), "SR");
+	assert.equal(two[0].question, "第 1 段引用的 Wang 等人（2020）、Lin, 2021 不在「SR」的納入清單裡：它們在這段是背景，還是當作證據？");
+	let wide = dc.offList(dc.draftParagraphs("Wang 等人（2020）指出。"), INDEX, new Set(), "SR");
+	assert.equal(wide[0].question, "第 1 段引用的 Wang 等人（2020）不在「SR」的納入清單裡：它在這段是背景，還是當作證據？");
 });
 
 test("checkDraft: unmatched list, counts, no library (paste without a vault)", () => {

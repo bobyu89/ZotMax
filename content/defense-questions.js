@@ -257,7 +257,8 @@
 	function defenseNote(existing, questions, meta = {}) {
 		let qs = list(questions);
 		let now = meta.now || new Date().toISOString();
-		if (existing === null || existing === undefined) {
+		// No file yet, or an empty one: a new note
+		if (existing === null || existing === undefined || !String(existing).trim()) {
 			let text = `\n# 口試準備\n\n${MARK_START}\n\n${regionBody(qs, new Map())}\n\n${MARK_END}\n\n${ANSWERS_HEADING}\n\n${qs.map(stub).join("\n\n")}\n`;
 			let count = answeredCount(text, qs);
 			return `---\ntype: "defense-prep"\nupdated: ${JSON.stringify(now)}\nquestions: ${count.total}\nanswered: ${count.answered}\n---\n` + text;

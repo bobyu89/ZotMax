@@ -267,7 +267,7 @@ test("appendDecision: creates the note; appends at the end; every byte outside t
 	assert.equal(after2.slice(after.length), "\n\n### 2026-10-17｜排除失智症病人\n- 決定：排除失智症病人\n- 理由：（沒寫）\n- 誰提出：共同決定\n- 類別：納入與排除\n%% q:5e6f7a8b %%\n");
 	assert.doesNotMatch(second, /### 2026-10-17｜重複/, "a qhash already logged is skipped");
 	assert.match(second, /updated: "2026-10-18T00:00:00Z"/);
-	assert.match(second, /### 納入與排除\n\n- 2026-10-17：排除失智症病人（共同決定提出）/);
+	assert.match(second, /### 納入與排除\n\n- 2026-10-17：排除失智症病人（共同決定）/);
 	assert.match(second, /共 2 筆紀錄。/);
 	// Nothing new: the file is returned as it was
 	assert.equal(A.appendDecision(second, [{ date: "2026-10-17", decision: "重複", qhash: "1a2b3c4d" }], { now: "2026-12-01T00:00:00Z" }), second);
@@ -304,4 +304,11 @@ test("todoLine and todoGoal; the progress report's helpers it relies on", () => 
 	assert.equal(A.todoLine({ title: "X", notFound: 0, noFullText: 2 }), "《X》2 句沒有全文可查");
 	assert.equal(typeof P.parseChecklist, "function");
 	assert.deepEqual(A.splitQuestion("【決定】排除失智症？（[[a/b|B]]、[[c]]）"), { text: "排除失智症？", links: [{ target: "a/b", label: "B" }, { target: "c", label: "c" }] });
+});
+
+test("appendDecision: an empty file (or only white space) is a new note, not a region without a title", () => {
+	let entry = { date: "2026-10-03", decision: "只收 RCT", category: "其他" };
+	let fresh = A.appendDecision(null, [entry], { now: "2026-10-03T00:00:00Z" });
+	assert.equal(A.appendDecision("", [entry], { now: "2026-10-03T00:00:00Z" }), fresh);
+	assert.equal(A.appendDecision("\n\n", [entry], { now: "2026-10-03T00:00:00Z" }), fresh);
 });

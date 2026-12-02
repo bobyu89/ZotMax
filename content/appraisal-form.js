@@ -39,13 +39,13 @@
 		return tools.normalizeRecord(JSON.parse(JSON.stringify(record)));
 	}
 
-	/** 評讀陪練 (appraisal-coach.js), when loaded: its synced line and its parts of the form. */
 	// 指導教授會議 (features.js): the 想問老師 boxes on the form; always on when this file runs without the switches (Node tests)
 	function advisorOn() {
 		let f = scope.ZB && scope.ZB.features;
 		return !f || f.isEnabled("advisorMeeting");
 	}
 
+	/** 評讀陪練 (appraisal-coach.js), when loaded: its synced line and its parts of the form. */
 	function coachModule() {
 		if (scope.ZB && scope.ZB.appraisalCoach) return scope.ZB.appraisalCoach;
 		if (typeof module === "object" && module.exports) {

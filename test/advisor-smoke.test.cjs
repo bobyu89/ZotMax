@@ -356,3 +356,58 @@ test("新增一筆決策紀錄: the <dialog> (date, 決定 required, 理由, 誰
 	assert.match(read(env.vault, "Zotero", "寫作", "決策紀錄.md"), /- 決定：只收 RCT\n- 理由：時間有限\n- 誰提出：我\n- 類別：其他\n$/);
 	assert.deepEqual(env.errors, []);
 });
+
+test("candidateFacts: a 想問老師 sentence counts only while it is still ⚠️ in the AI note; a GRADE gap links its GRADE note", async () => {
+	let env = await setup({ prefs: { [P + "obsidian.structure"]: "flat" } });
+	let ZB = env.ZB;
+	let A = ZB.advisor;
+	let dir = path.join(env.vault, "Zotero");
+	let item = new env.MockItem("journalArticle", { key: "PAPER001", title: "Exercise and falls", year: "2022", creators: [{ lastName: "Smith", firstName: "J", creatorType: "author" }] });
+	let note = new env.MockItem("note", { tags: ["zotero-bridge-ai"] });
+	note.parentID = item.id;
+	item.children.push(note.id);
+	note.setNote(`<h1>🤖 AI 文獻筆記</h1>\n<p><em>由 test-model 於 2026-11-01T12:00:00.000Z 產生（ZotMax）</em></p>\n`
+		+ ZB.markdown.mdToHtml("## 一句話摘要\n\nA summary.\n\n## 可引用的句子\n\n- \"Fear of falling dropped\" (p. 2) ⚠️ 未在全文中找到\n- \"Sessions were weekly\" (p. 3)\n"));
+	await ZB.main.run([item], { targets: ["obsidian"], ai: "reuse" });
+	let [live] = A.unverifiedLines(ZB.main.readAINote(note.getNote()).md);
+	// The second sentence was flagged while it was ⚠️; a later check found it, so the panel no longer offers its box
+	env.prefStore[P + "advisor.quoteFlags"] = JSON.stringify([
+		{ ref: "library/PAPER001", hash: live.hash, text: live.text, at: "2026-11-02T00:00:00Z" },
+		{ ref: "library/PAPER001", hash: A.hash("Sessions were weekly"), text: "Sessions were weekly", at: "2026-11-03T00:00:00Z" },
+	]);
+	// The GRADE note and the review note carry the table's key, as grade.js and screening.js write it
+	fs.mkdirSync(path.join(dir, "Reviews"), { recursive: true });
+	fs.writeFileSync(path.join(dir, "Reviews", "跌倒 GRADE.md"), "---\ntitle: \"跌倒：GRADE 證據摘要\"\ntype: \"grade\"\nzotero_collection: \"library/collections/COLL0001\"\n---\n\n# 跌倒\n");
+	fs.writeFileSync(path.join(dir, "Reviews", "跌倒.md"), "---\ntitle: \"跌倒：篩選與 PRISMA 2020\"\ntype: \"review-screening\"\nzotero_collection: \"library/collections/COLL0001\"\n---\n\n# 跌倒\n");
+	env.prefStore[P + "grade.tables"] = JSON.stringify({ "library/collections/COLL0001": { outcomes: [
+		{ id: "o1", name: "跌倒率", design: "rct", domains: { imprecision: { level: 1, reason: "" } } },
+	] } });
+	let settings = await ZB.main.readSettings();
+	let facts = await A.candidateFacts(settings, { start: "2026-10-01", end: "2026-11-30" });
+	assert.deepEqual(env.errors, []);
+	assert.deepEqual([...facts.quoteFlags.map(q => q.text)], ["Fear of falling dropped"]);
+	assert.equal(facts.grade.length, 1);
+	assert.equal(facts.grade[0].link, "Zotero/Reviews/跌倒 GRADE");
+	let { candidates } = A.candidateQuestions(facts);
+	assert.deepEqual([...candidates.map(c => c.kind)], ["flag", "grade"]);
+	assert.match(candidates[0].text, /^《Smith 2022》AI 筆記引用的這句在全文裡沒找到：「Fear of falling dropped」/);
+	assert.deepEqual([...candidates[1].links.map(l => l.target)], ["Zotero/Reviews/跌倒 GRADE"]);
+	assert.equal(facts.todos.length, 1, "the same note read for 先自己核對");
+});
+
+test("決策紀錄: a read error writes nothing; appends at the same time both land, once each", async () => {
+	let env = await setup({ prefs: { [P + "obsidian.structure"]: "flat" } });
+	let A = env.ZB.advisor;
+	let settings = await env.ZB.main.readSettings();
+	let entry = (decision, qhash) => ({ date: "2026-10-03", decision, category: "其他", qhash });
+	await Promise.all([A.appendDecisions(settings, [entry("甲", "11111111")]), A.appendDecisions(settings, [entry("乙", "")]),
+		A.appendDecisions(settings, [entry("甲", "11111111")])]);
+	let file = path.join(env.vault, "Zotero", "寫作", "決策紀錄.md");
+	let text = read(file);
+	assert.deepEqual([...A.parseDecisions(text).map(e => e.decision)], ["甲", "乙"]);
+	let readUTF8 = env.context.IOUtils.readUTF8;
+	env.context.IOUtils.readUTF8 = async () => { throw new Error("locked"); };
+	await assert.rejects(A.appendDecisions(settings, [entry("丙", "")]), /locked/);
+	env.context.IOUtils.readUTF8 = readUTF8;
+	assert.equal(read(file), text, "the log is not replaced by a fresh note");
+});

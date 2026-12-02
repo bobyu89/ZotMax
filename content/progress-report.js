@@ -989,7 +989,8 @@ end
 	function buildNotionMarkdown(sectionsMd, summary, meta) {
 		let parts = [`> 報告期間 ${meta.period.start} 至 ${meta.period.end}${meta.previous ? `（上次報告 ${meta.previous.date}）` : ""}。由 ZotMax 依 Zotero 與 Obsidian 的資料產生。`];
 		if (summary) parts.push(`## ${SUMMARY_HEADING}\n\n${summary.text}`);
-		parts.push(stripWikilinks(sectionsMd));
+		// 【決定】 questions keep their number; Notion has no numbered to-do, so the box is a ☐／☑ character
+		parts.push(stripWikilinks(sectionsMd).replace(/^(\s*\d+[.)]\s+)\[([ xX])\]\s+/gm, (all, num, mark) => `${num}${mark === " " ? "☐" : "☑"} `));
 		return parts.join("\n\n");
 	}
 
@@ -1584,7 +1585,7 @@ end
 							date: r.d.date, decision: r.decision.value.replace(/\s+/g, " ").trim(), reason: r.reason.value.replace(/\s+/g, " ").trim(),
 							by: r.by.value, category: r.category.value, source: r.d.source || null, qhash: r.d.qhash,
 						})),
-						candidatesOpen: candWrap ? candWrap.open : init.candidatesOpen !== false,
+						candidatesOpen: candWrap ? candWrap.open : init.candidatesOpen,
 					}
 					: null;
 				dialog.remove();
@@ -1671,7 +1672,9 @@ end
 		answer.sections = sectionFlags(answer.sections);
 		try {
 			let options = { sections: answer.sections, copy: !!answer.copy, notion: !!answer.notion };
-			if (typeof answer.candidatesOpen === "boolean") options.candidatesOpen = answer.candidatesOpen;
+			// The 候選問題 list's open state; kept as it was when the list was not shown this time
+			let open = typeof answer.candidatesOpen === "boolean" ? answer.candidatesOpen : saved.candidatesOpen;
+			if (typeof open === "boolean") options.candidatesOpen = open;
 			setPref(OPTIONS_PREF, JSON.stringify(options));
 		}
 		catch (e) {

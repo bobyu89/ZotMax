@@ -279,6 +279,20 @@ test("a health note of another draft with the same name keeps its file", async (
 	assert.match(first, /^draft_link: "\[\[Zotero\/40 寫作\/第二章\]\]"$/m, "untouched");
 });
 
+test("a note the user wrote with the health note's name is not taken over; a third same-named draft gets its full path", async () => {
+	let env = await setup({});
+	literature(env, "Zotero/10 文獻");
+	env.write("Zotero/40 寫作/第二章.md", CHAPTER, new Date(2026, 10, 30));
+	let mine = "# 第二章 健檢\n\n我自己的檢查清單。\n";
+	env.write("Zotero/40 寫作/草稿健檢/第二章 健檢.md", mine);
+	env.write("Zotero/40 寫作/草稿健檢/40 寫作－第二章 健檢.md", "---\ntype: draft-check\ndraft_link: \"[[Zotero/別處/40 寫作/第二章]]\"\n---\n");
+	env.dc.runtime.dialog = info => ({ source: "vault", draft: info.drafts[0], review: null });
+	let out = await env.dc.open(env.window);
+	assert.equal(out.relPath, "Zotero/40 寫作/草稿健檢/Zotero－40 寫作－第二章 健檢.md");
+	assert.equal(fs.readFileSync(path.join(env.vault, "Zotero", "40 寫作", "草稿健檢", "第二章 健檢.md"), "utf8"), mine, "untouched");
+	assert.deepEqual(env.errors, []);
+});
+
 test("pasted APA text without a vault: the note is copied, no file; evidence checks skipped", async () => {
 	let env = await setup({ noVault: true });
 	let infos = [];

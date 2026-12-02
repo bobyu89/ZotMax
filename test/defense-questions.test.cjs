@@ -142,3 +142,11 @@ test("defenseNote: markers removed → a fresh region after the title, the answe
 	assert.equal(D.parseAnswers(again).size, qs.length, "no duplicate stubs");
 	assert.match(again, /已回答 1／14 題。/);
 });
+
+test("defenseNote: an empty file is a new note with its title and 「✍️ 我的回答」", () => {
+	let qs = D.defenseQuestions(project());
+	let fresh = D.defenseNote(null, qs, { now: "2026-12-01T00:00:00Z" });
+	assert.equal(D.defenseNote("", qs, { now: "2026-12-01T00:00:00Z" }), fresh);
+	assert.match(fresh, /\n# 口試準備\n/);
+	assert.match(fresh, /\n## ✍️ 我的回答\n/);
+});

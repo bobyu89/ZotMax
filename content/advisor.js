@@ -518,7 +518,8 @@
 			if (!es.length) continue;
 			parts.push(`### ${c}`);
 			parts.push(es.map((e) => {
-				let bits = [e.reason ? `理由：${oneLine(e.reason)}` : "", e.by ? `${oneLine(e.by)}提出` : ""].filter(Boolean);
+				// 「指導教授提出」, but 「共同決定」 as it is
+				let bits = [e.reason ? `理由：${oneLine(e.reason)}` : "", e.by ? (/決定$/.test(oneLine(e.by)) ? oneLine(e.by) : `${oneLine(e.by)}提出`) : ""].filter(Boolean);
 				return `- ${e.date}：${oneLine(e.decision)}${bits.length ? `（${bits.join("；")}）` : ""}`;
 			}).join("\n"));
 		}
@@ -556,7 +557,8 @@
 			if (e.qhash) known.add(e.qhash);
 			fresh.push(Object.assign({ reason: "", by: "", category: "其他", source: null, qhash: "" }, e, { date: normDate(e.date) }));
 		}
-		if (existing === null || existing === undefined) {
+		// No file yet, or an empty one: a new note
+		if (existing === null || existing === undefined || !String(existing).trim()) {
 			return `---\ntype: "advisor-decisions"\nupdated: ${JSON.stringify(now)}\n---\n\n# 決策紀錄\n\n${regionOf(decisionSummary(fresh))}\n\n## 紀錄\n\n`
 				+ (fresh.length ? fresh.map(decisionBlock).join("\n\n") + "\n" : "");
 		}
@@ -709,7 +711,11 @@
 			try {
 				let coll = collectionFor(key);
 				let collKey = coll ? coll.key : (/\/collections\/([A-Z0-9]+)$/i.exec(key) || [])[1] || "";
-				let mine = n => collKey && fmText(n.fm.zotero_collection) === collKey;
+				// The GRADE and review notes' zotero_collection is the table's own key ("library/collections/KEY")
+				let mine = (n) => {
+					let k = fmText(n.fm.zotero_collection);
+					return !!collKey && (k === key || k === collKey);
+				};
 				let note = reviewNotes.find(n => mine(n) && fmText(n.fm.type) === "grade") || reviewNotes.find(n => mine(n) && fmText(n.fm.type) === "review-screening");
 				let name = coll ? coll.name : collKey ? collKey : "我的文獻庫";
 				let link = note ? note.link : "";
@@ -757,10 +763,28 @@
 		catch (e) {
 			log(e);
 		}
+		// The AI note's ⚠️ sentences of a paper (read once): [] without a note
+		let unverified = new Map();
+		let unverifiedOf = (ref) => {
+			if (!unverified.has(ref)) {
+				let lines = [];
+				try {
+					let item = itemForKey(ref);
+					let note = item ? z.adapter.getAINote(item) : null;
+					lines = note ? unverifiedLines(z.main.readAINote(note.getNote()).md) : [];
+				}
+				catch (e) {
+					log(e);
+				}
+				unverified.set(ref, lines);
+			}
+			return unverified.get(ref);
+		};
 		try {
 			for (let q of parseQuoteFlags(pref(QUOTE_FLAGS_PREF))) {
 				let r = byKey.get(q.ref);
-				if (r) facts.quoteFlags.push(Object.assign({}, q, { link: r.link, label: paperLabel(r) }));
+				// Only a sentence that is still ⚠️ (a later check may have found it; the panel no longer offers that box)
+				if (r && unverifiedOf(q.ref).some(l => l.hash === q.hash)) facts.quoteFlags.push(Object.assign({}, q, { link: r.link, label: paperLabel(r) }));
 			}
 		}
 		catch (e) {
@@ -788,10 +812,7 @@
 			let P = z.progressReport;
 			let reading = records.filter(r => (period && P.inPeriod(r.aiGenerated, period)) || READING_STATUSES.includes(r.status)).slice(0, MAX_TODO_PAPERS);
 			for (let r of reading) {
-				let item = itemForKey(r.zoteroKey);
-				let note = item ? z.adapter.getAINote(item) : null;
-				if (!note) continue;
-				let lines = unverifiedLines(z.main.readAINote(note.getNote()).md);
+				let lines = unverifiedOf(r.zoteroKey);
 				let notFound = lines.filter(l => l.mark === "notFound").length;
 				let noFullText = lines.length - notFound;
 				if (lines.length) facts.todos.push({ ref: r.zoteroKey, link: r.link, title: paperLabel(r), notFound, noFullText });
@@ -861,16 +882,33 @@
 		return core.vaultFolder(settings, "writing");
 	}
 
+	/**
+	 * A note ZotMax adds to (決策紀錄, 口試準備): null only when there is no file. A read error throws, so the user's
+	 * entries and answers are never replaced by a fresh note.
+	 */
+	async function readExisting(path) {
+		if (!(await IOUtils.exists(path))) return null;
+		return (await IOUtils.readUTF8(path)).replace(/^\uFEFF/, "");
+	}
+
+	// The writes to 決策紀錄.md, one after the other (the report dialog and the command may append at the same time)
+	let decisionWrites = Promise.resolve();
+
 	/** Append entries to 決策紀錄.md (the folder is created); resolves the vault-relative path. */
-	async function appendDecisions(settings, entries) {
-		let parts = writingParts(settings);
-		let dir = PathUtils.join(settings.vaultPath, ...parts);
-		await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
-		let path = PathUtils.join(dir, DECISIONS_FILE);
-		let existing = await readText(path);
-		let text = appendDecision(existing, entries, { now: now().toISOString() });
-		if (text !== existing) await IOUtils.writeUTF8(path, text);
-		return [...parts, DECISIONS_FILE].join("/");
+	function appendDecisions(settings, entries) {
+		let write = async () => {
+			let parts = writingParts(settings);
+			let dir = PathUtils.join(settings.vaultPath, ...parts);
+			await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
+			let path = PathUtils.join(dir, DECISIONS_FILE);
+			let existing = await readExisting(path);
+			let text = appendDecision(existing, entries, { now: now().toISOString() });
+			if (text !== existing) await IOUtils.writeUTF8(path, text);
+			return [...parts, DECISIONS_FILE].join("/");
+		};
+		let done = decisionWrites.then(write, write);
+		decisionWrites = done.catch(() => {});
+		return done;
 	}
 
 	/** Settings for a command, or null after telling the user why not (feature, option or vault). */
@@ -1107,7 +1145,7 @@
 			let dir = PathUtils.join(settings.vaultPath, ...parts);
 			await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
 			let path = PathUtils.join(dir, DEFENSE_FILE);
-			let existing = await readText(path);
+			let existing = await readExisting(path);
 			let text = defense.defenseNote(existing, questions, { now: now().toISOString() });
 			if (text !== existing) await IOUtils.writeUTF8(path, text);
 			let count = defense.answeredCount(text, questions);

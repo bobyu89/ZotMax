@@ -293,3 +293,29 @@ test("gapFromCard: the gap a card is about, back from its frontmatter", () => {
 	assert.deepEqual(G.gapFromCard({ gap_id: "rct-no-sr", gap_kind: "rct-no-sr", zotero_collection: "碩論/跌倒" }),
 		{ id: "rct-no-sr", kind: "rct-no-sr", topic: "碩論/跌倒", i: null, o: null, label: "有 RCT 但沒有系統性回顧" });
 });
+
+test("currentGap: a card keeps pointing at its cell after the 概念卡片 aliases merge or rename its names", () => {
+	const C = require("../content/concepts.js");
+	let recs = [
+		note("A", { i: "運動", o: "跌倒率" }), note("B", { i: "衛教", o: "住院天數" }),
+		note("C", { i: "運動", o: "住院天數" }), note("D", { i: "衛教", o: "生活品質" }),
+	];
+	let topic = T.groupTopics(recs)[0];
+	let card = G.arguableGaps(T.topicStats(topic, { now: NOW }), topic).find(g => g.label === "運動 × 生活品質");
+	assert.equal(card.id, "pair:運動×生活品質");
+	assert.equal(G.currentGap(card, null), card);
+	assert.equal(G.currentGap(card, new Map()), card);
+	// The user merges 運動 into a group whose first name is English: the map's key changes, the card follows it
+	let aliases = C.parseAliases("exercise = 運動 = 體能活動").map;
+	let now = G.arguableGaps(T.topicStats(topic, { now: NOW, aliases }), topic).find(g => g.i && g.i.name === "exercise" && g.o.name === "生活品質");
+	assert.equal(now.id, "pair:exercise×生活品質");
+	let moved = G.currentGap(card, aliases);
+	assert.equal(moved.id, now.id);
+	assert.deepEqual([moved.i.name, moved.label], ["運動", "運動 × 生活品質"], "the card's own names stay");
+	assert.equal(G.nearby(recs, moved, aliases).withI.length, 2, "the studies are found under the new key");
+	// Renamed group (first name changed): still the same cell
+	let renamed = C.parseAliases("運動介入 = exercise = 運動").map;
+	assert.equal(G.currentGap(G.currentGap(card, aliases), renamed).id, "pair:運動介入×生活品質");
+	let rct = G.gapFromCard({ gap_id: "rct-no-sr", gap_kind: "rct-no-sr", zotero_collection: "碩論/跌倒" });
+	assert.equal(G.currentGap(rct, aliases), rct);
+});

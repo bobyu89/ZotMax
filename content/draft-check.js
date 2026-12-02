@@ -16,9 +16,11 @@
  * Citations are read from the raw paragraph before anything is cleaned (progress-report's userText() strips them):
  *   Pandoc     [@wang2020]  [見 @wang2020, p. 3; @chen2019]  @wang2020 (narrative; name@mail.com is not one)
  *   APA        (Wang et al., 2020)  (Wang & Li, 2020; Chen, 2019a)  （王小明，2021；陳美玲、林大明，2019）
- *              Wang et al. (2020)  Wang 等人（2020）  王小明（2021）  王小明等人（2021）
+ *              （王小明，2021、陳美玲，2019）  (Chen, 2020a, 2020b)  （王小明，2021，引自陳美玲，2019）  （陳美玲，民109）
+ *              Wang et al. (2020)  Wang 等人（2020）  此外Wang等人（2020）  王小明（2021）  王小明等人（2021，頁 3）
  * Pandoc keys are matched by the literature notes' `citekey`, APA citations by first author + year (dashboard.js
- * noteRecord). A Han name has no left boundary (研究指出王小明（2021）), so the longest suffix found in the library wins.
+ * noteRecord); 2020a and 2020b are two papers. A Han name has no left boundary (研究指出王小明（2021）), so the longest
+ * suffix found in the library wins; else a common surname or an organisation decides, and 「發生率（2020）」 is no citation.
  *
  * The draft file is never written. The result is a separate note, `<draftChecks>/<draft> 健檢.md` (40 寫作/草稿健檢;
  * pasted text: 貼上的文字 <date> 健檢.md), with frontmatter `type: draft-check` and a managed region; 「忽略這一項」 is a
@@ -174,10 +176,12 @@
 	function draftParagraphs(source, opts = {}) {
 		let raw = text(source).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
 		let out = [];
+		// Headings start a new section: a run of single-citation paragraphs does not cross one
+		let section = 0;
 		let push = (t) => {
 			// Without an Obsidian block id (^abc123)
 			t = t.replace(/[ \t\u00a0]+/g, " ").replace(/\s\^[\w-]+$/, "").trim();
-			if (t) out.push({ n: out.length + 1, text: t });
+			if (t) out.push({ n: out.length + 1, text: t, section });
 		};
 		if (opts.pasted) {
 			for (let line of raw.split("\n")) {
@@ -196,19 +200,38 @@
 			.replace(/!\[\[[^\]]*\]\]/g, "");
 		let lines = [];
 		let fence = null;
+		let footnote = false;
+		let listItem = false;
 		let flush = () => {
 			push(joinLines(lines));
 			lines = [];
 		};
 		for (let line of body.split("\n")) {
-			let f = /^[ \t]*(```+|~~~+)/.exec(line);
+			// Fenced code and $$ math blocks
+			let f = /^[ \t]*(```+|~~~+|\$\$)/.exec(line);
 			if (fence) {
-				if (f && f[1][0] === fence[0] && f[1].length >= fence.length) fence = null;
+				if (fence === "$$" ? /\$\$[ \t]*$/.test(line) : f && f[1][0] === fence[0] && f[1].length >= fence.length) fence = null;
 				continue;
 			}
 			if (f) {
 				flush();
-				fence = f[1];
+				if (!(f[1] === "$$" && /^[ \t]*\$\$.*\S.*\$\$[ \t]*$/.test(line))) fence = f[1];
+				continue;
+			}
+			// A footnote definition ([^1]: …) and its indented lines are not a paragraph of the text
+			if (/^\[\^[^\]]+\]:/.test(line)) {
+				flush();
+				footnote = true;
+				continue;
+			}
+			if (footnote) {
+				if (!line.trim() || /^(?: {2,}|\t)/.test(line)) continue;
+				footnote = false;
+			}
+			// A setext heading (text, then === or ---) is a heading, not a paragraph
+			if (lines.length && !listItem && /^[ \t]*(?:=+|-+)[ \t]*$/.test(line)) {
+				lines = [];
+				section++;
 				continue;
 			}
 			// Quotes and callouts: the text without the > marks; a callout's title line is dropped
@@ -220,12 +243,17 @@
 			}
 			if (!t.trim() || /^[ \t]*#{1,6}(?:[ \t]|$)/.test(t) || /^[ \t]*\|/.test(t) || /^[ \t]*(?:[-*_][ \t]*){3,}$/.test(t)) {
 				flush();
+				if (/^[ \t]*#{1,6}(?:[ \t]|$)/.test(t)) section++;
 				continue;
 			}
 			let item = LIST_MARKER_RE.exec(t.trim());
 			if (item) {
 				flush();
 				t = stripMarker(t.trim());
+				listItem = true;
+			}
+			else if (!lines.length) {
+				listItem = false;
 			}
 			lines.push(t);
 		}
@@ -235,17 +263,30 @@
 
 	// ---------- citations (pure) ----------
 
-	const YEAR = "(\\d{4}[a-z]?|n\\.d\\.|印刷中|in press)";
-	const SURNAME = "\\p{Lu}[\\p{L}'’\\-]*";
+	// One year: 2020, 2020a, n.d., 印刷中, in press; in a parenthetical also 民國 years (（王小明，民110）)
+	const YEAR_ONE = "(?:\\d{4}[a-z]?|n\\.d\\.|印刷中|in press)";
+	const YEAR_PAREN = "(?:\\d{4}[a-z]?|n\\.d\\.|印刷中|in press|民(?:國)?\\s*\\d{2,3}(?:\\s*年)?)";
+	// Two papers of one author: 2020a, 2020b (each its own citation)
+	const YEARS = `(${YEAR_ONE}(?:\\s*[,，、]\\s*\\d{4}[a-z]?)*)`;
+	const LOCATOR = "(?:\\s*[,，]\\s*(?:pp?\\.|頁|第)\\s*[\\d\\-–]+\\s*頁?)?";
+	// A Latin surname (van der Berg, De Vries, O'Brien, Müller); never Han text (Wang等人, Chen與Lin)
+	const SURNAME = "(?:(?:[Vv][ao]n|[Dd](?:e[rnl]?|ella|os|as)|[Tt]e[rn])\\s+)*(?=\\p{Script=Latin})\\p{Lu}[\\p{Script=Latin}\\p{M}'’\\-]*";
 	const LATIN_NARRATIVE_RE = new RegExp(
-		`(?<![\\p{L}\\p{N}_])(${SURNAME})(\\s+et\\s+al\\.?|\\s*等人|\\s*等|\\s+(?:and|&)\\s+${SURNAME}|\\s*[與和]\\s*${SURNAME})?\\s*[（(]\\s*${YEAR}\\s*[）)]`, "gu");
-	const HAN_NARRATIVE_RE = new RegExp(`(\\p{Script=Han}{1,12})\\s*[（(]\\s*${YEAR}\\s*[）)]`, "gu");
+		`(?<![\\p{Script=Latin}\\p{N}_'’\\-])(${SURNAME})(\\s+et\\s+al\\.?|\\s*等人|\\s*等|\\s+(?:and|&)\\s+${SURNAME}|\\s*[與和]\\s*${SURNAME})?\\s*[（(]\\s*${YEARS}${LOCATOR}\\s*[）)]`, "gu");
+	const HAN_NARRATIVE_RE = new RegExp(`(\\p{Script=Han}{1,12})\\s*[（(]\\s*${YEARS}${LOCATOR}\\s*[）)]`, "gu");
 	const PAREN_RE = /[（(]([^（）()]+)[）)]/g;
-	const PART_RE = new RegExp(`^(.*?)[,，、]\\s*${YEAR}(?:\\s*[,，]\\s*(?:pp?\\.|頁)\\s*[\\d\\-–]+)?\\s*$`, "iu");
-	const PART_PREFIX_RE = /^(?:e\.g\.,?|i\.e\.,?|see also|see|cf\.|例如|參見|參考|如|見)\s*/i;
+	const PART_RE = new RegExp(`^(.*?)[,，、]\\s*(${YEAR_PAREN}(?:\\s*[,，、]\\s*\\d{4}[a-z]?)*)${LOCATOR}\\s*$`, "iu");
+	// 「（王小明，2021、陳美玲，2019）」「(Wang, 2020, as cited in Chen, 2019)」: a new citation after a year
+	const AFTER_YEAR_RE = new RegExp(`(?<=${YEAR_PAREN})\\s*[、,，]\\s*(?![\\d\\s])`, "giu");
+	const PART_PREFIX_RE = /^(?:e\.g\.,?|i\.e\.,?|see also|see|cf\.|as cited in|轉引自|引自|例如|參見|參考|如|見)\s*[:：,，]?\s*/i;
 	const BRACKET_RE = /\[([^[\]]*)\]/g;
 	const PANDOC_KEY_RE = /(?<![\p{L}\p{N}_.+\-])-?@([\p{L}\p{N}_][\p{L}\p{N}_:.#$%&+?<>~/\-]*)/gu;
 	const URL_RE = /\b(?:https?|mailto):\S+/g;
+	// A Han run before （2020） is a name only when the library knows it, or it starts with a common surname, or it is an
+	// organisation (衛生福利部); 「跌倒發生率（2020）」「國內研究（2019）」 are not citations
+	const SURNAMES = new Set(Array.from("陳林黃張李王吳劉蔡楊許鄭謝郭洪曾邱廖賴周徐蘇葉莊呂江何蕭羅高潘簡朱鍾游彭詹胡施沈余趙盧梁顏柯孫魏翁戴范宋方鄧杜傅侯曹薛丁卓阮馬董溫温唐藍石蔣古紀姚連馮歐程湯田康姜白汪鄒尤巫鐘黎涂凃龔嚴韓袁金童陸夏柳邵錢伍倪于譚駱熊甘秦顧毛史俞雷粘饒闕凌崔尹孔辛武辜陶段龍韋葛池孟褚殷麥賀賈莫丘梅裴樊佘左齊鄞聶鮑岳郝祝閻"));
+	const COMPOUND_SURNAMES = ["歐陽", "司馬", "司徒", "諸葛", "上官", "張簡", "范姜", "東方", "夏侯"];
+	const ORG_END_RE = /(?:部|署|局|處|會|院|所|中心|組織|大學|政府|辦公室)$/u;
 
 	/** Lower-case NFKC without diacritics (Latin); Han names as they are. The key APA citations are matched by. */
 	function authorKey(name) {
@@ -253,17 +294,35 @@
 			.replace(/[’‘`]/g, "'").replace(/\s+/g, " ").trim().toLowerCase();
 	}
 
-	/** The first author of an APA author string: 「Wang et al.」→ Wang, 「陳美玲、林大明」→ 陳美玲. */
+	/** The first author of an APA author string: 「Wang et al.」→ Wang, 「陳美玲、林大明」→ 陳美玲, 「王和平」 stays whole. */
 	function firstAuthor(s) {
 		let t = text(s).replace(/\s*\[[^\]]*\]/g, "").replace(PART_PREFIX_RE, "").trim();
-		if (HAN_RE.test(t[0] || "")) return t.split(/[、與和等,，&]/)[0].trim();
+		if (HAN_RE.test(t[0] || "")) {
+			let first = t.split(/[、,，&]/)[0].trim().replace(/等人?$/, "");
+			// 與／和 join two names only between two full names (王和平 is one name)
+			let pair = /^(\p{Script=Han}{2,})[與和](\p{Script=Han}{2,})/u.exec(first);
+			return (pair ? pair[1] : first).trim();
+		}
 		return t.split(/\s+et\s+al\b\.?|[,，&]|\s+and\s+|與|和|等/)[0].trim();
 	}
 
 	function yearKey(year) {
 		let y = text(year).trim();
 		let m = /^(\d{4})[a-z]?$/.exec(y);
-		return m ? m[1] : y.toLowerCase();
+		if (m) return m[1];
+		let roc = /^民(?:國)?\s*(\d{2,3})/.exec(y);
+		return roc ? String(Number(roc[1]) + 1911) : y.toLowerCase();
+	}
+
+	/** The citation key: author + year, with the 2020a/2020b letter (two papers), so they count as two. */
+	function apaKey(author, year) {
+		let y = text(year).trim();
+		let letter = /^\d{4}([a-z])$/.exec(y);
+		return `${authorKey(author)}|${yearKey(y)}${letter ? letter[1] : ""}`;
+	}
+
+	function splitYears(years) {
+		return text(years).split(/\s*[,，、]\s*/).filter(Boolean);
 	}
 
 	/** Replace spans with spaces, so positions stay where they are. */
@@ -283,8 +342,10 @@
 	function scanCitations(source, index) {
 		let s = text(source);
 		let found = [];
+		// One match can give several citations (2020a, 2020b): they share a group and never hide each other
+		let group = 0;
 		let masked = blank(s, URL_RE);
-		// Pandoc bracket groups: [see @a, p. 3; @b]
+		// Pandoc bracket groups: [see @a, p. 3; @b], [見 @a，頁 3；@b]
 		BRACKET_RE.lastIndex = 0;
 		let m;
 		while ((m = BRACKET_RE.exec(masked))) {
@@ -293,15 +354,11 @@
 			// [[wikilinks]] and [links](url) are not citations
 			if (masked[start - 1] === "[" || masked[end] === "]" || masked[end] === "(") continue;
 			if (!m[1].includes("@")) continue;
-			let offset = start + 1;
-			for (let part of m[1].split(";")) {
-				PANDOC_KEY_RE.lastIndex = 0;
-				let k = PANDOC_KEY_RE.exec(part);
-				if (k) {
-					let key = pandocKey(k[1]);
-					if (key) found.push({ kind: "pandoc", key: "@" + key, author: "", year: "", narrative: false, at: offset + k.index + k[0].indexOf("@"), end: offset + k.index + k[0].length, text: "@" + key });
-				}
-				offset += part.length + 1;
+			group++;
+			for (let k of m[1].matchAll(PANDOC_KEY_RE)) {
+				let key = pandocKey(k[1]);
+				let at = start + 1 + k.index + k[0].indexOf("@");
+				if (key) found.push({ kind: "pandoc", key: "@" + key, author: "", year: "", narrative: false, at, end: at + key.length + 1, text: "@" + key, g: group });
 			}
 		}
 		masked = blank(masked, BRACKET_RE);
@@ -309,29 +366,49 @@
 		PANDOC_KEY_RE.lastIndex = 0;
 		while ((m = PANDOC_KEY_RE.exec(masked))) {
 			let key = pandocKey(m[1]);
-			if (key) found.push({ kind: "pandoc", key: "@" + key, author: "", year: "", narrative: true, at: m.index + m[0].indexOf("@"), end: m.index + m[0].length, text: "@" + key });
+			if (key) found.push({ kind: "pandoc", key: "@" + key, author: "", year: "", narrative: true, at: m.index + m[0].indexOf("@"), end: m.index + m[0].length, text: "@" + key, g: ++group });
 		}
 		masked = blank(masked, PANDOC_KEY_RE);
-		// APA parenthetical: (Wang et al., 2020; Chen, 2019a)
+		// APA parenthetical: (Wang et al., 2020; Chen, 2019a), （王小明，2021、陳美玲，2019）
 		PAREN_RE.lastIndex = 0;
 		while ((m = PAREN_RE.exec(masked))) {
-			let offset = m.index + 1;
+			let base = m.index + 1;
+			let pieces = [];
+			let offset = 0;
 			for (let part of m[1].split(/[；;]/)) {
-				let p = PART_RE.exec(part.trim());
-				let author = p ? firstAuthor(p[1]) : "";
-				if (p && author && /\p{L}/u.test(author) && !/[=<>\d]/.test(author)) {
-					found.push({ kind: "apa", key: `${authorKey(author)}|${yearKey(p[2])}`, author, year: p[2], narrative: false,
-						at: offset + part.indexOf(part.trim()), end: offset + part.length, text: part.trim() });
+				let from = 0;
+				for (let cut of part.matchAll(AFTER_YEAR_RE)) {
+					pieces.push([offset + from, part.slice(from, cut.index)]);
+					from = cut.index + cut[0].length;
 				}
+				pieces.push([offset + from, part.slice(from)]);
 				offset += part.length + 1;
 			}
+			for (let [pos, piece] of pieces) {
+				let trimmed = piece.trim();
+				let p = PART_RE.exec(trimmed);
+				let author = p ? firstAuthor(p[1]) : "";
+				if (!p || !author || !/\p{L}/u.test(author) || /[=<>\d]/.test(author)) continue;
+				let at = base + pos + piece.indexOf(trimmed);
+				let years = splitYears(p[2]);
+				group++;
+				for (let y of years) {
+					let label = years.length > 1 ? `${p[1].trim()}${HAN_RE.test(author[0]) ? "，" : ", "}${y}` : s.slice(at, at + trimmed.length);
+					found.push({ kind: "apa", key: apaKey(author, y), author, year: y, narrative: false, at, end: at + trimmed.length, text: label, g: group });
+				}
+			}
 		}
-		// APA narrative, Latin: Wang et al. (2020), Wang 等人（2020）, Wang and Li (2020)
+		// APA narrative, Latin: Wang et al. (2020), Wang 等人（2020）, Wang and Li (2020), 此外Chen與Lin（2020）
 		LATIN_NARRATIVE_RE.lastIndex = 0;
 		let latin = [];
 		while ((m = LATIN_NARRATIVE_RE.exec(masked))) {
 			latin.push([m.index, m.index + m[0].length]);
-			found.push({ kind: "apa", key: `${authorKey(m[1])}|${yearKey(m[3])}`, author: m[1], year: m[3], narrative: true, at: m.index, end: m.index + m[0].length, text: m[0] });
+			let years = splitYears(m[3]);
+			group++;
+			for (let y of years) {
+				let label = years.length > 1 ? `${m[1]}${m[2] || ""} (${y})` : s.slice(m.index, m.index + m[0].length);
+				found.push({ kind: "apa", key: apaKey(m[1], y), author: m[1], year: y, narrative: true, at: m.index, end: m.index + m[0].length, text: label, g: group });
+			}
 		}
 		// APA narrative, Han: 王小明（2021）, 研究指出王小明等人（2021）, 王小明與陳美玲（2020）
 		HAN_NARRATIVE_RE.lastIndex = 0;
@@ -346,16 +423,22 @@
 			if (pair && codePoints(pair[2]).length >= 2) run = pair[1];
 			// A name has two characters at least (「109年（2020）」 is not a citation)
 			if (codePoints(run).length < 2) continue;
-			let author = hanAuthor(run, m[2], index);
+			let years = splitYears(m[2]);
+			let author = hanAuthor(run, years[0], index);
+			if (!author) continue;
 			let at = m.index + run.length - author.length;
 			let end = m.index + m[0].length;
-			found.push({ kind: "apa", key: `${authorKey(author)}|${yearKey(m[2])}`, author, year: m[2], narrative: true, at, end, text: s.slice(at, end) });
+			group++;
+			for (let y of years) {
+				let label = years.length > 1 ? `${s.slice(at, runEnd)}（${y}）` : s.slice(at, end);
+				found.push({ kind: "apa", key: apaKey(author, y), author, year: y, narrative: true, at, end, text: label, g: group });
+			}
 		}
 		// A span already taken (a parenthetical inside a narrative match) is not counted twice
 		found.sort((a, b) => a.at - b.at || b.end - a.end);
 		let out = [];
 		for (let c of found) {
-			if (out.some(o => o.at <= c.at && c.end <= o.end)) continue;
+			if (out.some(o => o.g !== c.g && o.at <= c.at && c.end <= o.end)) continue;
 			out.push(c);
 		}
 		return out;
@@ -363,7 +446,8 @@
 
 	/**
 	 * A Han name has no left boundary: the longest suffix (up to 10 characters, so 衛生福利部 works) that the library
-	 * knows for that year; else the last 3 characters (or the whole run when shorter).
+	 * knows for that year. Else a name that starts with a common surname (3, then 4 with 歐陽, then 2 characters), or for
+	 * an organisation (…部, …署, …會) the last 3 characters; else "" (not a citation: 「跌倒發生率（2020）」).
 	 */
 	function hanAuthor(run, year, index) {
 		let chars = codePoints(run);
@@ -373,7 +457,12 @@
 				if (index.byAuthorYear.has(`${authorKey(name)}|${yearKey(year)}`)) return name;
 			}
 		}
-		return chars.slice(-Math.min(3, chars.length)).join("");
+		let suffix = len => (chars.length >= len ? chars.slice(-len).join("") : "");
+		if (SURNAMES.has(suffix(3)[0])) return suffix(3);
+		if (COMPOUND_SURNAMES.includes(suffix(4).slice(0, 2))) return suffix(4);
+		if (SURNAMES.has(suffix(2)[0])) return suffix(2);
+		if (ORG_END_RE.test(run)) return chars.slice(-Math.min(3, chars.length)).join("");
+		return "";
 	}
 
 	/**
@@ -425,7 +514,8 @@
 			let r = index.byCitekey.get(text(cite.key).replace(/^@/, ""));
 			return { records: r ? [r] : [] };
 		}
-		return { records: (index.byAuthorYear.get(cite.key) || []).slice() };
+		// 「wang|2020a」 looks up wang|2020 (Zotero's year has no letter)
+		return { records: (index.byAuthorYear.get(text(cite.key).replace(/(\|\d{4})[a-z]$/, "$1")) || []).slice() };
 	}
 
 	/** Paragraphs with their citations (and records when there is an index): [{ n, text, cites: [{ …, records }] }]. */
@@ -476,7 +566,9 @@
 			current = [];
 		};
 		for (let p of list) {
-			let consecutive = current.length && p.n === current[current.length - 1].n + 1;
+			let last = current[current.length - 1];
+			// Adjacent and under the same heading
+			let consecutive = current.length && p.n === last.n + 1 && p.section === last.section;
 			if (paperCount(p) === 1) {
 				if (current.length && !consecutive) close();
 				current.push(p);
@@ -510,7 +602,7 @@
 		for (let run of runs) {
 			let led = run.filter(p => opensWithAuthor(p, index));
 			if (led.length < 2) continue;
-			out.push(makeFinding("authorLed", led, `第 ${led.map(p => p.n).join("、")} 段的第一句都以作者開頭：這一段你想讓讀者記住的主張是什麼？`));
+			out.push(makeFinding("authorLed", led, `第 ${led.map(p => p.n).join("、")} 段的第一句都以作者開頭：每一段你想讓讀者記住的主張是什麼？`));
 		}
 		return out;
 	}
@@ -531,31 +623,24 @@
 		});
 	}
 
-	/** The first strong word in a text ("" when none). */
+	// 「尚未證實」「無法證明」「not proven」「no strong evidence」 are careful wording, not a claim
+	const NEGATED_HAN_RE = /(?:未|無法|沒有|不能|不足以|難以|並非|非)(?:被|能|曾|經|足以)?[ \t]*$/u;
+	const NEGATED_LATIN_RE = /\b(?:not|no|lack of|without|never|un)[ \t-]*(?:been[ \t]+|yet[ \t]+|be[ \t]+)?$/i;
+
+	/** The first strong word in a text ("" when none); a negated one (尚未證實, not proven) does not count. */
 	function strongWord(t) {
 		let s = text(t);
 		let hits = [];
 		for (let w of STRONG_WORDS) {
-			let at = -1;
-			let word = w;
-			if (w === "Level 1") {
-				let m = LEVEL_ONE_RE.exec(s);
-				if (m) {
-					at = m.index;
-					word = m[0];
-				}
+			let re = w === "Level 1" ? new RegExp(LEVEL_ONE_RE.source, "gi")
+				: /^[a-z ]+$/i.test(w) ? new RegExp(`\\b${escapeRe(w).replace(/ /g, "\\s+")}\\b`, "gi")
+					: new RegExp(escapeRe(w), "g");
+			for (let m of s.matchAll(re)) {
+				let before = s.slice(Math.max(0, m.index - 12), m.index);
+				if ((HAN_RE.test(w[0]) ? NEGATED_HAN_RE : NEGATED_LATIN_RE).test(before)) continue;
+				hits.push([m.index, -m[0].length, m[0]]);
+				break;
 			}
-			else if (/^[a-z ]+$/i.test(w)) {
-				let m = new RegExp(`\\b${escapeRe(w).replace(/ /g, "\\s+")}\\b`, "i").exec(s);
-				if (m) {
-					at = m.index;
-					word = m[0];
-				}
-			}
-			else {
-				at = s.indexOf(w);
-			}
-			if (at >= 0) hits.push([at, -word.length, word]);
 		}
 		hits.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 		return hits.length ? hits[0][2] : "";
@@ -593,7 +678,11 @@
 		for (let p of analyze(paras, index)) {
 			let outside = (p.cites || []).filter(c => (c.records || []).length && !c.records.some(r => included.has(r.zoteroKey)));
 			if (!outside.length) continue;
-			out.push(makeFinding("offList", [p], `第 ${p.n} 段引用的 ${outside.map(c => c.text).join("、")} 不在「${reviewTitle}」的納入清單裡：它在這段是背景，還是當作證據？`,
+			let label = outside.map(c => c.text).join("、");
+			// No space after a full-width bracket: 「Wang 等人（2020）不在」
+			let gap = WIDE_RE.test(label.slice(-1)) ? "" : " ";
+			let it = outside.length > 1 ? "它們" : "它";
+			out.push(makeFinding("offList", [p], `第 ${p.n} 段引用的 ${label}${gap}不在「${reviewTitle}」的納入清單裡：${it}在這段是背景，還是當作證據？`,
 				outside.map(c => c.records.map(r => r.title).join(" ／ ")).join("；")));
 		}
 		return out;
@@ -896,15 +985,19 @@
 		if (draft) {
 			let parent = draft.relPath.split("/").slice(-2, -1)[0] || "";
 			if (parent) names.push(noteName(`${parent}－${draft.name}`));
+			// Last resort: the whole vault-relative path, which no other draft has
+			names.push(noteName(draft.link.split("/").join("－")));
 		}
 		let target = null;
-		for (let name of names) {
+		for (let name of [...new Set(names)]) {
 			let path = PathUtils.join(dir, name + ".md");
 			let existing = (await IOUtils.exists(path)) ? await IOUtils.readUTF8(path) : null;
 			target = { dir, dirParts, name, path, rel: [...dirParts, name + ".md"].join("/"), existing };
 			if (existing === null || !draft) break;
-			let link = core.frontmatterScalar(core.splitFrontmatter(existing).frontmatter || "", "draft_link");
-			if (!link || link === `[[${draft.link}]]`) break;
+			// Only this draft's health note is reused: not another draft's, nor a note the user wrote with that name
+			let fm = core.splitFrontmatter(existing.replace(/^\uFEFF/, "")).frontmatter || "";
+			let link = core.frontmatterScalar(fm, "draft_link");
+			if (core.frontmatterScalar(fm, "type") === "draft-check" && (!link || link === `[[${draft.link}]]`)) break;
 		}
 		return target;
 	}
@@ -987,6 +1080,10 @@
 		let result = checkDraft(source, { pasted: !draft, records, included, reviewTitle: included ? choice.review.title : "", runLength });
 		let now = runtime.now();
 		let target = vault ? await notePath(settings, draft) : null;
+		// The draft itself is never written
+		if (target && draft && target.path === draft.path) {
+			throw new Error("健檢筆記的位置和草稿相同");
+		}
 		let meta = {
 			draftName: draft ? draft.name : `${PASTED_NAME} ${localDate(now)}`,
 			draftLink: draft ? draft.link : "",

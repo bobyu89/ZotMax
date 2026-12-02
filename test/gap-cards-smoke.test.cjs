@@ -177,6 +177,7 @@ function ncbi() {
 		}
 		if (u.pathname.endsWith("/esearch.fcgi") && p.get("db") === "pubmed") {
 			if (/\(\($/.test(p.get("term")) || p.get("term").includes("bad((")) return json({ esearchresult: { ERROR: "Unbalanced parentheses" } });
+			if (p.get("term").includes("offline")) throw new TypeError("NetworkError when attempting to fetch resource.");
 			return json({ esearchresult: { count: "12", retmax: "0", idlist: [] } });
 		}
 		throw new Error(`unexpected request ${url}`);
@@ -419,5 +420,62 @@ test("feature off: notifyFeatureOff, no dialog, no card, and the topic page has 
 	env.prefStore["extensions.zotero-bridge.obsidian.vaultPath"] = "";
 	assert.equal(await ZB.gapCards.open(falls), null);
 	assert.equal(env.descriptions.at(-1), "缺口論證卡寫在 Obsidian：請先到 設定 → ZotMax 填入 Obsidian vault 路徑。");
+	assert.deepEqual(env.errors, []);
+});
+
+test("aliases merged or renamed after a card was made: the card still points at its gap; a count needs both elements; offline is not the query's fault", async () => {
+	let env = await setup("organized");
+	let falls = await library(env);
+	let ZB = env.ZB;
+	script(env, {
+		list: (m, s) => (s.filter(x => x.view === "list").length === 1 ? { action: "create", id: PAIR_ID } : { action: "cancel" }),
+		query: () => ({ action: "count" }),
+		busy: () => ({}),
+		done: () => ({ action: "cancel" }),
+	});
+	await ZB.gapCards.open(falls);
+	let rel = ["Zotero", "30 評讀與綜整", "缺口論證", "跌倒 — 多因子介入 × 跌倒自我效能.md"];
+	let card = read(env, ...rel);
+	assert.match(card, /\npubmed_count: 12\n/);
+
+	// The user puts an English name first: the gap map's key for 多因子介入 becomes "multifactorial"
+	env.prefStore["extensions.zotero-bridge.concepts.aliases"] = "運動訓練 = exercise training\nmultifactorial = 多因子介入\n跌倒自我效能 = fall self-efficacy = falls efficacy";
+	await ZB.dashboard.update(await ZB.main.readSettings());
+	let page = read(env, "Zotero", "10 文獻", "碩論", "跌倒", "00 跌倒 總覽.md");
+	assert.ok(page.includes("> > - multifactorial × 跌倒自我效能：[[Zotero/30 評讀與綜整/缺口論證/跌倒 — 多因子介入 × 跌倒自我效能|可能不是缺口（PubMed 12 筆）]]\n"), "the card's status on its renamed gap");
+	assert.ok(!page.includes("multifactorial × 跌倒自我效能：還沒有卡片"));
+	let after = read(env, ...rel);
+	assert.ok(after.includes("- 研究「多因子介入」的文獻（其他結果指標）：1 篇，最新 2024 年："), "the studies are still found");
+	assert.match(after, /\ngap_id: "pair:多因子介入×跌倒自我效能"\n/, "the card's own id is kept");
+	let seen = script(env, { list: () => ({ action: "cancel" }) });
+	await ZB.gapCards.open(falls);
+	assert.equal(seen[0].model.rows.find(r => r.gap.id === "pair:multifactorial×跌倒自我效能").status, "可能不是缺口（PubMed 12 筆）");
+
+	// 環境改造 has no English: the proposal is the outcome alone, which is not 「介入 AND 結果」
+	let before = env.api.pubmed().length;
+	let tries = 0;
+	seen = script(env, {
+		list: (m, s) => (s.filter(x => x.view === "list").length === 1 ? { action: "create", id: "pair:環境改造×跌倒自我效能" } : { action: "cancel" }),
+		query: () => (++tries === 1 ? { action: "count" } : tries === 2 ? { action: "count", query: "offline[tiab] AND falls[tiab]" } : { action: "cancel" }),
+		busy: () => ({}),
+	});
+	await ZB.gapCards.open(falls);
+	let views = seen.filter(x => x.view === "query");
+	assert.equal(views[1].model.error, "檢索式裡還沒有「環境改造」：先在檢索式加上它的英文詞再查筆數，或選「只建立卡片（不查筆數）」。");
+	assert.equal(views[2].model.error, "連不上 PubMed（NetworkError when attempting to fetch resource.）：檢查網路後再試一次，或選「只建立卡片（不查筆數）」。");
+	assert.equal(env.api.pubmed().length, before + 1, "only the edited query went out");
+	assert.ok(!fs.existsSync(path.join(env.vault, "Zotero", "30 評讀與綜整", "缺口論證", "跌倒 — 環境改造 × 跌倒自我效能.md")));
+
+	// 重新查筆數 shows the card's own query; 只更新事實 with it unchanged keeps the count
+	seen = script(env, {
+		list: (m, s) => (s.filter(x => x.view === "list").length === 1 ? { action: "recount", id: "pair:multifactorial×跌倒自我效能" } : { action: "cancel" }),
+		query: () => ({ action: "only" }),
+		done: () => ({ action: "cancel" }),
+	});
+	await ZB.gapCards.open(falls);
+	let stored = JSON.parse(/\npubmed_query: (.*)\n/.exec(read(env, ...rel))[1]);
+	assert.ok(stored.startsWith("(\"multifactorial intervention\"[tiab]) AND "));
+	assert.equal(seen.find(x => x.view === "query").model.query, stored);
+	assert.match(read(env, ...rel), /\npubmed_count: 12\n/);
 	assert.deepEqual(env.errors, []);
 });

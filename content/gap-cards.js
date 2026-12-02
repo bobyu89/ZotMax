@@ -154,17 +154,33 @@
 		return ys.length ? Math.max(...ys) : null;
 	}
 
+	// The intervention and outcome keys of a record, per alias map: refreshAll asks once per card, the record's terms are
+	// split once per dashboard update (the records are new objects every update)
+	const KEY_CACHE = new WeakMap();
+	const NO_ALIASES = {};
+
+	function recordKeys(r, aliases) {
+		let owner = aliases && typeof aliases === "object" ? aliases : NO_ALIASES;
+		let cache = KEY_CACHE.get(owner);
+		if (!cache) KEY_CACHE.set(owner, cache = new WeakMap());
+		let hit = cache.get(r);
+		if (hit) return hit;
+		let keyOf = (raw) => {
+			let k = termKey(raw);
+			let g = aliases && aliases.get ? aliases.get(k) : null;
+			return g ? g.key : k;
+		};
+		hit = { i: splitTerms(r.intervention).map(keyOf), o: splitTerms(r.outcomes).map(keyOf) };
+		cache.set(r, hit);
+		return hit;
+	}
+
 	/**
 	 * The studies around a gap, newest first: { withI (the intervention with other outcomes), withO (the outcome with
 	 * other interventions), both (the pair itself: the gap is no longer empty), rcts (rct-no-sr), newest: { i, o, rct } }.
 	 * aliases: concepts.js parseAliases().map, as the gap map.
 	 */
 	function nearby(records, gap, aliases) {
-		let keyOf = (raw) => {
-			let k = termKey(raw);
-			let g = aliases && aliases.get ? aliases.get(k) : null;
-			return g ? g.key : k;
-		};
 		let live = (records || []).filter(r => !r.deleted);
 		let withI = [];
 		let withO = [];
@@ -173,8 +189,9 @@
 		if (gap.kind === "rct-no-sr") rcts = live.filter(r => r.studyDesign === "RCT");
 		else {
 			for (let r of live) {
-				let hasI = splitTerms(r.intervention).map(keyOf).includes(gap.i.key);
-				let hasO = splitTerms(r.outcomes).map(keyOf).includes(gap.o.key);
+				let keys = recordKeys(r, aliases);
+				let hasI = keys.i.includes(gap.i.key);
+				let hasO = keys.o.includes(gap.o.key);
 				if (hasI && hasO) both.push(r);
 				else if (hasI) withI.push(r);
 				else if (hasO) withO.push(r);
@@ -461,6 +478,25 @@
 		return { id, kind: "pair", topic: String(fm.zotero_collection || ""), i, o, label: `${i.name} × ${o.name}` };
 	}
 
+	/**
+	 * The gap with its keys as the gap map has them now: the 概念卡片 aliases may have merged or renamed a name since the
+	 * card was made (「運動」 → 「exercise = 運動」), and the card must still point at the same cell. The names and the
+	 * card's own gap_id stay as written; aliases: concepts.js parseAliases().map.
+	 */
+	function currentGap(gap, aliases) {
+		if (!gap || gap.kind !== "pair" || !aliases || typeof aliases.get !== "function") return gap;
+		let canon = (el) => {
+			let g = aliases.get(el.key) || aliases.get(termKey(el.name));
+			return g && g.key && g.key !== el.key ? Object.assign({}, el, { key: g.key }) : el;
+		};
+		let i = canon(gap.i);
+		let o = canon(gap.o);
+		if (i === gap.i && o === gap.o) return gap;
+		let out = Object.assign({}, gap, { i, o });
+		out.id = gapId(out);
+		return out;
+	}
+
 	function setKeys(fm, values) {
 		let out = fm;
 		for (let [k, v] of Object.entries(values)) out = core.setFrontmatterValue(out, k, v);
@@ -627,18 +663,21 @@
 		return out;
 	}
 
-	function entryOf(card) {
+	function entryOf(card, aliases) {
 		let status = cardStatus(card.text, card.fm);
 		let count = countOf(card.fm.pubmed_count);
-		let gap = gapFromCard(card.fm);
-		return { link: card.link, rel: card.rel, path: card.path, status, count, label: statusLabel(status, count), gapLabel: gap.label, gapId: gap.id, collection: String(card.fm.zotero_collection || "") };
+		let gap = currentGap(gapFromCard(card.fm), aliases);
+		return { link: card.link, rel: card.rel, path: card.path, status, count, label: statusLabel(status, count), gapLabel: gap.label, gapId: gap.id, collection: String(card.fm.zotero_collection || ""), query: String(card.fm.pubmed_query || "") };
 	}
 
-	/** Map "<collection path>\u0000<gap id>" → { link, rel, path, status, count, label, gapLabel } of every card. */
-	async function cardIndex(settings) {
+	/**
+	 * Map "<collection path>\u0000<gap id>" → { link, rel, path, status, count, label, gapLabel, query } of every card;
+	 * the gap id as the gap map has it now (aliases: concepts.js parseAliases().map).
+	 */
+	async function cardIndex(settings, aliases) {
 		let index = new Map();
 		for (let card of await readCards(settings)) {
-			let e = entryOf(card);
+			let e = entryOf(card, aliases);
 			if (!index.has(indexKey(e.collection, e.gapId))) index.set(indexKey(e.collection, e.gapId), e);
 		}
 		return index;
@@ -667,12 +706,12 @@
 				try {
 					let path = String(card.fm.zotero_collection || "");
 					let topic = ctx.topicFor ? ctx.topicFor(path) : null;
-					let gap = gapFromCard(card.fm);
+					let gap = currentGap(gapFromCard(card.fm), ctx.aliases);
 					let live = topic ? (topic.records || []).filter(r => !r.deleted) : [];
 					let facts = live.length ? offlineFacts(topic, gap, live, ctx.aliases) : { stale: true };
 					let text = buildCard(card.text, gap, facts, { now });
 					if (text !== card.text) await IOUtils.writeUTF8(card.path, text);
-					let e = entryOf(Object.assign({}, card, { text, fm: dashboard.parseFrontmatter(core.splitFrontmatter(text).frontmatter || "") }));
+					let e = entryOf(Object.assign({}, card, { text, fm: dashboard.parseFrontmatter(core.splitFrontmatter(text).frontmatter || "") }), ctx.aliases);
 					if (!index.has(indexKey(e.collection, e.gapId))) index.set(indexKey(e.collection, e.gapId), e);
 				}
 				catch (e) {
@@ -693,9 +732,11 @@
 	 */
 	async function create(settings, topic, gap, opts = {}) {
 		let now = opts.now || runtime.now();
-		let index = opts.index || await cardIndex(settings);
+		let index = opts.index || await cardIndex(settings, opts.aliases);
 		let hit = index.get(indexKey(topic.path, gap.id));
-		let facts = Object.assign(offlineFacts(topic, gap, (topic.records || []).filter(r => !r.deleted), opts.aliases), { pubmed: opts.pubmed || { count: "", date: "", query: "" } });
+		let facts = offlineFacts(topic, gap, (topic.records || []).filter(r => !r.deleted), opts.aliases);
+		// An existing card without opts.pubmed (只更新事實) keeps its stored PubMed fact; a new one starts not queried
+		if (opts.pubmed || !hit) facts.pubmed = opts.pubmed || { count: "", date: "", query: "" };
 		if (hit) {
 			let existing = await IOUtils.readUTF8(hit.path);
 			let text = buildCard(existing, gap, facts, { now });
@@ -743,7 +784,15 @@
 		let pw = ZB().pubmedWatch;
 		let ncbi = await pw.ncbiSettings();
 		let ctx = { throttle: pw.createThrottle(ncbi.apiKey ? 10 : 3, { sleep: pw.runtime.sleep }), requests: [] };
-		return pw.parseESearch(await pw.getJSON(pw.esearchURL(query, { retmax: 0 }, ncbi), ctx)).count;
+		let json;
+		try {
+			json = await pw.getJSON(pw.esearchURL(query, { retmax: 0 }, ncbi), ctx);
+		}
+		catch (e) {
+			// Offline or NCBI down: not the query's fault
+			throw Object.assign(e && typeof e === "object" ? e : new Error(String(e)), { network: true });
+		}
+		return pw.parseESearch(json).count;
 	}
 
 	/** The topic of a collection path as its topic page counts it: { path, name, link, records } or null. */
@@ -776,7 +825,7 @@
 			let t = englishTerms(name, groups);
 			return { name, terms: t.terms, via: t.via, mesh: on ? await meshFor(t.terms) : [] };
 		};
-		let model = { gap, countOff: !on, noCount: gap.kind === "rct-no-sr", lines: [], skipped: [], error: "", existing: !!hit };
+		let model = { gap, countOff: !on, noCount: gap.kind === "rct-no-sr", lines: [], skipped: [], error: "", existing: !!hit, stored: hit ? hit.query || "" : "" };
 		if (gap.kind === "rct-no-sr") {
 			let top = stats.interventions[0];
 			if (top) {
@@ -793,7 +842,9 @@
 		let i = await element(gap.i.name);
 		let o = await element(gap.o.name);
 		let q = gapQuery(i, o);
-		model.query = q.query;
+		// 重新查筆數: the card's own query (the user may have edited it), else the proposal
+		model.proposed = q.query;
+		model.query = model.stored || q.query;
 		model.lines = [line("介入", i), line("結果", o)].filter(Boolean);
 		model.skipped = q.skipped;
 		return model;
@@ -995,7 +1046,7 @@
 		let last = null;
 		try {
 			for (;;) {
-				let index = await cardIndex(settings);
+				let index = await cardIndex(settings, aliases);
 				let mine = gapIndexFor(index, topic.path);
 				let rows = gaps.map(g => ({ gap: g, card: mine.get(g.id) || null, status: mine.get(g.id) ? mine.get(g.id).label : "還沒有卡片" }));
 				let pick = await ui.show("list", {
@@ -1016,18 +1067,23 @@
 					let query = String(answer.query === undefined ? model.query : answer.query).trim();
 					let pubmed = { count: "", date: "", query };
 					if (answer.action === "count" && !model.noCount && countOn() && query) {
+						// The proposal without an element counts the other one alone: not 「介入 AND 結果」
+						if (model.skipped.length && query === String(model.proposed || "").trim()) {
+							model = Object.assign({}, model, { query, error: `檢索式裡還沒有「${model.skipped.join("」「")}」：先在檢索式加上它的英文詞再查筆數，或選「${model.existing ? "只更新事實" : "只建立卡片"}（不查筆數）」。` });
+							continue;
+						}
 						await ui.show("busy", { title, message: "查詢 PubMed 中…" });
 						try {
 							pubmed.count = await pubmedCount(query);
 							pubmed.date = localDay(runtime.now());
 						}
 						catch (e) {
-							model = Object.assign({}, model, { query, error: `PubMed 不接受這個檢索式：${e.message || e}` });
+							model = Object.assign({}, model, { query, error: e && e.network ? `連不上 PubMed（${e.message || e}）：檢查網路後再試一次，或選「${model.existing ? "只更新事實" : "只建立卡片"}（不查筆數）」。` : `PubMed 不接受這個檢索式：${e.message || e}` });
 							continue;
 						}
 					}
-					else if (row.card) {
-						// 只更新事實: the stored PubMed fact stays as it was
+					else if (row.card && query === String(model.stored || "").trim()) {
+						// 只更新事實: the stored PubMed fact stays as it was (a changed query is stored, its count unknown)
 						pubmed = null;
 					}
 					written = await create(settings, topic, row.gap, { aliases, now: runtime.now(), pubmed, intervention: model.intervention });
@@ -1056,7 +1112,7 @@
 	return {
 		FEATURE, TYPE, BURCHETT, STATUS_LABELS, DERIVED_NOTE, DERIVED_NOTE_DESIGN, FOLLOW_UP_QUESTION, RCT_LABEL, CARD_START, runtime,
 		arguableGaps, gapId, cardFileName, nearby, englishTerms, gapQuery, skippedLine, factsSection, staleSection, thinRationale, followUp,
-		userAnswers, cardStatus, statusLabel, userTemplate, buildCard, gapFromCard, gapLines, gapIndexFor,
+		userAnswers, cardStatus, statusLabel, userTemplate, buildCard, gapFromCard, currentGap, gapLines, gapIndexFor,
 		folderOf, cardIndex, refreshAll, create, open,
 	};
 });
