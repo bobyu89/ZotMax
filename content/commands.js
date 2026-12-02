@@ -391,6 +391,12 @@
 			run: () => ZB().zhMeta.undoLast() },
 
 		// ---------- 找文獻 ----------
+		// 研究主題精靈 (topic-wizard.js): the right-clicked collection, else the selected one (it asks for one without)
+		{ id: "topic-wizard", group: "search", l10n: "zotero-bridge-cmd-topic-wizard", label: "研究主題精靈…",
+			features: ["topicWizard"], needs: null, menus: ["collection"],
+			keywords: ["研究主題", "主題精靈", "精靈", "topic", "wizard", "關鍵字", "keywords", "mesh", "pubmed", "檢索式", "search string", "每日", "機器人", "bot",
+				"chatgpt", "claude", "grok", "ai", "提示詞", "prompt", "pico", "研究問題", "開始", "start"],
+			run: sel => ZB().topicWizard.open(targetCollections(sel)[0] || null, sel && sel.window) },
 		{ id: "quick-search", group: "search", l10n: "zotero-bridge-search-tools", label: "醫學文獻快速搜尋…",
 			features: ["searchLinks"], needs: null, menus: [],
 			keywords: ["搜尋", "快速搜尋", "search", "quick search", "關鍵字", "keyword", "mesh", "pubmed", "cinahl", "cochrane", "華藝", "資料庫", "database"],
@@ -685,6 +691,7 @@
 		{ id: "fulltext", label: "全文筆記", features: ["fullTextMarkdown"], keywords: ["全文", "full text", "markdown", "markitdown", "pdf"] },
 		{ id: "colors", label: "劃線顏色與意義", features: ["sync"], keywords: ["顏色", "劃線", "highlight", "color", "colour", "annotation", "標註"] },
 		{ id: "classify", label: "文獻自動分類", features: ["autoClassify"], keywords: ["分類", "classify", "規則", "rules", "主題", "topics", "pico"] },
+		{ id: "topicWizard", label: "研究主題精靈", features: ["topicWizard"], keywords: ["研究主題", "精靈", "wizard", "關鍵字", "mesh", "每日機器人"] },
 		{ id: "searchLinks", label: "醫學文獻快速搜尋", features: ["searchLinks"], keywords: ["搜尋", "search", "資料庫", "database", "ezproxy", "proxy", "mesh"] },
 		{ id: "ncbi", label: "NCBI（PubMed）連線", features: ["pubmedWatch", "searchLinks", "topicBot"], keywords: ["ncbi", "pubmed", "api key", "email", "e-utilities"] },
 		{ id: "pubmedWatch", label: "PubMed 新文獻追蹤", features: ["pubmedWatch"], keywords: ["pubmed", "追蹤", "watch", "新文獻", "檢索式"] },

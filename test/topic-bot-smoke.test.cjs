@@ -398,6 +398,47 @@ test("主題搜尋機器人: off by its switch, a collection without a bot, dele
 	assert.equal(ZB.topicBot.botFor(collection), null);
 });
 
+test("勾選匯入後排進 AI 筆記: a bot with aiNotes hands the imported papers to the sync queue (ai missing); an answer without it keeps it; off: no queue", async () => {
+	let env = await setup();
+	let { ZB, collection } = env;
+	let init = null;
+	ZB.topicBot.runtime.ask = (i) => {
+		init = i;
+		return { action: "run", query: "falls AND exercise", core: [], sources: { pubmed: true, citations: false }, aiNotes: true };
+	};
+	await ZB.topicBot.setup(collection);
+	assert.equal(init.aiNotes, false, "a new bot starts without it");
+	assert.equal(ZB.topicBot.botFor(collection).aiNotes, true);
+	// An older caller's answer without aiNotes keeps what the bot has
+	ZB.topicBot.runtime.ask = (i) => {
+		init = i;
+		return { action: "save", query: "falls AND exercise", core: [], sources: { pubmed: true, citations: false } };
+	};
+	await ZB.topicBot.setup(collection);
+	assert.equal(init.aiNotes, true, "the dialog shows the bot's setting");
+	assert.equal(ZB.topicBot.botFor(collection).aiNotes, true);
+	let queued = [];
+	ZB.main.run = async (items, action) => {
+		queued.push({ titles: items.map(i => i.getField("title")), action });
+	};
+	let note = fs.readFileSync(path.join(env.vault, ...NOTE), "utf8");
+	fs.writeFileSync(path.join(env.vault, ...NOTE), note.replace("- [ ] ⭐⭐⭐ **Nurse-led", "- [x] ⭐⭐⭐ **Nurse-led"));
+	let r = await ZB.topicBot.importChecked(collection);
+	same(r, { imported: 1, failed: [], queued: 1 });
+	same(queued, [{ titles: ["Nurse-led balance exercise to prevent falls…"], action: { targets: ["notion", "obsidian"], ai: "missing" } }]);
+	assert.match(env.confirms.at(-1), /匯入後會排進 AI 筆記/);
+	// Turned off in the setup dialog: the import queues nothing
+	ZB.topicBot.runtime.ask = () => ({ action: "save", query: "falls AND exercise", core: [], sources: { pubmed: true, citations: false }, aiNotes: false });
+	await ZB.topicBot.setup(collection);
+	note = fs.readFileSync(path.join(env.vault, ...NOTE), "utf8");
+	fs.writeFileSync(path.join(env.vault, ...NOTE), note.replace(/- \[ \] (⭐+ \*\*Hand hygiene)/, "- [x] $1"));
+	queued.length = 0;
+	ZB.citationChase.translateIdentifier = async () => [new env.MockItem("journalArticle", { title: "Hand hygiene in intensive care units", DOI: "10.5555/pm2" })];
+	same(await ZB.topicBot.importChecked(collection), { imported: 1, failed: [] });
+	same(queued, []);
+	assert.doesNotMatch(env.confirms.at(-1), /AI 筆記/);
+});
+
 // A main window whose <dialog> works like Zotero's (jsdom has the element, not the modal methods)
 function dialogWindow() {
 	let { window } = new JSDOM("<!doctype html><body></body>");

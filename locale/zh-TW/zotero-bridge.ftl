@@ -156,6 +156,8 @@ zotero-bridge-cmd-topic-bot-import =
     .label = 匯入主題搜尋機器人勾選的文獻
 zotero-bridge-cmd-search-log =
     .label = 檢索日誌（目前分類）…
+zotero-bridge-cmd-topic-wizard =
+    .label = 研究主題精靈…
 zotero-bridge-cmd-search-validation =
     .label = 檢索驗證：基準文獻回收率（目前分類）…
 zotero-bridge-cmd-decision-log =
@@ -251,6 +253,7 @@ zotero-bridge-section-concepts = 概念卡片
 zotero-bridge-section-fulltext = 全文筆記
 zotero-bridge-section-colors = 劃線顏色與意義
 zotero-bridge-section-classify = 文獻自動分類
+zotero-bridge-section-topic-wizard = 研究主題精靈
 zotero-bridge-section-search-links = 醫學文獻快速搜尋
 zotero-bridge-section-ncbi = NCBI（PubMed）連線
 zotero-bridge-section-pubmed-watch = PubMed 新文獻追蹤
@@ -462,6 +465,7 @@ zotero-bridge-feature-requires =
         [autoClassify] 要先打開「文獻自動分類」才會生效。
         [appraisalForm] 要先打開「文獻評讀表」才會生效。
         [dashboard] 要先打開「研究儀表板」才會生效。
+        [pico] 要先打開「PICO 問題卡與 PICO 表」才會生效。
        *[concepts] 要先打開「概念卡片」才會生效。
     }
 zotero-bridge-feature-sync = 同步到 Obsidian／Notion
@@ -496,6 +500,8 @@ zotero-bridge-feature-search-log = 檢索日誌與 PRISMA-S
 zotero-bridge-feature-search-log-desc = 每個研究專案記下在哪個資料庫、哪天、用什麼檢索式查到幾筆（0 筆也記）；PRISMA 筆記並列日誌和來源標籤的筆數，可匯出 PRISMA-S 草稿。數字由你填，ZotMax 只預填它確定知道的事。不連網，也不呼叫 AI。
 zotero-bridge-feature-search-validation = 檢索驗證
 zotero-bridge-feature-search-validation-desc = 用你確定該被找到的基準文獻檢查 PubMed 檢索式：找回幾篇、漏掉哪幾篇和它們的 MeSH，沒有 PMID 的列為「無法自動驗證」。只給數字和問題，不改你的檢索式。會連到 PubMed，不呼叫 AI。
+zotero-bridge-feature-topic-wizard = 研究主題精靈
+zotero-bridge-feature-topic-wizard-desc = 從一個研究主題走到每日 PubMed 機器人：關鍵字可以來自任一 AI 的回答（ZotMax 給固定格式的提示詞，免 API key）、已設定的 AI 或你自己輸入，全部預設不勾；勾選的英文詞到 NLM 查證 MeSH，組成 PubMed 檢索式、測筆數和檢索式體檢，再建立這個分類的每日機器人，紀錄寫進 PICO 問題卡和檢索日誌。AI 只建議關鍵字，文獻一律來自 PubMed。查 MeSH 和筆數會連到 NCBI；只有你按「請已設定的 AI 建議」時才呼叫 AI。
 zotero-bridge-feature-screening = 篩選與 PRISMA
 zotero-bridge-feature-screening-desc = 標題摘要、全文篩選記成 Zotero 標籤，產生 PRISMA 2020 流程圖與證據表。決定由你做。
 zotero-bridge-feature-appraisal-form = 文獻評讀表

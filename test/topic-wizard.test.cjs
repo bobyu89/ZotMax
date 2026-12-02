@@ -1,0 +1,258 @@
+// 研究主題精靈 (content/topic-wizard.js), the pure parts: the prompt (the topic and nothing else), reading the fixed
+// format and free-form answers (Chinese/English mixes, tables, MeSH claims, references ignored), every extracted word
+// unticked, MeSH checked against NLM's answer (a fake MeSH is flagged), the vocab and the PubMed query from the ticked
+// words only, the bot fields that keep an existing bot's settings, the PICO card's vocab merge and topic, the log entry.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const W = require("../content/topic-wizard.js");
+const V = require("../content/vocab.js");
+const pico = require("../content/pico.js");
+const qc = require("../content/query-check.js");
+const pw = require("../content/pubmed-watch.js");
+const bot = require("../content/topic-bot.js");
+
+const FIXED = `好的，以下是整理結果：
+研究主題：運動介入對社區長者跌倒的成效
+ZOTMAX-KEYWORDS
+P 中文: 社區長者; 老年人
+P English: older adults; elderly; community-dwelling older adults
+P MeSH: Aged; Independent Living
+I 中文: 運動介入；運動訓練
+I English: exercise; exercise therapy
+I MeSH: Exercise; Exercise Therapy; Physical Training Programs
+C 中文: 無
+C English: usual care
+C MeSH:
+O 中文: 跌倒
+O English: accidental falls; falls
+O MeSH: Accidental Falls; Aged, 80 and over
+END`;
+
+const words = list => list.map(t => `${t.el}:${t.t}${t.meshClaim ? "*" : ""}`);
+
+test("promptText: the topic on one line and the fixed format; nothing but the topic goes in", () => {
+	let p = W.promptText("  運動介入對\n社區長者跌倒的成效  ");
+	assert.match(p, /^研究主題：運動介入對 社區長者跌倒的成效$/m);
+	assert.match(p, /不要列出、推薦或摘要任何文獻/);
+	assert.match(p, /我會再到 NLM 的 MeSH 資料庫查證/);
+	let block = p.slice(p.indexOf(W.FORMAT_START));
+	assert.deepEqual(block.split("\n"), ["ZOTMAX-KEYWORDS", "P 中文:", "P English:", "P MeSH:", "I 中文:", "I English:", "I MeSH:",
+		"C 中文:", "C English:", "C MeSH:", "O 中文:", "O English:", "O MeSH:", "END"]);
+	// The same text for the same topic, whatever else the caller has (no settings parameter at all)
+	assert.equal(W.promptText.length, 1);
+	assert.equal(W.promptText("x".repeat(500)).match(/^研究主題：(x+)$/m)[1].length, 300);
+	assert.doesNotMatch(W.promptText("跌倒"), /api[_ ]?key|email|@/i);
+});
+
+test("parseFixed / parseAnswer: the fixed format, MeSH lines as claims, commas kept inside a heading when the AI used ;", () => {
+	let r = W.parseAnswer(FIXED);
+	assert.equal(r.format, "fixed");
+	assert.equal(r.topic, "運動介入對社區長者跌倒的成效");
+	assert.deepEqual(words(r.terms), [
+		"p:社區長者", "p:老年人", "p:older adults", "p:elderly", "p:community-dwelling older adults", "p:Aged*", "p:Independent Living*",
+		"i:運動介入", "i:運動訓練", "i:exercise*", "i:exercise therapy*", "i:Physical Training Programs*",
+		"c:usual care",
+		"o:跌倒", "o:accidental falls*", "o:falls", "o:Aged, 80 and over*",
+	]);
+	// Markdown bullets and bold around the lines, Co for PICo, commas when there is no ;
+	let loose = W.parseFixed("- **P 中文**: 護理師、護生\n- P English: nurses, nursing students\n> Co English: hospital wards");
+	assert.equal(loose.ok, true);
+	assert.deepEqual(words(loose.terms), ["p:護理師", "p:護生", "p:nurses", "p:nursing students", "c:hospital wards"]);
+	assert.equal(W.parseFixed("P English: nurses").ok, false, "one line is not the format");
+});
+
+test("parseFree: headings and bullets, a MeSH sub-label and [Mesh] tags, parentheses, a search string and a reference list ignored", () => {
+	let r = W.parseAnswer(`當然可以！以下是依 PICO 整理的關鍵字：
+
+## P（族群）
+- 中文：社區長者、老年人（65 歲以上）
+- English: older adults, elderly, aged (MeSH)
+- MeSH: "Aged"[Mesh], "Independent Living"[Mesh]
+
+## I（介入）
+**Intervention:** 太極拳 tai chi; balance training
+- 同義詞：Tai Ji, Taiji
+
+## C（對照）
+無
+
+## O（結果）
+- 跌倒發生率 fall incidence
+- Accidental Falls [MeSH Terms]
+
+## 建議檢索式
+("Aged"[Mesh] OR elderly[tiab]) AND (tai chi[tiab])
+
+## 參考文獻
+1. Sherrington C, et al. (2019). Exercise for preventing falls. Cochrane. doi:10.1002/14651858
+`);
+	assert.equal(r.format, "free");
+	assert.deepEqual(words(r.terms), ["p:社區長者", "p:老年人", "p:65 歲以上", "p:older adults", "p:elderly", "p:aged*", "p:Independent Living*",
+		"i:太極拳", "i:tai chi", "i:balance training", "i:Tai Ji", "i:Taiji", "o:跌倒發生率", "o:fall incidence", "o:Accidental Falls*"]);
+	assert.ok(!r.terms.some(t => /Sherrington|Cochrane|tiab/.test(t.t)), "no reference and no query becomes a keyword");
+});
+
+test("parseFree: a Markdown table with a MeSH column; bold labels; prose and notes dropped; B型肝炎 stays one word", () => {
+	let table = W.parseAnswer(`| PICO | 中文關鍵字 | 英文關鍵字 | MeSH |
+|---|---|---|---|
+| P | 加護病房病人 | ICU patients; critically ill patients | Critical Illness; Intensive Care Units |
+| I | 早期活動 | early mobilization<br>early mobility | Early Ambulation |
+| O | 譫妄 | delirium | Delirium |`);
+	assert.deepEqual(words(table.terms), ["p:加護病房病人", "p:ICU patients", "p:critically ill patients", "p:Critical Illness*", "p:Intensive Care Units*",
+		"i:早期活動", "i:early mobilization", "i:early mobility", "i:Early Ambulation*", "o:譫妄", "o:delirium*"]);
+	let bold = W.parseAnswer(`**Population:** Patients with type 2 diabetes (第二型糖尿病病人)
+**Intervention:** Nurse-led education, self-management support
+**Comparison:** usual care
+**Outcome:** HbA1c, glycemic control
+Note: these are suggestions only.`);
+	assert.deepEqual(words(bold.terms), ["p:Patients with type 2 diabetes", "p:第二型糖尿病病人", "i:Nurse-led education", "i:self-management support",
+		"c:usual care", "o:HbA1c", "o:glycemic control"]);
+	let prose = W.parseAnswer(`Here are some keywords:
+- Population (P): older adults / seniors
+- Exposure: loneliness
+- Outcomes: depression, depressive symptoms
+I think you should also search CINAHL.
+- 介入：B型肝炎疫苗 hepatitis B vaccine`);
+	assert.deepEqual(words(prose.terms), ["p:older adults", "p:seniors", "i:loneliness", "o:depression", "o:depressive symptoms", "i:B型肝炎疫苗", "i:hepatitis B vaccine"]);
+	assert.deepEqual(W.parseAnswer("I cannot help with that.").terms, [], "no element marker: nothing");
+});
+
+test("mergeTerms: every extracted word starts unticked; the same word from a second AI gains the source and keeps the tick", () => {
+	let r = W.mergeTerms([], W.parseAnswer(FIXED).terms, "paste:chatgpt");
+	assert.equal(r.added, 17);
+	assert.ok(r.list.every(t => t.on === false), "nothing ticked for the user");
+	assert.deepEqual(r.list.slice(0, 3).map(t => [t.id, t.el, t.lang, t.sources]), [["t1", "p", "zh", ["paste:chatgpt"]], ["t2", "p", "zh", ["paste:chatgpt"]], ["t3", "p", "en", ["paste:chatgpt"]]]);
+	let ticked = W.applyTicks(r.list, { t3: true }, { t13: "i" });
+	assert.equal(ticked.find(t => t.id === "t3").on, true);
+	assert.equal(ticked.find(t => t.id === "t13").el, "i", "moved to another element");
+	let second = W.mergeTerms(ticked, [{ el: "p", t: "Older Adults" }, { el: "p", t: "seniors" }, { el: "x", t: "frailty" }], "provider");
+	assert.equal(second.added, 2);
+	let older = second.list.find(t => t.id === "t3");
+	assert.deepEqual([older.on, older.sources], [true, ["paste:chatgpt", "provider"]]);
+	assert.deepEqual(second.list.slice(-2).map(t => [t.el, t.t, t.on]), [["p", "seniors", false], ["x", "frailty", false]]);
+	// At most MAX_PER_ELEMENT per element
+	let many = W.mergeTerms([], Array.from({ length: 40 }, (_, i) => ({ el: "o", t: `outcome word ${i}` })), "paste:grok");
+	assert.equal(many.list.length, W.MAX_PER_ELEMENT);
+});
+
+test("addTyped: the user's own words are ticked, split like a 中文 line; a word already listed is ticked and gains 我加的", () => {
+	let base = W.mergeTerms([], [{ el: "i", t: "tai chi" }], "paste:claude").list;
+	let r = W.addTyped(base, "太極拳；Tai Chi; qigong", "i");
+	assert.equal(r.added, 2);
+	assert.deepEqual(r.list.map(t => [t.t, t.on, t.sources]), [["tai chi", true, ["paste:claude", "mine"]], ["太極拳", true, ["mine"]], ["qigong", true, ["mine"]]]);
+	assert.deepEqual(W.usedSources(r.list), ["Claude（貼上回答）", "我加的"]);
+	assert.deepEqual(W.usedSources(base), [], "unticked words are no source of anything");
+	assert.equal(W.sourceLabel("provider", { provider: "Claude（claude-opus-5-5，直接建議）" }), "Claude（claude-opus-5-5，直接建議）");
+});
+
+const AGED = { uid: "68000368", ui: "D000368", heading: "Aged", scopeNote: "A person 65 through 79 years of age.", entryTerms: ["Elderly", "Aged, 80 and over"] };
+const FALLS = { uid: "68000058", ui: "D000058", heading: "Accidental Falls", scopeNote: "", entryTerms: ["Falls", "Falls, Accidental", "Slip and Fall"] };
+
+test("classifyMesh: NLM's heading, an Entry Term, related headings, nothing; an AI MeSH claim NLM does not back is flagged", () => {
+	let h = W.classifyMesh("aged", [AGED], true);
+	assert.deepEqual([h.status, h.heading.heading, h.text, h.flag], ["heading", "Aged", "✅ NLM MeSH 主題詞：Aged（D000368）", ""]);
+	let e = W.classifyMesh("elderly", [AGED], true);
+	assert.deepEqual([e.status, e.heading.heading, e.text], ["entry", "Aged", "↪ 是 MeSH 主題詞「Aged」（D000368）的 Entry Term"]);
+	assert.equal(e.flag, "AI 說「elderly」是 MeSH；NLM 的主題詞是「Aged」，「elderly」只是它的 Entry Term。");
+	let fake = W.classifyMesh("Fall Risk Index", [FALLS], true);
+	assert.deepEqual([fake.status, fake.related.map(x => x.heading)], ["related", ["Accidental Falls"]]);
+	assert.equal(fake.flag, "⚠️ AI 說「Fall Risk Index」是 MeSH，但 NLM 沒有這個主題詞。");
+	assert.equal(fake.text, "MeSH 沒有這個詞；NLM 回傳的主題詞：Accidental Falls（是不是同一個概念，由你判斷）");
+	let none = W.classifyMesh("Geriatric Falls Index", [], true);
+	assert.deepEqual([none.status, none.flag], ["none", "⚠️ AI 說「Geriatric Falls Index」是 MeSH，但 NLM 沒有這個主題詞。"]);
+	assert.equal(W.classifyMesh("loneliness", [], false).flag, "", "no claim, no flag");
+});
+
+// A list with these ticked: P older adults (AI, MeSH claim), 老年人 (mine); I tai chi (mine); C usual care; O falls (AI)
+function tickedList() {
+	let r = W.mergeTerms([], [{ el: "p", t: "older adults", meshClaim: true }, { el: "i", t: "tai chi" }, { el: "c", t: "usual care" }, { el: "o", t: "falls" }, { el: "o", t: "injuries" }], "paste:chatgpt");
+	let list = W.applyTicks(r.list, { t1: true, t2: true, t3: true, t4: true });
+	return W.addTyped(list, "老年人", "p").list;
+}
+
+test("buildVocab / buildQuery: only ticked words and ticked headings; MeSH from NLM only; C left out of the query", () => {
+	let list = tickedList();
+	assert.deepEqual(W.meshTargets(list).map(t => [t.t, t.claim, t.els]), [["older adults", true, ["p"]], ["tai chi", false, ["i"]], ["usual care", false, ["c"]], ["falls", false, ["o"]]]);
+	let results = { "older adults": W.classifyMesh("older adults", [AGED], true), falls: W.classifyMesh("falls", [FALLS], false) };
+	let picks = { headings: { [W.pickKey("p", AGED)]: true, [W.pickKey("o", FALLS)]: true }, entries: { [W.pickKey("o", FALLS, "Slip and Fall")]: true } };
+	// "older adults" is related only (not an Entry Term here): its heading can still be ticked by the user
+	let v = W.buildVocab(list, results, picks);
+	assert.deepEqual(v.p.en, [{ t: "older adults", src: "ai", on: true }]);
+	assert.deepEqual(v.p.zh, [{ t: "老年人", src: "mine", on: true }]);
+	assert.deepEqual(v.p.mesh.map(h => [h.heading, h.on, h.entryCount]), [["Aged", true, 2]]);
+	assert.deepEqual(v.o.mesh[0].entry, [{ t: "Slip and Fall", src: "entry", on: true }]);
+	assert.equal(v.o.en.length, 1, "the unticked 「injuries」 stays out");
+	let q = W.buildQuery(v, { type: "treatment" });
+	assert.equal(q.query, '("Aged"[Mesh] OR "older adults"[tiab]) AND ("tai chi"[tiab]) AND ("Accidental Falls"[Mesh] OR falls[tiab] OR "Slip and Fall"[tiab])');
+	assert.deepEqual(q.left, ["C 對照"]);
+	assert.deepEqual(q.skipped, []);
+	// No pick: the AI's MeSH claim never becomes [Mesh]
+	let plain = W.buildQuery(W.buildVocab(list, results, {}), { type: "treatment" }).query;
+	assert.doesNotMatch(plain, /\[Mesh\]/);
+	// A Chinese-only element is named as skipped
+	let zhOnly = W.buildQuery(W.buildVocab(W.addTyped([], "跌倒", "o").list.concat(W.addTyped([], "tai chi", "i").list.map(t => Object.assign(t, { id: "t9" }))), {}, {}), { type: "treatment" });
+	assert.deepEqual([zhOnly.query, zhOnly.skipped], ['("tai chi"[tiab])', ["O 結果"]]);
+});
+
+test("mergeVocab: the card keeps its words and ticks; the wizard's words are added (src ai / mine) and ticked; headings once", () => {
+	let card = { p: { zh: [{ t: "老年人", src: "card", on: true }], en: [{ t: "older adults", src: "card", on: false }], mesh: [], cinahl: [{ t: "Aged", on: true, verified: true }] } };
+	let built = W.buildVocab(tickedList(), { "older adults": W.classifyMesh("older adults", [AGED], true) }, { headings: { [W.pickKey("p", AGED)]: true }, entries: { [W.pickKey("p", AGED, "Elderly")]: true } });
+	let m = W.mergeVocab(card, built);
+	assert.deepEqual(m.p.zh, [{ t: "老年人", src: "card", on: true }]);
+	assert.deepEqual(m.p.en, [{ t: "older adults", src: "card", on: true }], "ticked again, its source kept");
+	assert.deepEqual(m.p.mesh.map(h => [h.heading, h.ui, h.on, h.entryCount, h.entry.map(e => e.t)]), [["Aged", "D000368", true, 2, ["Elderly"]]]);
+	assert.deepEqual(m.p.cinahl, [{ t: "Aged", on: true, verified: true }]);
+	assert.deepEqual(m.i.en, [{ t: "tai chi", src: "ai", on: true }]);
+	assert.equal(V.SRC_LABELS.ai, "AI 建議");
+	// Twice: nothing doubles
+	assert.deepEqual(W.mergeVocab(m, built), m);
+	assert.equal(W.mergeVocab(null, null), null);
+});
+
+test("botFields: an existing bot keeps every setting but the query, generated, aiNotes and PubMed on; a new bot gets the setup defaults", () => {
+	let old = bot.normalizeBot({
+		name: "跌倒", query: "old query", generated: "", exclude: ["children"], core: [{ key: "K1", label: "Lee 2020", doi: "10.1000/x" }],
+		sources: { pubmed: false, citations: true }, days: 60, lastPubmed: "2026-11-01T00:00:00Z", lastCitations: "2026-10-01T00:00:00Z",
+		seen: ["pmid:1", "doi:10.1/y"], createdAt: "2026-01-01T00:00:00Z", notePath: "新文獻/跌倒 搜尋機器人",
+		stats: { pending: 3, high: 1, expired: 0, at: "2026-11-01" }, imports: [{ at: "2026-11-02", n: 2 }],
+	});
+	let next = bot.normalizeBot(W.botFields(old, { query: " new  query ", generated: "new query", aiNotes: true }));
+	let { query, generated, aiNotes, sources, ...rest } = next;
+	let { query: q0, generated: g0, aiNotes: a0, sources: s0, ...rest0 } = old;
+	assert.deepEqual(rest, rest0, "everything else stays");
+	assert.deepEqual([query, generated, aiNotes, sources], ["new query", "new query", true, { pubmed: true, citations: true }]);
+	assert.equal(a0, false, "bots saved before 0.43.0 read as aiNotes false");
+	let fresh = bot.normalizeBot(W.botFields(null, { query: "q", generated: "", aiNotes: false, now: "2026-12-02T10:00:00Z", core: [{ key: "K2", label: "Wu 2021", pmid: "123" }] }));
+	assert.deepEqual([fresh.createdAt, fresh.sources, fresh.core.map(c => c.key), fresh.exclude, fresh.aiNotes, fresh.generated], ["2026-12-02T10:00:00.000Z", { pubmed: true, citations: true }, ["K2"], [], false, ""]);
+});
+
+test("records: card.topic through pico normalizeTopic, the search-log entry (探索, origin topic-wizard) and its notes", () => {
+	let now = new Date("2026-12-02T10:00:00");
+	let t = W.topicRecord({ topic: "運動介入對社區長者跌倒的成效", sources: ["ChatGPT（貼上回答）", "我加的"], query: "(a) AND (b)", edited: false, count: 120, bot: "created", now });
+	let card = pico.normalizeCard({ p: "社區長者", topic: t });
+	assert.deepEqual(card.topic, { text: "運動介入對社區長者跌倒的成效", sources: ["ChatGPT（貼上回答）", "我加的"], query: "(a) AND (b)", edited: false, count: 120, bot: "created", at: "2026-12-02" });
+	assert.equal("topic" in pico.normalizeCard({ p: "x" }), false, "a card the wizard never touched keeps its shape");
+	assert.equal(pico.normalizeTopic({ text: "x", count: "", bot: "deleted", at: "soon" }).count, null);
+	let notes = W.logNotes({ topic: "運動介入對社區長者跌倒的成效", sources: ["ChatGPT（貼上回答）", "我加的"], mesh: ["Aged", "Exercise"], edited: true, bot: "updated" });
+	assert.equal(notes, "研究主題精靈：運動介入對社區長者跌倒的成效｜關鍵字來源：ChatGPT（貼上回答）、我加的｜MeSH（NLM 查證）：Aged、Exercise｜檢索式：我改過｜每日 PubMed 機器人：已更新檢索式");
+	let detail = { query: "(a) AND (b)", count: 120, translation: "a AND b" };
+	let e = W.logEntry({ query: "(a) AND (b)", detail, notes, now });
+	assert.deepEqual([e.status, e.origin, e.database, e.hits, e.translation, e.date], ["exploratory", "topic-wizard", "PubMed", 120, "a AND b", "2026-12-02"]);
+	assert.equal(W.logEntry({ query: "(a) AND (c)", detail, now }).hits, null, "a count of another query is not this query's");
+	let SL = require("../content/search-log.js");
+	assert.equal(SL.normalizeEntry(e).origin, "topic-wizard");
+	assert.equal(SL.normalizeEntry(e).status, "exploratory");
+});
+
+test("testView: the neutral count sentence by card type, the last 30 days, and the 檢索式體檢 skipped for ZotMax's own query", () => {
+	let detail = { query: "q AND r", count: 1234, recentCount: 7, days: 30, translation: "", translationSet: [], lists: {}, warnings: ["找不到詞彙：xyz"] };
+	let v = W.testView(detail, { type: "treatment", queryCheck: qc, qc, queryCheckView: pw.queryCheckView, generated: "q AND r" });
+	assert.match(v.lines[0], /^PubMed 找到 1,234 篇。/);
+	assert.equal(v.lines[1], "最近 30 天 PubMed 新收錄 7 篇：每日機器人每天查一次新收錄的文獻。");
+	assert.equal(v.lines[2], "⚠️ 找不到詞彙：xyz");
+	assert.deepEqual(v.check.lines, ["這是 ZotMax 產生的檢索式，不做體檢；你改過之後再測，就會檢查。"]);
+	let edited = W.testView(detail, { type: "treatment", queryCheck: qc, qc, queryCheckView: pw.queryCheckView, generated: "q AND s" });
+	assert.equal(edited.check.user, true);
+	assert.equal(W.testView(detail, {}).check, null, "檢索式體檢 off");
+	for (let l of [...v.lines, ...edited.check.lines]) assert.doesNotMatch(l, /太多|太少|不夠|錯誤/);
+});

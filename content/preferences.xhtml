@@ -289,6 +289,11 @@
 
 	<vbox id="zb-panel-search" class="zb-panel" role="tabpanel" data-zb-tab="search" aria-labelledby="zb-tab-search">
 		<html:p class="zb-panel-title" no-highlight="true" data-l10n-id="zotero-bridge-prefs-tab-search">找文獻</html:p>
+		<groupbox data-zb-section="topicWizard" data-zb-feature="topicWizard">
+			<label data-search-strings-raw="topic wizard, research topic, keywords, MeSH, PubMed, daily bot, ChatGPT, Claude, Grok, prompt, 研究主題, 精靈, 關鍵字, 提示詞, 每日機器人"><html:h2>研究主題精靈</html:h2></label>
+			<description>在分類上按右鍵 → ZotMax → 研究主題精靈…（或工具列「找文獻」）：主題 → 關鍵字 → MeSH → 檢索式與筆數 → 每日機器人 → 紀錄。關鍵字可以貼任一 AI（Claude、ChatGPT、Grok…）的回答（ZotMax 給固定格式的提示詞，免 API key）、請已設定的 AI 建議，或自己輸入；全部預設不勾，勾選的才會用。MeSH 一律到 NLM 查證，AI 說的 MeSH 不直接採用。文獻一律來自 PubMed，不來自 AI。紀錄寫進這個分類的 PICO 問題卡（研究主題、檢索詞表）和檢索日誌（探索）。</description>
+			<checkbox preference="extensions.zotero-bridge.topicWizard.aiNotes" label="建立每日機器人時，預設勾選「勾選匯入後，排進 AI 筆記」（照 AI 服務的設定；網頁版 AI 不會自動產生）"/>
+		</groupbox>
 		<groupbox data-zb-section="searchLinks" data-zb-feature="searchLinks">
 			<label data-search-strings-raw="search links, quick search, databases, PubMed, CINAHL, Cochrane, MeSH, EZproxy, proxy, library, 搜尋, 資料庫, 代理伺服器, 圖書館"><html:h2>醫學文獻快速搜尋</html:h2></label>
 			<description>條目右鍵「在醫學資料庫搜尋」、右側面板的搜尋連結、文獻筆記的「🔎 延伸搜尋」與 工具 → 醫學文獻快速搜尋… 使用的資料庫。沒有公開搜尋網址的資料庫（Embase、JBI、華藝、博碩士論文等）會開啟首頁並把檢索詞複製到剪貼簿。</description>
