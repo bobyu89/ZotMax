@@ -1,5 +1,5 @@
 /*
- * ZotMax — 缺口論證卡 (gap argument cards; feature gapCards): from 「這裡研究少」 to 「為什麼值得做」, written by the user.
+ * ZotMax — 缺口論證卡 (gap argument cards; feature gapCards): from 「這裡研究少」 to why it matters, in the user's own words.
  *
  * Only gaps that can be argued get a card (arguableGaps): an empty 介入 × 結果 cell of the topic page's evidence gap map
  * (at least two notes with both), and 「有 RCT 但沒有系統性回顧」 (≥ 3 RCTs, no review). Never 「最新一篇是 X 年」,

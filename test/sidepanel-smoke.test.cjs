@@ -694,3 +694,51 @@ test("狀態: a Chinese item whose data needs a look gets one line and a button 
 	assert.equal(body.querySelector("[data-zb-zhmeta]"), null);
 	assert.deepEqual(env.errors, []);
 });
+
+test("指導教授會議: the AI note's ⚠️ sentences with 想問老師 in 重點; ticking writes advisor.quoteFlags, unticking removes it", async () => {
+	let env = await setup();
+	let { ZB } = env;
+	let { item, note } = richPaper(env);
+	let { doc, body } = dom();
+	let props = { doc, body, item, setSectionSummary: () => {} };
+	let render = () => env.section.onRender(props);
+	render();
+	assert.equal(body.querySelector("[data-zb-quote-flags]"), null, "no ⚠️ line: no block");
+
+	note.noteHTML = AI_HTML + "<h2>可引用的句子</h2><ul>"
+		+ "<li>\"Falls decreased by 30%\" (p. 5) ✅</li>"
+		+ "<li>\"Nurses led every session\" (p. 3) — 介入 ⚠️ 未在全文中找到</li>"
+		+ `<li>"${"Adherence was high in both groups and stayed high. ".repeat(4).trim()}" ⚠️ 無全文可查證</li></ul>`;
+	render();
+	let block = body.querySelector("[data-zb-quote-flags]");
+	assert.ok(block, "the block");
+	assert.ok(block.closest('[data-zb-sub="keyPoints"]'), "inside 重點");
+	assert.ok(block.compareDocumentPosition(body.querySelector("[data-zb-full-note]")) & 4, "before the full note");
+	assert.equal(block.tagName.toLowerCase(), "details");
+	assert.equal(block.open, false);
+	assert.equal(block.querySelector("summary").textContent, "⚠️ 還沒查證的句子（2）");
+	assert.match(block.textContent, /先自己回原文核對；核對後還是不確定，再勾「想問老師」，進度報告會列成候選問題（預設不勾）。/);
+	let rows = [...block.querySelectorAll("li")];
+	assert.equal(rows[0].querySelector("span").textContent, "Nurses led every session");
+	assert.equal([...rows[1].querySelector("span").textContent].length, 121, "120 characters and an ellipsis");
+	let boxes = [...block.querySelectorAll("input[type=checkbox]")];
+	assert.ok(boxes.every(b => !b.checked), "nothing ticked");
+	assert.equal(boxes[0].closest("label").textContent.trim(), "想問老師");
+
+	boxes[0].checked = true;
+	boxes[0].dispatchEvent(new doc.defaultView.Event("change"));
+	let flags = JSON.parse(env.prefStore[P + "advisor.quoteFlags"]);
+	assert.deepEqual(flags.map(f => [f.ref, f.hash, f.text]), [[`library/${item.key}`, ZB.advisor.hash("Nurses led every session"), "Nurses led every session"]]);
+	assert.match(flags[0].at, /^\d{4}-\d{2}-\d{2}T/);
+	render();
+	assert.equal(body.querySelector("[data-zb-quote-flags] input[type=checkbox]").checked, true, "the pref is shown");
+	let box = body.querySelector("[data-zb-quote-flags] input[type=checkbox]");
+	box.checked = false;
+	box.dispatchEvent(new doc.defaultView.Event("change"));
+	assert.deepEqual(JSON.parse(env.prefStore[P + "advisor.quoteFlags"]), []);
+
+	ZB.features.setEnabled("advisorMeeting", false);
+	render();
+	assert.equal(body.querySelector("[data-zb-quote-flags]"), null, "switched off: no block");
+	assert.deepEqual(env.errors, []);
+});

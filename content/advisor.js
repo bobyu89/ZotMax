@@ -49,6 +49,7 @@
 	const DECISIONS_FILE = "決策紀錄.md";
 	const DEFENSE_FILE = "口試準備.md";
 	const READING_STATUSES = ["閱讀中", "已讀", "已引用"];
+	const NOT_WRITTEN = "（沒寫）";
 	const MARK_START = defense.MARK_START;
 	const MARK_END = "%% zotero-bridge:end %%";
 	const MARK_START_RE = /^%% zotero-bridge:start.*%%[ \t]*$/m;
@@ -481,7 +482,8 @@
 			let value = oneLine(m[2]);
 			if (key === "source") cur.source = parseLink(value);
 			else if (key === "category") cur.category = value || "其他";
-			else if (value) cur[key] = value;
+			// 「（沒寫）」 is what decisionBlock writes for an empty reason
+			else if (value && value !== NOT_WRITTEN) cur[key] = value;
 		}
 		return out;
 	}
@@ -493,7 +495,7 @@
 		let lines = [
 			`### ${normDate(e.date)}｜${cut(decision, 40)}`,
 			`- 決定：${decision}`,
-			`- 理由：${oneLine(e.reason) || "（沒寫）"}`,
+			`- 理由：${oneLine(e.reason) || NOT_WRITTEN}`,
 			`- 誰提出：${oneLine(e.by) || "我"}`,
 			`- 類別：${oneLine(e.category) || "其他"}`,
 		];

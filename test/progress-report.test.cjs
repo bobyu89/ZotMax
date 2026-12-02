@@ -427,3 +427,67 @@ test("🪐 島嶼開發度: each island's change in the period as a list (planet
 		delete globalThis.ZB;
 	}
 });
+
+// ---------- 指導教授會議 (0.42.0): tagged questions, picked candidates, the health-check line ----------
+
+test("【決定】 questions get a checkbox (a same-day tick is kept); untagged questions stay as they were", () => {
+	let only = { reading: false, reviews: false, writing: false, pubmed: false };
+	let g = questions => ({ goals: { hasPrevious: false, previous: [], questions, next: [] } });
+	// No tag: exactly the 0.41.0 list
+	assert.equal(pr.buildSections(g(["樣本數怎麼估？", "【卡關】收案太慢"]), only),
+		"## 問題與下次目標\n\n### 上次目標回顧\n\n這是第一份報告。\n\n### 本次想討論的問題\n\n1. 樣本數怎麼估？\n2. 【卡關】收案太慢\n\n### 下次目標\n\n（未填寫）");
+	let md = pr.buildSections(g(["樣本數怎麼估？", "【決定】只收 2015 年以後的研究？（[[Zotero/Reviews/跌倒|跌倒]]）"]), only);
+	assert.match(md, /### 本次想討論的問題\n\n1\. 樣本數怎麼估？\n2\. \[ \] 【決定】只收 2015 年以後的研究？（\[\[Zotero\/Reviews\/跌倒\|跌倒\]\]）\n/);
+	// The textarea gives the line back without its checkbox; today's ticked state is kept on a rebuild
+	assert.deepEqual(pr.parseLines(pr.extractSection(md, "本次想討論的問題")), ["樣本數怎麼估？", "【決定】只收 2015 年以後的研究？（[[Zotero/Reviews/跌倒|跌倒]]）"]);
+	let ticked = md.replace("2. [ ] 【決定】", "2. [x] 【決定】");
+	let states = new Map(pr.parseChecklist(pr.extractSection(ticked, "本次想討論的問題")).map(q => [q.text, q.done]));
+	let again = pr.buildSections({ goals: Object.assign(g(pr.parseLines(pr.extractSection(ticked, "本次想討論的問題"))).goals, { questionStates: states }) }, only);
+	assert.match(again, /\n2\. \[x\] 【決定】只收 2015 年以後的研究？/);
+	assert.match(again, /\n1\. 樣本數怎麼估？\n/);
+	// Plain text keeps the numbers
+	let plain = pr.toPlainText(ticked);
+	assert.match(plain, /^1\. 樣本數怎麼估？$/m);
+	assert.match(plain, /^2\. ☑ 【決定】只收 2015 年以後的研究？（跌倒）$/m);
+	assert.match(pr.toPlainText(md), /^2\. ☐ 【決定】/m);
+	assert.match(pr.toPlainText("- [x] a\n- [ ] b\n3. c"), /^☑ a\n☐ b\n3\. c$/);
+});
+
+test("questionLines: the textarea's lines, then the picked candidates with tag and links; one already written is skipped", () => {
+	let picked = [
+		{ id: "flag:library/A:3", text: "《Smith 2022》第 3 題：原文的寫法要怎麼判讀？", tag: "決定", links: [{ target: "Zotero/10 文獻/smith2022", label: "Smith 2022" }] },
+		{ id: "dual:library/B:5", text: "以哪個判讀為準？", tag: "", links: [{ target: "a/b", label: "B" }, { target: "c/d", label: "D" }] },
+		{ id: "x", text: "樣本數怎麼估", tag: "卡關", links: [] },
+		{ id: "y", text: "   ", tag: "", links: [] },
+	];
+	assert.deepEqual(pr.questionLines(["樣本數怎麼估？"], picked), [
+		"樣本數怎麼估？",
+		"【決定】《Smith 2022》第 3 題：原文的寫法要怎麼判讀？（[[Zotero/10 文獻/smith2022|Smith 2022]]）",
+		"以哪個判讀為準？（[[a/b|B]]、[[c/d|D]]）",
+	]);
+	assert.deepEqual(pr.questionLines(["a"], undefined), ["a"]);
+	assert.deepEqual(pr.questionLines([], []), []);
+});
+
+test("寫作進度: the 草稿健檢 line only with health notes; SECTIONS and SUMMARY_PROMPT unchanged", () => {
+	let only = { reading: false, reviews: false, pubmed: false, goals: false };
+	let none = pr.buildSections({ writing: { total: 0, updated: [] } }, only);
+	assert.equal(none, "## 寫作進度\n\nDrafts 資料夾還沒有草稿。");
+	assert.equal(pr.buildSections({ writing: { total: 0, updated: [], checks: [] } }, only), none);
+	let checks = [
+		{ link: "Zotero/40 寫作/草稿健檢/第二章 健檢", name: "第二章", open: 3, checkedAt: "2026-10-02T10:00:00Z" },
+		{ link: "Zotero/40 寫作/草稿健檢/第三章 健檢", name: "第三章", open: 2, checkedAt: "2026-10-05T10:00:00Z" },
+	];
+	assert.equal(pr.buildSections({ writing: { total: 0, updated: [], checks } }, only),
+		"## 寫作進度\n\nDrafts 資料夾還沒有草稿。\n\n草稿健檢：2 份，待看 5 項（最近：[[Zotero/40 寫作/草稿健檢/第三章 健檢|第三章]]）");
+	let withDrafts = pr.buildSections({ writing: { total: 1, updated: [], checks } }, only);
+	assert.ok(withDrafts.endsWith("括號內是和上次報告相比的變化。\n\n草稿健檢：2 份，待看 5 項（最近：[[Zotero/40 寫作/草稿健檢/第三章 健檢|第三章]]）"));
+	assert.deepEqual(pr.SECTIONS, [["reading", "本期閱讀"], ["reviews", "系統性回顧進度"], ["writing", "寫作進度"], ["pubmed", "新文獻追蹤"], ["goals", "問題與下次目標"]]);
+	assert.equal(pr.SUMMARY_PROMPT, `你是護理研究所碩士生的研究助理。請根據 <facts> 中的進度資料，用臺灣學術繁體中文寫一段給指導教授看的「本期摘要」。
+
+規則：
+- 只能使用 <facts> 裡的事實與數字，不得加入新的研究發現、文獻內容、評價、推測或承諾；沒有資料的部分不要提。
+- 數字照抄，不要換算、加總或四捨五入；文獻名稱可省略，不要自行翻譯標題。
+- 依序簡述：閱讀與評讀、系統性回顧進度、寫作進度、新文獻追蹤；有「本次想討論的問題」時，最後一句點出要討論的事。
+- 一段 120–220 字，語氣客觀精簡；不要標題、條列、粗體或引號，不要前言或結語說明。`);
+});

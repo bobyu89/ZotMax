@@ -325,6 +325,8 @@ test("progress report: status log → menu → dialog → note, AI paragraph, cl
 		period: { start: localDate(noon(-20)), end: day0 }, previousDate: "",
 		sections: { reading: true, reviews: true, writing: true, pubmed: true, goals: true },
 		questions: "", goals: "", aiAvailable: true, copy: true, notion: false, notionAvailable: true,
+		// 指導教授會議 (on in 研究生引導): nothing to ask, check or carry yet
+		candidates: [], more: 0, todos: [], carry: [], decided: [], candidatesOpen: true,
 	});
 	assert.equal(env.confirms.length, 0, "no AI, no cost confirm");
 	assert.equal(env.clipboard.length, 0);

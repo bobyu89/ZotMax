@@ -133,7 +133,7 @@ function makeEnv({ prefs }) {
 	};
 	let PathUtils = { join: (...parts) => path.join(...parts), filename: p => path.basename(p), parent: p => path.dirname(p) };
 	let context = vm.createContext({
-		Zotero, IOUtils, PathUtils, console, TextDecoder, TextEncoder,
+		Zotero, IOUtils, PathUtils, console, TextDecoder, TextEncoder, URL, URLSearchParams,
 		fetch: async (url) => { throw new Error(`unexpected request ${url}`); },
 		Components: {
 			Constructor: function () {
@@ -191,7 +191,7 @@ async function setup(structure = "organized", extra = {}) {
 			"extensions.zotero-bridge.obsidian.vaultPath": vault,
 			"extensions.zotero-bridge.obsidian.folder": "Zotero",
 			"extensions.zotero-bridge.obsidian.structure": structure,
-			"extensions.zotero-bridge.concepts.aliases": "多因子介入 = multifactorial intervention\n跌倒自我效能 = fall self-efficacy = falls efficacy",
+			"extensions.zotero-bridge.concepts.aliases": "運動訓練 = exercise training\n多因子介入 = multifactorial intervention\n跌倒自我效能 = fall self-efficacy = falls efficacy",
 		}, extra),
 	});
 	await vm.runInContext(`startup({ id: "zotero-bridge@bobyu89.github.io", version: "0.0.0", rootURI: ${JSON.stringify(ROOT_URI)} })`, env.context);
@@ -243,6 +243,8 @@ function script(env, answers) {
 	let seen = [];
 	env.ZB.gapCards.runtime.dialog = (view, model) => {
 		seen.push({ view, model: JSON.parse(JSON.stringify(model)) });
+		// A dialog that keeps coming back is a failure, not a hang
+		if (seen.length > 20) throw new Error(`dialog loop: ${seen.map(x => x.view).join(" ")}`);
 		let a = answers[view];
 		return typeof a === "function" ? a(model, seen) : (a || { action: "cancel" });
 	};
@@ -384,6 +386,7 @@ test("查筆數 off: no request and the not-queried line; a PubMed ERROR is show
 	let rct = read(env, "Zotero", "Reviews", "缺口論證", "跌倒 — 有 RCT 沒有 SR.md");
 	assert.match(rct, /\ngap_kind: "rct-no-sr"\n/);
 	assert.ok(rct.includes("- 這個主題有 4 篇 RCT（最新 2024 年）："));
+	assert.match(rct, /\npubmed_query: "\(\\"exercise training\\"\[tiab\]\)"\n/, "the top intervention's words");
 	assert.match(rct, /\[Cochrane Library\]\(https:\/\/www\.cochranelibrary\.com\/search[^)]*\)、\[PubMed 系統性回顧\]\([^)]+\)、\[PROSPERO\]\(https:\/\/www\.crd\.york\.ac\.uk\/prospero\/\)/);
 	assert.doesNotMatch(rct, /PubMed「介入 AND 結果」/);
 	// The flat topic page shows both cards after the next update
@@ -395,9 +398,12 @@ test("查筆數 off: no request and the not-queried line; a PubMed ERROR is show
 });
 
 test("feature off: notifyFeatureOff, no dialog, no card, and the topic page has no 缺口論證卡; no collection or no gap: a message", async () => {
-	let env = await setup("organized", { "extensions.zotero-bridge.feature.gapCards": false });
+	let env = await setup("organized");
+	// After startup: its switch migration turns new switches on
+	env.prefStore["extensions.zotero-bridge.feature.gapCards"] = false;
 	let falls = await library(env);
 	let ZB = env.ZB;
+	assert.equal(ZB.features.isEnabled("gapCards"), false);
 	ZB.gapCards.runtime.dialog = () => { throw new Error("no dialog"); };
 	assert.equal(await ZB.gapCards.open(falls), null);
 	assert.match(env.descriptions.at(-1), /「缺口論證卡」目前關閉/);

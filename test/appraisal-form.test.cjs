@@ -361,3 +361,18 @@ test("撤稿提醒 in the collection summary: ⛔ on every Obsidian label, 〔�
 	}
 	for (let w of ["不要引用", "請刪除", "已排除", "必須排除"]) assert.ok(!body.includes(w) && !word.includes(w), w);
 });
+
+test("想問老師 (askAdvisor) rides in the child note's JSON only: the synced section, values and board are unchanged", () => {
+	let plain = verifiedRecord();
+	let flagged = tools.normalizeRecord(Object.assign({}, plain, { askAdvisor: ["3", "4a"] }));
+	assert.deepEqual(flagged.askAdvisor, ["3", "4a"]);
+	assert.deepEqual(form.readNoteHTML(form.noteHTML(flagged)).askAdvisor, ["3", "4a"], "kept in the child note");
+	assert.equal(form.sectionMarkdown(flagged), form.sectionMarkdown(plain));
+	let info = r => form.syncInfo({ appraisalNote: { html: form.noteHTML(r) } }, { md: AI_MD, data: AI_DATA });
+	assert.deepEqual(info(flagged).values, info(plain).values);
+	assert.equal(info(flagged).markdown, info(plain).markdown);
+	assert.doesNotMatch(info(flagged).markdown, /想問老師/);
+	// The record's B reviewer name shows where it did before
+	let named = tools.normalizeRecord(Object.assign({}, plain, { reviewer: "我", reviewerB: "指導教授" }));
+	assert.match(form.sectionMarkdown(named), /評讀者 A（我）／B（指導教授）/);
+});
