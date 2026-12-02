@@ -440,12 +440,14 @@ test("檢索日誌: 記入檢索日誌 after 測試檢索式 in the setup dialog
 	};
 	logButton.click();
 	let file = path.join(dataDir, "library_collections_COLL1.json");
-	await wait(() => fs.existsSync(file));
+	// A file can exist before its content is written: wait for the content, not just the file
+	let written = (f) => fs.existsSync(f) && fs.readFileSync(f, "utf8").length > 0;
+	await wait(() => written(file));
 	let entries = () => JSON.parse(fs.readFileSync(file, "utf8")).entries.filter(e => !e.deleted);
 	same(entries().map(e => [e.origin, e.status, e.database, e.query, e.hits]), [["bot-test", "formal", "PubMed", "\"older adults\" AND exercise AND falls", 120]]);
 	// The log note sits in the reviews folder's 檢索日誌, not among the review projects
 	let logNote = path.join(env.vault, "Zotero", "Reviews", "檢索日誌", "跌倒.md");
-	await wait(() => fs.existsSync(logNote));
+	await wait(() => /^zotero_collection:/m.test(written(logNote) ? fs.readFileSync(logNote, "utf8") : ""));
 	assert.match(fs.readFileSync(logNote, "utf8"), /^zotero_collection: "library\/collections\/COLL1"$/m);
 	[...dialog.querySelectorAll("button")].find(b => b.textContent === "取消").click();
 	assert.equal(await running, null);

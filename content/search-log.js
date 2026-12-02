@@ -1248,7 +1248,7 @@
 			dialog.append(label("匯入筆數", "", imported), imported);
 			let notes = area(start.notes, 2);
 			dialog.append(label("備註", "", notes), notes);
-			let error = el("div", "color: #b00020; margin-top: 8px;");
+			let error = el("div", "font-weight: 600; margin-top: 8px;");
 			error.setAttribute("role", "alert");
 			let buttons = el("div", "display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px;");
 			let cancel = el("button", "", "取消");
@@ -1258,13 +1258,13 @@
 			save.setAttribute("type", "button");
 			save.addEventListener("click", () => {
 				if (!database.value.trim() || !date.value.trim()) {
-					error.textContent = "請填資料庫和日期。";
+					error.textContent = "⚠️ 請填資料庫和日期。";
 					return;
 				}
 				// A number the form can't read is said, never saved as 待填
 				let bad = [["命中筆數", hits], ["匯入筆數", imported]].find(([, i]) => i.value.trim() && count(i.value) === null);
 				if (bad) {
-					error.textContent = `${bad[0]}請填數字（查到 0 筆就填 0）。`;
+					error.textContent = `⚠️ ${bad[0]}請填數字（查到 0 筆就填 0）。`;
 					return;
 				}
 				ok = true;
