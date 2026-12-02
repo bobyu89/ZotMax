@@ -325,7 +325,8 @@
 	}
 
 	function init() {
-		if (startupTimer || observerID) return;
+		// Nothing to watch on a Zotero without the retraction data
+		if (startupTimer || observerID || !available()) return;
 		startupTimer = runtime.setTimeout(() => {
 			startupTimer = null;
 			sweep();

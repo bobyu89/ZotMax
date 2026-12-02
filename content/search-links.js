@@ -11,6 +11,8 @@
  *   - the Obsidian/Notion literature note (a collapsed callout 「🔎 延伸搜尋」)
  *   - 醫學文獻快速搜尋… (toolbar, 快速指令; keywords → databases; English keywords get MeSH suggestions from
  *     NCBI E-utilities through pubmed-watch.js, and the query can be saved as a PubMed watch)
+ *   - the PICO 問題卡's 檢索詞表 (vocab.js): 查 MeSH (suggestMesh, headings with their Entry Terms) and the Entry
+ *     Terms of a stored heading (meshEntryTerms)
  *
  *   extensions.zotero-bridge.searchLinks.order / .disabled      comma-separated source IDs
  *   extensions.zotero-bridge.searchLinks.custom                 [{ id?, name, url, needsAccess, query?, find?, lang? }]
@@ -848,7 +850,10 @@
 		return pickLoop(`在醫學資料庫搜尋：${info.title || info.doi || info.pmid}\n選一個開啟；開啟後會回到這個清單，按取消結束。`, entries);
 	}
 
-	/** MeSH suggestions for English keywords, through pubmed-watch.js's NCBI client (throttled, email/API key). */
+	/**
+	 * MeSH suggestions for English keywords, through pubmed-watch.js's NCBI client (throttled, email/API key):
+	 * { blocks: [{ concept, headings (parseMeshSummary, with their entryTerms) }], query, requests }.
+	 */
 	async function suggestMesh(q, opts = {}) {
 		let pw = pubmedWatch;
 		let ncbi = opts.ncbi || await pw.ncbiSettings();
