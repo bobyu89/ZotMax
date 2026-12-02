@@ -322,6 +322,14 @@
 		});
 		// 撤稿提醒 (retraction.js): Zotero's retraction data; null when none, off or unavailable (never throws)
 		data.retraction = await ZB.retraction.forItem(item);
+		// refreshNotes (撤稿提醒): only notes that already exist are rewritten; an item without one gets no new note.
+		// Looked up before the full text and images are prepared (no rename here; the lookup below does that)
+		if (action.existingOnly) {
+			let route = ZB.core.resolveRoute(data, settings.rules, settings.defaults);
+			let existing = settings.vaultPath ? await resolveObsidianPath(settings, ZB.core.noteFolder(settings, route, data),
+				ZB.core.noteBasename(data, settings.filenameFormat), data, { index: ctx.obsidianIndex }) : null;
+			if (!(existing && await IOUtils.exists(existing.path))) return { route, skipped: true, messages: [] };
+		}
 		let notesMarkdown = notesFor(settings, data);
 
 		// A failing step doesn't stop the others; errors are reported together at the end
@@ -407,8 +415,6 @@
 				index: ctx.obsidianIndex, rename: action.targets.has("obsidian"), moves: ctx.moves,
 			});
 		}
-		// refreshNotes (撤稿提醒): only notes that already exist are rewritten; an item without one gets no new note
-		if (action.existingOnly && !(obsidian && await IOUtils.exists(obsidian.path))) return { route, skipped: true, messages: [] };
 		// Reading status merged across Zotero, Notion and Obsidian before anything is written (status.js)
 		let status = await ZB.status.prepare(item, data, { settings, action, route, obsidian, ctx, messages });
 
