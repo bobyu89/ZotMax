@@ -32,12 +32,12 @@
  */
 (function (root, factory) {
 	if (typeof module === "object" && module.exports) {
-		module.exports = factory(require("./vocab.js"), require("./manual-ai.js"), globalThis);
+		module.exports = factory(require("./vocab.js"), require("./manual-ai.js"), require("./search-links.js"), globalThis);
 	}
 	else {
-		(root.ZB = root.ZB || {}).topicWizard = factory(root.ZB.vocab, root.ZB.manualAI, root);
+		(root.ZB = root.ZB || {}).topicWizard = factory(root.ZB.vocab, root.ZB.manualAI, root.ZB.searchLinks, root);
 	}
-})(this, function (vocab, manualAI, scope) {
+})(this, function (vocab, manualAI, searchLinks, scope) {
 	const FEATURE = "topicWizard";
 	const PREF = "extensions.zotero-bridge.";
 	const TITLE = "研究主題精靈";
@@ -570,13 +570,9 @@
 		return r;
 	}
 
-	/** The headings NLM mapped a word to, from an esearch db=mesh query translation (「"aged"[MeSH Terms] OR …」), ≤ 5. */
+	/** The headings NLM mapped a word to, from an esearch db=mesh query translation (search-links.js meshMapped). */
 	function meshMapped(translation) {
-		let out = [];
-		for (let m of String(translation || "").matchAll(/"([^"]+)"\[MeSH Terms\]/gi)) {
-			if (!out.some(x => vocab.termKey(x) === vocab.termKey(m[1]))) out.push(m[1]);
-		}
-		return out.slice(0, 5);
+		return searchLinks.meshMapped(translation);
 	}
 
 	/** The headings a result offers to tick: its match, or the related ones. */
@@ -790,21 +786,14 @@
 	}
 
 	/**
-	 * NLM's MeSH descriptors for a word. A plain esearch db=mesh lists text-word hits newest first (「exercise」 gets 35
-	 * newer descriptors before Exercise itself), so: first 「"<word>"[MeSH Terms]」 (the heading whose name or Entry Term it
-	 * is); without one, the headings NLM maps the word to in its query translation (fear of falling → Fear, Accidental
-	 * Falls), else the plain search's first five. Then their esummary (heading and Entry Terms).
+	 * NLM's MeSH descriptors for a word: search-links.js meshIds (a plain esearch db=mesh lists newer text-word hits
+	 * first, so 「"<word>"[MeSH Terms]」 first, then the headings NLM maps the word to, else the plain search's first
+	 * five), the same lookup as the PICO card's 查 MeSH. Then their esummary (heading and Entry Terms).
 	 */
 	async function lookupMesh(term, session) {
 		let pw = ZB().pubmedWatch;
 		let search = q => pw.getJSON(pw.eutilsURL("esearch", { db: "mesh", term: q, retmode: "json", retmax: 5 }, session.ncbi), session).then(j => pw.parseESearch(j));
-		let word = oneLine(term).replace(/"/g, "");
-		let ids = (await search(`"${word}"[MeSH Terms]`)).ids;
-		if (!ids.length) {
-			let plain = await search(word);
-			let mapped = meshMapped(plain.translation);
-			ids = mapped.length ? (await search(mapped.map(m => `"${m}"[MeSH Terms]`).join(" OR "))).ids : plain.ids;
-		}
+		let ids = await searchLinks.meshIds(oneLine(term), search);
 		if (!ids.length) return [];
 		return ZB().searchLinks.parseMeshSummary(await pw.getJSON(pw.eutilsURL("esummary", { db: "mesh", id: ids.join(","), retmode: "json" }, session.ncbi), session));
 	}

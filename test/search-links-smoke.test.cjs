@@ -472,9 +472,14 @@ test("item pane: quick links for the item and PICO links from the AI note", asyn
 	assert.deepEqual(env.errors, []);
 });
 
-// NCBI E-utilities for db=mesh: "fall prevention" → Accidental Falls; "older adults" → Aged
+// NCBI E-utilities for db=mesh: "older adults" is an Entry Term of Aged ("older adults"[MeSH Terms]); "fall prevention"
+// is none, NLM maps it to Accidental Falls in the plain search's translation
 function ncbiMock(opts = {}) {
-	let MESH = { "fall prevention": ["68000058"], "older adults": ["68000368"] };
+	let MESH = {
+		'"older adults"[MeSH Terms]': { idlist: ["68000368"] },
+		"fall prevention": { idlist: ["68099999"], querytranslation: '"accidental falls"[MeSH Terms] OR fall prevention[Text Word]' },
+		'"accidental falls"[MeSH Terms]': { idlist: ["68000058"] },
+	};
 	let SUMMARY = {
 		"68000058": { ds_meshui: "D000058", ds_meshterms: ["Accidental Falls"] },
 		"68000368": { ds_meshui: "D000368", ds_meshterms: ["Aged"] },
@@ -483,7 +488,10 @@ function ncbiMock(opts = {}) {
 		let u = new URL(url);
 		let reply = json => ({ status: 200, ok: true, text: async () => JSON.stringify(json) });
 		if (opts.down) return { status: 500, ok: false, text: async () => "" };
-		if (u.pathname.endsWith("esearch.fcgi")) return reply({ esearchresult: { count: "1", idlist: MESH[u.searchParams.get("term")] || [] } });
+		if (u.pathname.endsWith("esearch.fcgi")) {
+			let r = MESH[u.searchParams.get("term")] || { idlist: [] };
+			return reply({ esearchresult: Object.assign({ count: String(r.idlist.length) }, r) });
+		}
 		let ids = u.searchParams.get("id").split(",");
 		return reply({ result: Object.assign({ uids: ids }, Object.fromEntries(ids.map(id => [id, SUMMARY[id]]))) });
 	};
@@ -503,7 +511,9 @@ test("醫學文獻快速搜尋… (toolbar, 快速指令): MeSH suggestions, ope
 	let r = await env.context.ZB.searchLinks.quickSearch();
 	assert.equal(r.query, "fall prevention, older adults");
 	assert.equal(r.mesh.query, MESH_QUERY);
-	assert.equal(env.fetchLog.length, 4, "esearch + esummary per concept");
+	assert.deepEqual(env.fetchLog.map(url => new URL(url).searchParams.get("term")),
+		['"fall prevention"[MeSH Terms]', "fall prevention", '"accidental falls"[MeSH Terms]', null, '"older adults"[MeSH Terms]', null],
+		"[MeSH Terms] first (then NLM's mapping), and one esummary per concept");
 	for (let url of env.fetchLog) {
 		let u = new URL(url);
 		assert.equal(u.searchParams.get("db"), "mesh");
