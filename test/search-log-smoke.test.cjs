@@ -399,7 +399,8 @@ test("the log window: 記一筆, edit, 升為正式, delete (asks once), the exp
 	// Exports into the log folder; the Markdown is copied
 	button("匯出 PRISMA-S 草稿").click();
 	let dir = path.join(env.vault, "Zotero", "Reviews", "檢索日誌");
-	await wait(() => fs.existsSync(path.join(dir, "跌倒預防 檢索日誌.csv")));
+	// The export writes the files, then copies the Markdown: wait for the copy, not just the last file
+	await wait(() => fs.existsSync(path.join(dir, "跌倒預防 檢索日誌.csv")) && /^# PRISMA-S/.test(env.clipboard.at(-1) || ""));
 	let md = fs.readFileSync(path.join(dir, "跌倒預防 PRISMA-S 草稿.md"), "utf8");
 	assert.match(md, /^# PRISMA-S 檢索報告草稿（跌倒預防）/);
 	assert.ok(fs.readFileSync(path.join(dir, "跌倒預防 PRISMA-S 草稿.csv"), "utf8").startsWith("﻿項目,PRISMA-S,內容,狀態"));
