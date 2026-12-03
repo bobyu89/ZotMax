@@ -475,3 +475,24 @@ test("PRISMA for several collections with no notes folder and no Notion: 取消 
 	assert.deepEqual(env.errors, []);
 	await vm.runInContext("shutdown()", env.context);
 });
+
+test("nothing set: 選別的資料夾… on a folder that is already an Obsidian vault (.obsidian) keeps Obsidian mode", async () => {
+	let env = await setup();
+	let { ZB } = env;
+	let vault = path.join(env.home, "我的 Vault");
+	fs.mkdirSync(path.join(vault, ".obsidian"), { recursive: true });
+	env.answers.push("pick");
+	env.picked = vault;
+	let settings = await ZB.main.notesPlace("ZotMax", { purpose: "測試" });
+	assert.equal(settings.vaultPath, vault);
+	assert.equal(env.prefStore[P + "notes.app"], "obsidian");
+	// A plain folder is still folder mode
+	let plain = path.join(env.home, "論文筆記");
+	env.context.Zotero.Prefs.clear(P + "obsidian.vaultPath", true);
+	env.answers.push("pick");
+	env.picked = plain;
+	await ZB.main.notesPlace("ZotMax", { purpose: "測試" });
+	assert.equal(env.prefStore[P + "notes.app"], "folder");
+	assert.deepEqual(env.errors, []);
+	await vm.runInContext("shutdown()", env.context);
+});

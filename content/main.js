@@ -1100,8 +1100,14 @@
 			notify(headline || "ZotMax", `沒辦法建立資料夾「${folder}」：${e.message || e}`);
 			return null;
 		}
+		// A picked folder that is already an Obsidian vault (it has .obsidian) stays an Obsidian vault
+		let isVault = false;
+		try {
+			isVault = await IOUtils.exists(PathUtils.join(folder, ".obsidian"));
+		}
+		catch (e) {}
 		Zotero.Prefs.set(PREF + "obsidian.vaultPath", folder, true);
-		Zotero.Prefs.set(PREF + "notes.app", "folder", true);
+		Zotero.Prefs.set(PREF + "notes.app", isVault ? "obsidian" : "folder", true);
 		return readSettings();
 	}
 
