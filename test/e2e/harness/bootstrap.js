@@ -741,7 +741,7 @@ const TESTS = [
 		},
 	},
 	{
-		name: "快速指令 opens from chrome://zotero-bridge/, finds 分類 first, closes with Esc; Ctrl/Cmd+Shift+P opens it",
+		name: "快速指令 opens from chrome://zotero-bridge/, finds 分類 (switched off in 🎓, after the runnable results), closes with Esc; Ctrl/Cmd+Shift+P opens it",
 		needs: ["Zotero.ZoteroBridge is set and has every module"],
 		timeout: 60000,
 		async fn(d) {
@@ -775,7 +775,9 @@ const TESTS = [
 				let options = [...root.querySelectorAll('[role="option"]')];
 				d.results = options.slice(0, 5).map(o => `${o.getAttribute("data-zb-entry")}: ${o.querySelector(".zb-pal-name").textContent}`);
 				check(options.length > 0, "no results for 分類");
-				eq(options[0].getAttribute("data-zb-entry"), "classify", "first result for 分類");
+				// 自動分類 is off in 🎓 (選用): it is still found, after the commands that can run
+				check(options.some(o => o.getAttribute("data-zb-entry") === "classify"), `分類 does not find 自動分類: ${JSON.stringify(d.results)}`);
+				check(!options[0].hasAttribute("aria-disabled"), `the first result for 分類 is switched off: ${JSON.stringify(d.results)}`);
 				eq(options[0].getAttribute("aria-selected"), "true", "the first result is the active one");
 				eq(input.getAttribute("aria-activedescendant"), options[0].id, "aria-activedescendant");
 				check(!/\{ ?\$/.test(root.textContent), "a Fluent placeholder shows in the palette");
@@ -2570,11 +2572,11 @@ const TESTS = [
 				}
 				check(!unreachable.length, `sections showSection() did not bring on screen: ${unreachable.join(", ")}`);
 				check(d.reachable.length >= 12, `only ${d.reachable.length} sections are on in 研究生引導`);
-				// A section of a switched-off feature leads to its switch in 功能
-				check(api.showSection("citationChase"), "showSection(\"citationChase\") returned false");
+				// A section of a switched-off feature (自動分類, off in 🎓) leads to its switch in 功能
+				check(api.showSection("classify"), "showSection(\"classify\") returned false");
 				eq(selectedTab(), "features", "tab after showSection on a switched-off section");
 				let notice = c.querySelector("#zb-section-notice");
-				check(notice && c.querySelector('.zb-feature[data-feature="citationChase"]').contains(notice), "no note under the 引文追蹤 switch");
+				check(notice && c.querySelector('.zb-feature[data-feature="autoClassify"]').contains(notice), "no note under the 自動分類 switch");
 				d.notice = notice.textContent;
 				d.focusAfterOff = win.document.activeElement && win.document.activeElement.id;
 				// prefs.pendingSection, set while the pane is open
