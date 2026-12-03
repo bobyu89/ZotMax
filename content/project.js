@@ -1300,9 +1300,12 @@
 			return entry.dialog;
 		}
 		catch (e) {
-			Zotero.logError(e);
+			// Closed on purpose while it was loading (shutdown, the main window closing): nothing to report
+			let dropped = !!entry.dialog && windows.get(win) !== entry;
 			closeDialog(entry.dialog);
 			forget(win, entry);
+			if (dropped) return null;
+			Zotero.logError(e);
 			try {
 				Z.main.notify(HEADLINE, TEXT.failed(e.message || e));
 			}

@@ -702,7 +702,7 @@ test("沒有 Obsidian：一般資料夾: prefilled with 文件／ZotMax 筆記, 
 	type(doc, "zb-su-folder", "/home/me/notes.txt");
 	assert.equal($("zb-su-folder").hasAttribute("aria-invalid"), false, "typing clears the mark");
 	assert.equal(await view.next(), false);
-	assert.match(view.status(), /^這是檔案，不是資料夾。/);
+	assert.equal(view.status(), "這是檔案，不是資料夾。請選一個資料夾。", "no vault wording for a plain folder");
 	assert.deepEqual(env.made, []);
 	assert.equal(env.prefStore[P + "obsidian.vaultPath"], undefined);
 	assert.equal(env.prefStore[P + "notes.app"], undefined);

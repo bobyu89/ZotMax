@@ -24,7 +24,7 @@ npm run build    # 產生 dist/zotero-bridge-<version>.xpi，並更新 updates.j
 | `content/menus.js` | 條目與分類右鍵的「ZotMax ▸」子選單、工具選單（設定、快速指令、批次項目） |
 | `content/palette.js`／`palette.xhtml`／`.css` | 快速指令視窗：搜尋、鍵盤操作、不能用的原因、快捷鍵 |
 | `content/setup.js`／`setup.xhtml`／`.css` | 首次設定精靈：第一次安裝時自動開啟一次、第一題選身分、每步確認才存、筆記放哪裡（Obsidian、一般資料夾、Notion、兩個都要、先不用）、試同步一篇、「完成」的筆記設定與研究專案頁；0.43 以前的使用者一次性的「選單改成研究的六個階段」視窗 |
-| `content/stages.js` | 工具列依身分的版面（純函式）：每個階段最上層的指令與小子選單（每階段 ≤ 3、整個選單 ≤ 18）、需要時才出現的項目、復原跟著原指令、「更多…」；`VIA_PROJECT`（更新研究儀表板、開啟群島地圖）不放進 🎓／🩺 的「更多…」，由研究專案頁的按鈕取代 |
+| `content/stages.js` | 工具列依身分的版面（純函式）：每個階段最上層的指令與小子選單（每階段 ≤ 3、整個選單 ≤ 18）、需要時才出現的項目、復原跟著原指令、「更多…」；`VIA_PROJECT`（更新研究儀表板、開啟群島地圖）在「研究專案頁」開著時不放進 🎓／🩺 的「更多…」，由研究專案頁的按鈕取代（關掉時回到「更多…」） |
 | `content/project.js`／`project.xhtml`／`.css` | 研究專案頁：一個分類（含子分類）的六階段模型（純函式 `model`：狀態、你現在在、下一步、做好的東西）、唯讀的資料收集（`gather`，不連網、不呼叫 AI、不寫檔）、視窗，以及主題頁的「🧭 研究專案：六個階段」區塊（`markdownBlock`／`blockFor`） |
 | `content/checklist.js`／`checklist.xhtml`／`.css` | 勾選清單視窗：主題搜尋機器人與引文追蹤的候選，勾選後只改清單筆記裡 `[ ]`／`[x]` 那一個字元（`setTicks`，純函式）、匯入勾選的文獻 |
 | `content/toolbar.js`／`.css` | 工具列的 ZotMax 按鈕：快速指令、研究專案頁、依 stages.js 排出六個階段與「更多…」、依開關與身分即時更新、方向鍵焦點 |

@@ -463,3 +463,15 @@ test("folder mode with Notion: the Notion page gets no obsidian:// link (Obsidia
 		assert.deepEqual(env.errors, [], app);
 	}
 });
+
+test("PRISMA for several collections with no notes folder and no Notion: 取消 once stops them all (no second question)", async () => {
+	let env = await setup({ prefs: { [P + "feature.screening"]: true } });
+	let { ZB } = env;
+	let item = paper(env);
+	let cols = [1, 2, 3].map(i => ({ id: 80 + i, key: `PRISMA0${i}`, name: `回顧${i}`, libraryID: 1, getChildItems: () => [item], getChildCollections: () => [] }));
+	await ZB.commands.get("prisma").run({ surface: "collection", collections: cols });
+	assert.equal(env.prompts.length, 1, "one question for the three collections");
+	assert.deepEqual(filesIn(DEFAULT_FOLDER(env)), [], "nothing written");
+	assert.deepEqual(env.errors, []);
+	await vm.runInContext("shutdown()", env.context);
+});

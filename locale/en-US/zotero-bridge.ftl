@@ -293,6 +293,7 @@ zotero-bridge-setup-notes-folder-desc = Notes are Markdown files in a folder on 
 zotero-bridge-setup-folder-label = Folder
 zotero-bridge-setup-folder-choose = Choose…
 zotero-bridge-setup-folder-hint = By default “ZotMax 筆記” in Documents; created if missing.
+zotero-bridge-setup-folder-file = This is a file, not a folder. Please choose a folder.
 zotero-bridge-setup-notes-none = Not now
 zotero-bridge-setup-notes-none-desc = AI notes stay under the Zotero items for now; things saved as files (PRISMA, progress reports…) ask for a folder the first time.
 zotero-bridge-setup-notes-choose = Choose one first, or press “Skip”.

@@ -726,6 +726,30 @@ test("switched off: no window (the usual notice); shutdown closes it and leaves 
 	assert.deepEqual(env.errors, []);
 });
 
+test("closed while it is still loading (shutdown, the main window closing): no 「沒有開啟」 notice, nothing logged", async () => {
+	let env = await setup();
+	let { falls } = library(env);
+	let open = env.win.openDialog;
+	// A window whose document takes its time
+	let slow = () => {
+		let closed = false;
+		return { document: { readyState: "loading", getElementById: () => null }, get closed() { return closed; }, close() { closed = true; }, focus() {} };
+	};
+	env.win.openDialog = slow;
+	let pending = env.ZB.project.open(falls, env.win);
+	await tick(20);
+	env.ZB.project.shutdown();
+	assert.equal(await pending, null);
+	pending = env.ZB.project.open(falls, env.win);
+	await tick(20);
+	env.win.dispatchEvent(new env.win.Event("unload"));
+	assert.equal(await pending, null);
+	assert.deepEqual(env.descriptions, [], "no notice for a window closed on purpose");
+	assert.deepEqual(env.errors, []);
+	assert.equal(env.ZB.project.windowCount, 0);
+	env.win.openDialog = open;
+});
+
 test("a window that can't open is reported in words; the main window closing closes it", async () => {
 	let env = await setup();
 	let { falls } = library(env);

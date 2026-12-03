@@ -205,16 +205,39 @@
 	}
 
 	/** Run fn on each target collection, or say which collection to select. */
-	function eachCollection(fn, text = NEED_REVIEW_COLLECTION, headline) {
+	function eachCollection(fn, text = NEED_REVIEW_COLLECTION, headline, before) {
 		return async (sel) => {
 			let cols = targetCollections(sel);
 			if (!cols.length) {
 				notify(text, headline);
 				return null;
 			}
+			if (before && !(await before(cols))) return null;
 			for (let c of cols) await fn(c);
 			return cols.length;
 		};
+	}
+
+	/**
+	 * PRISMA over several collections with neither a notes folder nor a Notion parent: ask for the folder once
+	 * here, so 取消 stops them all instead of asking again for every collection. One collection asks in generateReport.
+	 */
+	async function prismaPlace(cols) {
+		if (cols.length < 2) return true;
+		let settings;
+		try {
+			settings = await ZB().main.readSettings();
+		}
+		catch (e) {
+			return true; // generateReport reports the settings error
+		}
+		if (settings.vaultPath || (settings.notionToken && ZB().screening.notionParent(settings))) return true;
+		try {
+			return !!(await ZB().main.notesPlace("ZotMax：PRISMA 與證據表", { purpose: "PRISMA 流程圖與證據表" }));
+		}
+		catch (e) {
+			return true;
+		}
 	}
 
 	function batchStatus() {
@@ -440,7 +463,7 @@
 		{ id: "prisma", group: "screen", l10n: "zotero-bridge-screen-tools-prisma", label: "產生 PRISMA 流程圖與證據表（目前分類）",
 			features: ["screening"], needs: "collection", menus: ["collection"],
 			keywords: ["prisma", "prisma 2020", "流程圖", "flow diagram", "flowchart", "證據表", "evidence table", "篩選", "screening", "系統性回顧", "systematic review", "回顧專案", "檢索健康檢查", "search health"],
-			run: eachCollection(c => ZB().screening.generateReport(c)) },
+			run: eachCollection(c => ZB().screening.generateReport(c), undefined, undefined, prismaPlace) },
 
 		// ---------- 5 閱讀與評讀 ----------
 		{ id: "sync", group: "read", l10n: "zotero-bridge-menu-sync", label: "同步（沒有 AI 筆記才產生）",

@@ -126,6 +126,7 @@
 		folderLabel: ["zotero-bridge-setup-folder-label", "資料夾"],
 		folderChoose: ["zotero-bridge-setup-folder-choose", "選擇…"],
 		folderHint: ["zotero-bridge-setup-folder-hint", "預設放在「文件」裡的「ZotMax 筆記」；資料夾不存在會自動建立。"],
+		folderFile: ["zotero-bridge-setup-folder-file", "這是檔案，不是資料夾。請選一個資料夾。"],
 		notionLead: ["zotero-bridge-setup-notion-lead", "Notion 要準備三樣：一個 integration 的 token、一個資料庫，並讓這個 integration 可以用那個資料庫。"],
 		notionStep1: ["zotero-bridge-setup-notion-step1", "到 notion.so/profile/integrations 建立一個 Internal integration，複製 token（ntn_ 開頭）。"],
 		notionStep2: ["zotero-bridge-setup-notion-step2", "在 Notion 建立一個資料庫（空白的 Table 就可以），右上角 ••• → Connections → 加入剛剛的 integration。也可以只分享一個頁面，讓 ZotMax 在下面幫你建資料庫。"],
@@ -821,7 +822,7 @@
 					};
 					if (!path) return refuse("vaultEmpty");
 					let found = await deps.checkVault(path);
-					if (found.state === "file") return refuse("vaultFile");
+					if (found.state === "file") return refuse("folderFile");
 					await deps.makeDirectory(path);
 					invalid(folderInput, false);
 					setPref("obsidian.vaultPath", path);

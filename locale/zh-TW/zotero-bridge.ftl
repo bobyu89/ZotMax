@@ -286,6 +286,7 @@ zotero-bridge-setup-notes-folder-desc = 筆記存成 Markdown 檔，放在電腦
 zotero-bridge-setup-folder-label = 資料夾
 zotero-bridge-setup-folder-choose = 選擇…
 zotero-bridge-setup-folder-hint = 預設放在「文件」裡的「ZotMax 筆記」；資料夾不存在會自動建立。
+zotero-bridge-setup-folder-file = 這是檔案，不是資料夾。請選一個資料夾。
 zotero-bridge-setup-notes-notion = Notion
 zotero-bridge-setup-notes-notion-desc = 每篇文獻是 Notion 資料庫裡的一頁，同步時要連網。
 zotero-bridge-setup-notes-both = 兩個都要
