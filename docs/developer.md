@@ -1,6 +1,6 @@
 # 給開發者
 
-[README](../README.md) › 給開發者。使用說明在 [docs/guide](guide/README.md)；1.0.0 的設計在 [docs/dev/1.0.0-design.md](dev/1.0.0-design.md)。
+[README](../README.md) › 給開發者。使用說明在 [docs/guide](guide/README.md)；介面與架構的細節在 [DESIGN.md](../DESIGN.md)。
 
 ```bash
 npm install
