@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+	研究專案頁: the window (content/project.js open() opens it and renderWindow() fills it). Layout and tokens:
+	DESIGN.md (研究專案頁). It borrows the 文獻自動分類 window's frame and tokens (classify-review.css) and adds the
+	banner and the stage cards (project.css). The plugin's own code draws everything inside #zb-project.
+-->
+<?xml-stylesheet href="chrome://global/skin/global.css" type="text/css"?>
+<?xml-stylesheet href="chrome://zotero/skin/zotero.css" type="text/css"?>
+<?xml-stylesheet href="chrome://zotero-bridge/content/classify-review.css" type="text/css"?>
+<?xml-stylesheet href="chrome://zotero-bridge/content/project.css" type="text/css"?>
+<window id="zotero-bridge-project-window"
+	xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+	xmlns:html="http://www.w3.org/1999/xhtml"
+	title="研究專案頁"
+	width="720"
+	height="760"
+	persist="width height screenX screenY">
+	<html:div id="zb-project" class="zb-classify zb-project"/>
+</window>

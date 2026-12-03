@@ -715,19 +715,49 @@ test("the gates: mapOn / questsOn ask features.js (planetMap, weeklyQuests ⇒ p
 	}
 });
 
-test("開啟群島地圖 with 群島地圖 off says where to turn it on and builds nothing", async () => {
+test("開啟群島地圖 with 群島地圖 off says where to turn it on (主題頁與研究儀表板), asks for no folder and builds nothing", async () => {
 	let saved = { ZB: globalThis.ZB };
 	let notes = [];
+	let asked = [];
 	let updates = 0;
 	try {
 		globalThis.ZB = {
 			adapter: { collectionPath: c => c.path },
 			features: { isEnabled: id => id !== "planetMap" },
 			dashboard: { update: async () => { updates++; return null; } },
-			main: { notify: (h, t) => notes.push([h, t]), enqueue: fn => fn(), readSettings: async () => ({ vaultPath: "/vault" }) },
+			main: {
+				notify: (h, t) => notes.push([h, t]), enqueue: fn => fn(),
+				notesPlace: async (headline, opts) => { asked.push([headline, opts]); return { vaultPath: "/vault" }; },
+			},
 		};
 		assert.equal(await P.openForCollection({ path: "碩論" }), null);
-		assert.deepEqual(notes, [["ZotMax：群島地圖", "群島地圖已關閉：到 設定 → ZotMax → 功能 → 進階：逐項開關 →「研究儀表板」底下打開「群島地圖」。"]]);
+		assert.deepEqual(notes, [["ZotMax：群島地圖", "群島地圖已關閉：到 設定 → ZotMax → 功能 → 進階：逐項開關 →「主題頁與研究儀表板」底下打開「群島地圖」。"]]);
+		assert.deepEqual(asked, []);
+		assert.equal(updates, 0);
+	}
+	finally {
+		globalThis.ZB = saved.ZB;
+	}
+});
+
+test("開啟群島地圖 with no notes folder asks for one (it reads the notes); cancelled → no message, nothing built", async () => {
+	let saved = { ZB: globalThis.ZB };
+	let notes = [];
+	let asked = [];
+	let updates = 0;
+	try {
+		globalThis.ZB = {
+			adapter: { collectionPath: c => c.path },
+			features: { isEnabled: () => true },
+			dashboard: { update: async () => { updates++; return null; } },
+			main: {
+				notify: (h, t) => notes.push([h, t]), enqueue: fn => fn(),
+				notesPlace: async (headline, opts) => { asked.push([headline, JSON.parse(JSON.stringify(opts))]); return null; },
+			},
+		};
+		assert.equal(await P.openForCollection({ path: "碩論" }), null);
+		assert.deepEqual(asked, [["ZotMax：群島地圖", { purpose: "群島地圖", readsNotes: true }]]);
+		assert.deepEqual(notes, []);
 		assert.equal(updates, 0);
 	}
 	finally {

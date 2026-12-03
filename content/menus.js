@@ -3,7 +3,8 @@
  *
  *   item menu        one 「ZotMax ▸」 submenu: the commands for the selected items, in the
  *                    catalog's workflow groups (a caption per group, separators between groups)
- *   collection menu  one 「ZotMax ▸」 submenu: the commands for the selected collection
+ *   collection menu  one 「ZotMax ▸」 submenu: 研究專案頁… first (project.js; with its switch), a separator, then
+ *                    the commands for the selected collection
  *   Tools menu       ZotMax 設定…, ZotMax 快速指令…, and the batch entries (stop, resume,
  *                    discard a sync batch; check or cancel AI batches) only while they apply
  *
@@ -34,11 +35,16 @@
 		return C().GROUPS.filter(g => C().groupCommands(g.id, surface).some(c => C().isVisibleIn(c, sel))).map(g => g.id);
 	}
 
+	/** 研究專案頁… shows in this menu right now (the collection menu only, with its switch). */
+	function projectVisible(surface, sel) {
+		return surface === "collection" && !!(sel && sel.collections && sel.collections.length) && C().isVisible(C().PROJECT);
+	}
+
 	function menuVisible(surface, context) {
 		let sel = C().fromContext(surface, context);
 		// The collection menu needs a collection (not My Library, a saved search, the trash…)
 		if (surface === "collection" && !sel.collections.length) return false;
-		return visibleGroups(surface, sel).length > 0;
+		return projectVisible(surface, sel) || visibleGroups(surface, sel).length > 0;
 	}
 
 	function args(entry) {
@@ -129,9 +135,29 @@
 		};
 	}
 
-	/** The entries of a 「ZotMax ▸」 submenu: per group a separator, a caption, the commands. */
+	/**
+	 * 研究專案頁… and its separator, first in the collection menu: the right-clicked collection's project page. The
+	 * separator shows only when a stage shows below it.
+	 */
+	function projectEntries(surface) {
+		let { PROJECT } = C();
+		return [
+			{
+				menuType: "menuitem",
+				l10nID: PROJECT.l10n,
+				onShowing: showing(surface, sel => projectVisible(surface, sel)),
+				onCommand: (ev, context) => C().execute(PROJECT, C().fromContext(surface, context)),
+			},
+			{
+				menuType: "separator",
+				onShowing: showing(surface, sel => projectVisible(surface, sel) && visibleGroups(surface, sel).length > 0),
+			},
+		];
+	}
+
+	/** The entries of a 「ZotMax ▸」 submenu: (collection menu: 研究專案頁… first) per group a separator, a caption, the commands. */
 	function buildEntries(surface) {
-		let menus = [];
+		let menus = surface === "collection" ? projectEntries(surface) : [];
 		for (let g of C().GROUPS) {
 			let commands = C().groupCommands(g.id, surface);
 			if (!commands.length) continue;
@@ -234,6 +260,6 @@
 
 	(root.ZB = root.ZB || {}).menus = {
 		ITEM_MENU, COLLECTION_MENU, TOOLS_MENU, CAPTION_CLASS,
-		register, buildEntries, toolsEntries, visibleGroups, menuVisible,
+		register, buildEntries, toolsEntries, visibleGroups, menuVisible, projectVisible,
 	};
 })(this);

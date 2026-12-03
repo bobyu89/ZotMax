@@ -900,7 +900,7 @@
 					let text = el("div", "flex: 1;");
 					text.append(el("div", "font-weight: 600;", row.gap.label), el("div", "opacity: 0.75; font-size: 0.92em;", row.status));
 					box.append(text);
-					if (row.card) box.append(button("在 Obsidian 開啟", { action: "open", id: row.gap.id }), ...(row.gap.kind === "pair" ? [button("重新查筆數…", { action: "recount", id: row.gap.id })] : []));
+					if (row.card) box.append(button(m.openLabel || "在 Obsidian 開啟", { action: "open", id: row.gap.id }), ...(row.gap.kind === "pair" ? [button("重新查筆數…", { action: "recount", id: row.gap.id })] : []));
 					else box.append(button("建立論證卡…", { action: "create", id: row.gap.id }, true));
 					dialog.append(box);
 				}
@@ -939,7 +939,7 @@
 			else {
 				dialog.append(el("div", "margin-top: 10px;", m.message));
 				let bar = el("div", "display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px;");
-				bar.append(button("在 Obsidian 開啟", { action: "open" }, true), button("回到清單", { action: "back" }), button("關閉", { action: "cancel" }));
+				bar.append(button(m.openLabel || "在 Obsidian 開啟", { action: "open" }, true), button("回到清單", { action: "back" }), button("關閉", { action: "cancel" }));
 				dialog.append(bar);
 			}
 		};
@@ -997,9 +997,23 @@
 		};
 	}
 
-	function launch(url) {
-		if (runtime.launch) runtime.launch(url);
-		else Zotero.launchURL(url);
+	/**
+	 * Open a card (vault-relative rel): main.openNote (obsidian:// in a vault, the file itself in a plain folder).
+	 * runtime.launch (tests) gets what would be opened: the obsidian:// link or the file's absolute path.
+	 */
+	function openCard(settings, rel) {
+		if (!runtime.launch) {
+			ZB().main.openNote(settings, rel);
+			return;
+		}
+		runtime.launch(settings.app === "folder"
+			? PathUtils.join(settings.vaultPath, ...rel.split("/"))
+			: core.obsidianURI(settings.vaultName || PathUtils.filename(settings.vaultPath), rel));
+	}
+
+	/** The open button's label: 「在 Obsidian 開啟」, or 「開啟卡片檔」 in a plain notes folder. */
+	function openLabel(settings) {
+		return settings && settings.app === "folder" ? "開啟卡片檔" : "在 Obsidian 開啟";
 	}
 
 	/**
@@ -1020,16 +1034,14 @@
 		}
 		let settings;
 		try {
-			settings = await main.readSettings();
+			// Without a notes folder: asks once for a plain folder (design 1.0.0 §2.2); the cards read the literature notes
+			settings = await main.notesPlace(headline, { purpose: "缺口論證卡", win, readsNotes: true });
 		}
 		catch (e) {
 			main.notify("ZotMax 設定有誤", String(e.message || e));
 			return null;
 		}
-		if (!settings.vaultPath) {
-			main.notify(headline, "缺口論證卡寫在 Obsidian：請先到 設定 → ZotMax 填入 Obsidian vault 路徑。");
-			return null;
-		}
+		if (!settings) return null;
 		let path = ZB().adapter.collectionPath(collection);
 		let records = (await ZB().dashboard.literatureRecords(settings)).filter(r => !r.deleted);
 		let aliases = aliasesNow();
@@ -1042,7 +1054,7 @@
 		}
 		let ui = runtime.dialog ? { show: (view, model) => Promise.resolve(runtime.dialog(view, model)), close() {} } : (htmlUI(win || Zotero.getMainWindow()) || promptUI(win || Zotero.getMainWindow()));
 		let title = `缺口論證卡：${topic.name}`;
-		let vaultName = settings.vaultName || PathUtils.filename(settings.vaultPath);
+		let openText = openLabel(settings);
 		let last = null;
 		try {
 			for (;;) {
@@ -1050,13 +1062,13 @@
 				let mine = gapIndexFor(index, topic.path);
 				let rows = gaps.map(g => ({ gap: g, card: mine.get(g.id) || null, status: mine.get(g.id) ? mine.get(g.id).label : "還沒有卡片" }));
 				let pick = await ui.show("list", {
-					title, rows,
+					title, rows, openLabel: openText,
 					lead: "只列可以論證的缺口：文獻庫裡還沒有研究的「介入 × 結果」組合，和「有 RCT 卻沒有系統性回顧」。這些是從 AI 筆記的字詞推算的，不是系統性檢索；建立卡片後先確認不是漏找，理由由你寫。ZotMax 不判斷這個缺口值不值得研究。",
 				});
 				let row = pick && rows.find(r => r.gap.id === pick.id);
 				if (!pick || pick.action === "cancel" || !row) break;
 				if (pick.action === "open") {
-					if (row.card) launch(core.obsidianURI(vaultName, row.card.rel));
+					if (row.card) openCard(settings, row.card.rel);
 					continue;
 				}
 				let model = Object.assign(await queryModel(row.gap, stats, aliases, row.card), { title });
@@ -1091,9 +1103,9 @@
 					break;
 				}
 				if (!written) continue;
-				let done = await ui.show("done", { title, message: `${written.created ? "已建立" : "已更新事實"}：${written.rel}`, rel: written.rel });
+				let done = await ui.show("done", { title, message: `${written.created ? "已建立" : "已更新事實"}：${written.rel}`, rel: written.rel, openLabel: openText });
 				if (done && done.action === "open") {
-					launch(core.obsidianURI(vaultName, written.rel));
+					openCard(settings, written.rel);
 					break;
 				}
 				if (!done || done.action !== "back") break;

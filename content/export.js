@@ -377,10 +377,12 @@
 		return { count: entries.length, relPaths, warnings };
 	}
 
+	/**
+	 * The settings for an export; without a notes folder it asks once for a plain folder (main.notesPlace, design
+	 * 1.0.0 §2.2). Null when the user cancels (the export then stops quietly).
+	 */
 	async function readSettings() {
-		let settings = await scope.ZB.main.readSettings();
-		if (!settings.vaultPath) throw new Error("請先到 設定 → ZotMax 填入 Obsidian vault 路徑");
-		return settings;
+		return scope.ZB.main.notesPlace("ZotMax：參考文獻", { purpose: "參考文獻檔（references.json）" });
 	}
 
 	// Exports never overlap: they write the same files
@@ -407,6 +409,7 @@
 		return enqueue(async () => {
 			try {
 				let settings = await readSettings();
+				if (!settings) return;
 				notify("ZotMax：參考文獻", report(await writeBibliography(null, MAIN_FILE, settings)));
 			}
 			catch (e) {
@@ -421,6 +424,7 @@
 		return enqueue(async () => {
 			try {
 				let settings = await readSettings();
+				if (!settings) return;
 				let lines = [];
 				for (let collection of collections) {
 					let items = scope.ZB.adapter.itemsInCollection(collection, true);

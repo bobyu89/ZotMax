@@ -1574,8 +1574,15 @@
 		}
 		let useNotion = !!(settings.notionToken && notionParent(settings));
 		if (!settings.vaultPath && !useNotion) {
-			ZB.main.notify(headline, "請先到 設定 → ZotMax 填入 Obsidian vault 路徑（或 Notion token 與「PRISMA 頁面的 Notion 父頁面」）。");
-			return null;
+			// Neither a notes folder nor a Notion parent page: main.notesPlace asks once for a plain folder (cancelled: quiet)
+			try {
+				settings = await ZB.main.notesPlace(headline, { purpose: "PRISMA 流程圖與證據表" });
+			}
+			catch (e) {
+				ZB.main.notify("ZotMax 設定有誤", String(e.message || e));
+				return null;
+			}
+			if (!settings) return null;
 		}
 		let cfg = config();
 		let items = ZB.adapter.itemsInCollection(collection, true);

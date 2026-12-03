@@ -15,6 +15,9 @@
  * undo: right after it, inside its bundle, or in 更多 next to it; with that command hidden, in 更多.
  * Commands with variants (search-item, screen) are never put in 更多, which would make them three levels
  * deep: they stay in the right-click menus and 快速指令, which list every command by stage as before.
+ * VIA_PROJECT commands (更新研究儀表板, 開啟群島地圖) are buttons of the 研究專案頁 window (project.js), which sits
+ * right under 快速指令… in the toolbar menu: a layout never puts them in 更多 (⚙️ 完整, flat, keeps them; so do the
+ * right-click menus and 快速指令).
  *
  * Pure data + model(): no Zotero, so Node tests can require this file.
  */
@@ -71,6 +74,9 @@
 		},
 		complete: null,
 	};
+
+	/** Reached through the 研究專案頁 window (its footer buttons): never in 更多 of a layout; ⚙️ 完整 keeps them. */
+	const VIA_PROJECT = ["dashboard", "planet-map"];
 
 	/** Shown at the end of their stage while their condition holds, in every layout. */
 	const STATE = ["resume", "stop", "discard", "ai-batch-check", "ai-batch-cancel"];
@@ -169,9 +175,10 @@
 			if (entries.length) stages.push(stage(g, entries));
 		}
 
-		// 更多…: what shows and has no place above, catalog order; an undo entry right after its command
+		// 更多…: what shows and has no place above (nor a button in the 研究專案頁 window), catalog order; an undo entry
+		// right after its command
 		let index = new Map(commands.map((c, i) => [c.id, i]));
-		let rest = commands.filter(c => visible(c.id) && !done.has(c.id) && !STATE.includes(c.id) && !c.variants);
+		let rest = commands.filter(c => visible(c.id) && !done.has(c.id) && !STATE.includes(c.id) && !VIA_PROJECT.includes(c.id) && !c.variants);
 		let restIDs = new Set(rest.map(c => c.id));
 		let order = c => (UNDO[c.id] && restIDs.has(UNDO[c.id]) ? index.get(UNDO[c.id]) + 0.5 : index.get(c.id));
 		rest.sort((a, b) => order(a) - order(b));
@@ -180,7 +187,7 @@
 	}
 
 	return {
-		STAGES, BUNDLES, MORE, LAYOUTS, STATE, UNDO, MAX_PER_STAGE, MAX_TOP_LEVEL, MAX_BUNDLE_ITEMS,
+		STAGES, BUNDLES, MORE, LAYOUTS, STATE, UNDO, VIA_PROJECT, MAX_PER_STAGE, MAX_TOP_LEVEL, MAX_BUNDLE_ITEMS,
 		layoutOf, placed, topLevel, model,
 	};
 });

@@ -846,20 +846,18 @@
 		scope.ZB.main.notify(TITLE, text);
 	}
 
+	/**
+	 * The settings for the command; without a notes folder it asks once for a plain folder (main.notesPlace,
+	 * design 1.0.0 §2.2; the cards come from the literature notes, so it says to sync first). Cancelled → null.
+	 */
 	async function settingsOrNotify() {
-		let settings;
 		try {
-			settings = await scope.ZB.main.readSettings();
+			return await scope.ZB.main.notesPlace(TITLE, { purpose: "概念卡片", readsNotes: true });
 		}
 		catch (e) {
 			scope.ZB.main.notify("ZotMax 設定有誤", String(e.message || e));
 			return null;
 		}
-		if (!settings.vaultPath) {
-			notify("請先到 設定 → ZotMax 填入 Obsidian vault 路徑。");
-			return null;
-		}
-		return settings;
 	}
 
 	/** Tools menu: rebuild now (after any sync in progress) and report. */

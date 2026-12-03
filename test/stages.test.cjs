@@ -173,15 +173,14 @@ test("🎓 研究生論文: the top-level entries, the bundles and 更多 of a f
 	assert.equal(bundle.label, "檢索");
 	assert.deepEqual(more(m), {
 		read: ["sync-obsidian", "sync-notion", "status", "vault-layout"],
-		write: ["synthesis", "pico-table", "bibliography", "export-collection", "word-style", "dashboard", "planet-build", "concepts"],
+		write: ["synthesis", "pico-table", "bibliography", "export-collection", "word-style", "planet-build", "concepts"],
 	});
 	// Everything the 🎓 more list of the design names, once switched on
 	let all = model("graduate", { on: F.FEATURES.map(f => f.id), conditions: ["classify-undo", "planet-build-undo"] });
 	assert.deepEqual(more(all), {
 		inbox: ["classify", "classify-undo"],
 		read: ["sync-obsidian", "sync-notion", "status", "explain-stats", "vault-layout"],
-		write: ["synthesis", "review-draft", "pico-table", "bibliography", "export-collection", "word-style", "dashboard", "planet-map", "planet-build",
-			"planet-build-undo", "concepts"],
+		write: ["synthesis", "review-draft", "pico-table", "bibliography", "export-collection", "word-style", "planet-build", "planet-build-undo", "concepts"],
 	});
 	assert.deepEqual(bundles(all).inbox, ["topic-bot-run", "topic-bot-import", "pubmed-watch", "topic-bot-setup"]);
 });
@@ -303,14 +302,15 @@ test("model: 更多 is exactly the visible, unplaced commands without variants, 
 		let isVisible = visibility(identity, opts);
 		let m = S.model(identity, { commands: C.COMMANDS, groups: C.GROUPS, isVisible });
 		let shownTop = new Set(m.stages.flatMap(s => s.entries.flatMap(e => (e.kind === "bundle" ? e.items.map(i => i.id) : [e.id]))));
-		let expected = C.COMMANDS.filter(c => isVisible(c) && !shownTop.has(c.id) && !c.variants).map(c => c.id);
+		let expected = C.COMMANDS.filter(c => isVisible(c) && !shownTop.has(c.id) && !c.variants && !S.VIA_PROJECT.includes(c.id)).map(c => c.id);
 		assert.deepEqual(m.more.flatMap(s => s.entries.map(e => e.id)), expected, identity);
 		assert.ok(m.more.every(s => s.entries.every(e => BY_ID.get(e.id).group === s.id)), identity);
 		// Nothing shows twice; every visible command but search-item (and screen where unplaced) shows somewhere
 		let everywhere = [...shownTop, ...expected];
 		assert.equal(new Set(everywhere).size, everywhere.length, identity);
 		let missing = C.COMMANDS.filter(c => isVisible(c) && !everywhere.includes(c.id)).map(c => c.id);
-		assert.deepEqual(missing, ["search-item"], `${identity}: only variant commands are left to the right-click menus and 快速指令`);
+		assert.deepEqual(missing, ["search-item", "dashboard", "planet-map"],
+			`${identity}: only variant commands are left to the right-click menus and 快速指令, and VIA_PROJECT to the 研究專案頁 window`);
 	}
 	// A layout that does not place screen: it stays out of 更多 too
 	let layout = S.LAYOUTS.clinical.screen;
@@ -322,6 +322,21 @@ test("model: 更多 is exactly the visible, unplaced commands without variants, 
 	finally {
 		S.LAYOUTS.clinical.screen = layout;
 	}
+});
+
+test("VIA_PROJECT (更新研究儀表板, 開啟群島地圖): never in 更多… of a layout, even switched on; ⚙️ 完整 keeps them; caps unchanged", () => {
+	assert.deepEqual(S.VIA_PROJECT, ["dashboard", "planet-map"]);
+	for (let id of S.VIA_PROJECT) assert.equal(BY_ID.get(id).group, "write", id);
+	let everything = { on: F.FEATURES.map(f => f.id), conditions: C.COMMANDS.filter(c => c.when).map(c => c.id) };
+	for (let identity of ["graduate", "clinical", "nonsense"]) {
+		let m = model(identity === "nonsense" ? "graduate" : identity, everything);
+		let anywhere = [...m.stages, ...m.more].flatMap(s => s.entries.flatMap(e => (e.kind === "bundle" ? e.items.map(i => i.id) : [e.id])));
+		for (let id of S.VIA_PROJECT) assert.ok(!anywhere.includes(id), `${identity}: ${id}`);
+		for (let id of S.VIA_PROJECT) assert.ok(!(S.placed(identity) || []).includes(id), `${identity}: ${id} placed`);
+	}
+	let flat = model("complete", everything);
+	assert.deepEqual(top(flat).write.filter(id => S.VIA_PROJECT.includes(id)), ["dashboard", "planet-map"]);
+	assert.deepEqual(Object.fromEntries(["graduate", "clinical"].map(i => [i, Object.values(S.topLevel(i)).reduce((a, b) => a + b, 0)])), { graduate: 15, clinical: 11 });
 });
 
 test("pure module: no Zotero, a UMD export, loaded right before features.js", () => {

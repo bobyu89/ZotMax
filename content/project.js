@@ -12,7 +12,13 @@
  *   markdownBlock(model, { layout })   the 「🧭 研究專案：六個階段」 block on a topic page (topics.js writeAll); plainText
  *                                      the same for 「複製成 Markdown」.
  *
- * The window (project.xhtml) is built on the same model; see DESIGN.md › 研究專案頁.
+ *   open(collection, win)              the window (project.xhtml, project.css; DESIGN.md › 研究專案頁): commands.PROJECT
+ *                                      opens it for the selected collection, else the last project (pref project.last),
+ *                                      else a picker. One window per main window. It shows the same model: where you are
+ *                                      with the next step, the six stage cards, the links, and footer buttons (更新首頁與
+ *                                      主題頁, 開啟主題頁, 開啟群島地圖, 複製成 Markdown). A next step runs only through
+ *                                      commands.execute (or selects papers in the main window); the window reads again on
+ *                                      focus and after a step it started settles. It writes nothing but project.last.
  *
  * The functions down to "Zotero" are pure (Node tests); the rest needs Zotero.
  */
@@ -51,6 +57,7 @@
 	const OFF_LINE = "已關閉：到 設定 → ZotMax → 功能 打開";
 	const UNREADABLE = "讀不到";
 	const TAIL = "在 Zotero 打開「研究專案頁…」可以直接按下一步。";
+	const NO_FOLDER_LINE = "機器人的清單需要筆記資料夾";
 	const READ_STATUSES = ["已讀", "已引用"];
 	const REPORT_DAYS = 14;
 	const BOT_STALE_DAYS = 2;
@@ -130,12 +137,16 @@
 			return { state, lines, steps, links };
 		},
 
-		inbox(f, { now }) {
+		inbox(f, { facts, now }) {
 			let pending = num(f.pending);
 			let high = num(f.high);
 			let last = localDay(f.at);
 			let lines = [f.bot ? `每日機器人：待看 ${pending} 篇（⭐⭐⭐ ${high}），${last ? `上次 ${last}` : "還沒跑過"}` : "還沒有每日機器人"];
+			// A bot lists its papers in a note: without a notes folder it cannot run (topic-bot-run asks for one)
+			let noFolder = !!f.bot && facts.vault === false;
+			if (noFolder) lines.push(NO_FOLDER_LINE);
 			let steps = [];
+			if (noFolder) steps.push({ command: "topic-bot-run", label: "選筆記資料夾，讓機器人開始列清單" });
 			if (f.bot && pending) steps.push({ command: "topic-bot-import", label: `勾選待看的 ${pending} 篇（⭐⭐⭐ ${high}）` });
 			if (!f.bot) steps.push({ command: "topic-bot-setup", label: "建立每日 PubMed 機器人" });
 			else if (daysSince(f.at, now) > BOT_STALE_DAYS) {
@@ -324,9 +335,11 @@
 
 	// ---------- Zotero (read-only) ----------
 
-	// Test hooks
+	// Test hooks: the clock; selecting items in the main window (ids, main window, collection); the clipboard
 	let runtime = {
 		now: () => new Date(),
+		selectItems: (ids, win, collection) => selectInMain(ids, win, collection),
+		copy: text => Zotero.Utilities.Internal.copyTextToClipboard(String(text || "")),
 	};
 
 	function ZB() {
@@ -617,11 +630,689 @@
 		}
 	}
 
+	// ---------- the window (project.xhtml) ----------
+
+	const WINDOW_URL = "chrome://zotero-bridge/content/project.xhtml";
+	const WINDOW_ROOT = "zb-project";
+	const WINDOW_NAME = "zotero-bridge-project";
+	const LAST_PREF = "project.last";
+	const HEADLINE = "ZotMax：研究專案頁";
+	const HTML_NS = "http://www.w3.org/1999/xhtml";
+	// A focus within this long after a reading does not read again (the window gets focus right after it opens)
+	const REFOCUS_MS = 1500;
+	const PLANET_MIN_ISLANDS = 2;
+
+	/** The window's text (zh-TW, hard-coded like the other windows; DESIGN.md › 研究專案頁). */
+	const TEXT = {
+		windowTitle: "研究專案頁",
+		title: name => `研究專案：${name}`,
+		pick: "研究專案（Zotero 分類）",
+		pickNone: "選一個分類…",
+		refresh: "重新整理",
+		loading: "讀取中…",
+		where: label => `你現在在：${label}`,
+		allOff: "六個階段都關閉了：到 設定 → ZotMax → 功能 打開",
+		stages: "六個階段",
+		next: "下一步：",
+		links: "做好的東西：",
+		picker: "選一個 Zotero 分類當研究專案：一個研究（例如你的論文主題）放在一個分類裡，子分類的文獻也算進來。",
+		noCollections: "文獻庫裡還沒有分類：先在 Zotero 左側建一個分類，把這個研究的文獻放進去，再回來選它。",
+		dashboard: "更新首頁與主題頁",
+		topic: "開啟主題頁",
+		planet: "開啟群島地圖",
+		copy: "複製成 Markdown",
+		close: "關閉",
+		copied: "已複製成 Markdown。",
+		selected: n => `已在主視窗選出 ${n} 篇。`,
+		started: label => `「${label}」已開始；做完回到這裡會自動更新。`,
+		off: "這一步的功能已關閉：到 設定 → ZotMax → 功能 打開。",
+		needs: "這一步需要先在主視窗選取文獻。",
+		fine: "只讀 Zotero 和你的筆記，不連網、不呼叫 AI。下一步只是建議，做不做由你決定。",
+		failed: e => `研究專案頁沒有開啟（${e}）。可以改用工具列的 ZotMax 按鈕或右鍵選單。`,
+		readFailed: e => `讀不到這個研究專案（${e}）。`,
+	};
+
+	let openCount = 0;
+	// main window → { dialog, view, onUnload }
+	let windows = new Map();
+
+	/**
+	 * The picker's rows (pure): collections { id, name, parentID, count } as a tree, each top-level collection followed by
+	 * its sub-collections (indented), siblings by name. → [{ id, depth, name, count, label }]
+	 */
+	function pickerRows(nodes) {
+		let list = (Array.isArray(nodes) ? nodes : []).filter(n => n && n.id !== undefined && n.id !== null);
+		let known = new Set(list.map(n => n.id));
+		let kids = new Map();
+		for (let n of list) {
+			let parent = n.parentID && known.has(n.parentID) ? n.parentID : null;
+			kids.set(parent, [...(kids.get(parent) || []), n]);
+		}
+		let byName = (a, b) => String(a.name || "").localeCompare(String(b.name || ""), "zh-Hant") || (a.id > b.id ? 1 : a.id < b.id ? -1 : 0);
+		let out = [];
+		let seen = new Set();
+		let walk = (parent, depth) => {
+			for (let n of (kids.get(parent) || []).slice().sort(byName)) {
+				if (seen.has(n.id)) continue;
+				seen.add(n.id);
+				let name = String(n.name || "");
+				let count = num(n.count);
+				out.push({ id: n.id, depth, name, count, label: `${"　".repeat(depth)}${name}（${count}）` });
+				walk(n.id, depth + 1);
+			}
+		};
+		walk(null, 0);
+		return out;
+	}
+
+	/** The selection a next step runs on (commands.execute): the project's collection, the given items, the main window. */
+	function selectionFor(win, collection, items) {
+		let list = Array.isArray(items) ? items : [];
+		let rows = collection ? [{ isCollection: () => true, ref: collection }] : [];
+		return {
+			surface: "project", window: win || null, items: list, collections: collection ? [collection] : [], collection: collection || null,
+			collectionTreeRows: rows, context: { items: list, collectionTreeRows: rows },
+		};
+	}
+
+	/** "<libraryPath>/collections/<key>" (pref project.last) → the collection; null when it is gone or the value is not one. */
+	function collectionForKey(value) {
+		let m = /^(library|groups\/(\d+))\/collections\/([A-Za-z0-9]+)$/.exec(String(value || "").trim());
+		if (!m) return null;
+		try {
+			let libraryID = m[2] ? Zotero.Groups.getLibraryIDFromGroupID(Number(m[2])) : Zotero.Libraries.userLibraryID;
+			if (libraryID === undefined || libraryID === null || libraryID === false) return null;
+			let c = Zotero.Collections.getByLibraryAndKey(libraryID, m[3]);
+			return c && !c.deleted ? c : null;
+		}
+		catch (e) {
+			return null;
+		}
+	}
+
+	/** The last project opened (pref project.last); null when empty or stale. */
+	function lastProject() {
+		try {
+			return collectionForKey(Zotero.Prefs.get(PREF + LAST_PREF, true));
+		}
+		catch (e) {
+			return null;
+		}
+	}
+
+	/** Remember the project for opening with no collection selected (the window's only write). */
+	function remember(collection) {
+		try {
+			let value = scopeKey(ZB(), collection);
+			if (Zotero.Prefs.get(PREF + LAST_PREF, true) !== value) Zotero.Prefs.set(PREF + LAST_PREF, value, true);
+		}
+		catch (e) {
+			debug(`project.last not saved: ${e}`);
+		}
+	}
+
+	function childCollections(id) {
+		try {
+			return (Zotero.Collections.getByParent(id) || []).filter(c => c && !c.deleted);
+		}
+		catch (e) {
+			return [];
+		}
+	}
+
+	/** The picker's collections of a library (every level), with their item counts (sub-collections included). */
+	function libraryNodes(libraryID) {
+		let A = ZB().adapter;
+		let out = [];
+		let seen = new Set();
+		let add = (c) => {
+			if (!c || c.deleted || seen.has(c.id)) return;
+			seen.add(c.id);
+			let count = 0;
+			try {
+				count = A.itemsInCollection(c, true).length;
+			}
+			catch (e) {}
+			out.push({ id: c.id, name: c.name, parentID: c.parentID || null, count });
+			for (let child of childCollections(c.id)) add(child);
+		};
+		try {
+			for (let c of Zotero.Collections.getByLibrary(libraryID) || []) {
+				if (!c.parentID) add(c);
+			}
+		}
+		catch (e) {
+			debug(`no collections: ${e}`);
+		}
+		return out;
+	}
+
+	/** A planet (two or more sub-collections) or an island of one: 開啟群島地圖 can show it. */
+	function planetOrIsland(collection) {
+		if (!collection) return false;
+		if (childCollections(collection.id).length >= PLANET_MIN_ISLANDS) return true;
+		return !!collection.parentID && childCollections(collection.parentID).length >= PLANET_MIN_ISLANDS;
+	}
+
+	/** Select items in the main window: the project's collection first, else the library root when they are not in view. */
+	async function selectInMain(ids, win, collection) {
+		let pane = null;
+		try {
+			pane = (win && win.ZoteroPane) || Zotero.getActiveZoteroPane();
+		}
+		catch (e) {}
+		if (!pane || !pane.selectItems || !ids.length) return 0;
+		try {
+			let current = pane.getSelectedCollection ? pane.getSelectedCollection() : null;
+			if (collection && (!current || current.id !== collection.id) && pane.collectionsView && pane.collectionsView.selectCollection) {
+				await pane.collectionsView.selectCollection(collection.id);
+			}
+		}
+		catch (e) {
+			debug(`collection not selected: ${e}`);
+		}
+		let found = await pane.selectItems(ids);
+		if (typeof found === "number" && found < ids.length) found = await pane.selectItems(ids, true);
+		try {
+			if (win && win.focus) win.focus();
+		}
+		catch (e) {}
+		return typeof found === "number" ? found : ids.length;
+	}
+
+	function commandsAPI() {
+		return ZB().commands;
+	}
+
+	/** A catalog command shows right now (its switch, its condition). */
+	function commandShown(id) {
+		try {
+			let C = commandsAPI();
+			let c = C.get(id);
+			return !!c && C.isVisible(c);
+		}
+		catch (e) {
+			return false;
+		}
+	}
+
+	async function settingsNow() {
+		return attempt("the settings", async () => {
+			let M = ZB().main;
+			return (M && M.readSettings ? await M.readSettings() : null) || {};
+		}, {});
+	}
+
+	/**
+	 * Draw the window into rootEl and keep it up to date. ctx: { mainWin, onClose }. Returns the view:
+	 * { show(collection), refresh(), collection(), model(), facts(), settings(), busy() } (tests use it too).
+	 */
+	function renderWindow(doc, rootEl, ctx) {
+		let win = doc.defaultView;
+		let h = (tag, attrs = {}, ...children) => {
+			let el = doc.createElementNS(HTML_NS, tag);
+			for (let [k, v] of Object.entries(attrs)) {
+				if (v !== null && v !== undefined && v !== false) el.setAttribute(k, v === true ? "true" : v);
+			}
+			for (let c of children) {
+				if (c !== null && c !== undefined && c !== false) el.append(c);
+			}
+			return el;
+		};
+		let state = { collection: null, facts: null, model: null, settings: {}, json: "", token: 0, loading: null, loadedAt: 0, first: true };
+
+		let title = h("h1", { id: "zb-pj-title", class: "zb-cl-title zb-pj-title" });
+		let select = h("select", { id: "zb-pj-collection", class: "zb-pj-select", "data-zb-focus": "collection" });
+		let refreshButton = h("button", { type: "button", id: "zb-pj-refresh", class: "zb-pj-refresh", "data-zb-focus": "refresh" }, TEXT.refresh);
+		let head = h("header", { class: "zb-cl-head zb-pj-head" }, title,
+			h("div", { class: "zb-pj-pick" }, h("label", { for: "zb-pj-collection", class: "zb-pj-pick-label" }, TEXT.pick), select, refreshButton));
+		let banner = h("div", { id: "zb-pj-banner", class: "zb-pj-banner", role: "status", "aria-live": "polite" });
+		let list = h("ol", { id: "zb-pj-stages", class: "zb-pj-stages", "aria-label": TEXT.stages });
+		let body = h("div", { class: "zb-cl-list zb-pj-body" }, banner, list, h("p", { class: "zb-pj-fine" }, TEXT.fine));
+		let message = h("p", { id: "zb-pj-message", class: "zb-cl-summary zb-pj-message", role: "status", "aria-live": "polite" });
+		let buttons = h("div", { class: "zb-cl-buttons zb-pj-buttons" });
+		rootEl.replaceChildren(head, body, h("footer", { class: "zb-cl-foot zb-pj-foot" }, message, buttons));
+
+		let say = (text) => {
+			message.textContent = text || "";
+		};
+
+		let setTitle = () => {
+			let text = state.collection ? TEXT.title(state.collection.name || "") : TEXT.windowTitle;
+			title.textContent = text;
+			try {
+				doc.title = text;
+				if (doc.documentElement) doc.documentElement.setAttribute("title", text);
+			}
+			catch (e) {}
+		};
+
+		// ---------- the picker ----------
+
+		let fillPicker = () => {
+			let libraryID = state.collection ? state.collection.libraryID : Zotero.Libraries.userLibraryID;
+			let rows = pickerRows(libraryNodes(libraryID));
+			let options = [];
+			if (!state.collection) options.push(h("option", { value: "" }, TEXT.pickNone));
+			for (let r of rows) options.push(h("option", { value: String(r.id), "data-zb-depth": String(r.depth) }, r.label));
+			select.replaceChildren(...options);
+			select.value = state.collection ? String(state.collection.id) : "";
+			select.disabled = !rows.length;
+			return rows;
+		};
+
+		select.addEventListener("change", () => {
+			let id = Number(select.value);
+			if (!id) return;
+			let c = null;
+			try {
+				c = Zotero.Collections.get(id);
+			}
+			catch (e) {}
+			if (c) show(c);
+		});
+		refreshButton.addEventListener("click", () => {
+			if (state.collection) load();
+			else fillPicker();
+		});
+
+		// ---------- running steps and links ----------
+
+		let settle = (p) => {
+			Promise.resolve(p).catch(() => null).then(() => {
+				if (!win.closed && state.collection) load();
+			});
+			return p;
+		};
+
+		/** Run a catalog command (or an entry standing for one) on the project's collection and these items. */
+		let runCommand = (id, items = [], entry = null) => {
+			let C = commandsAPI();
+			let cmd = C.get(id);
+			if (!cmd) return Promise.resolve(null);
+			let sel = selectionFor(ctx.mainWin, state.collection, items);
+			let a = C.availability(cmd, sel);
+			if (!a.ok) {
+				say(a.reason === "off" ? TEXT.off : TEXT.needs);
+				return Promise.resolve(null);
+			}
+			return settle(C.execute(entry || cmd, sel));
+		};
+
+		let selectPapers = async (ids) => {
+			let n = 0;
+			try {
+				n = await runtime.selectItems(ids.slice(), ctx.mainWin, state.collection);
+			}
+			catch (e) {
+				Zotero.logError(e);
+			}
+			say(TEXT.selected(typeof n === "number" ? n : ids.length));
+			return n;
+		};
+
+		/** A next step: select its papers in the main window, run its command (stage 3's import in review mode). */
+		let runStep = async (next) => {
+			if (!next) return null;
+			let ids = Array.isArray(next.select) ? next.select : [];
+			if (ids.length) await selectPapers(ids);
+			if (!next.command) return null;
+			let items = [];
+			if (ids.length) {
+				try {
+					items = (Zotero.Items.get(ids) || []).filter(Boolean);
+				}
+				catch (e) {
+					items = [];
+				}
+			}
+			let entry = null;
+			if (next.command === "topic-bot-import") {
+				// 勾選清單 for review (topic-bot.js, B2a); without that option the module imports what is ticked as before
+				entry = {
+					id: "topic-bot-import",
+					run: (sel) => {
+						let T = ZB().topicBot;
+						return T && typeof T.importChecked === "function" ? T.importChecked(sel.collection, { review: true }) : null;
+					},
+				};
+			}
+			say(TEXT.started(next.label));
+			return runCommand(next.command, items, entry);
+		};
+
+		let openLink = (link) => {
+			if (!link) return null;
+			try {
+				if (link.kind === "note") return ZB().main.openNote(state.settings, link.target);
+				if (link.kind === "file") return Zotero.launchFile(link.target);
+				if (link.kind === "zotero") return selectPapers(Array.isArray(link.target) ? link.target : [link.target]);
+				if (link.kind === "command") return runCommand(link.target);
+			}
+			catch (e) {
+				Zotero.logError(e);
+			}
+			return null;
+		};
+
+		let copy = () => {
+			try {
+				runtime.copy(plainText(state.model));
+				say(TEXT.copied);
+			}
+			catch (e) {
+				Zotero.logError(e);
+			}
+		};
+
+		// ---------- drawing ----------
+
+		let button = (attrs, text, onClick) => {
+			let b = h("button", Object.assign({ type: "button" }, attrs), text);
+			b.addEventListener("click", (ev) => {
+				ev.preventDefault();
+				onClick();
+			});
+			return b;
+		};
+
+		let card = (s, current) => {
+			let titleID = `zb-pj-stage-${s.id}-title`;
+			let look = s.unreadable ? "unreadable" : s.state;
+			let section = h("section", {
+				class: `zb-pj-stage is-${look}${current ? " is-current" : ""}`, "aria-labelledby": titleID,
+				"aria-current": current ? "step" : null, "data-zb-stage": s.id, "data-zb-state": s.state,
+			});
+			let chip = h("span", { class: `zb-pj-chip is-${look}`, "data-zb-chip": s.id }, s.unreadable ? UNREADABLE : STATE_LABELS[s.state]);
+			let headRow = h("div", { class: "zb-pj-stage-head" }, h("h2", { id: titleID, class: "zb-pj-stage-title" }, s.label), chip);
+			section.append(headRow);
+			if (s.state === "off") {
+				// One line: the caption, 已關閉 and where to turn it on
+				headRow.append(h("span", { class: "zb-pj-off" }, s.lines.join("；")));
+				return h("li", { class: "zb-pj-item" }, section);
+			}
+			if (!s.unreadable && s.lines.length) section.append(h("ul", { class: "zb-pj-lines" }, ...s.lines.map(l => h("li", {}, l))));
+			if (s.next) {
+				section.append(h("div", { class: "zb-pj-next" }, h("span", { class: "zb-pj-label" }, TEXT.next),
+					button({ class: "zb-pj-step", "data-zb-step": s.id, "data-zb-command": s.next.command || null, "data-zb-focus": `step:${s.id}` },
+						s.next.label, () => runStep(s.next))));
+			}
+			if (s.links.length) {
+				section.append(h("div", { class: "zb-pj-links" }, h("span", { class: "zb-pj-label" }, TEXT.links),
+					...s.links.map((l, k) => button({ class: "zb-pj-link", "data-zb-link": l.kind, "data-zb-focus": `link:${s.id}:${k}` }, l.label, () => openLink(l)))));
+			}
+			return h("li", { class: "zb-pj-item" }, section);
+		};
+
+		let footer = () => {
+			let out = [];
+			let c = state.collection;
+			if (c && commandShown("dashboard") && state.settings && state.settings.vaultPath) {
+				out.push(button({ "data-zb-foot": "dashboard", "data-zb-focus": "foot:dashboard" }, TEXT.dashboard, () => runCommand("dashboard")));
+			}
+			let topic = state.facts && state.facts.write && state.facts.write.topicLink;
+			if (c && topic) out.push(button({ "data-zb-foot": "topic", "data-zb-focus": "foot:topic" }, TEXT.topic, () => openLink({ kind: "note", target: topic })));
+			if (c && commandShown("planet-map") && planetOrIsland(c)) {
+				out.push(button({ "data-zb-foot": "planet", "data-zb-focus": "foot:planet" }, TEXT.planet, () => runCommand("planet-map")));
+			}
+			if (state.model) out.push(button({ "data-zb-foot": "copy", "data-zb-focus": "foot:copy" }, TEXT.copy, copy));
+			out.push(button({ "data-zb-foot": "close", "data-zb-focus": "foot:close" }, TEXT.close, () => ctx.onClose()));
+			buttons.replaceChildren(...out);
+		};
+
+		/** Redraw keeping keyboard focus on the same control (by its data-zb-focus). */
+		let keepFocus = (fn) => {
+			let active = doc.activeElement;
+			let key = active && active.getAttribute ? active.getAttribute("data-zb-focus") : null;
+			fn();
+			if (!key) return;
+			let again = rootEl.querySelector(`[data-zb-focus="${key}"]`);
+			if (again && again !== doc.activeElement) {
+				try {
+					again.focus();
+				}
+				catch (e) {}
+			}
+		};
+
+		let draw = () => keepFocus(() => {
+			let m = state.model;
+			banner.replaceChildren();
+			list.replaceChildren();
+			if (!m) {
+				footer();
+				return;
+			}
+			let cur = currentStage(m);
+			if (cur) {
+				banner.append(h("span", { class: "zb-pj-where" }, TEXT.where(cur.label)));
+				if (cur.next) {
+					banner.append(button({ class: "zb-pj-primary", "data-zb-step": `current:${cur.id}`, "data-zb-command": cur.next.command || null, "data-zb-focus": "primary" },
+						cur.next.label, () => runStep(cur.next)));
+				}
+			}
+			else {
+				banner.append(h("span", { class: "zb-pj-where" }, TEXT.allOff));
+			}
+			list.append(...m.stages.map(s => card(s, cur && cur.id === s.id)));
+			footer();
+		});
+
+		let drawPicker = (rows) => {
+			banner.replaceChildren(h("span", { class: "zb-pj-where" }, rows.length ? TEXT.picker : TEXT.noCollections));
+			list.replaceChildren();
+			footer();
+		};
+
+		// ---------- reading ----------
+
+		let load = () => {
+			let collection = state.collection;
+			if (!collection) return Promise.resolve(null);
+			let token = ++state.token;
+			rootEl.setAttribute("aria-busy", "true");
+			let run = (async () => {
+				try {
+					let settings = await settingsNow();
+					let facts = await gather(collection, { settings });
+					let m = model(facts);
+					if (token !== state.token) return null;
+					state.settings = settings;
+					state.facts = facts;
+					let json = JSON.stringify(m);
+					if (json !== state.json) {
+						state.model = m;
+						state.json = json;
+						draw();
+					}
+					else {
+						keepFocus(footer);
+					}
+					return m;
+				}
+				catch (e) {
+					Zotero.logError(e);
+					if (token === state.token) say(TEXT.readFailed(e.message || e));
+					return null;
+				}
+				finally {
+					if (token === state.token) {
+						rootEl.removeAttribute("aria-busy");
+						state.loading = null;
+						state.loadedAt = Date.now();
+					}
+				}
+			})();
+			state.loading = run;
+			return run;
+		};
+
+		/** Show a project (a collection), or the picker for null. Resolves with its model. */
+		let show = async (collection) => {
+			state.collection = collection && !collection.deleted ? collection : null;
+			state.facts = null;
+			state.model = null;
+			state.json = "";
+			state.token++;
+			say("");
+			setTitle();
+			let rows = fillPicker();
+			if (!state.collection) {
+				drawPicker(rows);
+				if (state.first) {
+					state.first = false;
+					try {
+						select.focus();
+					}
+					catch (e) {}
+				}
+				return null;
+			}
+			remember(state.collection);
+			banner.replaceChildren(h("span", { class: "zb-pj-where" }, TEXT.loading));
+			list.replaceChildren();
+			footer();
+			let m = await load();
+			if (state.first && m) {
+				state.first = false;
+				let target = rootEl.querySelector(".zb-pj-primary") || select;
+				try {
+					target.focus();
+				}
+				catch (e) {}
+			}
+			return m;
+		};
+
+		// Esc closes; the window reads again when it comes back to the front
+		doc.addEventListener("keydown", (ev) => {
+			if (ev.key !== "Escape" || ev.defaultPrevented) return;
+			ev.preventDefault();
+			ev.stopPropagation();
+			ctx.onClose();
+		});
+		win.addEventListener("focus", (ev) => {
+			if (ev.target !== win && ev.target !== doc) return;
+			if (!state.collection || state.loading || Date.now() - state.loadedAt < REFOCUS_MS) return;
+			load();
+		});
+
+		setTitle();
+		return {
+			show, refresh: load, runStep, openLink,
+			collection: () => state.collection, model: () => state.model, facts: () => state.facts, settings: () => state.settings,
+			busy: () => state.loading,
+		};
+	}
+
+	function closeDialog(dialog) {
+		try {
+			if (dialog && !dialog.closed) dialog.close();
+		}
+		catch (e) {}
+	}
+
+	function forget(win, entry) {
+		if (windows.get(win) !== entry) return;
+		windows.delete(win);
+		try {
+			if (entry.onUnload) win.removeEventListener("unload", entry.onUnload);
+		}
+		catch (e) {}
+	}
+
+	/**
+	 * 研究專案頁… (commands.PROJECT): the window for a collection; null → the last project (pref project.last), else the
+	 * picker. One window per main window: an open one comes to the front (showing `collection` when one is given).
+	 * opts.onOpen(dialog, view) once it is drawn (tests). Resolves with the dialog window, or null.
+	 */
+	async function open(collection, win, opts = {}) {
+		let Z = ZB();
+		if (!enabled()) {
+			try {
+				if (Z.main && Z.main.notifyFeatureOff) Z.main.notifyFeatureOff(FEATURE);
+			}
+			catch (e) {
+				Zotero.logError(e);
+			}
+			return null;
+		}
+		win = win || Zotero.getMainWindow();
+		let target = collection && !collection.deleted ? collection : null;
+		let entry = windows.get(win);
+		if (entry && entry.dialog && !entry.dialog.closed) {
+			try {
+				entry.dialog.focus();
+			}
+			catch (e) {}
+			let shown = entry.view && entry.view.collection();
+			if (target && entry.view && (!shown || shown.id !== target.id)) await entry.view.show(target);
+			return entry.dialog;
+		}
+		if (entry) forget(win, entry);
+		if (!target) target = lastProject();
+		entry = { dialog: null, view: null, onUnload: null };
+		try {
+			entry.dialog = win.openDialog(WINDOW_URL, `${WINDOW_NAME}-${++openCount}`, "chrome,dialog=no,resizable,centerscreen");
+			windows.set(win, entry);
+			entry.onUnload = () => {
+				closeDialog(entry.dialog);
+				forget(win, entry);
+			};
+			try {
+				win.addEventListener("unload", entry.onUnload);
+			}
+			catch (e) {}
+			let rootEl = await Z.palette.waitForDialog(entry.dialog, { root: WINDOW_ROOT, what: "研究專案頁沒有開啟" });
+			if (windows.get(win) !== entry) return null;
+			entry.view = renderWindow(entry.dialog.document, rootEl, {
+				mainWin: win,
+				onClose: () => {
+					closeDialog(entry.dialog);
+					forget(win, entry);
+				},
+			});
+			let shown = entry.view.show(target);
+			if (opts.onOpen) opts.onOpen(entry.dialog, entry.view);
+			await shown;
+			return entry.dialog;
+		}
+		catch (e) {
+			Zotero.logError(e);
+			closeDialog(entry.dialog);
+			forget(win, entry);
+			try {
+				Z.main.notify(HEADLINE, TEXT.failed(e.message || e));
+			}
+			catch (x) {}
+			return null;
+		}
+	}
+
+	/** Close the window of a main window (default: every one). */
+	function close(win) {
+		for (let [w, entry] of [...windows]) {
+			if (win && w !== win) continue;
+			closeDialog(entry.dialog);
+			forget(w, entry);
+		}
+	}
+
+	/** At shutdown (palette.shutdown): every window closes, no listener stays on a main window. */
+	function shutdown() {
+		close();
+	}
+
 	return {
-		FEATURE, STAGES, CAPTIONS, STATE_LABELS, STATE_ICONS, SWITCHES, TITLE, OFF_LINE, UNREADABLE, TAIL, runtime,
+		FEATURE, STAGES, CAPTIONS, STATE_LABELS, STATE_ICONS, SWITCHES, TITLE, OFF_LINE, UNREADABLE, TAIL, NO_FOLDER_LINE, runtime,
+		WINDOW_URL, WINDOW_ROOT, LAST_PREF, TEXT,
 		// pure
-		model, currentStage, markdownBlock, plainText, vocabTerms,
+		model, currentStage, markdownBlock, plainText, vocabTerms, pickerRows, selectionFor,
 		// Zotero (read-only)
 		enabled, collectionForPath, gather, modelFor, blockFor,
+		// the window
+		open, close, shutdown, renderWindow, collectionForKey, lastProject, planetOrIsland,
+		get isOpen() { return [...windows.values()].some(e => e.dialog && !e.dialog.closed); },
+		get windowCount() { return windows.size; },
 	};
 });

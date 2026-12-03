@@ -366,7 +366,7 @@ test("only manual runs with the setting on build cards, and a failing concept up
 	assert.deepEqual(env.requests, []);
 });
 
-test("no concepts yet: nothing is written; the command says so; without a vault it asks for one", async () => {
+test("no concepts yet: nothing is written; the command says so; without a notes folder it asks for one", async () => {
 	let env = await setup({ prefs: { "extensions.zotero-bridge.concepts.measures": false } });
 	let ZB = env.context.ZB;
 	let d = paper(env, 4);
@@ -380,11 +380,29 @@ test("no concepts yet: nothing is written; the command says so; without a vault 
 	assert.match(env.descriptions.at(-1), /文獻筆記中還沒有概念/);
 	assert.ok(!fs.existsSync(conceptDir(env)));
 
+	// No notes folder: asks for a plain folder (the cards read the notes: 「先同步」); 取消 → nothing, no message
 	let none = await setup({ vault: null });
+	let asked = [];
+	let answers = ["cancel", "pick"];
+	none.context.ZB.main.runtime.prompt = (win, title, text) => {
+		asked.push({ title, text });
+		return answers.shift() || "cancel";
+	};
+	let folder = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-concepts-folder-"));
+	none.context.ZB.main.runtime.pickFolder = async () => folder;
 	before = none.descriptions.length;
+	assert.equal(await none.context.ZB.concepts.runFromMenu(), null);
+	assert.equal(asked.length, 1);
+	assert.equal(asked[0].title, "ZotMax：概念卡片");
+	assert.match(asked[0].text, /^概念卡片要存成 Markdown 檔，放在電腦裡的一個資料夾。/);
+	assert.match(asked[0].text, /\n\n概念卡片讀的是資料夾裡的文獻筆記：先同步這個分類（同步但不呼叫 AI）再回來。$/);
+	assert.equal(none.descriptions.length, before, "cancelled quietly");
+	// 選別的資料夾…: the folder is set; no literature notes there yet, so no concepts
 	tools(none).update.onCommand();
 	await settle(() => none.descriptions.length > before);
-	assert.match(none.descriptions.at(-1), /請先到 設定 → ZotMax 填入 Obsidian vault 路徑/);
+	assert.equal(asked.length, 2);
+	assert.equal(none.prefStore["extensions.zotero-bridge.notes.app"], "folder");
+	assert.match(none.descriptions.at(-1), /文獻筆記中還沒有概念/);
 	assert.deepEqual(env.errors, []);
 	assert.deepEqual(none.errors, []);
 });

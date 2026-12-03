@@ -483,6 +483,39 @@ test("文獻評讀表: pane prefilled from the AI note → answers, B reviewer, 
 	await vm.runInContext("shutdown()", env.context);
 });
 
+test("文獻評讀總表 with no notes folder: asks for a plain folder; 取消 writes nothing; a picked folder gets the summary", async () => {
+	let env = makeEnv({ fetch: async () => { throw new Error("no network"); }, prefs: { "extensions.zotero-bridge.llm.enabled": false } });
+	await vm.runInContext(`startup({ id: "zb", version: "0", rootURI: ${JSON.stringify(ROOT_URI)} })`, env.context);
+	let ZB = env.context.ZB;
+	let asked = [];
+	let answers = ["cancel", "pick"];
+	ZB.main.runtime.prompt = (win, title, text) => {
+		asked.push({ title, text });
+		return answers.shift() || "cancel";
+	};
+	let folder = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-folder-"));
+	ZB.main.runtime.pickFolder = async () => folder;
+	let item = new env.MockItem("journalArticle", { title: "Fall prevention", year: "2021", citationKey: "lee2021", creators: [{ lastName: "Lee", creatorType: "author" }] });
+	let collection = { id: 7, key: "COLL0001", name: "跌倒實證", libraryID: 1, getChildItems: () => [item] };
+	let before = env.descriptions.length;
+	assert.equal(await ZB.appraisalForm.exportSummary(collection), null);
+	assert.equal(asked.length, 1);
+	assert.equal(asked[0].title, "ZotMax：文獻評讀總表");
+	assert.match(asked[0].text, /^文獻評讀總表要存成 Markdown 檔，放在電腦裡的一個資料夾。/);
+	assert.equal(env.descriptions.length, before, "cancelled quietly");
+	assert.deepEqual(fs.readdirSync(folder), []);
+
+	let result = await ZB.appraisalForm.exportSummary(collection);
+	assert.ok(result, "written after 選別的資料夾…");
+	assert.equal(asked.length, 2);
+	assert.equal(env.context.Zotero.Prefs.get("extensions.zotero-bridge.notes.app"), "folder");
+	assert.ok(fs.existsSync(result.target.path), result.target.path);
+	assert.ok(result.target.path.startsWith(folder));
+	assert.ok(env.descriptions.some(d => /^已寫入筆記資料夾：.+評讀總表\.md、CSV、Word 版 Markdown$/.test(d)), env.descriptions.join("\n"));
+	assert.deepEqual(env.errors, []);
+	await vm.runInContext("shutdown()", env.context);
+});
+
 test("文獻評讀表: changing the tool after own answers asks first; discard reloads; screening uses the verified form", async () => {
 	let env = makeEnv({ fetch: async () => { throw new Error("no network"); }, prefs: { "extensions.zotero-bridge.llm.enabled": false } });
 	await vm.runInContext(`startup({ id: "zb", version: "0", rootURI: ${JSON.stringify(ROOT_URI)} })`, env.context);

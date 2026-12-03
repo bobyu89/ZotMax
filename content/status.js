@@ -403,8 +403,9 @@
 			ZB.main.notify("ZotMax", "閱讀狀態同步已關閉：到 設定 → ZotMax → 閱讀狀態 開啟。");
 			return null;
 		}
+		// Nothing to sync with: the status already lives in Zotero (tags), so there is nothing to ask for either
 		if (!settings.vaultPath && !settings.notionToken) {
-			ZB.main.notify("ZotMax", "請先到 設定 → ZotMax 填入 Obsidian vault 路徑或 Notion integration token。");
+			ZB.main.notify("ZotMax", "閱讀狀態已經記在 Zotero（標籤）；沒有 Obsidian 或 Notion 時不需要同步。");
 			return null;
 		}
 		let pw = new Zotero.ProgressWindow({ closeOnClick: true });

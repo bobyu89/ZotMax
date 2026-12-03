@@ -1,5 +1,5 @@
 /*
- * ZotMax — 設定精靈, the first-run setup wizard, and the one-time 0.44.0 upgrade window.
+ * ZotMax — 設定精靈, the first-run setup wizard, and the one-time upgrade window (0.44.0's six stages).
  *
  * A small window (content/setup.xhtml, served from chrome://zotero-bridge/ like 快速指令) that takes a
  * new user from "just installed" to "first literature note synced" without the settings pane:
@@ -7,15 +7,20 @@
  *   1 身分        one question: 🎓 研究生論文, 🩺 臨床 EBP 報告 or ⚙️ 完整 (features.js applyIdentity).
  *                 「開始使用」 applies it and goes straight to 完成 (one question, one click);
  *                 「套用，再接上筆記工具和 AI」 applies it and goes on to 筆記放哪裡
- *   2 筆記放哪裡  Obsidian (folder picker, a check that it is a folder and looks like a vault),
+ *   2 筆記放哪裡  Obsidian (folder picker, a check that it is a folder and looks like a vault; notes.app
+ *                 "obsidian"), 沒有 Obsidian：一般資料夾 (prefilled with main.defaultNotesFolder(), 文件／ZotMax 筆記;
+ *                 下一步 creates it, stores it in obsidian.vaultPath and sets notes.app "folder"),
  *                 Notion (token into the login manager, database link, 「測試連線」 = main.testNotion;
  *                 no database yet: 「找可以放資料庫的頁面」 lists the pages shared with the integration and
- *                 「在這個頁面建立資料庫」 creates one there (main.createNotionDatabase), fills the link, tests)
+ *                 「在這個頁面建立資料庫」 creates one there (main.createNotionDatabase), fills the link, tests),
+ *                 兩個都要, 先不用 (AI notes stay in Zotero; file-writing commands ask for a folder later)
  *   3 AI（選填）  provider and key (secrets.js); the key is only checked for its format: no call that
  *                 costs money just to test it, and the key is never shown back or logged
  *   4 試一次      sync one item with the catalog's sync-no-ai command (costs nothing), show the note
- *   5 完成        where things are: toolbar button (six stages, 更多…), ZotMax panel, 快速指令,
- *                 設定 → ZotMax; with no Obsidian or Notion yet, 「接上筆記工具…」 goes back to step 2
+ *                 (a plain folder: 「開啟筆記檔」 opens the file through main.openNote)
+ *   5 完成        where things are: toolbar button (six stages, 更多…), 研究專案頁, ZotMax panel, 快速指令,
+ *                 設定 → ZotMax; the notes setup (Obsidian / 一般資料夾 / Notion / 只在 Zotero); with no notes
+ *                 place yet, where AI notes go meanwhile and 「選筆記位置…」 back to step 2
  *
  * Every step writes its settings the moment the user confirms it (開始使用, 下一步), so closing half
  * way keeps what was done; 略過 and 上一步 write nothing. Finishing or closing the window (Esc, the
@@ -80,7 +85,7 @@
 		error: ["zotero-bridge-setup-error", "設定精靈沒有開啟（{ $error }）。可以改到 設定 → ZotMax 設定。"],
 
 		identityTitle: ["zotero-bridge-setup-identity-title", "歡迎使用 ZotMax：你主要用它做什麼？"],
-		identityLead: ["zotero-bridge-setup-identity-lead", "ZotMax 把文獻、PDF 劃線和 AI 筆記整理進你的 Obsidian 或 Notion，陪你從研究問題走到寫作。選最接近的一個，只打開你會用到的功能；之後在 設定 → ZotMax → 功能 隨時換。"],
+		identityLead: ["zotero-bridge-setup-identity-lead", "ZotMax 把文獻、PDF 劃線和 AI 筆記整理好，陪你從研究問題走到寫作；沒有 Obsidian 也可以。選最接近的一個，只打開你會用到的功能；之後在 設定 → ZotMax → 功能 隨時換。"],
 		identityHint: ["zotero-bridge-setup-identity-hint", "AI 只在你自己設定之後才會用；每個功能都能關。"],
 		identitySaved: ["zotero-bridge-setup-identity-saved", "已選「{ $name }」。"],
 		identityWillOn: ["zotero-bridge-setup-identity-will-on", "會打開：{ $list }"],
@@ -99,12 +104,14 @@
 		notesLead: ["zotero-bridge-setup-notes-lead", "同步時，每篇文獻會變成一份筆記，放在你選的地方。"],
 		notesObsidian: ["zotero-bridge-setup-notes-obsidian", "Obsidian"],
 		notesObsidianDesc: ["zotero-bridge-setup-notes-obsidian-desc", "筆記是電腦裡的 Markdown 檔，放在你的 vault 資料夾。"],
+		notesFolder: ["zotero-bridge-setup-notes-folder", "沒有 Obsidian：一般資料夾"],
+		notesFolderDesc: ["zotero-bridge-setup-notes-folder-desc", "筆記存成 Markdown 檔，放在電腦裡的一個資料夾。之後裝了 Obsidian，把這個資料夾當 vault 開啟就好。"],
 		notesNotion: ["zotero-bridge-setup-notes-notion", "Notion"],
 		notesNotionDesc: ["zotero-bridge-setup-notes-notion-desc", "每篇文獻是 Notion 資料庫裡的一頁，同步時要連網。"],
 		notesBoth: ["zotero-bridge-setup-notes-both", "兩個都要"],
 		notesBothDesc: ["zotero-bridge-setup-notes-both-desc", "Obsidian 和 Notion 一起更新。"],
 		notesNone: ["zotero-bridge-setup-notes-none", "先不用"],
-		notesNoneDesc: ["zotero-bridge-setup-notes-none-desc", "之後在 設定 → 同步 再接上。"],
+		notesNoneDesc: ["zotero-bridge-setup-notes-none-desc", "AI 筆記先存在 Zotero 條目底下；PRISMA、進度報告這類要存成檔案的，第一次用時會問你放在哪個資料夾。"],
 		notesChoose: ["zotero-bridge-setup-notes-choose", "先選一個，或按「略過」。"],
 		notesSaved: ["zotero-bridge-setup-notes-saved", "筆記位置已儲存。"],
 		vaultLabel: ["zotero-bridge-setup-vault-label", "Obsidian vault 資料夾"],
@@ -116,6 +123,9 @@
 		vaultFile: ["zotero-bridge-setup-vault-file", "這是檔案，不是資料夾。請選 vault 的資料夾。"],
 		vaultOK: ["zotero-bridge-setup-vault-ok", "是 Obsidian vault（裡面有 .obsidian 設定資料夾）。"],
 		vaultFolder: ["zotero-bridge-setup-vault-folder", "是資料夾，但裡面沒有 .obsidian。還沒在 Obsidian 打開過的話，之後打開一次就好，筆記照樣會寫進去。"],
+		folderLabel: ["zotero-bridge-setup-folder-label", "資料夾"],
+		folderChoose: ["zotero-bridge-setup-folder-choose", "選擇…"],
+		folderHint: ["zotero-bridge-setup-folder-hint", "預設放在「文件」裡的「ZotMax 筆記」；資料夾不存在會自動建立。"],
 		notionLead: ["zotero-bridge-setup-notion-lead", "Notion 要準備三樣：一個 integration 的 token、一個資料庫，並讓這個 integration 可以用那個資料庫。"],
 		notionStep1: ["zotero-bridge-setup-notion-step1", "到 notion.so/profile/integrations 建立一個 Internal integration，複製 token（ntn_ 開頭）。"],
 		notionStep2: ["zotero-bridge-setup-notion-step2", "在 Notion 建立一個資料庫（空白的 Table 就可以），右上角 ••• → Connections → 加入剛剛的 integration。也可以只分享一個頁面，讓 ZotMax 在下面幫你建資料庫。"],
@@ -184,6 +194,8 @@
 		tryNoTarget: ["zotero-bridge-setup-try-no-target", "還沒設定筆記放哪裡，所以沒地方同步。按「上一步」接上 Obsidian 或 Notion，或先略過。"],
 		tryWroteObsidian: ["zotero-bridge-setup-try-wrote-obsidian", "已寫入 Obsidian：{ $name }"],
 		tryOpenObsidian: ["zotero-bridge-setup-try-open-obsidian", "在 Obsidian 開啟"],
+		tryWroteFolder: ["zotero-bridge-setup-try-wrote-folder", "已寫入：{ $name }"],
+		tryOpenFile: ["zotero-bridge-setup-try-open-file", "開啟筆記檔"],
 		tryWroteNotion: ["zotero-bridge-setup-try-wrote-notion", "已同步到 Notion。"],
 		tryOpenNotion: ["zotero-bridge-setup-try-open-notion", "在 Notion 開啟"],
 		tryNothing: ["zotero-bridge-setup-try-nothing", "沒有寫出筆記。看看 Zotero 角落的同步視窗說了什麼，或到 設定 → 同步 檢查。"],
@@ -201,14 +213,16 @@
 		doneSummary: ["zotero-bridge-setup-done-summary", "目前的設定"],
 		summaryIdentity: ["zotero-bridge-setup-summary-identity", "身分：{ $name }"],
 		summaryNotes: ["zotero-bridge-setup-summary-notes", "筆記：{ $name }"],
-		summaryNotesNone: ["zotero-bridge-setup-summary-notes-none", "筆記：還沒設定"],
+		summaryNotesFolder: ["zotero-bridge-setup-summary-notes-folder", "筆記：一般資料夾（{ $path }）"],
+		summaryNotesZotero: ["zotero-bridge-setup-summary-notes-zotero", "筆記：只在 Zotero（AI 筆記是條目底下的子筆記）"],
 		summaryAI: ["zotero-bridge-setup-summary-ai", "AI：{ $name }"],
 		summaryAINone: ["zotero-bridge-setup-summary-ai-none", "AI：不使用（不花錢）"],
 		openSettings: ["zotero-bridge-setup-open-settings", "打開 ZotMax 設定"],
-		doneNoNotes: ["zotero-bridge-setup-done-no-notes", "還沒接上 Obsidian 或 Notion：同步和 AI 筆記需要一個放筆記的地方。"],
-		doneConnect: ["zotero-bridge-setup-done-connect", "接上筆記工具…"],
+		doneNoNotes: ["zotero-bridge-setup-done-no-notes", "還沒設定筆記位置：AI 筆記會存在 Zotero 條目底下（右側 ZotMax 面板看得到）；PRISMA、進度報告這類要存成檔案的，第一次用時會問你放在哪個資料夾。"],
+		doneConnect: ["zotero-bridge-setup-done-connect", "選筆記位置…"],
+		doneProject: ["zotero-bridge-setup-done-project", "研究專案頁：選一個分類，按工具列 ZotMax 按鈕的「研究專案頁…」，看六個階段走到哪裡、下一步做什麼。"],
 
-		upgradeTitle: ["zotero-bridge-setup-upgrade-title", "ZotMax 0.44.0：選單改成研究的六個階段"],
+		upgradeTitle: ["zotero-bridge-setup-upgrade-title", "ZotMax：選單改成研究的六個階段"],
 		upgradeLead: ["zotero-bridge-setup-upgrade-lead", "你的功能開關一個都沒有改。依你現在打開的功能，最接近的是「{ $name }」。選一個身分，工具列選單只排出這個身分常用的指令，其他放在「更多…」；快速指令照樣找得到全部。"],
 		upgradeSwitches: ["zotero-bridge-setup-upgrade-switches", "同時把功能開關換成這個身分的預設"],
 		upgradeSame: ["zotero-bridge-setup-upgrade-same", "開關已經跟這個身分一樣。"],
@@ -461,12 +475,18 @@
 				return fp.file;
 			},
 			checkVault,
+			// 一般資料夾: the default (文件／ZotMax 筆記) and creating the folder on 下一步
+			defaultFolder: () => ZB().main.defaultNotesFolder(),
+			makeDirectory: path => IOUtils.makeDirectory(path, { createAncestors: true, ignoreExisting: true }),
 			secrets: ZB().secrets,
 			testNotion: () => ZB().main.testNotion(),
 			// 「幫我建立 Notion 資料庫」: the pages the stored token sees, and one database under a page
 			listPages: () => ZB().main.listNotionPages(),
 			createDatabase: parentPageId => ZB().main.createNotionDatabase({ parentPageId }),
 			launch: url => Zotero.launchURL(url),
+			// A note of the plain folder by its folder-relative path (main.openNote: the system's Markdown app)
+			openNote: rel => ZB().main.openNote(null, rel),
+			launchFile: path => Zotero.launchFile(path),
 			findItem,
 			runSync: item => C().execute(C().get("sync-no-ai"), C().fromContext("item", { items: [item], collectionTreeRows: [] })),
 			noteLinks: item => ZB().main.noteLinks(item),
@@ -501,7 +521,10 @@
 		return null;
 	}
 
-	/** Where a sync can write now: { obsidian, notion } (a vault path; a database and a stored token). */
+	/**
+	 * Where a sync can write now: { obsidian, folder, notion, path }. A notes folder (obsidian.vaultPath) is an
+	 * Obsidian vault or, with notes.app "folder", a plain folder; Notion needs a database and a stored token.
+	 */
 	async function targets(deps) {
 		let notion = false;
 		if (String(pref("notion.database") || "").trim()) {
@@ -512,7 +535,9 @@
 				notion = false;
 			}
 		}
-		return { obsidian: !!String(pref("obsidian.vaultPath") || "").trim(), notion };
+		let path = String(pref("obsidian.vaultPath") || "").trim();
+		let folder = !!path && pref("notes.app") === "folder";
+		return { obsidian: !!path && !folder, folder, notion, path };
 	}
 
 	async function hasSecret(deps, name) {
@@ -743,15 +768,66 @@
 
 			notes() {
 				let vaultPath = String(pref("obsidian.vaultPath") || "").trim();
+				let plainFolder = !!vaultPath && pref("notes.app") === "folder";
 				let database = String(pref("notion.database") || "").trim();
 				let opts4 = [
 					option("notes", "obsidian", t("notesObsidian"), t("notesObsidianDesc")),
+					option("notes", "folder", t("notesFolder"), t("notesFolderDesc")),
 					option("notes", "notion", t("notesNotion"), t("notesNotionDesc")),
 					option("notes", "both", t("notesBoth"), t("notesBothDesc")),
 					option("notes", "none", t("notesNone"), t("notesNoneDesc")),
 				];
-				let initial = vaultPath && database ? "both" : vaultPath ? "obsidian" : database ? "notion" : null;
+				let initial = plainFolder ? "folder" : vaultPath && database ? "both" : vaultPath ? "obsidian" : database ? "notion" : null;
 				for (let o of opts4) if (o.radio.value === initial) o.radio.checked = true;
+				// From the radios themselves: the step is not in the window yet when its boxes are first shown
+				let picked = () => {
+					let o = opts4.find(x => x.radio.checked);
+					return o ? o.radio.value : null;
+				};
+
+				// 沒有 Obsidian：一般資料夾 (notes.app "folder"; the path in obsidian.vaultPath, as a vault's)
+				let folderInput = h("input", { type: "text", id: "zb-su-folder", class: "zb-su-input", autocomplete: "off", spellcheck: "false",
+					"aria-describedby": "zb-su-folder-hint" });
+				let defaultFolder = "";
+				try {
+					defaultFolder = String(deps.defaultFolder() || "");
+				}
+				catch (e) {
+					log(e);
+				}
+				folderInput.value = plainFolder ? vaultPath : defaultFolder;
+				let folderPick = h("button", { type: "button", id: "zb-su-folder-pick" }, t("folderChoose"));
+				listen(folderInput, "input", () => invalid(folderInput, false));
+				listen(folderPick, "click", async () => {
+					let path = await deps.pickFolder(doc.defaultView, t("notesFolder"));
+					if (!path || !alive()) return;
+					folderInput.value = path;
+					invalid(folderInput, false);
+				});
+				let folderBox = h("fieldset", { class: "zb-su-box", "data-zb-box": "folder" },
+					h("legend", {}, t("notesFolder")),
+					h("label", { class: "zb-su-label", for: "zb-su-folder" }, t("folderLabel")),
+					h("div", { class: "zb-su-row" }, folderInput, folderPick),
+					h("p", { class: "zb-su-hint", id: "zb-su-folder-hint" }, t("folderHint")));
+
+				/** 下一步 with 一般資料夾: the folder is created (a file there is refused), then the two prefs. */
+				async function saveFolder() {
+					let path = folderInput.value.trim();
+					let refuse = (name) => {
+						invalid(folderInput, true);
+						say(t(name), "error");
+						folderInput.focus();
+						return false;
+					};
+					if (!path) return refuse("vaultEmpty");
+					let found = await deps.checkVault(path);
+					if (found.state === "file") return refuse("vaultFile");
+					await deps.makeDirectory(path);
+					invalid(folderInput, false);
+					setPref("obsidian.vaultPath", path);
+					setPref("notes.app", "folder");
+					return true;
+				}
 
 				// Obsidian
 				let vaultInput = h("input", { type: "text", id: "zb-su-vault", class: "zb-su-input", autocomplete: "off", spellcheck: "false",
@@ -853,8 +929,9 @@
 				showCreate();
 
 				let show = () => {
-					let c = checked("notes");
+					let c = picked();
 					obsidianBox.hidden = !(c === "obsidian" || c === "both");
+					folderBox.hidden = c !== "folder";
 					notionBox.hidden = !(c === "notion" || c === "both");
 				};
 				for (let o of opts4) onPick(o.radio, show);
@@ -1026,7 +1103,7 @@
 					heading("zb-su-h-notes", "notesTitle"),
 					h("p", { class: "zb-su-lead" }, t("notesLead")),
 					h("div", { class: "zb-su-options", role: "radiogroup", "aria-labelledby": "zb-su-h-notes" }, ...opts4.map(o => o.label)),
-					obsidianBox, notionBox);
+					obsidianBox, folderBox, notionBox);
 				show();
 				let ready = Promise.all([tokenReady, vaultPath ? runCheck() : null]).catch(log);
 				return {
@@ -1034,12 +1111,17 @@
 					ready,
 					async next() {
 						await tokenReady;
-						let c = checked("notes");
+						let c = picked();
 						if (!c) {
 							say(t("notesChoose"), "error");
 							return false;
 						}
 						if (c === "none") return true;
+						if (c === "folder") {
+							if (!(await saveFolder())) return false;
+							say(t("notesSaved"));
+							return true;
+						}
 						if (c === "obsidian" || c === "both") {
 							let result = lastCheck && lastCheck.path === vaultInput.value.trim() ? lastCheck : await runCheck();
 							if (!result.ok) {
@@ -1050,7 +1132,10 @@
 						}
 						// Notion first: its check can still refuse, and then nothing is written
 						if ((c === "notion" || c === "both") && !(await saveNotion())) return false;
-						if (c === "obsidian" || c === "both") setPref("obsidian.vaultPath", vaultInput.value.trim());
+						if (c === "obsidian" || c === "both") {
+							setPref("obsidian.vaultPath", vaultInput.value.trim());
+							setPref("notes.app", "obsidian");
+						}
 						say(t("notesSaved"));
 						return true;
 					},
@@ -1142,7 +1227,8 @@
 				let result = h("p", { id: "zb-su-try-result", class: "zb-su-check", role: "status", "aria-live": "polite" });
 				let links = h("div", { class: "zb-su-row", id: "zb-su-try-links" });
 				let picked = null;
-				let where = { obsidian: false, notion: false };
+				let where = { obsidian: false, folder: false, notion: false };
+				let anywhere = () => where.obsidian || where.folder || where.notion;
 				let pickItem = async () => {
 					picked = await deps.findItem(win);
 					if (!alive()) return;
@@ -1160,7 +1246,7 @@
 					else {
 						which.textContent = t("tryNoItems");
 					}
-					run.disabled = !picked || !(where.obsidian || where.notion);
+					run.disabled = !picked || !anywhere();
 				};
 				listen(refreshButton, "click", pickItem);
 				listen(run, "click", async () => {
@@ -1176,14 +1262,21 @@
 						await deps.runSync(item);
 						if (!alive()) return;
 						let lines = [];
-						let note = where.obsidian ? await deps.literatureNote(item) : null;
+						let note = where.obsidian || where.folder ? await deps.literatureNote(item) : null;
 						let found = await deps.noteLinks(item);
 						if (!alive()) return;
-						if (note) lines.push(t("tryWroteObsidian", { name: note.relPath || note.path }));
+						if (note) lines.push(t(where.folder ? "tryWroteFolder" : "tryWroteObsidian", { name: note.relPath || note.path }));
 						if (found && found.notion) lines.push(t("tryWroteNotion"));
 						result.textContent = lines.length ? lines.join("\n") : t("tryNothing");
 						result.setAttribute("data-zb-result", lines.length ? "ok" : "none");
-						if (found && found.obsidian) {
+						// A plain folder: the file itself in the system's Markdown app (main.openNote)
+						let file = where.folder ? (note && note.relPath) || (found && found.file) || "" : "";
+						if (file) {
+							let b = h("button", { type: "button", id: "zb-su-try-open-file" }, t("tryOpenFile"));
+							listen(b, "click", () => (note && note.relPath ? deps.openNote(note.relPath) : deps.launchFile(found.file)));
+							links.append(b);
+						}
+						else if (found && found.obsidian) {
 							let b = h("button", { type: "button", id: "zb-su-try-open-obsidian" }, t("tryOpenObsidian"));
 							listen(b, "click", () => deps.launch(found.obsidian));
 							links.append(b);
@@ -1217,7 +1310,7 @@
 				let ready = targets(deps).then((w) => {
 					if (!alive()) return null;
 					where = w;
-					noTarget.hidden = w.obsidian || w.notion;
+					noTarget.hidden = anywhere();
 					return pickItem();
 				});
 				return { el, ready, next: async () => true };
@@ -1231,8 +1324,9 @@
 				listen(settingsButton, "click", () => {
 					if (opts.onOpenSettings) opts.onOpenSettings();
 				});
-				// No Obsidian or Notion yet (the short way skipped 筆記放哪裡): say so, and a way back to it
-				let noNotes = h("p", { class: "zb-su-check is-error", id: "zb-su-done-no-notes" }, t("doneNoNotes"));
+				// No notes place yet (the short way skipped 筆記放哪裡): where AI notes go meanwhile (not an error),
+				// and a way back to choose one
+				let noNotes = h("p", { class: "zb-su-check", id: "zb-su-done-no-notes" }, t("doneNoNotes"));
 				let connectButton = h("button", { type: "button", id: "zb-su-done-connect" }, t("doneConnect"));
 				noNotes.hidden = true;
 				connectButton.hidden = true;
@@ -1245,6 +1339,7 @@
 					h("p", { class: "zb-su-lead" }, t("doneLead")),
 					h("ul", { class: "zb-su-points zb-su-places" },
 						h("li", {}, t(toolbarOn ? "doneToolbarStages" : "doneToolbarOff")),
+						F.isEnabled("projectPage") ? h("li", { id: "zb-su-done-project" }, t("doneProject")) : null,
 						h("li", {}, t("donePanel")),
 						h("li", {}, shortcut ? t("donePalette", { shortcut }) : t("donePaletteMenu")),
 						h("li", {}, t("doneSettings")),
@@ -1263,12 +1358,16 @@
 					let provider = KEY_NAMES[stored] ? stored : "anthropic";
 					let key = manual || (await hasSecret(deps, KEY_NAMES[provider]));
 					if (!alive()) return;
+					// Obsidian / 一般資料夾（path） / Notion; nothing: AI notes only in Zotero
 					let notes = [w.obsidian ? "Obsidian" : "", w.notion ? "Notion" : ""].filter(Boolean).join(" + ");
-					noNotes.hidden = !!notes;
-					connectButton.hidden = !!notes;
+					let notesLine = w.folder ? t("summaryNotesFolder", { path: w.path }) + (w.notion ? " + Notion" : "")
+						: notes ? t("summaryNotes", { name: notes }) : t("summaryNotesZotero");
+					let anywhere = w.obsidian || w.folder || w.notion;
+					noNotes.hidden = anywhere;
+					connectButton.hidden = anywhere;
 					summary.replaceChildren(
 						h("li", {}, t("summaryIdentity", { name: identity })),
-						h("li", {}, notes ? t("summaryNotes", { name: notes }) : t("summaryNotesNone")),
+						h("li", { id: "zb-su-summary-notes" }, notesLine),
 						h("li", {}, key ? t("summaryAI", { name: manual ? t("aiManual") : PROVIDER_NAMES[provider] }) : t("summaryAINone")));
 				})();
 				return { el, ready, nextLabel: "finish", skip: false, next: async () => true, last: true };

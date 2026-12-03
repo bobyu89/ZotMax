@@ -1231,22 +1231,21 @@
 			return Promise.resolve(null);
 		}
 		return ZB.main.enqueue(async () => {
+			// Switched off: say where to turn it on before asking for anything
+			if (!enabled()) {
+				ZB.main.notify(headline, "群島地圖已關閉：到 設定 → ZotMax → 功能 → 進階：逐項開關 →「主題頁與研究儀表板」底下打開「群島地圖」。");
+				return null;
+			}
 			let settings;
 			try {
-				settings = await ZB.main.readSettings();
+				// Without a notes folder: asks once for a plain folder (design 1.0.0 §2.2); the map reads the notes
+				settings = await ZB.main.notesPlace(headline, { purpose: "群島地圖", readsNotes: true });
 			}
 			catch (e) {
 				ZB.main.notify("ZotMax 設定有誤", String(e.message || e));
 				return null;
 			}
-			if (!settings.vaultPath) {
-				ZB.main.notify(headline, "請先到 設定 → ZotMax 填入 Obsidian vault 路徑。");
-				return null;
-			}
-			if (!enabled()) {
-				ZB.main.notify(headline, "群島地圖已關閉：到 設定 → ZotMax → 功能 → 進階：逐項開關 →「研究儀表板」底下打開「群島地圖」。");
-				return null;
-			}
+			if (!settings) return null;
 			try {
 				let result = await ZB.dashboard.update(settings);
 				let maps = (result && result.topics && result.topics.planets) || [];

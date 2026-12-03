@@ -98,6 +98,9 @@
 	const DAY_MS = 24 * 3600 * 1000;
 	const IMPORTED_MARK = citationChase.IMPORTED_MARK;
 	const USER_HEADING = "✍️ 我的筆記";
+	// main.notesPlace's purpose (「…要存成 Markdown 檔…」) when no notes folder is set; the wizard uses the same words
+	const PLACE_PURPOSE = "主題搜尋機器人的待看清單";
+	const HEADLINE = "ZotMax：主題搜尋機器人";
 
 	// ---------- the topic's terms (pure) ----------
 
@@ -923,7 +926,21 @@
 	}
 
 	function notify(text) {
-		ZB().main.notify("ZotMax：主題搜尋機器人", text);
+		ZB().main.notify(HEADLINE, text);
+	}
+
+	/**
+	 * The notes folder the bot's list goes to (an Obsidian vault or a plain folder); without one, main.notesPlace asks
+	 * once whether to use a plain folder (design 1.0.0 §2.2). null when the user cancels (nothing more is said).
+	 */
+	async function notesPlace(win) {
+		try {
+			return await ZB().main.notesPlace(HEADLINE, { purpose: PLACE_PURPOSE, win });
+		}
+		catch (e) {
+			ZB().main.notify("ZotMax 設定有誤", String(e.message || e));
+			return null;
+		}
 	}
 
 	/** The PICO card's search string, English blocks and question type for a collection, if it has a card. */
@@ -1030,7 +1047,7 @@
 			let action = "";
 			dialog.setAttribute("style", "width: min(680px, 94vw); padding: 16px 18px; border: 1px solid rgba(128,128,128,0.5); border-radius: 8px; background: Canvas; color: CanvasText; font: message-box;");
 			let head = el("div", "font-size: 1.15em; font-weight: 600;", `主題搜尋機器人：${init.name}`);
-			let intro = el("div", "opacity: 0.8; margin: 4px 0 8px;", "機器人定期查 PubMed 和「引用核心文獻的新研究」，依你的主題排序並寫出理由，列成 Obsidian 清單；你勾選的才會匯入 Zotero。不用 AI。");
+			let intro = el("div", "opacity: 0.8; margin: 4px 0 8px;", "機器人定期查 PubMed 和「引用核心文獻的新研究」，依你的主題排序並寫出理由，列成勾選清單（筆記資料夾裡的一則筆記）；你勾選的才會匯入 Zotero。不用 AI。");
 			let qLabel = el("div", "font-weight: 600; margin-top: 8px;", "PubMed 檢索式");
 			let qHint = el("div", "opacity: 0.75; font-size: 0.92em; margin: 2px 0 4px;", init.cardQuery
 				? "已從這個分類的 PICO 問題卡帶入；請到 MeSH Database 確認主題詞再調整。"
@@ -1255,17 +1272,19 @@
 			logTest: searchLog() ? d => searchLog().addFromTest(win, d, { origin: "bot-test", collection }) : null,
 		});
 		if (!answer) return null;
+		if (answer.action === "delete") {
+			if (!Services.prompt.confirm(Zotero.getMainWindow(), "主題搜尋機器人", `要刪除「${collection.name}」的搜尋機器人嗎？筆記資料夾裡的清單筆記會留著。`)) return null;
+			deleteBot(collection);
+			notify(`已刪除「${collection.name}」的搜尋機器人。`);
+			return { deleted: true };
+		}
+		// A bot without a notes folder could never run: ask for one before saving (cancelled: nothing saved)
+		if (!(await notesPlace(win))) return null;
 		if (answer.action === "restore") {
 			if (!bot) return null;
 			// Everything listed before now counts from now: the list is rewritten without searching
 			saveBot(collection, Object.assign({}, bot, { restoredAt: runtime.now().toISOString() }));
 			return run(collection, { manual: true, refreshOnly: true });
-		}
-		if (answer.action === "delete") {
-			if (!Services.prompt.confirm(Zotero.getMainWindow(), "主題搜尋機器人", `要刪除「${collection.name}」的搜尋機器人嗎？Obsidian 的清單筆記會留著。`)) return null;
-			deleteBot(collection);
-			notify(`已刪除「${collection.name}」的搜尋機器人。`);
-			return { deleted: true };
 		}
 		let byKey = new Map(choices.map(c => [c.key, c]));
 		let old = new Map((bot ? bot.core : []).map(c => [c.key, c]));
@@ -1423,16 +1442,20 @@
 			return null;
 		}
 		let settings;
-		try {
-			settings = await ZB().main.readSettings();
+		if (opts.manual) {
+			// Manual: asks for a notes folder when none is set (cancelled: nothing more is said)
+			settings = await notesPlace();
+			if (!settings) return null;
 		}
-		catch (e) {
-			if (opts.manual) ZB().main.notify("ZotMax 設定有誤", String(e.message || e));
-			return null;
-		}
-		if (!settings.vaultPath) {
-			if (opts.manual) notify("搜尋機器人的清單存成 Obsidian 筆記：請先到 設定 → ZotMax 填入 Obsidian vault 路徑。");
-			return null;
+		else {
+			// Background runs skip silently without a notes folder (the project page says the list needs one)
+			try {
+				settings = await ZB().main.readSettings();
+			}
+			catch (e) {
+				return null;
+			}
+			if (!settings.vaultPath) return null;
 		}
 		let now = runtime.now();
 		let refreshOnly = !!opts.refreshOnly;
@@ -1534,12 +1557,20 @@
 			if (line) {
 				line.setText(summary);
 				line.setProgress(100);
-				pw.addDescription(`已寫入 Obsidian：${rel}`);
+				if (settings.app === "folder") {
+					pw.addDescription(`已寫入筆記資料夾：${rel}`);
+					pw.addDescription("勾選要讀的：用「匯入主題搜尋機器人勾選的文獻」打開勾選清單。");
+				}
+				else {
+					pw.addDescription(`已寫入 Obsidian：${rel}`);
+				}
 				if (errors.length) pw.addDescription(`⚠️ ${errors.slice(0, 2).join("；")}`);
 				pw.startCloseTimer(10000);
 			}
 			else if (stats.fresh) {
-				notify(`${summary}。在 Obsidian 開 ${rel} 勾選要讀的。`);
+				notify(settings.app === "folder"
+					? `${summary}。用「匯入主題搜尋機器人勾選的文獻」打開勾選清單，勾選要讀的。`
+					: `${summary}。在 Obsidian 開 ${rel} 勾選要讀的。`);
 			}
 			return { fresh: stats.fresh, high: stats.high, pending: stats.pending, expired: stats.expired, grade: stats.grade, path: target.path, errors };
 		}
@@ -1560,6 +1591,8 @@
 	/** 「立即搜尋」 without a collection: every bot. */
 	async function runAll(opts = {}) {
 		let out = [];
+		// Manual: one question for every bot (cancelled: none runs)
+		if (opts.manual && Object.keys(readBots()).length && !(await notesPlace())) return out;
 		for (let raw of Object.values(readBots())) {
 			let bot = normalizeBot(raw);
 			let key = String(bot.collectionKey).split("/collections/")[1];
@@ -1621,24 +1654,61 @@
 		}
 	}
 
-	/** Import the ticked papers of a collection's bot note, tagged 新文獻, 追蹤/<collection> and the source. */
-	async function importChecked(collection) {
+	/**
+	 * Import the ticked papers of a collection's bot note, tagged 新文獻, 追蹤/<collection> and the source.
+	 * The 勾選清單 window (checklist.js) comes first when opts.review (the project page), in a plain notes folder, or when
+	 * nothing new is ticked; an Obsidian user who ticked in Obsidian imports directly (with the confirmation).
+	 */
+	async function importChecked(collection, opts = {}) {
 		if (!featureOn()) return featureOff();
 		if (!collection) {
 			notify("請先在左側選取一個主題分類。");
 			return null;
 		}
-		let settings = await ZB().main.readSettings().catch(() => null);
-		if (!settings || !settings.vaultPath) {
-			notify("請先到 設定 → ZotMax 填入 Obsidian vault 路徑。");
-			return null;
-		}
+		let settings = await notesPlace();
+		if (!settings) return null;
 		let target = await notePath(settings, collection);
 		let rel = [...target.dirParts, target.name + ".md"].join("/");
 		if (target.existing === null) {
 			notify(`找不到 ${rel}：請先執行「主題搜尋機器人：立即搜尋」。`);
 			return null;
 		}
+		let ticked = citationChase.parseChecked(target.existing).filter(c => !c.imported);
+		let list = ZB().checklist;
+		let key = citationChase.lineKey;
+		let rows = list ? list.openRows(target.existing, key) : [];
+		if (rows.length && (opts.review || settings.app === "folder" || !ticked.length)) {
+			try {
+				return await list.open({
+					title: `勾選清單：${collection.name} 搜尋機器人`,
+					path: rel,
+					rows,
+					foldedLabel: "已過期",
+					onOpenNote: () => ZB().main.openNote(settings, rel),
+					onSave: async (ticks) => {
+						await list.saveTicks(target.path, ticks, key);
+						let n = list.countTicked(ticks);
+						notify(n ? `已儲存勾選（${n} 篇）：${rel}` : `已儲存：${rel} 沒有勾選的文獻。`);
+						return { imported: 0, failed: [], saved: n };
+					},
+					onImport: async (ticks) => {
+						let saved = await list.saveTicks(target.path, ticks, key);
+						return importTicked(collection, Object.assign({}, target, { existing: saved.text }), { confirmed: true });
+					},
+				}) || { imported: 0, failed: [], cancelled: true };
+			}
+			catch (e) {
+				Zotero.logError(e);
+				notify(`勾選清單沒有開啟（${e.message || e}）：可以直接在 ${rel} 勾選（- [x]）後再匯入。`);
+				return null;
+			}
+		}
+		return importTicked(collection, target, {});
+	}
+
+	/** The import itself: the note's ticked, not yet imported papers (target.existing). opts.confirmed: no question. */
+	async function importTicked(collection, target, opts = {}) {
+		let rel = [...target.dirParts, target.name + ".md"].join("/");
 		let listed = parseListed(target.existing);
 		let lines = new Map(listed.map(l => [l.key, l.line]));
 		// Ticked inside the 已過期 fold: counted there, not in 待看
@@ -1665,13 +1735,13 @@
 			if (d !== collection) routed.set(d.name, (routed.get(d.name) || 0) + 1);
 		}
 		let routeText = routed.size ? `其中 ${[...routed.values()].reduce((a, b) => a + b, 0)} 篇依 🏝️ 放進子分類（${[...routed].map(([n, k]) => `${n} ${k}`).join("、")}），其餘放在「${collection.name}」。\n` : "";
-		let ok = runtime.confirm ? runtime.confirm(todo, routed) : Services.prompt.confirm(Zotero.getMainWindow(), "ZotMax：主題搜尋機器人",
+		let ok = opts.confirmed ? true : runtime.confirm ? runtime.confirm(todo, routed) : Services.prompt.confirm(Zotero.getMainWindow(), "ZotMax：主題搜尋機器人",
 			`要用 DOI／PMID 查詢並匯入 ${todo.length} 篇勾選的文獻到分類「${collection.name}」嗎？\n${routeText}`
 			+ `會加上標籤「${pubmedWatch.NEW_TAG}」「${pubmedWatch.WATCH_TAG_PREFIX}${collection.name}」和來源（${prefix}PubMed 或 ${prefix}${SOURCE_TAGS.citations}）；篩選標籤不會變動，不會下載 PDF。`
 			+ (queueAI ? "\n匯入後會排進 AI 筆記（照 設定 → AI 的服務商）。" : ""));
 		if (!ok) return { imported: 0, failed: [], cancelled: true };
 		let pw = new Zotero.ProgressWindow({ closeOnClick: true });
-		pw.changeHeadline("ZotMax：主題搜尋機器人");
+		pw.changeHeadline(HEADLINE);
 		pw.show();
 		let line = new pw.ItemProgress("note", `匯入 ${todo.length} 篇…`);
 		let imported = new Set();

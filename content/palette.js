@@ -17,7 +17,7 @@
  *
  * Always available: the palette is core navigation; the 「工具列按鈕」 switch only hides the button.
  * Lifecycle: attach(win)/detach(win) with the main windows (bootstrap.js), shutdown() closes the
- * window and removes every key listener.
+ * window (and the 研究專案頁 windows, project.js) and removes every key listener.
  */
 (function (root) {
 	const DIALOG_URL = "chrome://zotero-bridge/content/palette.xhtml";
@@ -46,6 +46,7 @@
 		collection: ["zotero-bridge-palette-needs-collection", "先選取分類"],
 		itemsOrCollection: ["zotero-bridge-palette-needs-either", "先選取文獻或分類"],
 		groupSettings: ["zotero-bridge-palette-group-settings", "設定"],
+		groupProject: ["zotero-bridge-palette-group-project", "研究專案"],
 		settingsEntry: ["zotero-bridge-palette-settings-entry", "設定：{ $name }"],
 		error: ["zotero-bridge-palette-error", "快速指令視窗沒有開啟（{ $error }）。可以改用工具列的 ZotMax 按鈕或右鍵選單。"],
 	};
@@ -228,6 +229,8 @@
 		let group = (e) => {
 			// 設定精靈… sits with the settings destinations
 			if (e.kind === "settings" || e.group === "settings") return string("groupSettings");
+			// 研究專案頁… on its own, first (commands.paletteEntries)
+			if (e.group === "project") return string("groupProject");
 			let g = C().GROUPS.find(x => x.id === e.group);
 			return g ? get(g.l10n, null, g.label) : "";
 		};
@@ -545,6 +548,13 @@
 	function shutdown() {
 		close();
 		for (let win of [...attached.keys()]) detach(win);
+		// The other navigation window: 研究專案頁 (project.js) closes with the palette
+		try {
+			if (ZB() && ZB().project && ZB().project.shutdown) ZB().project.shutdown();
+		}
+		catch (e) {
+			log(e);
+		}
 	}
 
 	(root.ZB = root.ZB || {}).palette = {

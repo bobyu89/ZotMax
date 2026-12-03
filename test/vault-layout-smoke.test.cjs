@@ -681,3 +681,31 @@ test("detect: a vault with ZotMax's flat files stays flat until 整理 vault", a
 	assert.equal(env.prefStore[P + "obsidian.structure"], "flat");
 	await vm.runInContext("shutdown()", env.context);
 });
+
+test("整理 vault with no notes folder: asks for a plain folder; 取消 → nothing; a new plain folder has nothing to move", async () => {
+	let env = makeEnv({ fetch: apiMock([]).fetch, prefs: prefs("", { [P + "notion.token"]: "" }) });
+	let ZB = await start(env);
+	let asked = [];
+	let answers = ["cancel", "pick"];
+	ZB.main.runtime.prompt = (win, title, text) => {
+		asked.push({ title, text });
+		return answers.shift() || "cancel";
+	};
+	let folder = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-vl-folder-"));
+	ZB.main.runtime.pickFolder = async () => folder;
+	let before = env.descriptions.length;
+	assert.equal(await ZB.vaultLayout.run({ confirm: () => assert.fail("no plan to confirm") }), null);
+	assert.equal(asked.length, 1);
+	assert.equal(asked[0].title, "ZotMax：整理 vault 資料夾");
+	assert.match(asked[0].text, /^筆記資料夾的整理要存成 Markdown 檔，放在電腦裡的一個資料夾。/);
+	assert.equal(env.descriptions.length, before, "cancelled quietly");
+	// 選別的資料夾…: an empty plain folder is already in the new layout
+	let result = await ZB.vaultLayout.run({ confirm: () => assert.fail("nothing to move") });
+	assert.equal(result.moved, 0);
+	assert.equal(env.prefStore[P + "obsidian.vaultPath"], folder);
+	assert.equal(env.prefStore[P + "notes.app"], "folder");
+	assert.equal(env.prefStore[P + "obsidian.structure"], "organized");
+	assert.match(env.descriptions.at(-1), /^資料夾已經是新的結構/);
+	assert.deepEqual(env.errors, []);
+	await vm.runInContext("shutdown()", env.context);
+});

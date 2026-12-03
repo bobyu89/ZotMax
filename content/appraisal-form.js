@@ -1131,16 +1131,14 @@
 		let headline = "ZotMax：文獻評讀總表";
 		let settings;
 		try {
-			settings = await z.main.readSettings();
+			// Without a notes folder: asks once for a plain folder (design 1.0.0 §2.2); cancelled → quietly nothing
+			settings = await z.main.notesPlace(headline, { purpose: "文獻評讀總表" });
 		}
 		catch (e) {
 			z.main.notify("ZotMax 設定有誤", String(e.message || e));
 			return null;
 		}
-		if (!settings.vaultPath) {
-			z.main.notify(headline, "請先到 設定 → ZotMax 填入 Obsidian vault 路徑。");
-			return null;
-		}
+		if (!settings) return null;
 		let items = summaryItems(collection);
 		if (!items.length) {
 			z.main.notify(headline, `「${collection.name}」裡沒有文獻。`);
@@ -1178,7 +1176,7 @@
 			let c = counts(entries);
 			line.setText(`${collection.name}：${c.total} 篇（已核對 ${c.verified}、尚未核對 ${c.unverified}、沒有評讀 ${c.none}）`);
 			line.setProgress(100);
-			pw.addDescription(`已寫入 Obsidian：${[...target.paths.dirParts, target.paths.note].join("/")}、CSV、Word 版 Markdown`);
+			pw.addDescription(`已寫入${settings.app === "folder" ? "筆記資料夾" : " Obsidian"}：${[...target.paths.dirParts, target.paths.note].join("/")}、CSV、Word 版 Markdown`);
 			if (c.unverified) pw.addDescription(`⚠️ ${c.unverified} 篇仍是 AI 初評或評讀中，尚未核對。`);
 			pw.startCloseTimer(10000);
 			return { entries, counts: c, target };
