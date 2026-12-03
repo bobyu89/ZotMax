@@ -379,6 +379,67 @@
 		else node.removeAttribute("hidden");
 	}
 
+	// ---------- 筆記資料夾: an Obsidian vault or a plain folder (design 1.0.0 §2.8) ----------
+
+	const NOTES_APP_PREF = ZB_PREF + "notes.app";
+	const VAULT_PATH_PREF = ZB_PREF + "obsidian.vaultPath";
+
+	/** "folder" (a plain folder) or "obsidian" (anything else, as main.vaultSettings reads it). */
+	function notesApp() {
+		try {
+			return Zotero.Prefs.get(NOTES_APP_PREF, true) === "folder" ? "folder" : "obsidian";
+		}
+		catch (e) {
+			return "obsidian";
+		}
+	}
+
+	/** The radio follows the pref; Obsidian-only rows hide while 一般資料夾 is chosen; the empty-path hint shows without a path. */
+	function updateNotesApp() {
+		let app = notesApp();
+		let group = document.getElementById("zb-notes-app");
+		if (group) {
+			for (let radio of group.querySelectorAll("radio")) {
+				if (radio.getAttribute("value") === app) radio.setAttribute("selected", "true");
+				else radio.removeAttribute("selected");
+			}
+			try {
+				if (group.value !== app) group.value = app;
+			}
+			catch (e) {
+				// not a XUL radiogroup (tests)
+			}
+		}
+		for (let node of document.querySelectorAll("[data-zb-notes-app]")) {
+			setHidden(node, node.getAttribute("data-zb-notes-app") !== app);
+		}
+		let empty = document.getElementById("zb-vault-empty");
+		if (empty) {
+			let path = "";
+			try {
+				path = String(Zotero.Prefs.get(VAULT_PATH_PREF, true) || "").trim();
+			}
+			catch (e) {
+				path = "";
+			}
+			setHidden(empty, !!path);
+		}
+	}
+
+	/** A radio chosen: store it right away (the preference binding does too), then update the rows. */
+	function setupNotesApp() {
+		let group = document.getElementById("zb-notes-app");
+		if (!group || group.zbWired) return;
+		group.zbWired = true;
+		group.addEventListener("command", (event) => {
+			let radio = event.target && event.target.closest ? event.target.closest("radio") : null;
+			let value = radio ? radio.getAttribute("value") : group.value;
+			if (value !== "folder" && value !== "obsidian") return;
+			if (notesApp() !== value || Zotero.Prefs.get(NOTES_APP_PREF, true) !== value) Zotero.Prefs.set(NOTES_APP_PREF, value, true);
+			updateNotesApp();
+		});
+	}
+
 	/**
 	 * A Fluent message (zotero-bridge.ftl) on a leaf element, with the zh-TW text as the fallback until
 	 * Fluent translates it. Unchanged id and args leave the element alone, so Fluent's text stays.
@@ -1262,6 +1323,8 @@
 			setupClassify();
 			renderColorMeanings();
 			updateProviderBoxes();
+			setupNotesApp();
+			updateNotesApp();
 			renderUsage();
 			loadSecrets();
 			retractionStatus();
@@ -1272,6 +1335,8 @@
 				let F = featureAPI();
 				observers = [
 					Zotero.Prefs.registerObserver(PROVIDER_PREF, updateProviderBoxes, true),
+					// 筆記資料夾: the Obsidian-only rows and the empty-path hint
+					...[NOTES_APP_PREF, VAULT_PATH_PREF].map(p => Zotero.Prefs.registerObserver(p, updateNotesApp, true)),
 					...USAGE_PREFS.map(p => Zotero.Prefs.registerObserver(p, renderUsage, true)),
 					...SEARCH_PREFS.map(p => Zotero.Prefs.registerObserver(p, renderSearchSources, true)),
 					// The switches and the identity can change elsewhere too (another settings window, the
@@ -1378,7 +1443,7 @@
 		async pickVault() {
 			const { FilePicker } = ChromeUtils.importESModule("chrome://zotero/content/modules/filePicker.mjs");
 			let fp = new FilePicker();
-			fp.init(window, "選擇 Obsidian vault 資料夾", fp.modeGetFolder);
+			fp.init(window, notesApp() === "folder" ? "選擇筆記資料夾" : "選擇 Obsidian vault 資料夾", fp.modeGetFolder);
 			if (await fp.show() !== fp.returnOK) return;
 			let input = document.getElementById("zb-vault-path");
 			input.value = fp.file;

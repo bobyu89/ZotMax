@@ -1687,7 +1687,7 @@ test("settings pane: closing it saves a pending key and unregisters its pref obs
 	await env.context.ZB.secrets.get("notionToken");
 	await new Promise(r => setTimeout(r, 0));
 	let paneObservers = () => [...registered].filter(o => !pluginObservers.has(o)).length;
-	assert.equal(paneObservers(), 7, "provider + two usage + four search-source pref observers");
+	assert.equal(paneObservers(), 9, "provider + two usage + four search-source + two notes-place (notes.app, vault path) pref observers");
 
 	// Typed, and the window closed before the 600 ms save delay
 	let input = window.document.getElementById("zb-openai-key");

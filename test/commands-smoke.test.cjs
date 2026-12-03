@@ -416,6 +416,26 @@ test("catalog: unique IDs, every command and variant runnable, real switches, ke
 		assert.ok(ftlText(en, s.l10n), `en-US section ${s.id}`);
 		for (let f of s.features) assert.doesNotThrow(() => F.get(f));
 	}
+	// 研究專案頁…: its own entry (no stage group, no right-click surface of its own), behind the projectPage switch
+	let P = C.PROJECT;
+	assert.equal(P.id, "project");
+	same(P.features, ["projectPage"]);
+	assert.equal(P.needs, null);
+	same(P.menus, []);
+	assert.equal(typeof P.run, "function");
+	assert.equal(C.get("project"), P);
+	assert.ok(!C.COMMANDS.includes(P), "not one of the stage commands");
+	assert.equal(ftlText(zh, P.l10n), P.label);
+	assert.equal(P.label, "研究專案頁…");
+	assert.ok(ftlText(en, P.l10n), "en-US cmd-project");
+	assert.ok(P.keywords.some(k => /[一-鿿]/.test(k)) && P.keywords.some(k => /^[\x20-\x7e]+$/.test(k)), "project: Chinese and English keywords");
+	assert.equal(ftlText(zh, "zotero-bridge-palette-group-project"), "研究專案");
+	assert.ok(ftlText(en, "zotero-bridge-palette-group-project"));
+	// Every switch a command names is a real one, PROJECT's too
+	for (let c of [...all, P]) for (let f of c.features) assert.ok(F.FEATURES.some(x => x.id === f), `${c.id}: ${f} is a known feature`);
+	// 設定 → 功能 is found by what the page says now; the preset words are gone with the presets
+	let featureWords = C.SECTIONS.find(s => s.id === "features").keywords.map(k => k.toLowerCase());
+	for (let gone of ["研究生引導", "preset", "模式"]) assert.ok(!featureWords.some(k => k.includes(gone)), `features section: no ${gone}`);
 	// The palette's own strings
 	for (let [name, [id, text]] of Object.entries(env.ZB.palette.STRINGS)) {
 		assert.equal(ftlText(zh, id), text, `palette ${name}`);
@@ -427,7 +447,7 @@ test("catalog: unique IDs, every command and variant runnable, real switches, ke
 test("every entry of the old menus is reachable: same command, on the surfaces the table says", async () => {
 	let env = await setup();
 	let C = env.ZB.commands;
-	env.ZB.features.applyPreset("advanced");
+	env.ZB.features.applyIdentity("complete");
 	let itemMenu = zbSubmenu(env, "zotero-bridge-item");
 	let collMenu = zbSubmenu(env, "zotero-bridge-collection");
 	let tools = env.menus.find(o => o.menuID === "zotero-bridge-tools").menus;
@@ -509,7 +529,7 @@ test("right-click and Tools menus: one ZotMax submenu each, grouped by stage, tw
 		"zotero-bridge-cmd-planet-build",
 	]);
 	// ⚙️ 完整: the optional ones join their stages
-	env.ZB.features.applyPreset("advanced");
+	env.ZB.features.applyIdentity("complete");
 	same(shown(itemMenu, ctx).filter(x => !x.startsWith("#") && x !== "—"), [
 		"zotero-bridge-search-menu ▸", "zotero-bridge-toolbar-chase-items", "zotero-bridge-cmd-zh-meta", "zotero-bridge-classify-tools",
 		"zotero-bridge-toolbar-screen ▸",
@@ -577,7 +597,7 @@ test("gating is live: switched-off commands, empty groups and empty submenus hid
 	F.setEnabled("reviewDraft", false);
 	assert.equal(showing(itemMenu, ctx).visible, false);
 	// The collection submenu needs a collection (not My Library, a saved search…)
-	F.applyPreset("guided");
+	F.applyIdentity("graduate");
 	assert.equal(showing(collMenu, cctx).visible, true);
 	assert.equal(showing(collMenu, { collectionTreeRows: [] }).visible, false);
 	assert.equal(showing(collMenu, { collectionTreeRows: [{ isCollection: () => false }] }).visible, false);
@@ -592,7 +612,7 @@ test("gating is live: switched-off commands, empty groups and empty submenus hid
 
 test("right-click commands act on what was right-clicked, as the old entries did", async () => {
 	let env = await setup();
-	env.ZB.features.applyPreset("advanced");
+	env.ZB.features.applyIdentity("complete");
 	let { a, b, note, collection, other } = papers(env);
 	let calls = spies(env, ["main.run", "main.runSynthesis", "reviewDraft.run", "classify.run", "zhMeta.run", "screening.setDecision", "screening.dedupCollection",
 		"screening.generateReport", "citationChase.chaseItems", "citationChase.chaseCollection", "citationChase.importChecked",
@@ -667,7 +687,7 @@ test("toolbar and palette commands keep the selection messages; Tools entries ru
 	let { ZB, descriptions } = env;
 	let calls = spies(env, ["bibliography.exportCollections", "citationChase.chaseCollection", "citationChase.importChecked", "main.resumeBatch",
 		"main.discardBatch", "aiBatch.check", "aiBatch.cancelAll", "status.runPass"]);
-	ZB.features.applyPreset("advanced");
+	ZB.features.applyIdentity("complete");
 	let run = id => ZB.commands.execute(id, ZB.commands.fromWindow(env.win, "toolbar"));
 	await run("export-collection");
 	assert.equal(descriptions.pop(), "請先在左側選取分類。");
@@ -695,7 +715,7 @@ test("0.44.0: 匯出給 Gemini Notebook and 概念卡片 AI 綜整 are gone from
 	let env = await setup();
 	let { ZB } = env;
 	let C = ZB.commands;
-	ZB.features.applyPreset("advanced");
+	ZB.features.applyIdentity("complete");
 	for (let gone of ["gemini-export", "concepts-ai"]) assert.equal(C.get(gone), null, gone);
 	assert.equal(ZB.geminiExport, undefined, "the module is not loaded");
 	assert.equal(typeof ZB.concepts.synthesizeFromMenu, "undefined");
@@ -760,7 +780,7 @@ test("0.42.0: 決策紀錄, 口試問題庫, 草稿綜整健檢 and 缺口論證
 test("palette search: Chinese and English keywords, case- and width-insensitive, multi-word and fuzzy", async () => {
 	let env = await setup();
 	let C = env.ZB.commands;
-	env.ZB.features.applyPreset("advanced");
+	env.ZB.features.applyIdentity("complete");
 	// Nothing selected: a command with variants is one result, with what to select
 	let bare = C.paletteEntries(C.fromWindow(env.win, "palette"));
 	same(bare.filter(e => e.command && e.command.id === "screen").map(e => [e.id, e.availability.reason]), [["screen", "items"]]);
@@ -800,7 +820,14 @@ test("palette search: Chinese and English keywords, case- and width-insensitive,
 	// An empty query keeps the catalog order: commands by stage, settings last
 	let all = C.search(entries, "  ");
 	assert.equal(all.length, entries.length);
-	assert.equal(all[0].id, "topic-wizard");
+	// 研究專案頁… first, then the commands by stage
+	assert.equal(all[0].id, "project");
+	assert.equal(all[0].group, "project");
+	assert.equal(all[0].command, C.PROJECT);
+	assert.equal(all[0].availability.ok, true);
+	assert.equal(all[1].id, "topic-wizard");
+	for (let q of ["專案", "dashboard", "星球", "研究專案"]) assert.ok(C.search(entries, q).some(e => e.id === "project"), `${q} finds 研究專案頁`);
+	assert.equal(top("研究專案"), "project");
 	assert.equal(all.at(-1).id, "settings:gapCards");
 	// Switched-off commands are found too, after the ones that can run when they score the same
 	env.ZB.features.setEnabled("synthesis", false);
@@ -845,9 +872,12 @@ test("palette window: grouped results, type to filter, arrows move, Enter runs t
 	assert.equal(doc.getElementById("zb-pal-status").getAttribute("role"), "status");
 	assert.equal(doc.documentElement.getAttribute("title"), "ZotMax 快速指令");
 	assert.match(root.querySelector(".zb-pal-foot").textContent, /上下鍵選擇 · Enter 執行 · Esc 關閉隨時開啟：Ctrl\+Shift\+P/);
-	// Empty query: grouped by stage, settings last
-	same([...root.querySelectorAll(".zb-pal-group-title")].map(t => t.textContent), ["1 研究問題", "2 檢索", "3 每日新文獻", "4 篩選", "5 閱讀與評讀", "6 寫作", "設定"]);
-	assert.equal(root.querySelector('[aria-selected="true"]').getAttribute("data-zb-entry"), "topic-wizard");
+	// Empty query: 研究專案頁… on its own first, then grouped by stage, settings last
+	// (the first group's caption 「研究專案」 comes with palette.js' "project" group)
+	let titles = [...root.querySelectorAll(".zb-pal-group-title")].map(t => t.textContent);
+	same(titles.slice(1), ["1 研究問題", "2 檢索", "3 每日新文獻", "4 篩選", "5 閱讀與評讀", "6 寫作", "設定"]);
+	same([...root.querySelectorAll(".zb-pal-group")][0].querySelectorAll('[role="option"]').length, 1);
+	assert.equal(root.querySelector('[aria-selected="true"]').getAttribute("data-zb-entry"), "project");
 	assert.equal(input.getAttribute("aria-activedescendant"), root.querySelector('[aria-selected="true"]').id);
 	// Nothing selected: the item commands say what they need
 	let syncRow = root.querySelector('[data-zb-entry="sync"]');

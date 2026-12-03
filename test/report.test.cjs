@@ -201,6 +201,9 @@ test("buildEnv: every field, yes/no for the note targets and AI, the library as 
 	assert.match(R.buildEnv(envInfo({ identity: "clinical", off: ["pico"] })), /^身分：🩺 臨床 EBP 報告（另外打開 0 項、關掉 1 項）$/m);
 	assert.match(R.buildEnv(envInfo({ identity: "nope" })), /^身分：🎓 研究生論文$/m);
 	assert.match(custom, /^筆記：Obsidian 沒有，Notion 有設定$/m);
+	// 1.0.0: a plain notes folder (notes.app "folder") is named next to Obsidian
+	assert.match(R.buildEnv(envInfo({ obsidian: false, folder: true })), /^筆記：Obsidian 沒有／一般資料夾 有設定，Notion 沒有$/m);
+	assert.match(R.buildEnv(envInfo({ obsidian: false, folder: true, notion: true })), /^筆記：Obsidian 沒有／一般資料夾 有設定，Notion 有設定$/m);
 	assert.match(custom, /^AI：沒有設定$/m);
 	assert.match(custom, /^設定精靈：沒完成$/m);
 	assert.match(custom, /^文獻數：不明$/m);
@@ -501,10 +504,14 @@ test("issue forms: feedback.yml is a short questionnaire; only usefulness is req
 	assert.deepEqual(required, ["usefulness"]);
 	assert.deepEqual(field(fb, "usefulness").attributes.options.map(o => o[0]), ["5", "4", "3", "2", "1"]);
 	let stuck = field(fb, "setup-stuck").attributes.options;
-	// The 6 steps of the 設定精靈, in order, + 其他
-	let STEPS = ["歡迎", "選模式", "筆記放哪裡", "AI（選填）", "試一次", "完成"];
-	assert.deepEqual(stuck.slice(1, 7), STEPS.map((s, i) => `${i + 1} ${s}`));
+	// The 5 steps of the 設定精靈 (setup.js STEPS: identity, notes, ai, try, done), in order, + 其他
+	let STEPS = ["身分", "筆記放哪裡", "AI", "試一次", "完成"];
+	assert.equal(stuck[0], "沒有卡住");
+	assert.deepEqual(stuck.slice(1, 6), STEPS.map((s, i) => `${i + 1} ${s}`));
+	assert.equal(stuck.length, 7);
 	assert.equal(stuck.at(-1), "其他");
+	assert.doesNotMatch(stuck.join(" "), /模式|歡迎/, "no step of the old wizard");
+	assert.equal(field(fb, R.FIELDS.version).attributes.placeholder, "ZotMax 1.0.0 · Zotero 10");
 	assert.deepEqual(field(fb, "features").attributes.options.map(o => o.label), [
 		"同步到 Obsidian／Notion", "側邊面板（ZotMax 面板）", "快速指令", "閱讀狀態", "文獻自動分類", "評讀表", "篩選／PRISMA",
 		"中文文獻補強", "AI 筆記", "評讀陪練", "讀懂統計", "其他",

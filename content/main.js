@@ -18,8 +18,13 @@
 	// Item IDs we just wrote ourselves (AI notes), so auto-sync doesn't react to them
 	let selfModified = new Set();
 	let running = Promise.resolve();
-	// Test hook: extra options for LLM calls (e.g. { sleep } to skip retry delays)
-	let runtime = { retry: {} };
+	// Test hooks: extra options for LLM calls (e.g. { sleep } to skip retry delays); the notes-place dialog
+	// ("use" | "pick" | "cancel") and its folder picker (a path or null)
+	let runtime = { retry: {}, prompt: placePrompt, pickFolder: placePickFolder };
+	// The plain folder offered when no notes place is set (main.defaultNotesFolder), under Documents
+	const DEFAULT_NOTES_FOLDER = "ZotMax 筆記";
+	// The progress window's last line after an AI-notes-only 同步 (no notes place set)
+	const ZOTERO_ONLY_LINE = "還沒設定筆記位置：AI 筆記存在 Zotero 條目底下（右側 ZotMax 面板 →「重點」）。要存成 Markdown 檔：設定 → ZotMax → 同步。";
 
 	function pref(key) {
 		return Zotero.Prefs.get(PREF + key, true);
@@ -48,11 +53,17 @@
 			: `「${f.label}」目前關閉。要使用的話：設定 → ZotMax → 功能 → 進階：逐項開關，把它打開（或選 ⚙️ 完整）。`);
 	}
 
-	/** Where literature notes go (prefs only, no secrets): what the item pane needs to find a note. */
+	/**
+	 * Where literature notes go (prefs only, no secrets): what the item pane needs to find a note.
+	 * vaultPath is the notes folder: an Obsidian vault, or with app "folder" (pref notes.app) a plain
+	 * folder with the same layout; Obsidian-only extras (the .base, the CSS snippet, canvases) check
+	 * settings.app !== "folder".
+	 */
 	function vaultSettings() {
 		let vaultPath = String(pref("obsidian.vaultPath") || "").trim();
 		return {
 			vaultPath,
+			app: pref("notes.app") === "folder" ? "folder" : "obsidian",
 			vaultName: String(pref("obsidian.vaultName") || "").trim() || (vaultPath ? PathUtils.filename(vaultPath) : ""),
 			filenameFormat: pref("obsidian.filenameFormat") || "citekey",
 			createBase: pref("obsidian.createBase") !== false,
@@ -347,8 +358,9 @@
 		let messages = [];
 		let quoteCheck = null;
 		let ai = null;
-		// The full text as Markdown: the AI reads it (References and the like cut) and it becomes the full-text note
-		let fullText = await prepareFullText(data, needAI ? settings.llm : null, messages);
+		// The full text as Markdown: the AI reads it (References and the like cut) and it becomes the full-text note.
+		// Nowhere to write (an AI-notes-only 同步): only when the AI reads it
+		let fullText = action.targets.size || needAI ? await prepareFullText(data, needAI ? settings.llm : null, messages) : null;
 		// PNGs of image/ink annotations, when this sync uses them (annotation-images.js)
 		let images = await ZB.images.collect(data, { targets: action.targets, ai: needAI }, ctx, messages);
 		// Scanned PDF: send the file itself; nothing at all to read: no AI call (scanned.js)
@@ -638,10 +650,12 @@
 	 * full-text note, the Notion page and when the item was last synced. Read from the note's
 	 * frontmatter at its usual place (or where a sync in this session wrote it); a Notion page synced
 	 * without a vault is known only after a sync in this session. Never throws, never goes online.
-	 * Resolves to { obsidian, fullText, notion, lastSynced, vault (a vault is set), found (a note exists) }.
+	 * Resolves to { obsidian, fullText, file, fullTextFile, notion, lastSynced, vault (a notes folder is set),
+	 * app ("obsidian" | "folder"), found (a note exists) }. A plain notes folder (app "folder") gives the
+	 * absolute paths in file / fullTextFile (opened with Zotero.launchFile) and no obsidian:// links.
 	 */
 	async function noteLinks(item) {
-		let out = { obsidian: "", fullText: "", notion: "", lastSynced: "", vault: false, found: false };
+		let out = { obsidian: "", fullText: "", file: "", fullTextFile: "", notion: "", lastSynced: "", vault: false, app: "obsidian", found: false };
 		let session = item ? syncedThisSession.get(itemRef(item)) : null;
 		if (session) {
 			out.notion = session.notionUrl || "";
@@ -649,8 +663,10 @@
 		}
 		try {
 			let settings = vaultSettings();
+			out.app = settings.app;
 			if (!item || !settings.vaultPath) return out;
 			out.vault = true;
+			let folder = settings.app === "folder";
 			let data = ZB.adapter.paneData(item);
 			let target;
 			if (session && session.obsidianPath) {
@@ -665,12 +681,17 @@
 			let text = await IOUtils.readUTF8(target.path);
 			let fm = ZB.core.splitFrontmatter(text).frontmatter || "";
 			out.found = true;
-			out.obsidian = target.uri;
+			if (folder) out.file = target.path;
+			else out.obsidian = target.uri;
 			out.lastSynced = ZB.core.frontmatterScalar(fm, "last_synced") || out.lastSynced;
 			let notion = /^notion:\s*"?([^"\n]+)"?\s*$/m.exec(fm);
 			if (notion) out.notion = notion[1].trim();
 			let link = fullTextLinkOf(text);
-			if (link && settings.vaultName && await IOUtils.exists(PathUtils.join(settings.vaultPath, ...link.split("/").filter(Boolean)) + ".md")) {
+			let fullTextPath = link ? PathUtils.join(settings.vaultPath, ...link.split("/").filter(Boolean)) + ".md" : "";
+			if (link && folder && await IOUtils.exists(fullTextPath)) {
+				out.fullTextFile = fullTextPath;
+			}
+			else if (link && !folder && settings.vaultName && await IOUtils.exists(fullTextPath)) {
 				out.fullText = ZB.core.obsidianURI(settings.vaultName, link);
 			}
 		}
@@ -776,9 +797,10 @@
 		}
 	}
 
-	// Create the Obsidian Bases overview (table + reading-status kanban) once; never overwrite it
+	// Create the Obsidian Bases overview (table + reading-status kanban) once; never overwrite it. Obsidian only:
+	// a plain notes folder gets none
 	async function ensureBaseFile(settings) {
-		if (!settings.vaultPath || !settings.createBase) return;
+		if (!settings.vaultPath || !settings.createBase || settings.app === "folder") return;
 		let dir = PathUtils.join(settings.vaultPath, ...ZB.core.vaultFolder(settings, "system"));
 		let path = PathUtils.join(dir, "Zotero 文獻庫.base");
 		if (await IOUtils.exists(path)) return;
@@ -997,6 +1019,111 @@
 		writePendingBatch(null);
 	}
 
+	// ---------- the notes place: an Obsidian vault or a plain folder ----------
+
+	/** Documents (Windows 文件, macOS ~/Documents, the XDG documents folder), else home, + 「ZotMax 筆記」. */
+	function defaultNotesFolder() {
+		for (let key of ["Docs", "XDGDocs", "Home"]) {
+			try {
+				let dir = Services.dirsvc.get(key, Components.interfaces.nsIFile);
+				if (dir && dir.path) return PathUtils.join(dir.path, DEFAULT_NOTES_FOLDER);
+			}
+			catch (e) {
+				// not defined on this platform
+			}
+		}
+		return DEFAULT_NOTES_FOLDER;
+	}
+
+	/** The notes-place dialog: "use", "pick" or "cancel" (closing it cancels). */
+	function placePrompt(win, title, text) {
+		let p = Services.prompt;
+		let flags = p.BUTTON_POS_0 * p.BUTTON_TITLE_IS_STRING + p.BUTTON_POS_1 * p.BUTTON_TITLE_CANCEL
+			+ p.BUTTON_POS_2 * p.BUTTON_TITLE_IS_STRING + p.BUTTON_POS_0_DEFAULT;
+		let button = p.confirmEx(win, title, text, flags, "用這個資料夾", null, "選別的資料夾…", null, {});
+		return button === 0 ? "use" : button === 2 ? "pick" : "cancel";
+	}
+
+	async function placePickFolder(win, current) {
+		const { FilePicker } = ChromeUtils.importESModule("chrome://zotero/content/modules/filePicker.mjs");
+		let fp = new FilePicker();
+		fp.init(win, "筆記資料夾放在哪裡", fp.modeGetFolder);
+		try {
+			if (current) fp.displayDirectory = PathUtils.parent(current);
+		}
+		catch (e) {
+			// the folder's parent does not exist yet
+		}
+		if (await fp.show() !== fp.returnOK) return null;
+		return fp.file;
+	}
+
+	/**
+	 * The notes folder for a command that writes Markdown files (design 1.0.0 §2.2): the settings when a vault
+	 * or a plain folder is set. Without one (ask false: null) it asks once whether to use a plain folder
+	 * (default 文件／ZotMax 筆記, or one the user picks); accepted, the folder is created, obsidian.vaultPath and
+	 * notes.app = "folder" are set and the settings are returned; cancelled, null (the caller returns quietly).
+	 * opts: purpose (「進度報告」…, starts the dialog's text), win, ask, readsNotes (the feature reads the literature
+	 * notes: say to sync first).
+	 */
+	async function notesPlace(headline, opts = {}) {
+		let purpose = opts.purpose || "這個功能的結果";
+		let settings = await readSettings();
+		if (settings.vaultPath) return settings;
+		if (opts.ask === false) return null;
+		let win = opts.win || null;
+		try {
+			if (!win) win = Zotero.getMainWindow();
+		}
+		catch (e) {
+			win = null;
+		}
+		let folder = defaultNotesFolder();
+		let text = `${purpose}要存成 Markdown 檔，放在電腦裡的一個資料夾。你還沒有設定筆記位置：要用一般資料夾「${folder}」嗎？`
+			+ "之後裝了 Obsidian，把這個資料夾當 vault 開啟就好（設定 → ZotMax → 同步）。";
+		if (settings.notionToken) text += "\n\n之後同步時，文獻筆記也會在這裡存一份 Markdown。";
+		if (opts.readsNotes) text += `\n\n${purpose}讀的是資料夾裡的文獻筆記：先同步這個分類（同步但不呼叫 AI）再回來。`;
+		let choice = await runtime.prompt(win, headline || "ZotMax", text);
+		if (choice === "pick") {
+			folder = await runtime.pickFolder(win, folder);
+			if (!folder) return null;
+		}
+		else if (choice !== "use") {
+			return null;
+		}
+		try {
+			await IOUtils.makeDirectory(folder, { createAncestors: true, ignoreExisting: true });
+		}
+		catch (e) {
+			Zotero.logError(e);
+			notify(headline || "ZotMax", `沒辦法建立資料夾「${folder}」：${e.message || e}`);
+			return null;
+		}
+		Zotero.Prefs.set(PREF + "obsidian.vaultPath", folder, true);
+		Zotero.Prefs.set(PREF + "notes.app", "folder", true);
+		return readSettings();
+	}
+
+	/**
+	 * Open a note of the notes folder by its folder-relative path ("40 寫作/進度報告.md"; .md added when the path
+	 * has no extension): the file itself in a plain folder (the system's Markdown app), else the obsidian:// link.
+	 * Every 「在 Obsidian 開啟」 button goes through here. Returns what it opened ("" when nothing is set).
+	 */
+	function openNote(settings, rel) {
+		settings = settings || vaultSettings();
+		let parts = String(rel || "").split("/").filter(Boolean);
+		if (!settings.vaultPath || !parts.length) return "";
+		if (settings.app === "folder") {
+			let path = PathUtils.join(settings.vaultPath, ...parts);
+			if (!/\.(md|canvas|base|html|json|csv|bib|txt)$/i.test(path)) path += ".md";
+			Zotero.launchFile(path);
+			return path;
+		}
+		let url = ZB.core.obsidianURI(settings.vaultName || PathUtils.filename(settings.vaultPath), parts.join("/"));
+		Zotero.launchURL(url);
+		return url;
+	}
+
 	// ---------- batch runner ----------
 
 	/**
@@ -1039,6 +1166,7 @@
 			return;
 		}
 		action = Object.assign({}, action, { targets: new Set(action.targets) });
+		let asked = new Set(action.targets);
 		// Skip a destination that isn't configured; complain only if nothing is left
 		let missing = [];
 		if (action.targets.has("notion") && !settings.notionToken) {
@@ -1049,9 +1177,29 @@
 			action.targets.delete("obsidian");
 			missing.push("Obsidian vault 路徑");
 		}
+		// Nothing left to write: an AI-notes-only run (the notes stay under the Zotero items), else a notes folder
+		let zoteroOnly = false;
 		if (!action.targets.size) {
-			if (!action.silent) notify("ZotMax", `請先到 設定 → ZotMax 填入：${missing.join("、")}`);
-			return;
+			// Auto-sync, refreshes, batch callbacks: never start AI calls with nowhere to write
+			if (action.silent) return;
+			let aiNotes = settings.llm.enabled && !settings.llm.manual && (action.ai === "missing" || action.ai === "regenerate");
+			if (aiNotes && (!asked.size || asked.has("obsidian"))) {
+				zoteroOnly = true;
+			}
+			// Asked to write nothing (an AI batch's items: their notes are in Zotero already)
+			else if (!asked.size) {
+				return;
+			}
+			else if (asked.has("obsidian")) {
+				let placed = await notesPlace("ZotMax", { purpose: "文獻筆記" });
+				if (!placed) return;
+				settings = placed;
+				action.targets.add("obsidian");
+			}
+			else {
+				notify("ZotMax", `請先到 設定 → ZotMax 填入：${missing.join("、")}`);
+				return;
+			}
 		}
 
 		let wantsAI = settings.llm.enabled && (action.ai === "regenerate"
@@ -1224,7 +1372,8 @@
 			if (ctx.aiLimit) pw.addDescription("⚠️ OpenRouter 今天的免費額度用完了，後面的文獻只同步、沒有產生 AI 筆記。額度重置後再同步一次就會補上；急的話改用「網頁版 AI（複製貼上）」。");
 			let usageLine = runUsageLine(ctx.usage);
 			if (usageLine) pw.addDescription(usageLine);
-			pw.startCloseTimer(failures.length || cancelled ? 15000 : 5000);
+			if (zoteroOnly) pw.addDescription(ZOTERO_ONLY_LINE);
+			pw.startCloseTimer(failures.length || cancelled || zoteroOnly ? 15000 : 5000);
 		}
 		else if (failures.length) {
 			notify("ZotMax 自動同步失敗", failures.slice(0, 3).join("\n"));
@@ -1857,7 +2006,7 @@
 		// Feature switches: once per profile, before anything reads them (features.js)
 		try {
 			let migrated = ZB.features.migrate();
-			if (migrated) Zotero.debug(`ZotMax: feature switches set up (${migrated.preset}; identity ${migrated.identity}${migrated.evidence.length ? `; earlier use: ${migrated.evidence.join(", ")}` : ""})`);
+			if (migrated) Zotero.debug(`ZotMax: feature switches set up (identity ${ZB.features.identity()}${migrated.evidence.length ? `; earlier use: ${migrated.evidence.join(", ")}` : ""})`);
 		}
 		catch (e) {
 			Zotero.logError(e);
@@ -1945,6 +2094,8 @@
 		enqueue, notify, buildObsidianIndex, saveQuietly,
 		// for sidepanel.js
 		noteLinks, vaultSettings,
+		// the notes place (design 1.0.0 §2.2): a folder for commands that write files, opening a note, the default folder
+		notesPlace, openNote, defaultNotesFolder,
 		// for stats-explainer.js (「存到筆記」)
 		literatureNote,
 		// for the modules whose features can be switched off (features.js)

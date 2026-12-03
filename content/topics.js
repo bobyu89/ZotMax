@@ -20,6 +20,13 @@
  * （依島）」 while planet.outline is on, and an island's page links back to its planet; 群島地圖 (planetMap) adds the
  * island cards, the map, the Canvas, 「🪐 我的星球」 and the island history; 每週任務 (weeklyQuests) the quests.
  *
+ * 研究專案頁 (project.js, feature projectPage): every topic page starts with 「🧭 研究專案：六個階段」 (right after its
+ * links), and each 首頁 card says which stage the project is in (「🧭 目前：4 篩選」; classic: a 階段 column). Off, or
+ * project.js not loaded: the pages are what 0.44.0 wrote.
+ *
+ * In a plain notes folder (settings.app "folder") the Obsidian-only Canvas files (證據地圖, 星球 Canvas) are not
+ * written; ones already there are left alone.
+ *
  * Where the files go is core.js's vault layout (organized or flat); a note in two collections shows up on both topic
  * pages. Built together with the 研究儀表板 (dashboard.js update(), pref dashboard.topicPages) from the notes'
  * frontmatter only: no network, no AI. Only the %% zotero-bridge:start/end %% block is rewritten; 「✍️ 我的筆記」
@@ -452,6 +459,7 @@
 					: "筆記沒有搬動，一篇在幾個分類，就會出現在幾個主題頁。",
 			]),
 			links.length ? `> [!zm-links] 前往\n> ${links.join(" · ")}` : "",
+			meta.project || "",
 			topicOverview(s, "board"),
 			meta.planet || "",
 			evidenceBoard(topic, s),
@@ -472,7 +480,7 @@
 	 * A topic page's managed region. meta: { now, layout, homeLink, dashboardLink, organized, canvasLink,
 	 * bot: the collection's topic bot (topic-bot.js botSummaries()), planet: 「🪐 星球」 (planet.js planetSection) on a
 	 * planet's page, backLink: 「🪐 回到星球」 on an island's page, gapCards: 「🧭 缺口論證卡」 (gap-cards.js gapLines, in
-	 * the page's layout) }
+	 * the page's layout), project: 「🧭 研究專案：六個階段」 (project.js markdownBlock, in the page's layout) }
 	 */
 	function topicSection(topic, s, meta = {}) {
 		if (meta.layout === "board") return boardTopic(topic, s, meta);
@@ -490,7 +498,7 @@
 				: "> 筆記沒有搬動，一篇在幾個分類，就會出現在幾個主題頁。",
 			...(links ? [`> ${links}`] : []),
 		].join("\n");
-		return [info, topicOverview(s, meta.layout), meta.planet || "", directionSection(s), trendSection(s), gapSection(s, meta.gapCards), paperSection(topic.records)].filter(Boolean).join("\n\n");
+		return [info, meta.project || "", topicOverview(s, meta.layout), meta.planet || "", directionSection(s), trendSection(s), gapSection(s, meta.gapCards), paperSection(topic.records)].filter(Boolean).join("\n\n");
 	}
 
 	/** The managed region of a topic page whose collection has no notes now. */
@@ -498,20 +506,29 @@
 		return `> [!warning] Zotero 分類「${path}」目前沒有文獻筆記（${stamp(meta.now)} 檢查）\n> 分類可能改名、刪除，或文獻都移走了。下面「✍️ 我的筆記」保留著；不需要這頁的話可以直接刪除。`;
 	}
 
-	/** A home card for a topic (看板). */
-	function topicCard(topic, s) {
+	/** 「🧭 目前：4 篩選」: the 研究專案頁 stage of a topic (project.js currentStage); "" without one. */
+	function projectLine(project) {
+		return project && project.label ? `🧭 目前：${project.label}` : "";
+	}
+
+	/** A home card for a topic (看板); project: the topic's 研究專案頁 stage (projectPage on). */
+	function topicCard(topic, s, project) {
 		let rows = [
 			`**${s.total} 篇** · 已讀 ${s.readPercent}%`,
 			core.bar(s.read, s.total),
 			`🧭 ${directionShort(s)}${s.best ? ` · CEBM ${s.best}` : ""}`,
 			`📈 ${trendLine(s.trend)}`,
 			`➡️ ${s.steps[0].short}`,
+			...(projectLine(project) ? [projectLine(project)] : []),
 			...(topic.parent ? [`📁 ${topic.parent}`] : []),
 		];
 		return [`> [!zm-topic] ${wikilink(topic.link, topic.name)}`, ...rows.map((l, k) => `> ${l}${k < rows.length - 1 ? "  " : ""}`)].join("\n");
 	}
 
-	/** The home page's topic cards (看板) or table (classic). entries: [{ topic, stats }] (most notes first). */
+	/**
+	 * The home page's topic cards (看板) or table (classic). entries: [{ topic, stats, project? }] (most notes first;
+	 * project: the 研究專案頁 stage, a 階段 column in the table when any topic has one).
+	 */
 	function topicsBlock(entries, layout, unfiled) {
 		let parts = [];
 		if (!entries.length) {
@@ -519,15 +536,17 @@
 		}
 		else if (layout === "board") {
 			let shown = entries.slice(0, MAX_CARDS);
-			parts.push(board(`主題（${entries.length}）`, shown.map(e => topicCard(e.topic, e.stats))));
+			parts.push(board(`主題（${entries.length}）`, shown.map(e => topicCard(e.topic, e.stats, e.project))));
 			let rest = entries.slice(MAX_CARDS);
 			if (rest.length) parts.push(`其他主題：${rest.map(e => `${wikilink(e.topic.link, e.topic.name)}（${e.stats.total}）`).join("、")}`);
 		}
 		else {
+			let staged = entries.some(e => e.project);
+			let stage = e => (staged ? ` ${e.project ? cell(e.project.label) : ""} |` : "");
 			parts.push(`## 🗂️ 主題（${entries.length}）`, [
-				"| 主題 | 篇數 | 已讀 | 最強證據 | 證據說什麼（AI 初判） | 趨勢 | 下一步 |",
-				"|---|:---:|---|:---:|---|---|---|",
-				...entries.map(({ topic, stats: s }) => `| ${tableLink(topic.link, topic.path.replace(/\//g, "／"))} | ${s.total} | ${core.bar(s.read, s.total, 6)} ${s.readPercent}% | ${s.best ? `CEBM ${s.best}` : ""} | ${cell(directionShort(s))} | ${trendLine(s.trend)} | ${cell(s.steps[0].short)} |`),
+				`| 主題 | 篇數 | 已讀 | 最強證據 | 證據說什麼（AI 初判） | 趨勢 | 下一步 |${staged ? " 階段 |" : ""}`,
+				`|---|:---:|---|:---:|---|---|---|${staged ? "---|" : ""}`,
+				...entries.map(e => `| ${tableLink(e.topic.link, e.topic.path.replace(/\//g, "／"))} | ${e.stats.total} | ${core.bar(e.stats.read, e.stats.total, 6)} ${e.stats.readPercent}% | ${e.stats.best ? `CEBM ${e.stats.best}` : ""} | ${cell(directionShort(e.stats))} | ${trendLine(e.stats.trend)} | ${cell(e.stats.steps[0].short)} |${stage(e)}`),
 			].join("\n"));
 		}
 		if (unfiled) parts.push(`另有 ${unfiled} 篇沒有放進任何 Zotero 分類，所以不在任何主題裡。`);
@@ -796,6 +815,8 @@
 			return hit ? hit.topic.link : "";
 		};
 		let vaultName = PathUtils.filename(settings.vaultPath);
+		// A plain notes folder: no Canvas files (Obsidian only)
+		let canvases = settings.app !== "folder";
 		let worlds = new Map();
 		let maps = [];
 		let homePlanets = [];
@@ -837,16 +858,19 @@
 		let gapIndex = G ? await G.refreshAll(settings, { records: ctx.records, aliases: ctx.aliases, now, topicFor: path => (pages.find(x => x.topic.path === path) || {}).topic || null }) : null;
 		// ☀️ 今天先做這件: the planets' quests in 首頁's order
 		let todayList = [];
+		let projectOn = projectModule();
 		for (let { topic, page } of pages) {
 			let stats = topicStats(topic, { aliases: ctx.aliases, now });
-			entries.push({ topic, stats });
+			// 🧭 研究專案頁: the project's six stages (read-only; nothing when the switch is off)
+			let project = projectOn ? await projectFor(topic, settings, ctx.layout) : null;
+			entries.push(project ? { topic, stats, project: project.current } : { topic, stats });
 			let dir = PathUtils.join(settings.vaultPath, ...page.dirParts);
 			await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
 			let path = PathUtils.join(dir, page.name + ".md");
 			done.add(path);
 			// 🗺️ 證據地圖 next to the topic page; one the user added cards to is left alone
 			let canvasLink = "";
-			if (pref("dashboard.canvas") !== false) {
+			if (canvases && pref("dashboard.canvas") !== false) {
 				let canvasName = page.name.replace(/ 總覽$/, "") + " 證據地圖.canvas";
 				let canvasPath = PathUtils.join(dir, canvasName);
 				try {
@@ -882,8 +906,8 @@
 					let links = Object.fromEntries(world.planet.islands.map(is => [is.path, linkOf(is.path)]));
 					let botLink = world.data.harbor ? botFor(topic.path).link : "";
 					// 🪐 星球 Canvas: the same planet inside Obsidian (phones too)
-					let planetCanvasLink = await P.writeCanvas(dir, page.dirParts, page.name,
-						P.planetCanvas(world.planet, world.data, { links, pageLink: topic.link, botLink, now }));
+					let planetCanvasLink = canvases ? await P.writeCanvas(dir, page.dirParts, page.name,
+						P.planetCanvas(world.planet, world.data, { links, pageLink: topic.link, botLink, now })) : "";
 					planetMd = P.planetSection(world.planet, world.data, Object.assign({ layout: ctx.layout, links, mapURL: map.url, canvasLink: planetCanvasLink, botLink, quests: world.quests },
 						outlineOn ? {} : { outline: false }, G ? { gapIndex: G.gapIndexFor(gapIndex, topic.path) } : {}));
 					homePlanets.push({ name: topic.name, link: topic.link, canvasLink: planetCanvasLink, mapURL: map.url, data: world.data });
@@ -909,7 +933,7 @@
 			}
 			let existing = await readIfExists(path);
 			let text = buildPage(existing, topicSection(topic, stats, Object.assign({ now, layout: ctx.layout, homeLink, dashboardLink, organized, canvasLink, bot: botFor(topic.path), planet: planetMd, backLink },
-				gapCards ? { gapCards } : {})), topic.name,
+				gapCards ? { gapCards } : {}, project && project.block ? { project: project.block } : {})), topic.name,
 				{ type: "topic", zotero_collection: topic.path, studies: stats.total, updated: now.toISOString() });
 			if (await writeIfChanged(path, text, existing)) written++;
 		}
@@ -994,6 +1018,35 @@
 		return flat.length ? flat[0].topic.name : "";
 	}
 
+	/** project.js while 研究專案頁 is on; null when the module, the switch or its id is missing. */
+	function projectModule() {
+		try {
+			let Pj = scope.ZB && scope.ZB.project;
+			return Pj && Pj.enabled() ? Pj : null;
+		}
+		catch (e) {
+			return null;
+		}
+	}
+
+	/**
+	 * A topic's 研究專案頁 (project.js, read-only): { block: 「🧭 研究專案：六個階段」 in the page's layout, current: the
+	 * stage it is in }; null without a Zotero collection for its path, or when anything fails. Never throws.
+	 */
+	async function projectFor(topic, settings, layout) {
+		try {
+			let Pj = projectModule();
+			let collection = Pj && Pj.collectionForPath(topic.path);
+			let m = collection ? await Pj.modelFor(collection, { settings }) : null;
+			if (!m) return null;
+			return { block: Pj.markdownBlock(m, { layout, self: topic.link }), current: Pj.currentStage(m) };
+		}
+		catch (e) {
+			Zotero.debug(`ZotMax: no 研究專案頁 block for ${topic.path}: ${e}`);
+			return null;
+		}
+	}
+
 	/** planet.js (its parts ask their own switches: mapOn, questsOn, outlineOn); null when it is not loaded. */
 	function planetModule() {
 		return (scope.ZB && scope.ZB.planet) || null;
@@ -1059,6 +1112,6 @@
 		HOME_NAME, TOPIC_FOLDER, DIRECTIONS, UNJUDGED, MAX_CARDS,
 		topicFileName, groupTopics, tally, verdict, termGroups, trendOf, topicStats, nextSteps,
 		topicOverview, topicSection, boardTopic, evidenceBoard, directionSquares, designLabel, staleSection, topicCard, topicsBlock, quickLinks, quickLinkBar, homeSection, boardHome, startHere, evidenceCanvas, canvasIsOurs, buildPage, assignFiles,
-		writeAll, afterDashboard, topicGroups, gapCardsOn,
+		writeAll, afterDashboard, topicGroups, gapCardsOn, projectLine, projectFor,
 	};
 });

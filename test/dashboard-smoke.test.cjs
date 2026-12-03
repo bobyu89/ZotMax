@@ -89,11 +89,13 @@ function makeEnv({ prefs, fetch, confirm = () => true }) {
 			getByLibraryAndKey: (libraryID, key) => [...items.values()].find(i => i.libraryID === libraryID && i.key === key) || false,
 			getAll: async () => [],
 		},
-		Libraries: { get: () => ({ libraryType: "user", name: "My Library" }), getAll: () => [] },
+		Libraries: { userLibraryID: 1, get: () => ({ libraryType: "user", name: "My Library" }), getAll: () => [] },
 		Groups: { getGroupIDFromLibraryID: () => null },
 		Collections: {
 			get: ids => (Array.isArray(ids) ? ids.map(id => collections.get(id)) : collections.get(ids)),
 			getByParent: id => [...collections.values()].filter(c => c.parentID === id),
+			// collection.js: the top-level collections of a library
+			getByLibrary: libraryID => [...collections.values()].filter(c => c.libraryID === libraryID && !c.parentID),
 		},
 		// tags.js: getID(name) → tagID, or false when no item has ever had the tag
 		Tags: { getID: name => (knownTags.has(name) ? 1 : false) },
@@ -120,7 +122,8 @@ function makeEnv({ prefs, fetch, confirm = () => true }) {
 	function addCollection(id, name, members, parentID = null) {
 		let c = {
 			id, key: `COLL${id}`, name, libraryID: 1, parentID,
-			getChildItems: () => members.map(i => items.get(i.id)).filter(i => !i.deleted),
+			// The members given, and the items whose collectionIDs name it
+			getChildItems: () => [...new Set([...members.map(i => items.get(i.id)), ...[...items.values()].filter(i => (i.fields.collectionIDs || []).includes(id))])].filter(i => !i.deleted),
 		};
 		collections.set(id, c);
 		return c;
@@ -251,6 +254,18 @@ function toolsEntry(env) {
 	return { onCommand: () => C.execute("dashboard") };
 }
 
+/** A page without 研究專案頁's 「🧭 研究專案：六個階段」 block (看板 layout). */
+function withoutProject(text) {
+	return text.replace(/> \[!zm-project\][^\n]*\n(?:>[^\n]*\n)*\n/, "");
+}
+
+/** 研究專案頁 switched on or off whatever features.js knows (stage A: before its id exists). */
+function setProjectPage(env, on) {
+	let F = env.context.ZB.features;
+	if (!F._isEnabled) F._isEnabled = F.isEnabled;
+	F.isEnabled = (id, ...rest) => (id === "projectPage" ? on : F._isEnabled(id, ...rest));
+}
+
 async function settle(check) {
 	for (let i = 0; i < 400 && !check(); i++) await new Promise(r => setTimeout(r, 5));
 	assert.ok(check(), "timed out");
@@ -312,9 +327,10 @@ test("a manual sync writes the dashboard and its .base; 快速指令 or the tool
 	for (let h of ["> [!zm-board] 證據", "> [!zm-board] 研究缺口與下一步", "## 🗺️ 證據缺口地圖", "> [!zm-ref]- 結論方向與介入", "> [!zm-ref]- 趨勢與常見詞", "> [!zm-ref]- 文獻（2 篇）"]) assert.ok(topic.includes(h), h);
 	assert.match(topic, /\| \[\[Zotero\/Author1 2024 - Study 1 of fall prevention in hospitals\\\|Study 1 of fall prevention in hospitals\]\] \| 2024 \| RCT \| L2 \|/);
 	assert.match(topic, /\*\*1 篇還沒有 AI 筆記\*\*/);
-	// 缺口論證卡 is on (guided), but one AI note has no gap to argue: no card lines, no card
+	// 缺口論證卡 is on (guided), but one AI note has no gap to argue: no card lines, no card (研究專案頁's block only
+	// counts them)
 	assert.equal(ZB.features.isEnabled("gapCards"), true);
-	assert.doesNotMatch(topic, /缺口論證卡|還沒有卡片/);
+	assert.doesNotMatch(withoutProject(topic), /缺口論證卡|還沒有卡片/);
 	assert.ok(!fs.existsSync(path.join(env.vault, "Zotero", "Reviews", "缺口論證")));
 	for (let [, target] of (home + topic).matchAll(/\[\[([^|\]\\]+)(?:\\?\||\]\])/g)) {
 		assert.ok(fs.existsSync(path.join(env.vault, /\.(base|canvas)$/.test(target) ? target : target + ".md")), target);
@@ -409,4 +425,61 @@ test("更新研究儀表板 without a vault asks for the vault path", async () =
 	await settle(() => env.descriptions.length > before);
 	assert.match(env.descriptions.at(-1), /請先到 設定 → ZotMax 填入 Obsidian vault 路徑/);
 	assert.deepEqual(env.errors, []);
+});
+
+test("研究專案頁 on: the topic page starts with 「🧭 研究專案：六個階段」 after its links, 首頁's card says where the project is; off: the same pages without them; read-only", async () => {
+	let env = await setup();
+	let ZB = env.context.ZB;
+	let items = library(env);
+	assert.ok(ZB.project && typeof ZB.project.blockFor === "function", "project.js is loaded (bootstrap.js SCRIPTS)");
+	let topicPath = path.join(env.vault, "Zotero", "主題", "碩論／跌倒.md");
+	let homePath = path.join(env.vault, "Zotero", "首頁.md");
+	// Off: no block, no 目前 line
+	setProjectPage(env, false);
+	await ZB.main.run(items, { targets: ["obsidian"], ai: "reuse" });
+	let offTopic = fs.readFileSync(topicPath, "utf8");
+	let offHome = fs.readFileSync(homePath, "utf8");
+	assert.doesNotMatch(offTopic + offHome, /zm-project|研究專案|🧭 目前/);
+	fs.writeFileSync(topicPath, offTopic + "主題心得。\n");
+
+	// On: the next 更新研究儀表板
+	setProjectPage(env, true);
+	let prefsBefore = JSON.stringify(Object.keys(env.prefStore).sort());
+	let before = env.descriptions.length;
+	toolsEntry(env).onCommand();
+	await settle(() => env.descriptions.length > before);
+	let topic = fs.readFileSync(topicPath, "utf8");
+	let home = fs.readFileSync(homePath, "utf8");
+	let at = topic.indexOf("> [!zm-project] 🧭 研究專案：六個階段\n");
+	assert.ok(at > topic.indexOf("> [!zm-links] 前往\n") && at < topic.indexOf("> [!zm-board] 主題總覽\n"), "right after the links, before 主題總覽");
+	let block = topic.slice(at, topic.indexOf("\n\n", at));
+	assert.match(block, /\n> 你現在在：\*\*1 研究問題\*\*/, "no PICO card yet");
+	assert.match(block, /\n> ⚪ \*\*1 研究問題\*\* · 還沒開始 · 還沒有 PICO 問題卡 {2}\n/);
+	assert.match(block, /\n> ⚪ \*\*2 檢索\*\* · 還沒開始 · 檢索日誌：正式 0 筆、探索 0 筆，查過 0 個資料庫 {2}\n/);
+	assert.match(block, /\n> ⚪ \*\*4 篩選\*\* · 還沒開始 · 2 篇：待標題摘要篩選 2、待全文篩選 0、全文納入 0、排除 0 {2}\n/);
+	assert.match(block, /\n> 🟡 \*\*5 閱讀與評讀\*\* · 進行中 · 2 篇要讀：AI 筆記 1\/2、已讀 0\/2、評讀已核對 0\/2/);
+	assert.match(block, /\n> 在 Zotero 打開「研究專案頁…」可以直接按下一步。$/);
+	assert.ok(block.split("\n").length <= 12, block);
+	assert.match(topic, /## ✍️ 我的筆記\n\n主題心得。\n$/, "the user's part stays");
+	assert.match(home, /> > \[!zm-topic\] \[\[Zotero\/主題\/碩論／跌倒\|跌倒\]\]\n(?:> > [^\n]*\n)*> > 🧭 目前：1 研究問題 {2}\n> > 📁 碩論\n/);
+	// Every note the block links to exists
+	for (let [, target] of (home + topic).matchAll(/\[\[([^|\]\\]+)(?:\\?\||\]\])/g)) {
+		assert.ok(fs.existsSync(path.join(env.vault, /\.(base|canvas)$/.test(target) ? target : target + ".md")), target);
+	}
+	// Apart from the block and the line, the pages are what the switch off wrote (times aside)
+	let stamp = t => t.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, "T").replace(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/g, "T");
+	assert.equal(stamp(withoutProject(topic)), stamp(offTopic + "主題心得。\n"));
+	assert.equal(stamp(home.replace(/ {2}\n> > 🧭 目前：[^\n]*?( {2})?\n/g, (m, br) => (br ? "  \n" : "\n"))), stamp(offHome));
+	// Read-only: no pref written that wasn't there; nothing online, nothing failed
+	assert.equal(JSON.stringify(Object.keys(env.prefStore).sort()), prefsBefore);
+	assert.deepEqual(env.requests, []);
+	assert.deepEqual(env.errors, []);
+
+	// Off again: the block and the line go
+	setProjectPage(env, false);
+	before = env.descriptions.length;
+	toolsEntry(env).onCommand();
+	await settle(() => env.descriptions.length > before);
+	assert.equal(stamp(fs.readFileSync(topicPath, "utf8")), stamp(offTopic + "主題心得。\n"));
+	assert.equal(stamp(fs.readFileSync(homePath, "utf8")), stamp(offHome));
 });

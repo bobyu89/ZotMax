@@ -202,6 +202,8 @@ zotero-bridge-toolbar-settings =
 ## Command catalog and 快速指令, the command palette (content/commands.js, menus.js, palette.js)
 zotero-bridge-cmd-palette =
     .label = 快速指令…
+zotero-bridge-cmd-project =
+    .label = 研究專案頁…
 zotero-bridge-menu-palette =
     .label = ZotMax 快速指令…
 zotero-bridge-cmd-export-collection =
@@ -224,13 +226,14 @@ zotero-bridge-palette-needs-items = 先選取文獻
 zotero-bridge-palette-needs-collection = 先選取分類
 zotero-bridge-palette-needs-either = 先選取文獻或分類
 zotero-bridge-palette-group-settings = 設定
+zotero-bridge-palette-group-project = 研究專案
 zotero-bridge-palette-settings-entry = 設定：{ $name }
 zotero-bridge-palette-error = 快速指令視窗沒有開啟（{ $error }）。可以改用工具列的 ZotMax 按鈕或右鍵選單。
 zotero-bridge-cmd-setup-wizard =
     .label = 設定精靈…
 zotero-bridge-section-features = 功能
 zotero-bridge-section-sync = 同步
-zotero-bridge-section-obsidian = Obsidian
+zotero-bridge-section-obsidian = 筆記資料夾
 zotero-bridge-section-notion = Notion
 zotero-bridge-section-routing = 分流規則
 zotero-bridge-section-autosync = 自動同步
@@ -276,6 +279,11 @@ zotero-bridge-setup-notes-title = 筆記要放在哪裡？
 zotero-bridge-setup-notes-lead = 同步時，每篇文獻會變成一份筆記，放在你選的地方。
 zotero-bridge-setup-notes-obsidian = Obsidian
 zotero-bridge-setup-notes-obsidian-desc = 筆記是電腦裡的 Markdown 檔，放在你的 vault 資料夾。
+zotero-bridge-setup-notes-folder = 沒有 Obsidian：一般資料夾
+zotero-bridge-setup-notes-folder-desc = 筆記存成 Markdown 檔，放在電腦裡的一個資料夾。之後裝了 Obsidian，把這個資料夾當 vault 開啟就好。
+zotero-bridge-setup-folder-label = 資料夾
+zotero-bridge-setup-folder-choose = 選擇…
+zotero-bridge-setup-folder-hint = 預設放在「文件」裡的「ZotMax 筆記」；資料夾不存在會自動建立。
 zotero-bridge-setup-notes-notion = Notion
 zotero-bridge-setup-notes-notion-desc = 每篇文獻是 Notion 資料庫裡的一頁，同步時要連網。
 zotero-bridge-setup-notes-both = 兩個都要
@@ -361,6 +369,8 @@ zotero-bridge-setup-try-wrote-obsidian = 已寫入 Obsidian：{ $name }
 zotero-bridge-setup-try-open-obsidian = 在 Obsidian 開啟
 zotero-bridge-setup-try-wrote-notion = 已同步到 Notion。
 zotero-bridge-setup-try-open-notion = 在 Notion 開啟
+zotero-bridge-setup-try-open-file = 開啟筆記檔
+zotero-bridge-setup-try-wrote-folder = 已寫入：{ $name }
 zotero-bridge-setup-try-nothing = 沒有寫出筆記。看看 Zotero 角落的同步視窗說了什麼，或到 設定 → 同步 檢查。
 zotero-bridge-setup-try-failed = 同步失敗：{ $error }
 zotero-bridge-setup-done-title = 設定好了
@@ -374,6 +384,8 @@ zotero-bridge-setup-done-reopen = 想再跑一次設定精靈：在快速指令�
 zotero-bridge-setup-done-summary = 目前的設定
 zotero-bridge-setup-summary-notes = 筆記：{ $name }
 zotero-bridge-setup-summary-notes-none = 筆記：還沒設定
+zotero-bridge-setup-summary-notes-folder = 筆記：一般資料夾（{ $path }）
+zotero-bridge-setup-summary-notes-zotero = 筆記：只在 Zotero（AI 筆記是條目底下的子筆記）
 zotero-bridge-setup-summary-ai = AI：{ $name }
 zotero-bridge-setup-summary-ai-none = AI：不使用（不花錢）
 zotero-bridge-setup-open-settings = 打開 ZotMax 設定
@@ -402,18 +414,6 @@ zotero-bridge-feedback-lead = 會在瀏覽器打開 ZotMax 在 GitHub 的試用�
 zotero-bridge-feedback-privacy = 需要 GitHub 帳號（免費）。問卷回覆是公開的：請不要寫進未發表的研究資料或病人資訊。
 zotero-bridge-feedback-fill = 會幫你填入：
 zotero-bridge-report-failed = 沒有打開 GitHub（{ $error }）。也可以直接到 github.com/bobyu89/ZotMax/issues 回報。
-zotero-bridge-preset-guided = 研究生引導
-zotero-bridge-preset-guided-desc = 找文獻與寫作留給你自己：自動找新文獻、引文追蹤和 AI 寫的草稿先關著，整理、評讀和搜尋連結照常幫你。
-zotero-bridge-preset-advanced = 進階
-zotero-bridge-preset-advanced-desc = 全部打開，包括 AI 草稿、批次 API 和自動追蹤新文獻。
-zotero-bridge-preset-custom = 自訂
-zotero-bridge-preset-custom-desc = 開關跟兩種模式都不完全一樣。
-zotero-bridge-preset-current =
-    { $preset ->
-        [guided] 目前：研究生引導
-        [advanced] 目前：進階
-       *[custom] 目前：自訂（開關跟兩種模式都不完全一樣）
-    }
 zotero-bridge-identity-undo = 復原
 zotero-bridge-feature-tag-ai = AI・要付費
 zotero-bridge-feature-tag-network = 連網
@@ -423,7 +423,7 @@ zotero-bridge-feature-requires =
         [aiNotes] 要先打開「AI 文獻筆記」才會生效。
         [autoClassify] 要先打開「文獻自動分類」才會生效。
         [appraisalForm] 要先打開「文獻評讀表」才會生效。
-        [dashboard] 要先打開「研究儀表板」才會生效。
+        [dashboard] 要先打開「主題頁與研究儀表板」才會生效。
         [pico] 要先打開「PICO 問題卡與 PICO 表」才會生效。
         [planetMap] 要先打開「群島地圖」才會生效。
        *[concepts] 要先打開「概念卡片」才會生效。
@@ -438,14 +438,16 @@ zotero-bridge-feature-annotation-images = 圖片劃線
 zotero-bridge-feature-annotation-images-desc = PDF 上框選的圖表截圖一起放進筆記：Obsidian 存成附件，Notion 上傳成圖片。
 zotero-bridge-feature-bibliography = 參考文獻檔
 zotero-bridge-feature-bibliography-desc = 匯出 references.json（可加 BibTeX），寫作時用 Pandoc 或 Obsidian 外掛引用。
-zotero-bridge-feature-dashboard = 研究儀表板
-zotero-bridge-feature-dashboard-desc = 在 Obsidian 整理閱讀進度、待讀清單和資料缺漏，替每個分類寫一頁主題頁，有子分類時加上「依島文獻探討大綱」。底下可再打開群島地圖、每週任務和概念卡片；同義詞表不論開關都能在設定裡編輯。只讀 vault，不連網。
+zotero-bridge-feature-dashboard = 主題頁與研究儀表板
+zotero-bridge-feature-dashboard-desc = 在筆記資料夾（Obsidian vault 或一般資料夾）寫首頁、每個分類一頁主題頁（最上面是研究專案頁的六階段進度，有子分類時加上「依島文獻探討大綱」）和研究儀表板（閱讀進度、待讀清單、資料缺漏）。底下可再打開群島地圖、每週任務和概念卡片；同義詞表不論開關都能在設定裡編輯。只讀筆記，不連網。
 zotero-bridge-feature-concepts = 概念卡片
 zotero-bridge-feature-concepts-desc = 把筆記裡的 [[概念]] 整理成卡片和索引，看得出哪些文獻談同一件事。不呼叫 AI。
 zotero-bridge-feature-full-text-markdown = 全文筆記
 zotero-bridge-feature-full-text-markdown-desc = 把 PDF 全文整理成 Markdown 存成一份筆記，你的劃線依顏色標在原文位置；送給 AI 的全文也改用它，省下參考文獻的 token。不呼叫 AI。
 zotero-bridge-feature-auto-classify = 文獻自動分類
 zotero-bridge-feature-auto-classify-desc = 依研究設計、PICO 和你寫的規則建議 Zotero 子分類，你勾選後才放進去，也能整批復原。
+zotero-bridge-feature-project-page = 研究專案頁
+zotero-bridge-feature-project-page-desc = 每個研究專案（Zotero 分類）一頁：依六個階段列出你走到哪裡、每一階段的下一步，並連到已經做好的東西（PICO 問題卡、檢索日誌、PRISMA、評讀總表、GRADE、缺口論證卡、進度報告…）。只讀 Zotero 和你的筆記，不連網、不呼叫 AI；沒有 Obsidian 也能用。
 zotero-bridge-feature-toolbar-button = 工具列按鈕
 zotero-bridge-feature-toolbar-button-desc = 在文獻清單上方的工具列放一個 ZotMax 按鈕，常用功能依研究流程分組，不必再從右鍵或工具選單找。
 zotero-bridge-feature-search-links = 醫學資料庫搜尋連結
@@ -700,6 +702,7 @@ zotero-bridge-setup-summary-identity = 身分：{ $name }
 zotero-bridge-setup-done-toolbar-stages = 工具列的 ZotMax 按鈕（文獻清單上方，「新增筆記」右邊）：指令依研究的六個階段排好，不常用的在「更多…」。
 zotero-bridge-setup-done-no-notes = 還沒接上 Obsidian 或 Notion：同步和 AI 筆記需要一個放筆記的地方。
 zotero-bridge-setup-done-connect = 接上筆記工具…
+zotero-bridge-setup-done-project = 研究專案頁：選一個分類，按工具列 ZotMax 按鈕的「研究專案頁…」，看六個階段走到哪裡、下一步做什麼。
 zotero-bridge-setup-upgrade-title = ZotMax 0.44.0：選單改成研究的六個階段
 zotero-bridge-setup-upgrade-lead = 你的功能開關一個都沒有改。依你現在打開的功能，最接近的是「{ $name }」。選一個身分，工具列選單只排出這個身分常用的指令，其他放在「更多…」；快速指令照樣找得到全部。
 zotero-bridge-setup-upgrade-switches = 同時把功能開關換成這個身分的預設

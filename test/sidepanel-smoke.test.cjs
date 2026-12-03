@@ -335,7 +335,7 @@ test("every panel string is in both FTL files, zh-TW identical to the fallback t
 test("an item with everything: 重點, 我的劃線, 狀態, 動作 and 延伸搜尋, from the same data as the note's 重點", async () => {
 	let env = await setup({ [P + "features.version"]: 1 });
 	let { ZB } = env;
-	ZB.features.applyPreset("advanced");
+	ZB.features.applyIdentity("complete");
 	let { item, yellow, red } = richPaper(env);
 	let { doc, body } = dom();
 	let summary = null;
@@ -456,7 +456,7 @@ test("empty states: no AI note (switch on or off), no highlights, nothing in 狀
 test("switches hide rows and commands live: the panel renders again when a switch changes", async () => {
 	let env = await setup({ [P + "features.version"]: 1 });
 	let F = env.ZB.features;
-	F.applyPreset("advanced");
+	F.applyIdentity("complete");
 	let { item } = richPaper(env);
 	let { doc, body } = dom();
 	let props = { doc, body, item, setSectionSummary: () => {} };

@@ -1,4 +1,8 @@
+// The notes folder: an Obsidian vault or, with notes.app "folder", a plain folder of Markdown files (the same layout;
+// main.js vaultSettings → settings.app). The path stays in obsidian.vaultPath either way, so every module that
+// writes to settings.vaultPath works unchanged; "folder" = a plain folder, anything else reads as obsidian
 pref("extensions.zotero-bridge.obsidian.vaultPath", "");
+pref("extensions.zotero-bridge.notes.app", "obsidian");
 pref("extensions.zotero-bridge.obsidian.vaultName", "");
 pref("extensions.zotero-bridge.obsidian.folder", "Zotero");
 pref("extensions.zotero-bridge.obsidian.filenameFormat", "citekey");
@@ -161,7 +165,8 @@ pref("extensions.zotero-bridge.searchLinks.meshHelper", true);
 // features.version: the one-time migrations done (0 = none yet; 1 turns everything on for profiles that used the
 // plugin before the switches existed; 2–12 give 進階 profiles the switches each version added, from the switch table
 // as 0.43.0 shipped it; 13 (0.44.0) pins the prefs whose default changed for existing profiles, maps them to the
-// closest identity and asks for the one-time notice). features.identity: graduate | clinical | complete;
+// closest identity and asks for the one-time notice; 14 (1.0.0) writes 研究專案頁 on and, with a vault, pins
+// notes.app to obsidian for existing profiles). features.identity: graduate | clinical | complete;
 // features.identityNotice: "" | "pending" | "done" (content/setup.js shows the 0.44.0 window once)
 pref("extensions.zotero-bridge.features.version", 0);
 pref("extensions.zotero-bridge.features.identity", "graduate");
@@ -197,6 +202,10 @@ pref("extensions.zotero-bridge.feature.draftCheck", true);
 pref("extensions.zotero-bridge.feature.gapCards", true);
 pref("extensions.zotero-bridge.feature.topicWizard", true);
 pref("extensions.zotero-bridge.feature.weeklyQuests", false);
+pref("extensions.zotero-bridge.feature.projectPage", true);
+// 研究專案頁 (content/project.js): the last project opened ("<libraryPath>/collections/<key>"), for opening it with no
+// collection selected; empty or stale = the picker
+pref("extensions.zotero-bridge.project.last", "");
 // 指導教授會議 (content/advisor.js): candidates in the 進度報告 dialog, 「不清楚」 merged from this many papers,
 // the decision log, the defense question bank, 首頁's 今天先做這件, and the ⚠️ sentences flagged 想問老師 (≤ 100)
 pref("extensions.zotero-bridge.advisor.candidates", true);

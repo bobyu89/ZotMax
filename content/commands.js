@@ -7,8 +7,8 @@
  *     holding the commands whose `menus` name that surface, with the same groups
  *   - the Tools menu (menus.js): 設定…, 快速指令… and the commands marked `tools` (batch entries that
  *     only show while there is something to stop, resume, discard, check or cancel)
- *   - 快速指令, the command palette (palette.js): every command plus 設定精靈…, 回報問題…, 試用回饋… and the
- *     settings destinations
+ *   - 快速指令, the command palette (palette.js): 研究專案頁… first, every command, then 設定精靈…, 回報問題…,
+ *     試用回饋… and the settings destinations
  *
  * A command: id, group (its stage), l10n (a Fluent message with a .label) and label (its zh-TW text, identical to
  * the FTL), features (switches in features.js; shown while any is on, none = always), needs (what it
@@ -632,6 +632,15 @@
 			run: () => ZB().concepts.runFromMenu() },
 	];
 
+	/**
+	 * 研究專案頁… (project.js): outside the stages, right under 快速指令… in the toolbar menu, first in the
+	 * collection menu's 「ZotMax ▸」 and first in 快速指令 (group "project"). The selected (or right-clicked)
+	 * collection; without one the window opens the last project or a picker.
+	 */
+	const PROJECT = { id: "project", l10n: "zotero-bridge-cmd-project", label: "研究專案頁…", features: ["projectPage"], needs: null, menus: [],
+		keywords: ["研究專案", "專案頁", "專案", "project", "進度", "六個階段", "下一步", "儀表板", "dashboard", "主題頁", "topic", "星球", "planet", "地圖"],
+		run: sel => ZB().project.open(targetCollections(sel || {})[0] || null, sel && sel.window) };
+
 	/** Outside the groups: the first and the last entry of the toolbar menu, and the Tools menu. */
 	const PALETTE = { id: "palette", l10n: "zotero-bridge-cmd-palette", label: "快速指令…", toolsL10n: "zotero-bridge-menu-palette",
 		toolsLabel: "ZotMax 快速指令…", features: [], needs: null, menus: [],
@@ -667,9 +676,10 @@
 	 */
 	const SECTIONS = [
 		{ id: "features", label: "功能", features: [], keywords: ["功能", "開關", "features", "switch", "身分", "identity", "研究生論文", "臨床", "ebp", "完整",
-			"preset", "研究生引導", "進階", "advanced", "模式", "mode", "toolbar", "工具列"] },
+			"進階", "advanced", "toolbar", "工具列"] },
 		{ id: "sync", label: "同步", features: ["sync"], keywords: ["同步", "sync", "筆記", "notes"] },
-		{ id: "obsidian", label: "Obsidian", features: ["sync"], keywords: ["obsidian", "vault", "資料夾", "folder", "檔名", "filename", "base"] },
+		{ id: "obsidian", label: "筆記資料夾", features: ["sync"], keywords: ["obsidian", "vault", "資料夾", "folder", "檔名", "filename", "base",
+			"筆記資料夾", "一般資料夾", "沒有 obsidian", "markdown", "notes folder"] },
 		{ id: "notion", label: "Notion", features: ["sync", "screening", "progressReport", "synthesis"], keywords: ["notion", "token", "資料庫", "database", "欄位", "columns"] },
 		{ id: "routing", label: "分流規則", features: ["sync"], keywords: ["分流", "規則", "routing", "rules", "文獻庫", "library"] },
 		{ id: "autosync", label: "自動同步", features: ["sync"], keywords: ["自動同步", "auto sync", "automatic", "自動"] },
@@ -707,7 +717,7 @@
 	}
 
 	const BY_ID = new Map();
-	for (let c of [...COMMANDS, PALETTE, SETTINGS, SETUP, ...HELP]) {
+	for (let c of [...COMMANDS, PROJECT, PALETTE, SETTINGS, SETUP, ...HELP]) {
 		c.features = c.features || [];
 		c.menus = c.menus || [];
 		BY_ID.set(c.id, c);
@@ -879,13 +889,16 @@
 	// ---------- 快速指令: the palette's entries and search ----------
 
 	/**
-	 * Everything the palette offers for a selection: commands (variants as their own results, labelled
-	 * 「parent › variant」), then 設定精靈… and the settings destinations. Conditional commands appear only while
+	 * Everything the palette offers for a selection: 研究專案頁…, the commands (variants as their own results,
+	 * labelled 「parent › variant」), then 設定精靈… and the settings destinations. Conditional commands appear only while
 	 * their condition holds; switched-off ones appear with the reason, so they can be found.
 	 * Entry: { id, kind, group, l10n, args, label, parentL10n, parentLabel, keywords, availability, run, section, name }.
 	 */
 	function paletteEntries(sel) {
 		let out = [];
+		// 研究專案頁… first, in its own group; switched off it shows with the reason like the others
+		out.push({ id: PROJECT.id, kind: "command", group: "project", l10n: PROJECT.l10n, args: null, label: PROJECT.label,
+			keywords: PROJECT.keywords, availability: availability(PROJECT, sel), command: PROJECT, run: PROJECT.run });
 		for (let g of GROUPS) {
 			for (let c of groupCommands(g.id, "palette")) {
 				let when = true;
@@ -1015,7 +1028,7 @@
 	}
 
 	return {
-		PANE_ID, GROUPS, COMMANDS, PALETTE, SETTINGS, SETUP, REPORT, FEEDBACK, HELP, SECTIONS, NEED_ITEMS, NEED_COLLECTION, NEED_REVIEW_COLLECTION,
+		PANE_ID, GROUPS, COMMANDS, PROJECT, PALETTE, SETTINGS, SETUP, REPORT, FEEDBACK, HELP, SECTIONS, NEED_ITEMS, NEED_COLLECTION, NEED_REVIEW_COLLECTION,
 		get, groupCommands, variantEntries, fillLabel,
 		fromContext, fromWindow, writingTarget, actionItems,
 		featureOn, featureToTurnOn, isVisible, isVisibleIn, availability, hasTarget,
