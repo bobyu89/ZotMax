@@ -513,7 +513,7 @@ test("issue forms: feedback.yml is a short questionnaire; only usefulness is req
 	assert.doesNotMatch(stuck.join(" "), /模式|歡迎/, "no step of the old wizard");
 	assert.equal(field(fb, R.FIELDS.version).attributes.placeholder, "ZotMax 1.0.0 · Zotero 10");
 	assert.deepEqual(field(fb, "features").attributes.options.map(o => o.label), [
-		"同步到 Obsidian／Notion", "側邊面板（ZotMax 面板）", "快速指令", "閱讀狀態", "文獻自動分類", "評讀表", "篩選／PRISMA",
+		"研究專案頁", "同步到 Obsidian／Notion／一般資料夾", "側邊面板（ZotMax 面板）", "快速指令", "閱讀狀態", "文獻自動分類", "評讀表", "篩選／PRISMA",
 		"中文文獻補強", "AI 筆記", "評讀陪練", "讀懂統計", "其他",
 	]);
 	for (let id of ["setup-finished", "confusing", "remove", "keep-using", "comments"]) assert.ok(ids.has(id), id);

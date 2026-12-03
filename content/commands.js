@@ -212,7 +212,8 @@
 				notify(text, headline);
 				return null;
 			}
-			if (before && !(await before(cols))) return null;
+			// Several collections only: one collection queues its run at once (no await before it)
+			if (before && cols.length > 1 && !(await before(cols))) return null;
 			for (let c of cols) await fn(c);
 			return cols.length;
 		};

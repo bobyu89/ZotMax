@@ -968,7 +968,7 @@ test("1.0.0: every new message of the design (§7.1, all parts) exists in both l
 		"zotero-bridge-setup-try-wrote-folder": "已寫入：{ $name }",
 		"zotero-bridge-setup-summary-notes-folder": "筆記：一般資料夾（{ $path }）",
 		"zotero-bridge-setup-summary-notes-zotero": "筆記：只在 Zotero（AI 筆記是條目底下的子筆記）",
-		"zotero-bridge-setup-done-project": "研究專案頁：選一個分類，按工具列 ZotMax 按鈕的「研究專案頁…」，看六個階段走到哪裡、下一步做什麼。",
+		"zotero-bridge-setup-done-project": "研究專案頁：在左側分類上按右鍵 → ZotMax →「研究專案頁…」（或工具列 ZotMax 按鈕的「研究專案頁…」），看六個階段走到哪裡、下一步做什麼。",
 		"zotero-bridge-section-obsidian": "筆記資料夾",
 	};
 	let text = fs.readFileSync(path.join(ROOT, "locale", "zh-TW", "zotero-bridge.ftl"), "utf8");

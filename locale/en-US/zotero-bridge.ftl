@@ -398,7 +398,7 @@ zotero-bridge-setup-open-settings = Open ZotMax Settings
 ## Settings → 功能: presets and feature switches (content/features.js, preferences.js)
 zotero-bridge-features-heading = Features
 zotero-bridge-prefs-open-setup = Open the Setup Wizard
-zotero-bridge-prefs-open-setup-hint = New here? The wizard connects Obsidian or Notion with you, then syncs one paper.
+zotero-bridge-prefs-open-setup-hint = New here? The wizard helps you pick where notes go (Obsidian, a plain folder or Notion), then syncs one paper.
 ## 回報問題 and 試用回饋 (content/report.js; the GitHub issue forms in .github/ISSUE_TEMPLATE)
 zotero-bridge-cmd-report-issue =
     .label = Report a Problem…
@@ -712,7 +712,7 @@ zotero-bridge-setup-summary-identity = Identity: { $name }
 zotero-bridge-setup-done-toolbar-stages = The ZotMax button in the toolbar (above the item list, right of “New Note”): commands follow the six stages of a research project; less common ones are under “More…”.
 zotero-bridge-setup-done-no-notes = No notes place yet: AI notes are saved under the Zotero items (see the ZotMax panel); PRISMA, progress reports and other files ask for a folder the first time.
 zotero-bridge-setup-done-connect = Choose where notes go…
-zotero-bridge-setup-done-project = Project page: select a collection and choose “Project page…” in the ZotMax toolbar menu to see where you are in the six stages and what to do next.
+zotero-bridge-setup-done-project = Project page: right-click a collection → ZotMax → “Project page…” (or the ZotMax toolbar menu) to see where you are in the six stages and what to do next.
 zotero-bridge-setup-upgrade-title = ZotMax: the menu now follows the six research stages
 zotero-bridge-setup-upgrade-lead = None of your feature switches changed. From the features you have on, the closest identity is “{ $name }”. Choose one: the toolbar menu then shows the commands that identity uses most, the rest under “More…”; the command palette still finds everything.
 zotero-bridge-setup-upgrade-switches = Also set the feature switches to this identity’s defaults

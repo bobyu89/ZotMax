@@ -46,7 +46,8 @@ body:
     attributes:
       label: 這週用過哪些功能？
       options:
-        - label: 同步到 Obsidian／Notion
+        - label: 研究專案頁
+        - label: 同步到 Obsidian／Notion／一般資料夾
         - label: 側邊面板（ZotMax 面板）
         - label: 快速指令
         - label: 閱讀狀態

@@ -395,7 +395,7 @@ zotero-bridge-setup-open-settings = 打開 ZotMax 設定
 ## Settings → 功能: presets and feature switches (content/features.js, preferences.js)
 zotero-bridge-features-heading = 功能
 zotero-bridge-prefs-open-setup = 開啟設定精靈
-zotero-bridge-prefs-open-setup-hint = 第一次用？精靈會帶你接上 Obsidian 或 Notion，再同步一篇看看。
+zotero-bridge-prefs-open-setup-hint = 第一次用？精靈會帶你選筆記位置（Obsidian、一般資料夾或 Notion），再同步一篇看看。
 ## 回報問題 and 試用回饋 (content/report.js; the GitHub issue forms in .github/ISSUE_TEMPLATE)
 zotero-bridge-cmd-report-issue =
     .label = 回報問題…
@@ -705,7 +705,7 @@ zotero-bridge-setup-summary-identity = 身分：{ $name }
 zotero-bridge-setup-done-toolbar-stages = 工具列的 ZotMax 按鈕（文獻清單上方，「新增筆記」右邊）：指令依研究的六個階段排好，不常用的在「更多…」。
 zotero-bridge-setup-done-no-notes = 還沒設定筆記位置：AI 筆記會存在 Zotero 條目底下（右側 ZotMax 面板看得到）；PRISMA、進度報告這類要存成檔案的，第一次用時會問你放在哪個資料夾。
 zotero-bridge-setup-done-connect = 選筆記位置…
-zotero-bridge-setup-done-project = 研究專案頁：選一個分類，按工具列 ZotMax 按鈕的「研究專案頁…」，看六個階段走到哪裡、下一步做什麼。
+zotero-bridge-setup-done-project = 研究專案頁：在左側分類上按右鍵 → ZotMax →「研究專案頁…」（或工具列 ZotMax 按鈕的「研究專案頁…」），看六個階段走到哪裡、下一步做什麼。
 zotero-bridge-setup-upgrade-title = ZotMax：選單改成研究的六個階段
 zotero-bridge-setup-upgrade-lead = 你的功能開關一個都沒有改。依你現在打開的功能，最接近的是「{ $name }」。選一個身分，工具列選單只排出這個身分常用的指令，其他放在「更多…」；快速指令照樣找得到全部。
 zotero-bridge-setup-upgrade-switches = 同時把功能開關換成這個身分的預設

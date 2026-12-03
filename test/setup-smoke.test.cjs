@@ -501,7 +501,7 @@ test("the whole way: ⚙️ 完整 with 「套用，再接上…」, Obsidian va
 	let text = doc.querySelector(".zb-su-step").textContent;
 	assert.match(text, /工具列的 ZotMax 按鈕（文獻清單上方，「新增筆記」右邊）：指令依研究的六個階段排好，不常用的在「更多…」。/);
 	assert.match(text, /ZotMax 面板（橋形圖示）/);
-	assert.equal($("zb-su-done-project").textContent, "研究專案頁：選一個分類，按工具列 ZotMax 按鈕的「研究專案頁…」，看六個階段走到哪裡、下一步做什麼。");
+	assert.equal($("zb-su-done-project").textContent, "研究專案頁：在左側分類上按右鍵 → ZotMax →「研究專案頁…」（或工具列 ZotMax 按鈕的「研究專案頁…」），看六個階段走到哪裡、下一步做什麼。");
 	assert.match(text, /快速指令 Ctrl\+Shift\+P/);
 	assert.match(text, /設定 → ZotMax/);
 	assert.match(text, /搜「設定精靈」/);
