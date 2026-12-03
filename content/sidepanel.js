@@ -51,7 +51,7 @@
 	const REFRESH_DELAY_MS = 250;
 	// Settings the panel shows (besides the feature switches): a change renders it again
 	const WATCHED_PREFS = ["annotations.colorMeanings", "classify.parentName", "searchLinks.paneLinks", "status.tagPrefix",
-		"obsidian.vaultPath", "obsidian.vaultName", "obsidian.folder", "obsidian.filenameFormat", "routing.rules", "advisor.quoteFlags"];
+		"obsidian.vaultPath", "obsidian.vaultName", "obsidian.folder", "obsidian.filenameFormat", "notes.app", "routing.rules", "advisor.quoteFlags"];
 
 	// zh-TW text of the panel's Fluent messages (identical to locale/zh-TW; tests check). Shown as is
 	// until Fluent translates the element (and in tests, where there is no Fluent)

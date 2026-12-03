@@ -516,6 +516,25 @@ test("文獻評讀總表 with no notes folder: asks for a plain folder; 取消 w
 	await vm.runInContext("shutdown()", env.context);
 });
 
+test("文獻評讀總表 for several collections with no notes folder: 取消 once stops them all (no second question)", async () => {
+	let env = makeEnv({ fetch: async () => { throw new Error("no network"); }, prefs: { "extensions.zotero-bridge.llm.enabled": false } });
+	await vm.runInContext(`startup({ id: "zb", version: "0", rootURI: ${JSON.stringify(ROOT_URI)} })`, env.context);
+	let ZB = env.context.ZB;
+	let asked = 0;
+	ZB.main.runtime.prompt = () => {
+		asked++;
+		return "cancel";
+	};
+	let item = new env.MockItem("journalArticle", { title: "Fall prevention", year: "2021", citationKey: "lee2021", creators: [{ lastName: "Lee", creatorType: "author" }] });
+	let cols = [1, 2, 3].map(i => ({ id: 70 + i, key: `COLL000${i}`, name: `主題${i}`, libraryID: 1, getChildItems: () => [item] }));
+	let before = env.descriptions.length;
+	await ZB.appraisalForm.exportCollections(cols);
+	assert.equal(asked, 1, "one question for the three collections");
+	assert.equal(env.descriptions.length, before, "cancelled quietly");
+	assert.deepEqual(env.errors, []);
+	await vm.runInContext("shutdown()", env.context);
+});
+
 test("文獻評讀表: changing the tool after own answers asks first; discard reloads; screening uses the verified form", async () => {
 	let env = makeEnv({ fetch: async () => { throw new Error("no network"); }, prefs: { "extensions.zotero-bridge.llm.enabled": false } });
 	await vm.runInContext(`startup({ id: "zb", version: "0", rootURI: ${JSON.stringify(ROOT_URI)} })`, env.context);

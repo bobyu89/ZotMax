@@ -417,3 +417,49 @@ test("an Obsidian vault (the 0.44.0 profile): the .base file is still written an
 	assert.deepEqual(env.prompts, []);
 	assert.deepEqual(env.errors, []);
 });
+
+// Notion's API as the sync uses it (a database with one data source, pages created by POST); pages are logged
+function notionFetch(pages) {
+	return async (url, init) => {
+		let body = init && init.body ? JSON.parse(init.body) : undefined;
+		let ok = json => ({ status: 200, ok: true, headers: { get: () => null }, text: async () => JSON.stringify(json) });
+		let p = url.replace("https://api.notion.com/v1/", "");
+		if (p.startsWith("databases/")) return ok({ data_sources: [{ id: "ds-1" }] });
+		if (p === "data_sources/ds-1" && init.method === "GET") {
+			let props = { Name: { type: "title" } };
+			for (let [k, v] of Object.entries(require("../content/notion.js").PROPERTY_SCHEMA)) props[k] = { type: Object.keys(v)[0] };
+			return ok({ properties: props });
+		}
+		if (p === "data_sources/ds-1") return ok({});
+		if (p === "data_sources/ds-1/query") return ok({ results: [], has_more: false });
+		if (p === "pages" && init.method === "POST") {
+			let page = { id: `page-${pages.length + 1}`, url: `https://www.notion.so/page-${pages.length + 1}`, properties: body.properties };
+			pages.push(page);
+			return ok(page);
+		}
+		if (/^pages\/[^/?]+$/.test(p)) return ok(pages.find(pg => p.endsWith(pg.id)) || {});
+		if (/^blocks\/[\w-]+\/children\?/.test(p)) return ok({ results: [], has_more: false });
+		if (/^blocks\/[\w-]+\/children$/.test(p)) return ok({ results: (body && body.children || [{}]).map((c, i) => ({ id: `block-${i + 1}` })) });
+		return { status: 404, ok: false, headers: { get: () => null }, text: async () => JSON.stringify({ message: p }) };
+	};
+}
+
+test("folder mode with Notion: the Notion page gets no obsidian:// link (Obsidian doesn't know the folder); a vault still gets one", async () => {
+	for (let app of ["folder", "obsidian"]) {
+		let home = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-notion-"));
+		let env = await setup({ prefs: {
+			[P + "obsidian.vaultPath"]: home, [P + "notes.app"]: app,
+			[P + "notion.token"]: "ntn_test", [P + "notion.database"]: "https://www.notion.so/ws/Default-11111111111111111111111111111111",
+		} });
+		let pages = [];
+		env.context.fetch = notionFetch(pages);
+		let item = paper(env);
+		await env.ZB.main.run([item], { targets: ["notion", "obsidian"], ai: "none" });
+		assert.ok(filesIn(home).includes("Smith 2020 - Falls in elders.md"), `${app}: ${filesIn(home).join(", ")}`);
+		assert.equal(pages.length, 1, `${app}: one Notion page`);
+		let link = pages[0].properties.Obsidian && pages[0].properties.Obsidian.url;
+		if (app === "folder") assert.equal(link || null, null, "folder: no obsidian:// link");
+		else assert.match(link, /^obsidian:\/\/open\?vault=zb-notion-/);
+		assert.deepEqual(env.errors, [], app);
+	}
+});

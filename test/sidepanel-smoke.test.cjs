@@ -657,6 +657,26 @@ test("a plain notes folder: 「開啟筆記檔」 and 開啟全文筆記 open th
 	assert.deepEqual(env.errors, []);
 });
 
+test("switching 筆記位置 between Obsidian vault and 一般資料夾 (same path) renders the panel again: no stale obsidian:// link", async () => {
+	let vault = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-panel-app-"));
+	let env = await setup({ [P + "obsidian.vaultPath"]: vault, [P + "obsidian.folder"]: "Zotero", [P + "obsidian.filenameFormat"]: "citekey" });
+	let { item } = richPaper(env);
+	let { doc, body } = dom();
+	let props = { doc, body, item, setSectionSummary: () => {} };
+	let refreshes = 0;
+	env.section.onInit({ body, refresh: () => { refreshes++; env.section.onRender(props); } });
+	await fsp.mkdir(path.join(vault, "Zotero"), { recursive: true });
+	await fsp.writeFile(path.join(vault, "Zotero", "chen2024.md"), `---\nzotero_key: "library/${item.key}"\nlast_synced: "2026-10-01T08:00:00Z"\n---\n`);
+	env.section.onRender(props);
+	await until(() => !body.querySelector("[data-zb-links]").hidden, "the links");
+	assert.equal(body.querySelector("[data-zb-link]").dataset.zbLink, "obsidian");
+	env.Zotero.Prefs.set(P + "notes.app", "folder");
+	await until(() => refreshes > 0, "a refresh after notes.app changed");
+	await until(() => body.querySelector("[data-zb-link]") && body.querySelector("[data-zb-link]").dataset.zbLink === "file", "the file link");
+	assert.equal(body.querySelector("[data-zb-link=obsidian]"), null);
+	assert.deepEqual(env.errors, []);
+});
+
 test("shutdown: the section, the Notifier and pref observers and the stylesheet are gone", async () => {
 	let env = await setup({}, { window: true });
 	let link = env.window.document.getElementById("zotero-bridge-sidepanel-css");

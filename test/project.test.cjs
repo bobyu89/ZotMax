@@ -556,6 +556,34 @@ test("gather: the facts of 碩論/跌倒 (its sub-collection's items too) from t
 	}
 });
 
+test("gather: screening started but nothing included at full text yet → no paper to read (never AI notes for excluded or unscreened papers)", async () => {
+	let saved = { Zotero: globalThis.Zotero, IOUtils: globalThis.IOUtils, PathUtils: globalThis.PathUtils, ZB: globalThis.ZB };
+	try {
+		let env = mockZotero();
+		let { falls } = library(env);
+		P.runtime.now = () => new Date(NOW);
+		const screening = require("../content/screening.js");
+		let cfg = screening.normalizeConfig({});
+		// No full-text decision yet: p1 and p6 only included at title/abstract, p2 excluded
+		for (let id of [1, 6]) env.items.get(id).tags = [screening.stageTag(cfg, "ta", "include")];
+		let f = await P.gather(falls, { settings: SETTINGS });
+		assert.equal(f.screen.included, 0);
+		assert.ok(f.screen.decided > 0, "screening is in use");
+		assert.equal(f.read.total, 0, "the papers to read are the full-text included ones: none yet");
+		assert.deepEqual(f.read.aiMissing, []);
+		let m = P.model(f, { isOn: ALL_ON });
+		assert.equal(stage(m, "read").state, "todo");
+		assert.equal(stage(m, "read").next, null, "no 替 N 篇產生 AI 筆記 for papers that may be excluded");
+		assert.equal(m.current, "screen");
+		assert.deepEqual(env.prefWrites, []);
+		assert.deepEqual(env.fileWrites, []);
+	}
+	finally {
+		P.runtime.now = () => new Date();
+		restore(saved);
+	}
+});
+
 test("gather survives a throwing or missing module: only that stage is 「讀不到」; the rest as before", async () => {
 	let saved = { Zotero: globalThis.Zotero, IOUtils: globalThis.IOUtils, PathUtils: globalThis.PathUtils, ZB: globalThis.ZB };
 	try {

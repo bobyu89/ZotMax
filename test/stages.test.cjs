@@ -340,6 +340,17 @@ test("VIA_PROJECT (更新研究儀表板, 開啟群島地圖): never in 更多�
 	assert.deepEqual(Object.fromEntries(["graduate", "clinical"].map(i => [i, Object.values(S.topLevel(i)).reduce((a, b) => a + b, 0)])), { graduate: 15, clinical: 11 });
 });
 
+test("VIA_PROJECT with 研究專案頁 switched off (viaProject false): 更新研究儀表板 and 開啟群島地圖 are in 更多… again, so they stay reachable", () => {
+	let everything = { on: F.FEATURES.map(f => f.id), conditions: C.COMMANDS.filter(c => c.when).map(c => c.id) };
+	for (let identity of ["graduate", "clinical"]) {
+		let m = S.model(identity, { commands: C.COMMANDS, groups: C.GROUPS, isVisible: visibility(identity, everything), viaProject: false });
+		assert.deepEqual(more(m).write.filter(id => S.VIA_PROJECT.includes(id)), ["dashboard", "planet-map"], identity);
+		// Switched off themselves: still nowhere
+		let off = S.model(identity, { commands: C.COMMANDS, groups: C.GROUPS, isVisible: visibility(identity, Object.assign({}, everything, { off: ["dashboard", "planetMap"] })), viaProject: false });
+		assert.ok(!(more(off).write || []).some(id => S.VIA_PROJECT.includes(id)), identity);
+	}
+});
+
 test("pure module: no Zotero, a UMD export, loaded right before features.js", () => {
 	let src = fs.readFileSync(path.join(ROOT, "content", "stages.js"), "utf8");
 	assert.doesNotMatch(src, /Zotero\.|Services\./);

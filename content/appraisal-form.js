@@ -1198,6 +1198,17 @@
 			ZB().main.notify("ZotMax", "請先在左側選取分類。");
 			return;
 		}
+		// Without a notes folder: one question for all of them (cancelled: none is written, nothing asked again)
+		if (collections.length > 1) {
+			let z = ZB();
+			try {
+				if (!(await z.main.notesPlace("ZotMax：文獻評讀總表", { purpose: "文獻評讀總表" }))) return;
+			}
+			catch (e) {
+				z.main.notify("ZotMax 設定有誤", String(e.message || e));
+				return;
+			}
+		}
 		for (let c of collections) await exportSummary(c);
 	}
 

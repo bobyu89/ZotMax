@@ -191,7 +191,7 @@
 		tryRun: ["zotero-bridge-setup-try-run", "同步這一篇"],
 		tryRunning: ["zotero-bridge-setup-try-running", "同步中…"],
 		tryNoItems: ["zotero-bridge-setup-try-no-items", "文獻庫裡還沒有文獻。先在 Zotero 加一篇（例如用瀏覽器的 Zotero Connector 存一篇），再按「改用目前選取的文獻」。"],
-		tryNoTarget: ["zotero-bridge-setup-try-no-target", "還沒設定筆記放哪裡，所以沒地方同步。按「上一步」接上 Obsidian 或 Notion，或先略過。"],
+		tryNoTarget: ["zotero-bridge-setup-try-no-target", "還沒設定筆記放哪裡，所以沒地方同步。按「上一步」選 Obsidian、一般資料夾或 Notion，或先略過。"],
 		tryWroteObsidian: ["zotero-bridge-setup-try-wrote-obsidian", "已寫入 Obsidian：{ $name }"],
 		tryOpenObsidian: ["zotero-bridge-setup-try-open-obsidian", "在 Obsidian 開啟"],
 		tryWroteFolder: ["zotero-bridge-setup-try-wrote-folder", "已寫入：{ $name }"],

@@ -414,6 +414,7 @@ const TESTS = [
 				palette: ["open", "close", "render", "localize", "localizeStrings", "waitForDialog", "attach", "detach", "shutdown", "shortcutLabel"],
 				setup: ["init", "shutdown", "open", "close", "render", "decide", "evidence", "checkVault", "checkNotion", "checkKey", "findItem"],
 				toolbar: ["init", "add", "remove", "shutdown", "update"],
+				project: ["model", "markdownBlock", "plainText", "gather", "blockFor", "collectionForPath", "open", "close", "shutdown"],
 				sidepanel: ["init", "register", "render", "refreshAll", "addStylesheet", "removeStylesheet", "shutdown", "targetItem"],
 				statsExplainer: ["init", "register", "shutdown", "explain", "explainCurrentSelection", "simplify", "saveToNote", "paneView", "renderPane", "onSelectionPopup", "methodsExcerpt", "checkExplanation", "appendStatsNote"],
 				main: ["init", "shutdown", "run", "readSettings", "renderPane", "noteLinks", "saveQuietly", "renameNotionColumns", "notionClient", "prepareFullText", "batchStatus", "listNotionPages", "createNotionDatabase", "createNotionDatabaseFromSettings",
@@ -722,6 +723,7 @@ const TESTS = [
 			check(!menu.untranslated.length, `toolbar menu entries without a label: ${menu.untranslated.join(", ")}`);
 			eq(menu.entries[menu.entries.length - 1], "settings", "last entry of the toolbar menu");
 			eq(menu.entries[0], "palette", "first entry of the toolbar menu (快速指令…)");
+			eq(menu.entries[1], "project", "second entry of the toolbar menu (研究專案頁…)");
 			// Keyboard: Zotero's arrow-key row continues from 新增筆記 to the button and back
 			note.focus();
 			note.dispatchEvent(new win.KeyboardEvent("keydown", { key: Zotero.arrowNextKey, bubbles: true, cancelable: true }));
@@ -2757,9 +2759,10 @@ const TESTS = [
 				return visible;
 			};
 			// The toolbar menu's entries (content/toolbar.js), off in 🎓 / on in both. 快速搜尋（所選文獻）
-			// is a variant submenu the 🎓 layout leaves out (palette and right-click keep it), so it counts as gated
-			const TOOLBAR_GATED = ["pubmed-watch", "classify", "review-draft", "explain-stats", "planet-map", "search-item"];
-			const TOOLBAR_ALWAYS = ["palette", "sync", "sync-no-ai", "sync-obsidian", "sync-notion", "status", "dashboard", "concepts",
+			// is a variant submenu the 🎓 layout leaves out (palette and right-click keep it), so it counts as gated;
+			// 更新研究儀表板 is on in 🎓 but a button of the 研究專案頁 window there (stages.js VIA_PROJECT), so only ⚙️ lists it
+			const TOOLBAR_GATED = ["pubmed-watch", "classify", "review-draft", "explain-stats", "planet-map", "search-item", "dashboard"];
+			const TOOLBAR_ALWAYS = ["palette", "project", "sync", "sync-no-ai", "sync-obsidian", "sync-notion", "status", "concepts",
 				"bibliography", "export-collection", "quick-search", "screen", "dedup", "prisma", "appraisal-summary", "regenerate", "settings",
 				"chase-items", "chase-included", "chase-import", "topic-bot-setup", "topic-bot-run", "topic-bot-import", "synthesis", "progress-report", "appraisal-coach"];
 			let button = mainWindow().document.getElementById(ZB.toolbar.BUTTON_ID);
@@ -2863,6 +2866,9 @@ const TESTS = [
 			check(palette, "the palette did not open before the cycle");
 			let wizard = await before.setup.open(mainWindow());
 			check(wizard, "the setup wizard did not open before the cycle");
+			// And an open 研究專案頁 window (no collection: the picker)
+			let project = await before.project.open(null, mainWindow());
+			check(project, "the 研究專案頁 window did not open before the cycle");
 			await addon.disable();
 			await waitFor(() => !Zotero.ZoteroBridge, "Zotero.ZoteroBridge to be deleted by shutdown()", 20000);
 			await waitFor(() => count() === 0, "the plugin's menus to be unregistered", 10000);
@@ -2874,6 +2880,7 @@ const TESTS = [
 			check(!mainWindow().document.getElementById("zotero-bridge-sidepanel-css"), "ZotMax panel stylesheet still in the main window after shutdown");
 			await waitFor(() => palette.closed, "the 快速指令 window to close at shutdown", 10000);
 			await waitFor(() => wizard.closed, "the 設定精靈 window to close at shutdown", 10000);
+			await waitFor(() => project.closed, "the 研究專案頁 window to close at shutdown", 10000);
 			eq(Zotero.Prefs.get(ZB_PREF + "setup.done", true), true, "setup.done after the cycle");
 			// The shortcut went with it: Ctrl/Cmd+Shift+P opens nothing
 			let win = mainWindow();

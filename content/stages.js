@@ -17,7 +17,7 @@
  * deep: they stay in the right-click menus and 快速指令, which list every command by stage as before.
  * VIA_PROJECT commands (更新研究儀表板, 開啟群島地圖) are buttons of the 研究專案頁 window (project.js), which sits
  * right under 快速指令… in the toolbar menu: a layout never puts them in 更多 (⚙️ 完整, flat, keeps them; so do the
- * right-click menus and 快速指令).
+ * right-click menus and 快速指令). With 研究專案頁 switched off (no window to reach them through) they are in 更多.
  *
  * Pure data + model(): no Zotero, so Node tests can require this file.
  */
@@ -75,7 +75,10 @@
 		complete: null,
 	};
 
-	/** Reached through the 研究專案頁 window (its footer buttons): never in 更多 of a layout; ⚙️ 完整 keeps them. */
+	/**
+	 * Reached through the 研究專案頁 window (its footer buttons): never in 更多 of a layout while that window can be
+	 * opened (model's viaProject); ⚙️ 完整 keeps them.
+	 */
 	const VIA_PROJECT = ["dashboard", "planet-map"];
 
 	/** Shown at the end of their stage while their condition holds, in every layout. */
@@ -129,9 +132,11 @@
 	 *   Entry = { kind: "command", id, command }
 	 *         | { kind: "bundle", id, l10n, label, items: [command Entry] }   two or more items showing
 	 * commands: the catalog (catalog order = stage order); groups: its stages ({ id, l10n, label });
-	 * isVisible(command): its switch is on and its condition holds. more is empty for complete.
+	 * isVisible(command): its switch is on and its condition holds; viaProject (default true): the 研究專案頁 window
+	 * can be opened (its switch is on), so VIA_PROJECT stay out of 更多 — off, they are in 更多 as before. more is
+	 * empty for complete.
 	 */
-	function model(identity, { commands, groups, isVisible }) {
+	function model(identity, { commands, groups, isVisible, viaProject = true }) {
 		let layout = layoutOf(identity);
 		let name = layout ? (hasLayout(identity) ? identity : "graduate") : "complete";
 		let byID = new Map(commands.map(c => [c.id, c]));
@@ -178,7 +183,7 @@
 		// 更多…: what shows and has no place above (nor a button in the 研究專案頁 window), catalog order; an undo entry
 		// right after its command
 		let index = new Map(commands.map((c, i) => [c.id, i]));
-		let rest = commands.filter(c => visible(c.id) && !done.has(c.id) && !STATE.includes(c.id) && !VIA_PROJECT.includes(c.id) && !c.variants);
+		let rest = commands.filter(c => visible(c.id) && !done.has(c.id) && !STATE.includes(c.id) && !(viaProject && VIA_PROJECT.includes(c.id)) && !c.variants);
 		let restIDs = new Set(rest.map(c => c.id));
 		let order = c => (UNDO[c.id] && restIDs.has(UNDO[c.id]) ? index.get(UNDO[c.id]) + 0.5 : index.get(c.id));
 		rest.sort((a, b) => order(a) - order(b));

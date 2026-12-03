@@ -779,6 +779,26 @@ test("更新研究儀表板 and 開啟群島地圖: never in 🎓/🩺 更多…
 	assert.deepEqual(env.errors, []);
 });
 
+test("研究專案頁 switched off: 更新研究儀表板 and 開啟群島地圖 are back in 🎓/🩺 更多… (no window to reach them through), live", async () => {
+	let env = await setup();
+	let F = env.ZB.features;
+	F.setEnabled("dashboard", true);
+	F.setEnabled("planetMap", true);
+	F.setEnabled("projectPage", false);
+	let { more } = openMenu(env);
+	assert.deepEqual(more.write.filter(id => ["dashboard", "planet-map"].includes(id)), ["dashboard", "planet-map"], "🎓");
+	F.applyIdentity("clinical");
+	for (let id of ["dashboard", "planetMap"]) F.setEnabled(id, true);
+	F.setEnabled("projectPage", false);
+	({ more } = openMenu(env));
+	assert.deepEqual(more.write.filter(id => ["dashboard", "planet-map"].includes(id)), ["dashboard", "planet-map"], "🩺");
+	// On again: in the window only
+	F.setEnabled("projectPage", true);
+	({ more } = openMenu(env));
+	assert.ok(!(more.write || []).some(id => ["dashboard", "planet-map"].includes(id)));
+	assert.deepEqual(env.errors, []);
+});
+
 test("keyboard: the arrow keys reach the button from 新增筆記 and back; Tab goes on to the search box", async () => {
 	let env = await setup();
 	let { doc } = env;

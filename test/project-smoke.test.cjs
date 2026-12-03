@@ -446,6 +446,21 @@ test("entry points: the toolbar, 快速指令 and the collection menu open it wi
 	assert.deepEqual(env.errors, []);
 });
 
+test("opened again while the window is still being drawn: one window, showing the collection asked for last", async () => {
+	let env = await setup();
+	let { falls, sleep } = library(env);
+	let view = null;
+	let first = env.ZB.project.open(falls, env.win, { onOpen: (d, v) => { view = v; } });
+	let second = await env.ZB.project.open(sleep, env.win);
+	let dialog = await first;
+	assert.equal(second, dialog, "the same window");
+	assert.equal(env.dialogs.length, 1, "no second window");
+	assert.equal(view.collection(), sleep, "the later request wins");
+	assert.equal(dialog.document.getElementById("zb-pj-title").textContent, "研究專案：睡眠");
+	env.ZB.project.close();
+	assert.deepEqual(env.errors, []);
+});
+
 test("library root: the last project (pref project.last); none or a stale one → the picker, which opens what is chosen", async () => {
 	let env = await setup();
 	let { falls } = library(env);
@@ -595,6 +610,33 @@ test("a switched-off stage is one line; switches and changes show when the windo
 	// 重新整理 reads again
 	click(root.querySelector("#zb-pj-refresh"));
 	await waitFor(() => root.querySelector('[data-zb-stage="screen"]').getAttribute("data-zb-state") === "doing", "重新整理");
+	env.ZB.project.close();
+	assert.deepEqual(env.errors, []);
+});
+
+test("the project's collection deleted while the window is open: on focus (or 重新整理) it shows the picker without it, not the gone project", async () => {
+	let env = await setup();
+	let { falls, sleep } = library(env);
+	let calls = spies(env, ["screening.generateReport"]);
+	let { dialog, view, root } = await openProject(env, falls);
+	assert.equal(view.collection(), falls);
+	// Moved to the trash in the main window
+	falls.deleted = true;
+	dialog.dispatchEvent(new dialog.Event("focus"));
+	await waitFor(() => view.collection() === null, "the picker after the collection went");
+	assert.equal(root.querySelectorAll("section.zb-pj-stage").length, 0, "no cards of a deleted collection");
+	let select = root.querySelector("#zb-pj-collection");
+	assert.deepEqual([...select.options].map(o => o.textContent), ["選一個分類…", "睡眠（1）"]);
+	assert.deepEqual(footer(root), ["close"], "no step or footer button runs on it");
+	// Erased for good (Zotero.Collections.get no longer knows it): the same, through 重新整理
+	select.value = String(sleep.id);
+	select.dispatchEvent(new dialog.Event("change"));
+	await waitFor(() => root.querySelectorAll("section.zb-pj-stage").length === 6, "睡眠");
+	let get = env.Zotero.Collections.get;
+	env.Zotero.Collections.get = id => (id === sleep.id ? false : get(id));
+	click(root.querySelector("#zb-pj-refresh"));
+	await waitFor(() => view.collection() === null, "the picker after 睡眠 was erased");
+	assert.deepEqual(calls, []);
 	env.ZB.project.close();
 	assert.deepEqual(env.errors, []);
 });

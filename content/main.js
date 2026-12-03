@@ -565,7 +565,8 @@
 			relPath,
 			// Full text "<name> · 全文" and images in 附件 next to the note (organized), or 全文/ and attachments/
 			structure: ZB.core.structureOf(settings),
-			uri: settings.vaultName ? ZB.core.obsidianURI(settings.vaultName, relPath) : "",
+			// No obsidian:// link into a plain folder (Obsidian doesn't know it as a vault), e.g. for Notion's Obsidian column
+			uri: settings.vaultName && settings.app !== "folder" ? ZB.core.obsidianURI(settings.vaultName, relPath) : "",
 		};
 	}
 

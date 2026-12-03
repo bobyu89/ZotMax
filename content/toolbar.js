@@ -179,6 +179,8 @@
 			commands: C().COMMANDS,
 			groups: C().GROUPS,
 			isVisible: cmd => C().isVisible(cmd),
+			// 更新研究儀表板 and 開啟群島地圖 are buttons of the 研究專案頁 window: with that switched off, back in 更多…
+			viaProject: C().isVisible(C().PROJECT),
 		});
 	}
 

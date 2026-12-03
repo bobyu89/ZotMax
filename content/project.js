@@ -566,8 +566,11 @@
 		// 5 閱讀與評讀: the full-text included papers once screening has started, else every item
 		facts.read = await attempt("the reading", async () => {
 			let A = Z.adapter;
+			// Screening in use (any decision): the full-text included papers only, none while none is included yet —
+			// never an excluded or unscreened paper
+			let screened = !!(facts.screen && facts.screen.decided > 0);
 			let included = facts.screen ? facts.screen.includedIDs : [];
-			let papers = included.length ? items.filter(i => included.includes(i.id)) : items;
+			let papers = screened || included.length ? items.filter(i => included.includes(i.id)) : items;
 			let statusCfg = Z.status ? Z.status.config() : null;
 			let out = { total: papers.length, aiMissing: [], read: 0, status: 0, appraised: 0, verified: 0, unverified: [], grade: 0, gradeLink: "" };
 			for (let item of papers) {
@@ -785,6 +788,18 @@
 			debug(`no collections: ${e}`);
 		}
 		return out;
+	}
+
+	/** The collection was deleted (in the trash) or erased since it was read. */
+	function collectionGone(collection) {
+		try {
+			if (!collection || collection.deleted) return true;
+			let again = Zotero.Collections.get(collection.id);
+			return !again || !!again.deleted;
+		}
+		catch (e) {
+			return false;
+		}
 	}
 
 	/** A planet (two or more sub-collections) or an island of one: 開啟群島地圖 can show it. */
@@ -1109,6 +1124,8 @@
 		let load = () => {
 			let collection = state.collection;
 			if (!collection) return Promise.resolve(null);
+			// Deleted (trash) or erased since it was chosen: the picker, never the gone project's cards and steps
+			if (collectionGone(collection)) return show(null);
 			let token = ++state.token;
 			rootEl.setAttribute("aria-busy", "true");
 			let run = (async () => {
@@ -1245,13 +1262,18 @@
 				entry.dialog.focus();
 			}
 			catch (e) {}
-			let shown = entry.view && entry.view.collection();
-			if (target && entry.view && (!shown || shown.id !== target.id)) await entry.view.show(target);
+			// Still being drawn: it shows this collection once it is
+			if (!entry.view) {
+				if (target) entry.target = target;
+				return entry.dialog;
+			}
+			let shown = entry.view.collection();
+			if (target && (!shown || shown.id !== target.id)) await entry.view.show(target);
 			return entry.dialog;
 		}
 		if (entry) forget(win, entry);
 		if (!target) target = lastProject();
-		entry = { dialog: null, view: null, onUnload: null };
+		entry = { dialog: null, view: null, onUnload: null, target };
 		try {
 			entry.dialog = win.openDialog(WINDOW_URL, `${WINDOW_NAME}-${++openCount}`, "chrome,dialog=no,resizable,centerscreen");
 			windows.set(win, entry);
@@ -1272,7 +1294,7 @@
 					forget(win, entry);
 				},
 			});
-			let shown = entry.view.show(target);
+			let shown = entry.view.show(entry.target);
 			if (opts.onOpen) opts.onOpen(entry.dialog, entry.view);
 			await shown;
 			return entry.dialog;
