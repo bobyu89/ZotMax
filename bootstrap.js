@@ -79,6 +79,7 @@ function shutdown() {
 	// the 快速指令 and 設定精靈 windows close
 	if (ZB && ZB.toolbar) ZB.toolbar.shutdown();
 	if (ZB && ZB.palette) ZB.palette.shutdown();
+	if (ZB && ZB.project) ZB.project.shutdown();
 	if (ZB && ZB.setup) ZB.setup.shutdown();
 	delete Zotero.ZoteroBridge;
 	ZB = undefined;
