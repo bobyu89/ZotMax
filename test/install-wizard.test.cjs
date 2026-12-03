@@ -48,12 +48,15 @@ test("steps follow the chosen note tool and AI provider", () => {
 	assert.deepEqual(railTitles(), ["選擇你的環境", "下載 ZotMax", "準備 Notion", "裝進 Zotero", "首次設定精靈", "開始使用"]);
 	pick("ai", "openrouter");
 	assert.deepEqual(railTitles(), ["選擇你的環境", "下載 ZotMax", "準備 Notion", "申請 API 金鑰", "裝進 Zotero", "首次設定精靈", "開始使用"]);
+	// 沒有 Obsidian 也沒有 Notion (1.0.0): no preparation step for notes
+	pick("dest", "folder"); pick("ai", "anthropic");
+	assert.deepEqual(railTitles(), ["選擇你的環境", "下載 ZotMax", "申請 API 金鑰", "裝進 Zotero", "首次設定精靈", "開始使用"]);
 });
 
 test("install step hands off to the in-Zotero 首次設定精靈; the manual setup stays as a fallback", () => {
 	const { doc } = load();
 	const install = doc.querySelector('.step[data-id="install"]');
-	assert.match(install.textContent, /裝好後 Zotero 會自動打開 ZotMax 的首次設定精靈，接下來在那裡選模式、指定筆記位置、試同步一篇/);
+	assert.match(install.textContent, /裝好後 Zotero 會自動打開 ZotMax 的首次設定精靈，接下來在那裡選身分、指定筆記位置、試同步一篇/);
 	assert.match(install.textContent, /Install Plugin From File…/);
 	assert.match(install.textContent, /拖進這個視窗/);
 	const setup = doc.querySelector('.step[data-id="setup"]');
@@ -61,7 +64,7 @@ test("install step hands off to the in-Zotero 首次設定精靈; the manual set
 	assert.match(setup.textContent, /設定精靈…/);
 	assert.match(setup.textContent, /測試連線並補齊資料庫欄位/);
 	const done = doc.querySelector('.step[data-id="done"]');
-	for (const word of ["橋形圖示", "快速指令", "評讀陪練", "讀懂統計"]) assert.match(done.textContent, new RegExp(word));
+	for (const word of ["研究專案頁", "橋形圖示", "快速指令", "評讀陪練", "讀懂統計"]) assert.match(done.textContent, new RegExp(word));
 });
 
 test("every URL the user needs has a copy button; the .xpi comes from the latest release", () => {
