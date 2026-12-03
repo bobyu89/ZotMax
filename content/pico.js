@@ -19,6 +19,8 @@
  *            online, while 醫學資料庫搜尋連結 is on) and the 概念卡片 aliases; only ticked words make the PubMed,
  *            CINAHL and 華藝／臺灣博碩士論文 strings and the methods-chapter keyword table. Stored as card.vocab; the
  *            6S layers below keep using the card's fields.
+ *   研究主題  (研究主題精靈, topic-wizard.js) card.topic: the topic sentence, the keyword sources, the PubMed query and
+ *            count, the bot action and the day; shown read-only at the top of the card window (normalizeTopic).
  *   PICO 表   the selected items (or a collection: its full-text-included studies once screening has started)
  *            as one table: citation, design, N, P, I, C, O, 主要結果, evidence level, appraisal, and, with a
  *            card, 對照本題 (matchCard: a word match per element, never a judgement). The values come from each
@@ -205,7 +207,31 @@
 		card.updatedAt = oneLine(raw.updatedAt);
 		let vocab = raw.vocab && V() ? V().normalizeVocab(raw.vocab) : null;
 		if (vocab) card.vocab = vocab;
+		let topic = normalizeTopic(raw.topic);
+		if (topic) card.topic = topic;
 		return card;
+	}
+
+	/**
+	 * 研究主題 (topic-wizard.js): what the 研究主題精靈 last recorded for this card — the topic sentence, where the keywords
+	 * came from (「ChatGPT（貼上回答）」「我加的」), the PubMed query, whether the user edited it, the count, what happened to
+	 * the bot and the day. null without a topic, so a card the wizard never touched keeps its 0.42.0 shape.
+	 */
+	function normalizeTopic(raw) {
+		if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+		let topicText = oneLine(raw.text).slice(0, 300);
+		if (!topicText) return null;
+		let count = Number(raw.count);
+		let at = oneLine(raw.at);
+		return {
+			text: topicText,
+			sources: [...new Set((Array.isArray(raw.sources) ? raw.sources : []).map(oneLine).filter(Boolean))].slice(0, 10).map(s => s.slice(0, 80)),
+			query: oneLine(raw.query).slice(0, 4000),
+			edited: raw.edited === true,
+			count: raw.count !== null && raw.count !== undefined && raw.count !== "" && Number.isFinite(count) && count >= 0 ? Math.floor(count) : null,
+			bot: ["created", "updated"].includes(raw.bot) ? raw.bot : "",
+			at: /^\d{4}-\d{2}-\d{2}$/.test(at) ? at : "",
+		};
 	}
 
 	function modeOf(card) {
@@ -971,6 +997,14 @@
 			el(doc, "h1", { class: "zb-cl-title" }, `${CARD_TITLE}：${info.scopeName}`),
 			el(doc, "p", { class: "zb-cl-lead" }, "問題由你寫。每個欄位下面有一個引導問題，右邊的「聚焦檢查」只看你寫了什麼，不會呼叫 AI，也不連網。"),
 		);
+		// What 研究主題精靈 recorded (read-only; the wizard writes it again on its next run)
+		if (card.topic) {
+			let t = card.topic;
+			head.append(el(doc, "p", { class: "zb-cl-why zb-pc-topic", "data-zb": "pico-topic" },
+				`研究主題（研究主題精靈${t.at ? ` ${t.at}` : ""}）：${t.text}`
+				+ (t.sources.length ? `｜關鍵字來源：${t.sources.join("、")}` : "")
+				+ (t.count !== null ? `｜PubMed ${t.count} 篇` : "")));
+		}
 
 		let list = el(doc, "div", { class: "zb-cl-list" });
 
@@ -1151,6 +1185,8 @@
 			}
 			// Without the 檢索詞表 (option off) the stored one is kept as it is
 			else if (card.vocab) c.vocab = card.vocab;
+			// 研究主題 (研究主題精靈) is shown, not edited here: a save keeps it
+			if (card.topic) c.topic = card.topic;
 			return normalizeCard(c);
 		}
 
@@ -2067,7 +2103,7 @@
 		FEATURE, CARD_TITLE, TABLE_TITLE, CARD_URL, TABLE_URL, CARD_ROOT, TABLE_ROOT, TYPES, TEXT_FIELDS, SELECTED_NAME, REVIEW_FOLDER,
 		MATCH_LEGEND, SOURCE_NOTE, CSV_COLUMNS, MODES, LAYERS, TYPE_HELPER, RETRACTION_LEGEND, runtime,
 		// pure
-		emptyCard, normalizeCard, modeOf, typeHelper, fieldLabels, fieldHints, cardHasContent, terms, cardAsStudy, cardQuery, composeQuestion, checkCard,
+		emptyCard, normalizeCard, normalizeTopic, modeOf, typeHelper, fieldLabels, fieldHints, cardHasContent, terms, cardAsStudy, cardQuery, composeQuestion, checkCard,
 		parseGuidelineLinks, broadQuery, searchLayers,
 		tagTerm, keywordSuggestions, keywordSection,
 		matchField, matchCard, cardMarkdown, tableRow, citeCell, sortRows, tableMarkdown, tableCSV, tableFragment, tableTSV, tableHTML,

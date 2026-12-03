@@ -9,6 +9,7 @@
  *   MeSH      查 MeSH: NLM's esummary db=mesh, whose ds_meshterms are the heading followed by its Entry Terms
  *             (search-links.js suggestMesh, meshEntryTerms; only while 醫學資料庫搜尋連結 is on), unticked
  *   同義詞    the 概念卡片 alias groups (設定 → 概念卡片 → 同義詞合併) holding a card word, unticked
+ *   AI 建議   研究主題精靈 (topic-wizard.js): a word an AI suggested and the user ticked there (unticked by default)
  * Only ticked words go into the three strings (pubmedQuery: MeSH OR [tiab]; cinahlQuery: MH OR TI/AB; zhQuery: the
  * Chinese words and the English free words as written, for 華藝 and 臺灣博碩士論文) and into the methods-chapter
  * keyword table (keywordTable, also in the PICO 表 note). Every word is marked 已在檢索式／還沒用到 against the user's
@@ -36,7 +37,8 @@
 	// zh, en: terms per element; mesh: headings per element; entry: ticked Entry Terms kept per heading; entryList: an
 	// Entry Terms list shown; cinahl: typed CINAHL headings; term, scope: characters
 	const CAPS = { zh: 10, en: 20, mesh: 5, entry: 20, entryList: 60, cinahl: 5, term: 120, scope: 120 };
-	const SRC_LABELS = { card: "問題卡", mine: "我加的", mesh: "MeSH", entry: "Entry Term", alias: "同義詞", tag: "文獻標籤" };
+	// ai: a word an AI suggested in 研究主題精靈 (topic-wizard.js), kept only once the user ticked it there
+	const SRC_LABELS = { card: "問題卡", mine: "我加的", mesh: "MeSH", entry: "Entry Term", alias: "同義詞", tag: "文獻標籤", ai: "AI 建議" };
 	const ELEMENT_KEYS = ["p", "i", "c", "o"];
 	const DEFAULT_LABELS = { p: "P 族群", i: "I 介入", c: "C 對照", o: "O 結果" };
 	const MEANING_LABELS = { p: "P 對象", i: "I 關注的現象", c: "Co 情境", o: "O 結果" };

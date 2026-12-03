@@ -360,7 +360,12 @@ test("MeSH helper calls NCBI through pubmed-watch's client (tool, email, API key
 		let u = new URL(url);
 		let json;
 		if (u.pathname.endsWith("esearch.fcgi")) {
-			json = { esearchresult: { count: "1", idlist: u.searchParams.get("term") === "fall prevention" ? ["68000058"] : [] } };
+			// "fall prevention" is no heading's name or Entry Term; NLM maps it to Accidental Falls in its translation
+			let r = {
+				"fall prevention": { idlist: ["68099999"], querytranslation: '"accidental falls"[MeSH Terms] OR fall prevention[Text Word]' },
+				'"accidental falls"[MeSH Terms]': { idlist: ["68000058"] },
+			}[u.searchParams.get("term")] || { idlist: [] };
+			json = { esearchresult: Object.assign({ count: String(r.idlist.length) }, r) };
 		}
 		else {
 			json = { result: { uids: ["68000058"], "68000058": { ds_meshui: "D000058", ds_meshterms: ["Accidental Falls"] } } };
@@ -372,20 +377,53 @@ test("MeSH helper calls NCBI through pubmed-watch's client (tool, email, API key
 		assert.equal(r.query, '("Accidental Falls"[Mesh] OR "fall prevention"[tiab]) AND (qzx[tiab])');
 		assert.deepEqual(r.blocks.map(b => [b.concept, b.headings.map(h => h.heading)]), [["fall prevention", ["Accidental Falls"]], ["qzx", []]]);
 		assert.deepEqual(r.blocks[0].headings[0].entryTerms, [], "the headings carry their Entry Terms (none here)");
-		assert.equal(log.length, 3, "esearch + esummary, then esearch with no hits");
+		let terms = log.map(url => new URL(url).searchParams.get("term"));
+		assert.deepEqual(terms, ['"fall prevention"[MeSH Terms]', "fall prevention", '"accidental falls"[MeSH Terms]', null, '"qzx"[MeSH Terms]', "qzx"],
+			"[MeSH Terms] first, then the plain search and NLM's mapping, then esummary; no esummary without hits");
 		let first = new URL(log[0]);
 		assert.equal(first.origin + first.pathname, "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi");
 		assert.deepEqual(Object.fromEntries(first.searchParams), {
-			db: "mesh", term: "fall prevention", retmode: "json", retmax: "5", tool: "zotero-bridge", email: "nurse@example.com", api_key: "k123",
+			db: "mesh", term: '"fall prevention"[MeSH Terms]', retmode: "json", retmax: "5", tool: "zotero-bridge", email: "nurse@example.com", api_key: "k123",
 		});
-		assert.equal(new URL(log[1]).searchParams.get("id"), "68000058");
-		assert.equal(new URL(log[1]).searchParams.get("db"), "mesh");
+		assert.equal(new URL(log[3]).pathname.endsWith("esummary.fcgi"), true);
+		assert.equal(new URL(log[3]).searchParams.get("id"), "68000058", "the mapped heading, not the plain search's text hit");
+		assert.equal(new URL(log[3]).searchParams.get("db"), "mesh");
 		assert.deepEqual(r.requests, log);
 	}
 	finally {
 		pubmedWatch.runtime.fetch = oldFetch;
 		pubmedWatch.runtime.sleep = oldSleep;
 	}
+});
+
+// As checked against live NLM (2026-12): a plain esearch db=mesh term=exercise lists 35 newer text-word descriptors
+// before Exercise; "exercise"[MeSH Terms] finds it, and elderly / Diabetes Mellitus likewise get their real heading.
+test("meshIds: 「\"word\"[MeSH Terms]」 first, then the headings NLM maps the word to, then the plain hits", async () => {
+	let R = {
+		'"exercise"[MeSH Terms]': { ids: ["68015444"] },
+		exercise: { ids: ["68065327"], translation: '"exercise"[MeSH Terms] OR exercise[Text Word]' },
+		'"elderly"[MeSH Terms]': { ids: ["68000368"] },
+		'"Diabetes Mellitus"[MeSH Terms]': { ids: ["68003920"] },
+		"fear of falling": { ids: [], translation: '("fear"[MeSH Terms] OR fear of[Text Word]) AND ("accidental falls"[MeSH Terms] OR falling[Text Word])' },
+		'"fear"[MeSH Terms] OR "accidental falls"[MeSH Terms]': { ids: ["68005239", "68000058"] },
+		readmission: { ids: ["68010359"], translation: "readmission[All Fields]" },
+		"nurs*": { ids: ["68009729"], translation: "nurs*[All Fields]" },
+	};
+	let asked = [];
+	let search = async t => { asked.push(t); return Object.assign({ ids: [], translation: "" }, R[t]); };
+	assert.deepEqual(await sl.meshIds("exercise", search), ["68015444"], "the heading, not the newer text hits");
+	assert.deepEqual(await sl.meshIds("elderly", search), ["68000368"]);
+	assert.deepEqual(await sl.meshIds(' "Diabetes  Mellitus" ', search), ["68003920"], "quotes and extra spaces dropped");
+	assert.deepEqual(await sl.meshIds("fear of falling", search), ["68005239", "68000058"]);
+	assert.deepEqual(await sl.meshIds("readmission", search), ["68010359"], "no mapping: the plain search's ids");
+	assert.deepEqual(await sl.meshIds("nurs*", search), ["68009729"], "a truncated word goes straight to the plain search");
+	assert.deepEqual(await sl.meshIds("  ", search), []);
+	assert.deepEqual(asked, ['"exercise"[MeSH Terms]', '"elderly"[MeSH Terms]', '"Diabetes Mellitus"[MeSH Terms]',
+		'"fear of falling"[MeSH Terms]', "fear of falling", '"fear"[MeSH Terms] OR "accidental falls"[MeSH Terms]',
+		'"readmission"[MeSH Terms]', "readmission", "nurs*"]);
+	assert.deepEqual(sl.meshMapped('"aged"[MeSH Terms] OR "Aged"[MeSH Terms] OR elderly[Text Word]'), ["aged"]);
+	assert.deepEqual(sl.meshMapped(""), []);
+	assert.deepEqual(sl.meshMapped(Array.from({ length: 7 }, (_, n) => `"h${n}"[MeSH Terms]`).join(" OR ")), ["h0", "h1", "h2", "h3", "h4"]);
 });
 
 test("Obsidian callout: find links, similar articles, MeSH, PICO; Notion keeps the links", () => {

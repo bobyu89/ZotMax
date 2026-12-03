@@ -538,6 +538,39 @@
 		}).join(" AND ");
 	}
 
+	/**
+	 * The headings NLM mapped a word to, from an esearch db=mesh query translation (「"aged"[MeSH Terms] OR …」), ≤ 5,
+	 * deduplicated like vocab.js termKey (case, spaces, dashes).
+	 */
+	function meshMapped(translation) {
+		let key = s => String(s).normalize("NFKC").toLowerCase().replace(/[\s\-‐-―_]+/g, " ").trim();
+		let out = [];
+		for (let m of String(translation || "").matchAll(/"([^"]+)"\[MeSH Terms\]/gi)) {
+			if (!out.some(x => key(x) === key(m[1]))) out.push(m[1]);
+		}
+		return out.slice(0, 5);
+	}
+
+	/**
+	 * The MeSH descriptor uids for a word. A plain esearch db=mesh lists text-word hits newest first (「exercise」 gets 35
+	 * newer descriptors before Exercise itself; checked against NLM), so: first 「"<word>"[MeSH Terms]」 (the heading
+	 * whose name or Entry Term it is); without one, the headings NLM maps the word to in the plain search's query
+	 * translation (fear of falling → Fear, Accidental Falls), else the plain search's ids. A truncated word (nurs*) is
+	 * no heading's name, so it starts with the plain search. `search(term)` → a pubmed-watch.js parseESearch result
+	 * ({ ids, translation }); the caller makes the request (throttle, email, API key). Shared with topic-wizard.js.
+	 */
+	async function meshIds(term, search) {
+		let word = String(term === null || term === undefined ? "" : term).replace(/"/g, "").replace(/\s+/g, " ").trim();
+		if (!word) return [];
+		let ids = /\*/.test(word) ? [] : (await search(`"${word}"[MeSH Terms]`)).ids;
+		if (!ids.length) {
+			let plain = await search(word);
+			let mapped = meshMapped(plain.translation);
+			ids = mapped.length ? (await search(mapped.map(m => `"${m}"[MeSH Terms]`).join(" OR "))).ids : plain.ids;
+		}
+		return ids;
+	}
+
 	// ---------- Tools menu entries (pure) ----------
 
 	/**
@@ -854,17 +887,19 @@
 
 	/**
 	 * MeSH suggestions for English keywords, through pubmed-watch.js's NCBI client (throttled, email/API key):
-	 * { blocks: [{ concept, headings (parseMeshSummary, with their entryTerms) }], query, requests }.
+	 * { blocks: [{ concept, headings (parseMeshSummary, with their entryTerms) }], query, requests }. Each concept's
+	 * descriptors come from meshIds (「"<word>"[MeSH Terms]」 first, then NLM's own mapping, then the plain hits).
 	 */
 	async function suggestMesh(q, opts = {}) {
 		let pw = pubmedWatch;
 		let ncbi = opts.ncbi || await pw.ncbiSettings();
 		let ctx = { throttle: pw.createThrottle(ncbi.apiKey ? 10 : 3, { sleep: pw.runtime.sleep }), requests: [] };
+		let search = async term => pw.parseESearch(await pw.getJSON(pw.eutilsURL("esearch", { db: "mesh", term, retmode: "json", retmax: 5 }, ncbi), ctx));
 		let blocks = [];
 		for (let concept of meshConcepts(q)) {
-			let search = pw.parseESearch(await pw.getJSON(pw.eutilsURL("esearch", { db: "mesh", term: concept, retmode: "json", retmax: 5 }, ncbi), ctx));
-			let headings = search.ids.length
-				? parseMeshSummary(await pw.getJSON(pw.eutilsURL("esummary", { db: "mesh", id: search.ids.join(","), retmode: "json" }, ncbi), ctx)).slice(0, 3)
+			let ids = await meshIds(concept, search);
+			let headings = ids.length
+				? parseMeshSummary(await pw.getJSON(pw.eutilsURL("esummary", { db: "mesh", id: ids.join(","), retmode: "json" }, ncbi), ctx)).slice(0, 3)
 				: [];
 			blocks.push({ concept, headings });
 		}
@@ -987,7 +1022,7 @@
 		BUILTIN, CHECK_LABELS, CI_LABELS, CI_DATE, MENU_SLOTS, PANE_COUNT, PICO_FIELDS,
 		encodeQuery, fillTemplate, isChinese, titleWords, wrapProxy, validProxy, parseIDList, parseCustom, normalizeConfig, findSource,
 		buildTarget, routeSources, sourceLabel, itemInfo, cleanTitle, findQuery, itemTargets, relatedURL,
-		MESH_STOP, meshTerms, meshLookupURL, picoTerms, englishPhrases, picoQuery, meshConcepts, parseMeshSummary, buildMeshQuery,
+		MESH_STOP, meshTerms, meshLookupURL, picoTerms, englishPhrases, picoQuery, meshConcepts, parseMeshSummary, buildMeshQuery, meshMapped, meshIds,
 		quickEntries, noteCallout, describeSources,
 		runtime, readConfig, openTarget, canLog, logTarget, calloutFor, renderPaneRow, showMore, suggestMesh, meshEntryTerms, quickSearch, menuTargets, relatedFor,
 	};

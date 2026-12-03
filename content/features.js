@@ -33,7 +33,7 @@
 	const PREF = "extensions.zotero-bridge.";
 	// Bumped when a later version needs another one-time migration (see MIGRATIONS)
 	const MIGRATION_PREF = "features.version";
-	const MIGRATION_VERSION = 11;
+	const MIGRATION_VERSION = 12;
 
 	const GROUPS = [
 		{ id: "organize", label: "整理與同步", l10n: "zotero-bridge-feature-group-organize" },
@@ -121,6 +121,10 @@
 		{ id: "searchValidation", group: "search", pref: "feature.searchValidation", presets: { guided: true, advanced: true }, usesNetwork: true, since: 10,
 			label: "檢索驗證",
 			desc: "用你確定該被找到的基準文獻檢查 PubMed 檢索式：找回幾篇、漏掉哪幾篇和它們的 MeSH，沒有 PMID 的列為「無法自動驗證」。只給數字和問題，不改你的檢索式。會連到 PubMed，不呼叫 AI。" },
+		// The one entry from a research topic to a daily PubMed bot; it reuses the PICO card, so it needs that switch
+		{ id: "topicWizard", group: "search", pref: "feature.topicWizard", presets: { guided: true, advanced: true }, usesNetwork: true, requires: ["pico"], since: 12,
+			label: "研究主題精靈",
+			desc: "從一個研究主題走到每日 PubMed 機器人：關鍵字可以來自任一 AI 的回答（ZotMax 給固定格式的提示詞，免 API key）、已設定的 AI 或你自己輸入，全部預設不勾；勾選的英文詞到 NLM 查證 MeSH，組成 PubMed 檢索式、測筆數和檢索式體檢，再建立這個分類的每日機器人，紀錄寫進 PICO 問題卡和檢索日誌。AI 只建議關鍵字，文獻一律來自 PubMed。查 MeSH 和筆數會連到 NCBI；只有你按「請已設定的 AI 建議」時才呼叫 AI。" },
 		// 篩選與評讀
 		{ id: "screening", group: "appraise", pref: "feature.screening", presets: { guided: true, advanced: true },
 			label: "篩選與 PRISMA",
@@ -374,6 +378,8 @@
 		{ version: 10, run: s => ({ added: FEATURES.filter(f => f.since === 10).map(f => f.id), newSwitches: migrateNewSwitches(s, 10) }) },
 		// v0.42.0: 指導教授會議, 草稿綜整健檢 and 缺口論證卡 (every switch marked since: 11), the same way as step 2
 		{ version: 11, run: s => ({ added: FEATURES.filter(f => f.since === 11).map(f => f.id), newSwitches: migrateNewSwitches(s, 11) }) },
+		// v0.43.0: 研究主題精靈 (every switch marked since: 12), the same way as step 2
+		{ version: 12, run: s => ({ added: FEATURES.filter(f => f.since === 12).map(f => f.id), newSwitches: migrateNewSwitches(s, 12) }) },
 	];
 
 	/**

@@ -15,7 +15,8 @@
  *     JSON and that copy by entry id (the newer updatedAt wins, deletions are tombstones), so a second computer
  *     sharing the vault gets the log and a lost data folder comes back. The subfolder keeps the note out of the
  *     dashboard's and the progress report's lists of review projects, and moves with the folder in 整理 vault.
- * Entry points: 「記入檢索日誌」 after 測試檢索式 (pubmed-watch.js, topic-bot.js); 「📝 記一筆」 after opening a
+ * Entry points: 「記入檢索日誌」 after 測試檢索式 (pubmed-watch.js, topic-bot.js); 研究主題精靈 (topic-wizard.js, one 探索
+ * entry with its query, count and keyword sources); 「📝 記一筆」 after opening a
  * Chinese, CINAHL or grey-literature link (search-links.js, pico.js); batches tagged 來源/… noticed by an
  * item-tag observer and waiting in the log window for 「補記一筆」 (nothing pops up). Automatic bot and watch runs
  * only leave 探索 drafts (one per query and day, the newest 10 kept).
@@ -48,10 +49,11 @@
 	// PRISMA-S categories
 	const METHODS = ["database", "register", "website", "citation", "contact", "other"];
 	const METHOD_LABELS = { database: "資料庫", register: "試驗登錄", website: "網站", citation: "引文追蹤", contact: "聯絡作者或專家", other: "其他" };
-	const ORIGINS = ["manual", "pubmed-test", "bot-test", "link", "import", "pubmed-watch", "topic-bot", "dedupe"];
+	const ORIGINS = ["manual", "pubmed-test", "bot-test", "link", "import", "pubmed-watch", "topic-bot", "dedupe", "topic-wizard"];
 	const ORIGIN_LABELS = {
 		manual: "手動", "pubmed-test": "PubMed 追蹤的測試檢索式", "bot-test": "主題搜尋機器人的測試檢索式", link: "開啟資料庫連結後",
 		import: "匯入的來源標籤", "pubmed-watch": "PubMed 追蹤自動執行", "topic-bot": "主題搜尋機器人自動執行", dedupe: "找重複",
+		"topic-wizard": "研究主題精靈",
 	};
 	// Drafts that automatic runs leave; never formal until the user promotes them
 	const AUTO_ORIGINS = ["pubmed-watch", "topic-bot"];

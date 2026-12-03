@@ -17,7 +17,7 @@ const PANE_TABS = {
 	features: ["features"],
 	sync: ["obsidian", "notion", "routing", "autosync", "status", "apaZh", "bibliography"],
 	organize: ["fulltext", "colors", "concepts", "classify"],
-	search: ["searchLinks", "ncbi", "pubmedWatch", "citationChase", "topicBot", "searchLog", "searchValidation"],
+	search: ["topicWizard", "searchLinks", "ncbi", "pubmedWatch", "citationChase", "topicBot", "searchLog", "searchValidation"],
 	appraise: ["screening", "retraction", "pico"],
 	ai: ["ai", "usage", "geminiNotebook", "advisor", "draftCheck", "gapCards"],
 };
@@ -406,6 +406,7 @@ const TESTS = [
 				defenseQuestions: ["defenseQuestions", "defenseNote", "parseAnswers"],
 				draftCheck: ["draftParagraphs", "extractCitations", "checkDraft", "healthNote", "open", "run"],
 				gapCards: ["arguableGaps", "gapQuery", "buildCard", "cardStatus", "thinRationale", "cardIndex", "refreshAll", "open"],
+				topicWizard: ["promptText", "parseAnswer", "mergeTerms", "classifyMesh", "buildVocab", "buildQuery", "botFields", "open"],
 				features: ["isEnabled", "rawValue", "applyPreset", "currentPreset", "snapshot", "restore", "migrate", "gateMenus"],
 				commands: ["get", "execute", "fromWindow", "fromContext", "isVisible", "availability", "paletteEntries", "search", "normalize", "openSettings"],
 				menus: ["register", "buildEntries", "toolsEntries"],

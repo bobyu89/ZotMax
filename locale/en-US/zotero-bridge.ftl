@@ -159,6 +159,8 @@ zotero-bridge-cmd-topic-bot-import =
     .label = Import Checked Topic Search Bot Results
 zotero-bridge-cmd-search-log =
     .label = Search log (current collection)…
+zotero-bridge-cmd-topic-wizard =
+    .label = Research topic wizard…
 zotero-bridge-cmd-search-validation =
     .label = Search validation: benchmark recall (current collection)…
 zotero-bridge-cmd-decision-log =
@@ -254,6 +256,7 @@ zotero-bridge-section-concepts = Concept notes
 zotero-bridge-section-fulltext = Full-text notes
 zotero-bridge-section-colors = Highlight colours and meanings
 zotero-bridge-section-classify = Auto-classification
+zotero-bridge-section-topic-wizard = Research topic wizard
 zotero-bridge-section-search-links = Quick medical literature search
 zotero-bridge-section-ncbi = NCBI (PubMed) connection
 zotero-bridge-section-pubmed-watch = PubMed watch
@@ -465,6 +468,7 @@ zotero-bridge-feature-requires =
         [autoClassify] Turn on “Auto-classification” first.
         [appraisalForm] Turn on “Appraisal form” first.
         [dashboard] Turn on “Research dashboard” first.
+        [pico] Turn on “PICO question card and PICO table” first.
        *[concepts] Turn on “Concept cards” first.
     }
 zotero-bridge-feature-sync = Sync to Obsidian / Notion
@@ -499,6 +503,8 @@ zotero-bridge-feature-search-log = Search log and PRISMA-S
 zotero-bridge-feature-search-log-desc = For each research project, records which database you searched, when, with what query and how many records it found (0 too); the PRISMA note shows the log next to the source-tag counts, and a PRISMA-S draft can be exported. You fill in the numbers; ZotMax only prefills what it knows for sure. No network, no AI.
 zotero-bridge-feature-search-validation = Search validation
 zotero-bridge-feature-search-validation-desc = Checks a PubMed query against benchmark papers you know should be found: how many it retrieves, which it misses and their MeSH; papers without a PMID are listed as not checkable. Numbers and questions only; your query is never changed. Connects to PubMed, no AI.
+zotero-bridge-feature-topic-wizard = Research topic wizard
+zotero-bridge-feature-topic-wizard-desc = From a research topic to a daily PubMed bot: keywords from any AI's answer (ZotMax gives a fixed-format prompt, no API key needed), from your configured AI, or typed by you, all unticked until you tick them; the ticked English words are checked against NLM's MeSH, built into a PubMed query, counted and checked, then this collection's daily bot is set up and the record goes into the PICO card and the search log. AI only suggests keywords; papers always come from PubMed. MeSH and counts connect to NCBI; an AI is called only when you press the configured-AI button.
 zotero-bridge-feature-screening = Screening and PRISMA
 zotero-bridge-feature-screening-desc = Title/abstract and full-text decisions as Zotero tags, a PRISMA 2020 flow diagram and an evidence table. You make the decisions.
 zotero-bridge-feature-appraisal-form = Appraisal form

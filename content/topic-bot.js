@@ -29,7 +29,9 @@
  *   bot = { name, path, libraryID, collectionKey, query, exclude: [terms], core: [{ key, label, doi, pmid, openalex }],
  *           sources: { pubmed, citations }, days, lastPubmed, lastCitations, seen: [keys], createdAt,
  *           notePath (vault-relative, no .md), stats: { pending, high, expired, at }, imports: [{ at, n }],
- *           restoredAt (ISO: 「把過期的候選放回待看」, nothing listed before it expires until the weeks pass again) }
+ *           restoredAt (ISO: 「把過期的候選放回待看」, nothing listed before it expires until the weeks pass again),
+ *           aiNotes (「勾選匯入後排進 AI 筆記」: importChecked hands the imported items to main.run with ai "missing";
+ *           false for bots saved before 0.43.0; 研究主題精靈, topic-wizard.js, sets it) }
  *   (path, notePath, stats and imports are what the topic page, the home page and the progress report read)
  *   extensions.zotero-bridge.topicBot.autoRun  run due bots in the background (default true)
  *   extensions.zotero-bridge.topicBot.guidelineTier  the 臨床指引 design level (default true)
@@ -847,6 +849,7 @@
 				: { pending: 0, high: 0, expired: 0, at: "" },
 			imports: (Array.isArray(b.imports) ? b.imports : []).filter(i => i && i.at && Number(i.n) > 0).map(i => ({ at: String(i.at), n: Number(i.n) })).slice(-100),
 			restoredAt: /^\d{4}-\d{2}-\d{2}/.test(String(b.restoredAt || "")) ? String(b.restoredAt) : "",
+			aiNotes: b.aiNotes === true,
 		};
 	}
 
@@ -1134,6 +1137,9 @@
 			};
 			let pubmed = src("PubMed（每天查一次新收錄的文獻）", init.sources.pubmed);
 			let citations = src("引用核心文獻的新研究（OpenAlex，每週一次）", init.sources.citations);
+			// The AI note queue after 匯入勾選的文獻 (main.run, ai "missing"): the papers come from PubMed or OpenAlex, never an AI
+			let aiNotes = src("勾選匯入後，排進 AI 筆記（照 設定 → AI 的服務商；文獻一律來自 PubMed 或 OpenAlex）", !!init.aiNotes);
+			aiNotes.row.setAttribute("data-zb", "bot-ai-notes");
 			let buttons = el("div", "display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px;");
 			let mk = (text, a, bold) => {
 				let b = el("button", bold ? "font-weight: 600;" : "", text);
@@ -1151,7 +1157,7 @@
 				buttons.append(restore);
 			}
 			buttons.append(mk("取消", ""), mk("儲存", "save"), mk("儲存並立即搜尋", "run", true));
-			dialog.append(head, intro, qLabel, qHint, query, testRow, xLabel, xHint, exclude, cLabel, list, sLabel, pubmed.row, citations.row, buttons);
+			dialog.append(head, intro, qLabel, qHint, query, testRow, xLabel, xHint, exclude, cLabel, list, sLabel, pubmed.row, citations.row, aiNotes.row, buttons);
 			dialog.addEventListener("close", () => {
 				let result = action ? {
 					action,
@@ -1159,6 +1165,7 @@
 					exclude: parseExclude(exclude.value),
 					core: boxes.filter(([b]) => b.checked).map(([, k]) => k).slice(0, MAX_CORE),
 					sources: { pubmed: pubmed.box.checked, citations: citations.box.checked },
+					aiNotes: aiNotes.box.checked,
 				} : null;
 				dialog.remove();
 				resolve(result);
@@ -1180,7 +1187,7 @@
 	function askWithPrompt(win, init) {
 		let query = { value: init.query || "" };
 		if (!Services.prompt.prompt(win, "主題搜尋機器人", `「${init.name}」的 PubMed 檢索式（核心文獻用預設：全文納入或已讀的文獻）`, query, null, {})) return null;
-		return { action: "run", query: query.value.trim(), exclude: init.exclude || [], core: init.choices.filter(c => c.picked).map(c => c.key), sources: init.sources };
+		return { action: "run", query: query.value.trim(), exclude: init.exclude || [], core: init.choices.filter(c => c.picked).map(c => c.key), sources: init.sources, aiNotes: !!init.aiNotes };
 	}
 
 	/**
@@ -1239,6 +1246,7 @@
 			exclude: bot ? bot.exclude : [],
 			choices,
 			sources: bot ? bot.sources : { pubmed: true, citations: true },
+			aiNotes: bot ? bot.aiNotes : false,
 			test: testDetail,
 			// The 檢索式體檢 skips those; the card type (even a card without terms yet) picks its count sentence
 			generated,
@@ -1267,6 +1275,8 @@
 			generated: generated.find(g => g.trim() === String(answer.query || "").trim()) || "",
 			exclude: Array.isArray(answer.exclude) ? answer.exclude : parseExclude(answer.exclude),
 			sources: answer.sources,
+			// An answer without it (an older test hook) keeps what the bot had
+			aiNotes: typeof answer.aiNotes === "boolean" ? answer.aiNotes : !!(bot && bot.aiNotes),
 			core: answer.core.map(k => byKey.get(k)).filter(Boolean)
 				.map(c => ({ key: c.key, label: c.label, doi: c.doi, pmid: c.pmid, openalex: (old.get(c.key) || {}).openalex || "" })),
 		}));
@@ -1641,6 +1651,7 @@
 			return { imported: 0, failed: [] };
 		}
 		let prefix = screening.config().sourcePrefix;
+		let queueAI = !!(botFor(collection) || {}).aiNotes;
 		// 🏝️ a line that names a sub-collection goes there; any other name, or none, stays in the topic itself
 		let children = childCollections(collection);
 		let key = s => String(s || "").normalize("NFKC").trim().toLowerCase();
@@ -1656,7 +1667,8 @@
 		let routeText = routed.size ? `其中 ${[...routed.values()].reduce((a, b) => a + b, 0)} 篇依 🏝️ 放進子分類（${[...routed].map(([n, k]) => `${n} ${k}`).join("、")}），其餘放在「${collection.name}」。\n` : "";
 		let ok = runtime.confirm ? runtime.confirm(todo, routed) : Services.prompt.confirm(Zotero.getMainWindow(), "ZotMax：主題搜尋機器人",
 			`要用 DOI／PMID 查詢並匯入 ${todo.length} 篇勾選的文獻到分類「${collection.name}」嗎？\n${routeText}`
-			+ `會加上標籤「${pubmedWatch.NEW_TAG}」「${pubmedWatch.WATCH_TAG_PREFIX}${collection.name}」和來源（${prefix}PubMed 或 ${prefix}${SOURCE_TAGS.citations}）；篩選標籤不會變動，不會下載 PDF。`);
+			+ `會加上標籤「${pubmedWatch.NEW_TAG}」「${pubmedWatch.WATCH_TAG_PREFIX}${collection.name}」和來源（${prefix}PubMed 或 ${prefix}${SOURCE_TAGS.citations}）；篩選標籤不會變動，不會下載 PDF。`
+			+ (queueAI ? "\n匯入後會排進 AI 筆記（照 設定 → AI 的服務商）。" : ""));
 		if (!ok) return { imported: 0, failed: [], cancelled: true };
 		let pw = new Zotero.ProgressWindow({ closeOnClick: true });
 		pw.changeHeadline("ZotMax：主題搜尋機器人");
@@ -1665,6 +1677,7 @@
 		let imported = new Set();
 		let failed = [];
 		let count = 0;
+		let newItems = [];
 		for (let [i, c] of todo.entries()) {
 			line.setText(`匯入 ${i + 1}/${todo.length}：${c.title || c.doi || c.pmid}`);
 			line.setProgress(Math.round(i / todo.length * 100));
@@ -1678,6 +1691,7 @@
 					await ZB().main.saveQuietly(item);
 				}
 				count += regular.length;
+				newItems.push(...regular);
 				imported.add(c.key);
 			}
 			catch (e) {
@@ -1700,8 +1714,20 @@
 		line.setText(`已匯入 ${count} 篇` + (failed.length ? `，${failed.length} 篇失敗` : ""));
 		line.setProgress(100);
 		for (let f of failed.slice(0, 3)) pw.addDescription(`⚠️ ${f}`);
+		if (queueAI && newItems.length) pw.addDescription("接著為匯入的文獻產生 AI 筆記並同步…");
 		pw.startCloseTimer(failed.length ? 20000 : 8000);
-		return { imported: count, failed };
+		// 「勾選匯入後排進 AI 筆記」: the normal sync queue (its cost confirmation, the 網頁版 AI rule) for what the user ticked
+		let queued = 0;
+		if (queueAI && newItems.length) {
+			queued = newItems.length;
+			try {
+				await ZB().main.run(newItems, { targets: ["notion", "obsidian"], ai: "missing" });
+			}
+			catch (e) {
+				Zotero.logError(e);
+			}
+		}
+		return queued ? { imported: count, failed, queued } : { imported: count, failed };
 	}
 
 	// ---------- background runs ----------

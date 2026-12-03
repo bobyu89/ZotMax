@@ -192,6 +192,7 @@ pref("extensions.zotero-bridge.feature.searchValidation", true);
 pref("extensions.zotero-bridge.feature.advisorMeeting", true);
 pref("extensions.zotero-bridge.feature.draftCheck", true);
 pref("extensions.zotero-bridge.feature.gapCards", true);
+pref("extensions.zotero-bridge.feature.topicWizard", true);
 // 指導教授會議 (content/advisor.js): candidates in the 進度報告 dialog, 「不清楚」 merged from this many papers,
 // the decision log, the defense question bank, 首頁's 今天先做這件, and the ⚠️ sentences flagged 想問老師 (≤ 100)
 pref("extensions.zotero-bridge.advisor.candidates", true);
@@ -204,6 +205,9 @@ pref("extensions.zotero-bridge.advisor.quoteFlags", "[]");
 pref("extensions.zotero-bridge.draftCheck.runLength", "3");
 // 缺口論證卡 (content/gap-cards.js): count PubMed hits for intervention AND outcome when a card is made
 pref("extensions.zotero-bridge.gapCards.pubmedCount", true);
+// 研究主題精靈 (content/topic-wizard.js): the default of step 5's 「勾選匯入後，排進 AI 筆記」 (the bot's aiNotes,
+// topic-bot.js importChecked hands the imported items to the normal sync with ai "missing")
+pref("extensions.zotero-bridge.topicWizard.aiNotes", true);
 // 撤稿提醒 (content/retraction.js): rewrite the existing notes of items whose retraction state changed; the refs already written
 pref("extensions.zotero-bridge.retraction.refreshNotes", true);
 pref("extensions.zotero-bridge.retraction.seen", "[]");
