@@ -509,11 +509,12 @@ test("right-click and Tools menus: one ZotMax submenu each, grouped by stage, tw
 	let caption = itemMenu.menus.find(m => m.l10nID === "zotero-bridge-stage-read");
 	assert.equal(caption.onCommand, undefined);
 	same(showing(caption, ctx).classes, ["zotero-bridge-caption"]);
-	// The collection menu: the collection's commands
+	// The collection menu: 研究專案頁… first, a separator, then the collection's commands
 	let cctx = { collectionTreeRows: [row(collection)] };
 	assert.equal(showing(collMenu, cctx).visible, true);
 	same(shown(collMenu, cctx), [
-		"# zotero-bridge-stage-question",
+		"zotero-bridge-cmd-project",
+		"—", "# zotero-bridge-stage-question",
 		"zotero-bridge-cmd-topic-wizard", "zotero-bridge-cmd-pico-card",
 		"—", "# zotero-bridge-stage-search",
 		"zotero-bridge-cmd-search-log", "zotero-bridge-cmd-search-validation", "zotero-bridge-chase-tools-included", "zotero-bridge-chase-tools-import",
@@ -538,6 +539,7 @@ test("right-click and Tools menus: one ZotMax submenu each, grouped by stage, tw
 		"zotero-bridge-menu-synthesis", "zotero-bridge-menu-review-draft", "zotero-bridge-cmd-pico-table",
 	]);
 	same(shown(collMenu, cctx).filter(x => !x.startsWith("#") && x !== "—"), [
+		"zotero-bridge-cmd-project",
 		"zotero-bridge-cmd-topic-wizard", "zotero-bridge-cmd-pico-card",
 		"zotero-bridge-cmd-search-log", "zotero-bridge-cmd-search-validation", "zotero-bridge-chase-tools-included", "zotero-bridge-chase-tools-import",
 		"zotero-bridge-cmd-topic-bot-setup", "zotero-bridge-cmd-topic-bot-run", "zotero-bridge-cmd-topic-bot-import", "zotero-bridge-cmd-zh-meta", "zotero-bridge-classify-tools",
@@ -607,6 +609,68 @@ test("gating is live: switched-off commands, empty groups and empty submenus hid
 	assert.equal(showing(search, { items: [new env.MockItem("note")] }).visible, false);
 	// Registration never changed
 	same(env.menus, registered);
+	same(env.errors, []);
+});
+
+test("collection menu: 研究專案頁… first with its separator, behind its switch; it opens the right-clicked collection's project", async () => {
+	let env = await setup();
+	let F = env.ZB.features;
+	let { collection, other } = papers(env);
+	let calls = spies(env, ["project.open"]);
+	let collMenu = zbSubmenu(env, "zotero-bridge-collection");
+	let itemMenu = zbSubmenu(env, "zotero-bridge-item");
+	let cctx = { collectionTreeRows: [row(collection), row(other)] };
+	let [entry, sep] = collMenu.menus;
+	assert.equal(entry.l10nID, "zotero-bridge-cmd-project");
+	assert.equal(entry.menuType, "menuitem");
+	assert.equal(sep.menuType, "separator");
+	same(shown(collMenu, cctx).slice(0, 3), ["zotero-bridge-cmd-project", "—", "# zotero-bridge-stage-question"]);
+	// Not in the item menu
+	assert.ok(!itemMenu.menus.some(m => m.l10nID === "zotero-bridge-cmd-project"));
+	// Runs on the first right-clicked collection
+	await entry.onCommand({}, cctx);
+	same(calls.pop(), ["project.open", collection, null]);
+	// Switched off: gone with its separator; nothing else changes
+	F.setEnabled("projectPage", false);
+	assert.equal(shown(collMenu, cctx)[0], "# zotero-bridge-stage-question");
+	F.setEnabled("projectPage", true);
+	// Every stage off: the menu still opens for 研究專案頁…, without a dangling separator
+	for (let f of F.FEATURES.map(x => x.id).filter(id => id !== "projectPage")) F.setEnabled(f, false);
+	assert.equal(showing(collMenu, cctx).visible, true);
+	same(shown(collMenu, cctx), ["zotero-bridge-cmd-project"]);
+	// No collection (My Library): the menu stays hidden
+	assert.equal(showing(collMenu, { collectionTreeRows: [] }).visible, false);
+	F.setEnabled("projectPage", false);
+	assert.equal(showing(collMenu, cctx).visible, false);
+	same(env.errors, []);
+});
+
+test("palette: 研究專案頁… is found by its keywords and tagged with its group 「研究專案」; it opens the selected collection's project", async () => {
+	let env = await setup();
+	let { collection } = papers(env);
+	let calls = spies(env, ["project.open"]);
+	env.selection.collection = collection;
+	let { dialog, view, doc } = await openPalette(env);
+	view.query("專案");
+	let first = doc.querySelector('[role="option"]');
+	assert.equal(first.getAttribute("data-zb-entry"), "project");
+	assert.equal(first.querySelector(".zb-pal-group-tag").textContent, "研究專案");
+	assert.equal(view.choose(), "run");
+	await tick();
+	assert.equal(dialog.closed, true);
+	let [name, opened, win] = calls.pop();
+	assert.equal(name, "project.open");
+	assert.equal(opened, collection);
+	assert.equal(win, env.win, "the main window the palette was opened from");
+	// Switched off: listed with where to turn it on, never run
+	env.ZB.features.setEnabled("projectPage", false);
+	({ dialog, view, doc } = await openPalette(env));
+	view.query("研究專案");
+	assert.equal(view.active().id, "project");
+	assert.match(doc.querySelector('[data-zb-entry="project"] .zb-pal-why').textContent, /^到 設定 → 功能 打開『研究專案頁』/);
+	assert.equal(view.choose(), "settings");
+	assert.equal(env.prefStore[P + "prefs.pendingSection"], "feature:projectPage");
+	same(calls, []);
 	same(env.errors, []);
 });
 
@@ -872,10 +936,10 @@ test("palette window: grouped results, type to filter, arrows move, Enter runs t
 	assert.equal(doc.getElementById("zb-pal-status").getAttribute("role"), "status");
 	assert.equal(doc.documentElement.getAttribute("title"), "ZotMax 快速指令");
 	assert.match(root.querySelector(".zb-pal-foot").textContent, /上下鍵選擇 · Enter 執行 · Esc 關閉隨時開啟：Ctrl\+Shift\+P/);
-	// Empty query: 研究專案頁… on its own first, then grouped by stage, settings last
-	// (the first group's caption 「研究專案」 comes with palette.js' "project" group)
+	// Empty query: 研究專案頁… on its own first (its group 「研究專案」), then grouped by stage, settings last
 	let titles = [...root.querySelectorAll(".zb-pal-group-title")].map(t => t.textContent);
-	same(titles.slice(1), ["1 研究問題", "2 檢索", "3 每日新文獻", "4 篩選", "5 閱讀與評讀", "6 寫作", "設定"]);
+	same(titles, ["研究專案", "1 研究問題", "2 檢索", "3 每日新文獻", "4 篩選", "5 閱讀與評讀", "6 寫作", "設定"]);
+	assert.equal(root.querySelector('[data-zb-entry="project"] .zb-pal-name').textContent, "研究專案頁…");
 	same([...root.querySelectorAll(".zb-pal-group")][0].querySelectorAll('[role="option"]').length, 1);
 	assert.equal(root.querySelector('[aria-selected="true"]').getAttribute("data-zb-entry"), "project");
 	assert.equal(input.getAttribute("aria-activedescendant"), root.querySelector('[aria-selected="true"]').id);

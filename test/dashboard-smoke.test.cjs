@@ -418,12 +418,40 @@ test("only manual runs with the setting on rebuild it, and a failing dashboard n
 	assert.deepEqual(env.requests, []);
 });
 
-test("更新研究儀表板 without a vault asks for the vault path", async () => {
-	let env = await setup({ vault: null });
+test("更新研究儀表板 without a notes folder asks for a plain folder; 取消 → nothing; in the folder: the pages, no .base, no .canvas", async () => {
+	let env = await setup({ vault: null, prefs: { "extensions.zotero-bridge.obsidian.createBase": true } });
+	let ZB = env.context.ZB;
+	let asked = [];
+	let answers = ["cancel", "pick"];
+	ZB.main.runtime.prompt = (win, title, text) => {
+		asked.push({ title, text });
+		return answers.shift() || "cancel";
+	};
+	let folder = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-dashboard-folder-"));
+	ZB.main.runtime.pickFolder = async () => folder;
 	let before = env.descriptions.length;
-	toolsEntry(env).onCommand();
-	await settle(() => env.descriptions.length > before);
-	assert.match(env.descriptions.at(-1), /請先到 設定 → ZotMax 填入 Obsidian vault 路徑/);
+	assert.equal(await ZB.dashboard.runFromMenu(), null);
+	assert.equal(asked.length, 1);
+	assert.equal(asked[0].title, "ZotMax：研究儀表板");
+	assert.match(asked[0].text, /^首頁、主題頁和研究儀表板要存成 Markdown 檔，放在電腦裡的一個資料夾。/);
+	assert.match(asked[0].text, /\n\n首頁、主題頁和研究儀表板讀的是資料夾裡的文獻筆記：先同步這個分類（同步但不呼叫 AI）再回來。$/);
+	assert.equal(env.descriptions.length, before, "cancelled quietly");
+	assert.deepEqual(fs.readdirSync(folder), []);
+
+	// 選別的資料夾…: a plain folder; the literature notes synced there, then the pages
+	let result = await ZB.dashboard.runFromMenu();
+	assert.ok(result, "written");
+	assert.equal(env.prefStore["extensions.zotero-bridge.notes.app"], "folder");
+	await ZB.main.run(library(env), { targets: ["obsidian"], ai: "reuse" });
+	result = await ZB.dashboard.runFromMenu();
+	assert.equal(asked.length, 2, "asked once");
+	assert.ok(fs.existsSync(path.join(folder, result.relPath)), result.relPath);
+	assert.match(env.descriptions.at(-1), /^已更新 .+：\d+ 篇文獻/);
+	let files = fs.readdirSync(folder, { recursive: true }).map(String);
+	assert.ok(files.some(f => /主題/.test(f)), files.join(", "));
+	assert.deepEqual(files.filter(f => /\.(base|canvas)$/.test(f)), [], "Obsidian-only files are not written in a plain folder");
+	assert.doesNotMatch(fs.readFileSync(path.join(folder, result.relPath), "utf8"), /Bases 檢視/);
+	assert.deepEqual(env.requests, []);
 	assert.deepEqual(env.errors, []);
 });
 

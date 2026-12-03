@@ -25,6 +25,18 @@ function makeEnv({ prefs, fetch, confirm = () => true, lookup = {} }) {
 	let errors = [];
 	let confirms = [];
 	let translations = [];
+	// 勾選清單 windows (checklist.xhtml in a DOM) and what was opened (main.openNote)
+	let dialogs = [];
+	let launched = [];
+	let mainWindow = {
+		openDialog(url, name, features) {
+			assert.equal(url, "chrome://zotero-bridge/content/checklist.xhtml");
+			assert.match(features, /chrome/);
+			let dom = new JSDOM(fs.readFileSync(path.join(ROOT, "content", "checklist.xhtml"), "utf8"), { contentType: "application/xml" });
+			dialogs.push(dom.window);
+			return dom.window;
+		},
+	};
 
 	class MockItem {
 		constructor(type, fields = {}) {
@@ -74,7 +86,9 @@ function makeEnv({ prefs, fetch, confirm = () => true, lookup = {} }) {
 		ItemPaneManager: { registerSection: o => o.paneID, unregisterSection: () => true },
 		PreferencePanes: { register: async () => "pane" },
 		getMainWindows: () => [],
-		getMainWindow: () => ({}),
+		getMainWindow: () => mainWindow,
+		launchURL: (u) => { launched.push(u); },
+		launchFile: (p) => { launched.push(p); },
 		getActiveZoteroPane: () => ({ getSelectedCollections: () => (activeCollection ? [activeCollection] : []) }),
 		Items: {
 			get: ids => (Array.isArray(ids) ? ids.map(id => items.get(id)) : items.get(ids)),
@@ -180,7 +194,7 @@ function makeEnv({ prefs, fetch, confirm = () => true, lookup = {} }) {
 	});
 	vm.runInContext(fs.readFileSync(path.join(ROOT, "bootstrap.js"), "utf8"), context, { filename: "bootstrap.js" });
 	return {
-		context, MockItem, items, menus, progressLines, descriptions, errors, confirms, translations, prefStore, addCollection,
+		context, MockItem, items, menus, progressLines, descriptions, errors, confirms, translations, prefStore, addCollection, dialogs, launched,
 		setActiveCollection: (c) => { activeCollection = c; },
 	};
 }
@@ -331,8 +345,18 @@ test("主題搜尋機器人: set up from the PICO card, run PubMed + citations, 
 	same(tags.oa, ["來源/引文追蹤", "新文獻", "追蹤/跌倒"]);
 	note = fs.readFileSync(path.join(env.vault, ...NOTE), "utf8");
 	assert.match(note, /- \[x\] ✅ 已匯入 ⭐⭐⭐ \*\*Nurse-led/);
-	// Re-importing finds nothing new
-	same(await ZB.topicBot.importChecked(collection), { imported: 0, failed: [] });
+	// Nothing new ticked: the 勾選清單 opens with the two not imported yet, ticked as the note has them; 關閉 changes nothing
+	let shown = null;
+	ZB.checklist.runtime.onOpen = (win, view) => {
+		shown = view.boxes.map(b => [b.row.title.replace(/^⭐+ /, "").slice(0, 14), b.box.checked]);
+		win.document.querySelector(".zb-cl-cancel").click();
+	};
+	let unchanged = fs.readFileSync(path.join(env.vault, ...NOTE), "utf8");
+	same(await ZB.topicBot.importChecked(collection), { imported: 0, failed: [], cancelled: true });
+	same(shown, [["Falls after di", false], ["Hand hygiene i", false]]);
+	assert.equal(env.dialogs.length, 1, "only when nothing new is ticked: the import above went straight through");
+	assert.equal(fs.readFileSync(path.join(env.vault, ...NOTE), "utf8"), unchanged);
+	ZB.checklist.runtime.onOpen = null;
 	// The next run moves the imported ones out of 待看
 	ZB.topicBot.runtime.now = () => new Date("2026-10-26T09:00:00Z");
 	env.state.pubmedIDs = [];

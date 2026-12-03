@@ -129,6 +129,7 @@ function makeEnv({ prefs, fetch }) {
 		PreferencePanes: { register: async () => "pane" },
 		Reader: { open: async (id, location) => { opened.push({ id, location: location || null }); } },
 		launchURL: (url) => { launched.push(url); },
+		launchFile: (file) => { launched.push({ file }); },
 		getMainWindows: () => [],
 		getMainWindow: () => ({}),
 		getActiveZoteroPane: () => ({ getSelectedCollections: () => [] }),
@@ -623,6 +624,36 @@ test("links and the last sync time come from the literature note in the vault", 
 	render();
 	await until(() => !body.querySelector("[data-zb-links]").hidden, "the links again");
 	assert.equal(body.querySelectorAll("[data-zb-link]").length, 3);
+	assert.deepEqual(env.errors, []);
+});
+
+test("a plain notes folder: 「開啟筆記檔」 and 開啟全文筆記 open the Markdown files; not synced yet says 筆記資料夾", async () => {
+	let folder = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-panel-folder-"));
+	let env = await setup({ [P + "obsidian.vaultPath"]: folder, [P + "notes.app"]: "folder", [P + "obsidian.folder"]: "Zotero", [P + "obsidian.filenameFormat"]: "citekey" });
+	let { item } = richPaper(env);
+	let { doc, body } = dom();
+	let render = () => env.section.onRender({ doc, body, item, setSectionSummary: () => {} });
+
+	render();
+	await until(() => !sub(body, "status").querySelector("[data-zb-synced]").hidden, "the sync line");
+	let synced = sub(body, "status").querySelector("[data-zb-synced]");
+	assert.equal(synced.textContent, "還沒有同步到筆記資料夾。");
+	assert.equal(synced.firstElementChild.getAttribute("data-l10n-id"), "zotero-bridge-pane-not-synced-folder");
+	assert.equal(body.querySelector("[data-zb-links]").hidden, true);
+
+	await fsp.mkdir(path.join(folder, "Zotero", "全文"), { recursive: true });
+	await fsp.writeFile(path.join(folder, "Zotero", "chen2024.md"), `---\nzotero_key: "library/${item.key}"\nfulltext: "[[Zotero/全文/chen2024]]"\nlast_synced: "2026-10-01T08:00:00Z"\n---\n`);
+	await fsp.writeFile(path.join(folder, "Zotero", "全文", "chen2024.md"), "---\nfulltext_of: x\n---\n");
+	render();
+	await until(() => !body.querySelector("[data-zb-links]").hidden, "the links");
+	let links = [...body.querySelectorAll("[data-zb-link]")];
+	assert.deepEqual(links.map(l => [l.dataset.zbLink, l.textContent, l.getAttribute("data-l10n-id")]), [
+		["file", "開啟筆記檔", "zotero-bridge-pane-link-file"], ["fulltext", "開啟全文筆記", "zotero-bridge-pane-link-fulltext"],
+	]);
+	assert.ok(!body.textContent.includes("Obsidian"), body.textContent);
+	links[0].click();
+	links[1].click();
+	assert.deepEqual(env.launched, [{ file: path.join(folder, "Zotero", "chen2024.md") }, { file: path.join(folder, "Zotero", "全文", "chen2024.md") }]);
 	assert.deepEqual(env.errors, []);
 });
 

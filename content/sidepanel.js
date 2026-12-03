@@ -72,6 +72,8 @@
 		openFeatures: ["zotero-bridge-pane-open-features", "打開設定"],
 		linkObsidian: ["zotero-bridge-pane-link-obsidian", "在 Obsidian 開啟筆記"],
 		linkFullText: ["zotero-bridge-pane-link-fulltext", "開啟全文筆記"],
+		// A plain notes folder (design 1.0.0 §2.2): the Markdown file itself, in the system's Markdown app
+		linkFile: ["zotero-bridge-pane-link-file", "開啟筆記檔"],
 		linkNotion: ["zotero-bridge-pane-link-notion", "在 Notion 開啟"],
 		noHighlights: ["zotero-bridge-pane-no-highlights", "還沒有劃線。在 PDF 上劃線，這裡會依顏色的意義分組。"],
 		colors: ["zotero-bridge-pane-colors", "顏色的意義"],
@@ -86,6 +88,7 @@
 		classified: ["zotero-bridge-pane-classified", "自動分類"],
 		lastSynced: ["zotero-bridge-pane-last-synced", "上次同步：{ $name }"],
 		notSynced: ["zotero-bridge-pane-not-synced", "還沒有同步到 Obsidian。"],
+		notSyncedFolder: ["zotero-bridge-pane-not-synced-folder", "還沒有同步到筆記資料夾。"],
 		summaryNone: ["zotero-bridge-pane-summary-none", "尚未產生"],
 		summaryOff: ["zotero-bridge-pane-summary-off", "AI 筆記已關閉"],
 		"cmd-sync": ["zotero-bridge-pane-cmd-sync", "同步"],
@@ -724,18 +727,21 @@
 		let current = () => alive() && renders.get(body) === count;
 		Promise.resolve(ZB().main.noteLinks(item)).then((info) => {
 			if (!current() || !info) return;
-			let link = (name, url, kind) => {
+			// A URL (obsidian://, Notion) or, in a plain notes folder, a file path (Zotero.launchFile)
+			let link = (name, target, kind, file) => {
 				let b = t(doc, "button", name, null, { class: "zb-sp-link", type: "button", "data-zb-link": kind });
-				listen(b, "click", () => Zotero.launchURL(url));
+				listen(b, "click", () => (file ? Zotero.launchFile(target) : Zotero.launchURL(target)));
 				return b;
 			};
 			if (info.obsidian) links.append(link("linkObsidian", info.obsidian, "obsidian"));
+			else if (info.file) links.append(link("linkFile", info.file, "file", true));
 			if (info.fullText) links.append(link("linkFullText", info.fullText, "fulltext"));
+			else if (info.fullTextFile) links.append(link("linkFullText", info.fullTextFile, "fulltext", true));
 			if (info.notion) links.append(link("linkNotion", info.notion, "notion"));
 			links.hidden = !links.childNodes.length;
 			if (featureOn("sync")) {
 				if (info.lastSynced) status.synced.append(t(doc, "span", "lastSynced", { name: localTime(info.lastSynced) }));
-				else if (info.vault && !info.found) status.synced.append(t(doc, "span", "notSynced"));
+				else if (info.vault && !info.found) status.synced.append(t(doc, "span", info.app === "folder" ? "notSyncedFolder" : "notSynced"));
 			}
 			status.synced.hidden = !status.synced.childNodes.length;
 			if (status.alone && !status.synced.hidden) status.details.hidden = false;

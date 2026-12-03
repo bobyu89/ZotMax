@@ -265,7 +265,8 @@ const GRADUATE_BUNDLES = {
 };
 const GRADUATE_MORE = {
 	read: ["sync-obsidian", "sync-notion", "status", "vault-layout"],
-	write: ["synthesis", "pico-table", "bibliography", "export-collection", "word-style", "dashboard", "planet-build", "concepts"],
+	// 更新研究儀表板 and 開啟群島地圖 are in the 研究專案頁 window (stages.VIA_PROJECT), not here
+	write: ["synthesis", "pico-table", "bibliography", "export-collection", "word-style", "planet-build", "concepts"],
 };
 // 🩺 臨床 EBP 報告 (its switches applied)
 const CLINICAL = {
@@ -377,13 +378,19 @@ test("menu, fresh profile (🎓): 快速指令… first, captions 1–6, exactly
 	assert.deepEqual(bundles, GRADUATE_BUNDLES, "PubMed 追蹤 is off in 🎓");
 	assert.deepEqual(more, GRADUATE_MORE);
 	assert.deepEqual(separators, ["search", "inbox", "screen", "read", "write", "more", "settings"], "no stage separator above the first stage");
-	// 快速指令… first, with its shortcut, then its own separator
+	// 快速指令… first, with its shortcut, then 研究專案頁…, then their separator
 	let first = popup.firstElementChild;
 	assert.equal(first.getAttribute("data-zb-entry"), "palette");
 	assert.equal(first.getAttribute("data-l10n-id"), "zotero-bridge-cmd-palette");
 	assert.equal(first.getAttribute("acceltext"), "Ctrl+Shift+P");
-	assert.equal(first.nextElementSibling.localName, "menuseparator");
-	assert.equal(first.nextElementSibling.hidden, false);
+	let project = first.nextElementSibling;
+	assert.equal(project.getAttribute("data-zb-entry"), "project");
+	assert.equal(project.localName, "menuitem");
+	assert.equal(project.getAttribute("data-l10n-id"), "zotero-bridge-cmd-project");
+	assert.equal(project.hidden, false);
+	assert.equal(project.nextElementSibling.localName, "menuseparator");
+	assert.equal(project.nextElementSibling.hidden, false);
+	assert.equal(popup.querySelectorAll('[data-zb-entry="project"]').length, 1, "outside the stages: once");
 	// Stage captions come from Fluent (both locales)
 	let captions = [...popup.querySelectorAll(":scope > .zotero-bridge-tb-caption")];
 	assert.deepEqual(captions.map(c => c.getAttribute("data-l10n-id")), STAGE_IDS.map(id => `zotero-bridge-stage-${id}`));
@@ -429,8 +436,7 @@ test("switches: turning on 文獻探討草稿 puts it in 更多… without a res
 	let F = env.ZB.features;
 	F.setEnabled("reviewDraft", true);
 	let { more, popup } = openMenu(env);
-	assert.deepEqual(more.write, ["synthesis", "review-draft", "pico-table", "bibliography", "export-collection", "word-style", "dashboard", "planet-build",
-		"concepts"]);
+	assert.deepEqual(more.write, ["synthesis", "review-draft", "pico-table", "bibliography", "export-collection", "word-style", "planet-build", "concepts"]);
 	let draft = popup.querySelector('[data-zb-more] [data-zb-entry="review-draft"]');
 	assert.equal(draft.getAttribute("data-l10n-id"), "zotero-bridge-menu-review-draft");
 	assert.equal(env.ZB.commands.get("review-draft").label, "產生文獻探討草稿（AI）");
@@ -710,6 +716,65 @@ test("nothing suitable selected: the plugin's usual message, and nothing runs", 
 	await command(env, "classify");
 	assert.equal(descriptions.pop(), "請先選取文獻，或在分類上按右鍵。");
 	assert.deepEqual(calls, []);
+	assert.deepEqual(env.errors, []);
+});
+
+test("研究專案頁…: right after 快速指令…, hidden with its switch (live), opens the project window for the selected collection", async () => {
+	let env = await setup();
+	let { ZB, selection } = env;
+	let F = ZB.features;
+	let calls = [];
+	ZB.project.open = (...args) => {
+		calls.push(args);
+		return Promise.resolve(null);
+	};
+	let collection = { id: 7, name: "跌倒回顧", libraryID: 1 };
+	selection.collection = collection;
+	let { popup } = openMenu(env);
+	let project = popup.querySelector('[data-zb-entry="project"]');
+	assert.equal(project.previousElementSibling.getAttribute("data-zb-entry"), "palette");
+	await command(env, "project");
+	assert.equal(calls.length, 1);
+	assert.equal(calls[0][0], collection, "the selected collection");
+	assert.equal(calls[0][1], env.win, "the button's main window");
+	// No collection selected (the library root): the window decides (last project, else the picker)
+	selection.collection = null;
+	await command(env, "project");
+	assert.equal(calls[1][0], null);
+	// Switched off: hidden on the next open; the separator stays for 快速指令…; on again: back
+	F.setEnabled("projectPage", false);
+	({ popup } = openMenu(env));
+	assert.equal(popup.querySelector('[data-zb-entry="project"]').hidden, true);
+	assert.equal(popup.querySelector("[data-zb-palette-separator]").hidden, false);
+	F.setEnabled("projectPage", true);
+	({ popup } = openMenu(env));
+	assert.equal(popup.querySelector('[data-zb-entry="project"]').hidden, false);
+	// An identity change rebuilds the menu right away; the entry keeps its place in every identity
+	for (let identity of ["clinical", "complete", "graduate"]) {
+		F.applyIdentity(identity);
+		({ popup } = openMenu(env));
+		let el = popup.querySelector('[data-zb-entry="project"]');
+		assert.equal(el.previousElementSibling.getAttribute("data-zb-entry"), "palette", identity);
+		assert.equal(el.hidden, false, `${identity}: on in every identity`);
+	}
+	assert.deepEqual(env.errors, []);
+});
+
+test("更新研究儀表板 and 開啟群島地圖: never in 🎓/🩺 更多… even when on (they are in the 研究專案頁 window); ⚙️ 完整 keeps them", async () => {
+	let env = await setup();
+	let F = env.ZB.features;
+	F.setEnabled("dashboard", true);
+	F.setEnabled("planetMap", true);
+	let { popup, more } = openMenu(env);
+	for (let id of ["dashboard", "planet-map"]) assert.equal(popup.querySelector(`[data-zb-entry="${id}"]`), null, `🎓: ${id}`);
+	assert.ok(!more.write.includes("dashboard"));
+	F.applyIdentity("clinical");
+	for (let id of ["dashboard", "planetMap"]) F.setEnabled(id, true);
+	({ popup } = openMenu(env));
+	for (let id of ["dashboard", "planet-map"]) assert.equal(popup.querySelector(`[data-zb-entry="${id}"]`), null, `🩺: ${id}`);
+	F.applyIdentity("complete");
+	({ popup } = openMenu(env));
+	for (let id of ["dashboard", "planet-map"]) assert.ok(popup.querySelector(`:scope > [data-zb-entry="${id}"]`), `⚙️: ${id} top-level`);
 	assert.deepEqual(env.errors, []);
 });
 

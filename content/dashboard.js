@@ -1084,9 +1084,12 @@
 		return out.sort((a, b) => String(b.generatedAt).localeCompare(String(a.generatedAt)) || a.name.localeCompare(b.name));
 	}
 
-	/** Create `研究儀表板.base` once (Bases setting on; in 90 系統 when organized); an existing file is never overwritten. */
+	/**
+	 * Create `研究儀表板.base` once (Bases setting on; in 90 系統 when organized); an existing file is never overwritten.
+	 * A plain notes folder (settings.app "folder", design 1.0.0 §2.2) gets none: Bases are Obsidian-only (an old one stays).
+	 */
 	async function ensureBase(settings) {
-		if (!settings.createBase) return "";
+		if (!settings.createBase || settings.app === "folder") return "";
 		let parts = core.vaultFolder(settings, "system");
 		let dir = PathUtils.join(settings.vaultPath, ...parts);
 		let path = PathUtils.join(dir, BASE_NAME);
@@ -1164,16 +1167,14 @@
 		return ZB.main.enqueue(async () => {
 			let settings;
 			try {
-				settings = await ZB.main.readSettings();
+				// Without a notes folder: asks once for a plain folder (design 1.0.0 §2.2); the pages read the notes
+				settings = await ZB.main.notesPlace(headline, { purpose: "首頁、主題頁和研究儀表板", readsNotes: true });
 			}
 			catch (e) {
 				ZB.main.notify("ZotMax 設定有誤", String(e.message || e));
 				return null;
 			}
-			if (!settings.vaultPath) {
-				ZB.main.notify(headline, "請先到 設定 → ZotMax 填入 Obsidian vault 路徑。");
-				return null;
-			}
+			if (!settings) return null;
 			try {
 				let result = await update(settings);
 				let s = result.stats;
