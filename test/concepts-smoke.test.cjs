@@ -1,6 +1,6 @@
 // Concept hub notes (概念卡片) through the real plugin in a mocked Zotero: built after a manual sync and
 // from the toolbar button or 快速指令, user content kept, cards never deleted, never failing a sync, the dashboard's
-// 熱門概念 section, and the per-concept AI synthesis (request shape, [S#] citations, ledger).
+// 熱門概念 section; an 「AI 綜整（草稿）」 block left by 0.43.0's AI synthesis (removed in 0.44.0) is kept as it is.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -14,7 +14,7 @@ const ROOT = path.join(__dirname, "..");
 const ROOT_URI = "file://" + ROOT + "/";
 
 // The parts of Zotero, Gecko and the plugin scope that a sync and the dashboard touch (copied from dashboard-smoke)
-function makeEnv({ prefs, fetch, confirm = () => true, select = () => 0 }) {
+function makeEnv({ prefs, fetch, confirm = () => true }) {
 	let items = new Map();
 	let nextID = 100;
 	let menus = [];
@@ -24,7 +24,6 @@ function makeEnv({ prefs, fetch, confirm = () => true, select = () => 0 }) {
 	let errors = [];
 	let saves = [];
 	let confirms = [];
-	let selects = [];
 	let knownTags = new Set();
 
 	class MockItem {
@@ -169,14 +168,6 @@ function makeEnv({ prefs, fetch, confirm = () => true, select = () => 0 }) {
 			},
 			prompt: {
 				confirm: (win, title, text) => { confirms.push(text); return confirm(text); },
-				// Services.prompt.select: the chosen index goes into out.value; null = cancel
-				select: (win, title, text, labels, out) => {
-					selects.push({ text, labels });
-					let i = select(labels);
-					if (i === null) return false;
-					out.value = i;
-					return true;
-				},
 			},
 			logins: {
 				searchLoginsAsync: async m => logins.filter(l => Object.entries(m).every(([k, v]) => l[k] === v)),
@@ -188,32 +179,15 @@ function makeEnv({ prefs, fetch, confirm = () => true, select = () => 0 }) {
 	});
 	vm.runInContext(fs.readFileSync(path.join(ROOT, "bootstrap.js"), "utf8"), context, { filename: "bootstrap.js" });
 	return {
-		context, MockItem, items, menus, panes, progressLines, descriptions, errors, saves, confirms, selects, prefStore, addCollection,
+		context, MockItem, items, menus, panes, progressLines, descriptions, errors, saves, confirms, prefStore, addCollection,
 		setActiveCollection: (c) => { activeCollection = c; },
 	};
 }
 
-const AI_ANSWER = `## 定義與內涵
-自我效能是相信自己能完成特定行為的信念 [S1]。
-
-## 測量方式
-多以量表測量，介入後分數提升 12.5 分 [S1]，另一研究為 40 分 [S2]。
-
-## 研究缺口
-缺少長期追蹤 [S7]。
-
-## 參考文獻
-- 不應出現
-`;
-
-function claude(log) {
-	let ok = json => ({ status: 200, ok: true, headers: { get: () => null }, text: async () => JSON.stringify(json) });
-	return async (url, init) => {
-		let body = init && init.body ? JSON.parse(init.body) : undefined;
-		log.push({ url, body, headers: init && init.headers });
-		if (url.startsWith("https://api.anthropic.com/")) {
-			return ok({ model: "test-model", stop_reason: "end_turn", content: [{ type: "text", text: AI_ANSWER }], usage: { input_tokens: 20000, output_tokens: 3000 } });
-		}
+// Building concept cards never goes online; any request is a failure
+function offline(log) {
+	return async (url) => {
+		log.push({ url });
 		throw new Error(`unexpected request ${url}`);
 	};
 }
@@ -222,16 +196,12 @@ async function setup(opts = {}) {
 	let vault = opts.vault === null ? "" : await fsp.mkdtemp(path.join(os.tmpdir(), "zb-concepts-"));
 	let requests = [];
 	let env = makeEnv({
-		fetch: claude(requests),
-		select: opts.select,
+		fetch: offline(requests),
 		confirm: opts.confirm,
 		prefs: Object.assign({
 			"extensions.zotero-bridge.obsidian.vaultPath": vault,
 			"extensions.zotero-bridge.obsidian.folder": "Zotero",
 			"extensions.zotero-bridge.obsidian.createBase": false,
-			"extensions.zotero-bridge.llm.provider": "anthropic",
-			"extensions.zotero-bridge.llm.anthropicModel": "test-model",
-			"extensions.zotero-bridge.usage.prices": JSON.stringify({ "test-model": { input: 1, output: 5 } }),
 		}, opts.prefs),
 	});
 	await vm.runInContext(`startup({ id: "zotero-bridge@bobyu89.github.io", version: "0.0.0", rootURI: ${JSON.stringify(ROOT_URI)} })`, env.context);
@@ -280,14 +250,12 @@ function read(env, name) {
 	return fs.readFileSync(path.join(conceptDir(env), name), "utf8");
 }
 
-/** 更新概念卡片 and 為概念卡片產生 AI 綜整… as the toolbar button and 快速指令 run them (commands.js). */
+/** 更新概念卡片 as the toolbar button and 快速指令 run it (commands.js). */
 function tools(env) {
 	let C = env.context.ZB.commands;
-	assert.deepEqual([C.get("concepts").l10n, C.get("concepts-ai").l10n], ["zotero-bridge-menu-concepts-update", "zotero-bridge-menu-concepts-ai"]);
-	assert.deepEqual([C.get("concepts").group, C.get("concepts-ai").group], ["organize", "ai"]);
+	assert.equal(C.get("concepts").l10n, "zotero-bridge-menu-concepts-update");
 	return {
 		update: { onCommand: () => C.execute("concepts") },
-		ai: { onCommand: () => C.execute("concepts-ai") },
 	};
 }
 
@@ -421,98 +389,40 @@ test("no concepts yet: nothing is written; the command says so; without a vault 
 	assert.deepEqual(none.errors, []);
 });
 
-test("AI synthesis for a concept: pick from the most cited, cost confirm, [S#] request, card block with links, number check and ledger", async () => {
-	let picked = [];
-	let env = await setup({
-		select: (labels) => {
-			picked.push(labels);
-			return labels.findIndex(l => l.startsWith("Self-efficacy"));
-		},
-		prefs: { "extensions.zotero-bridge.concepts.aliases": "Self-efficacy = 自我效能" },
-	});
-	let ZB = env.context.ZB;
-	await env.context.ZB.secrets.set("anthropicKey", "sk-ant-test");
-	let items = library(env);
-	await ZB.main.run(items, { targets: ["obsidian"], ai: "reuse" });
-	let sePath = path.join(conceptDir(env), "Self-efficacy.md");
-	fs.writeFileSync(sePath, fs.readFileSync(sePath, "utf8") + "我的想法。\n");
-
-	await tools(env).ai.onCommand();
-	await settle(() => env.requests.length > 0 && env.progressLines.some(l => /已寫入/.test(l.text)));
-	// Only concepts with at least 2 papers, most cited first
-	assert.deepEqual([...picked[0]], ["Self-efficacy（3 篇）", "Morse Fall Scale（2 篇，測量工具）"]);
-	assert.match(env.confirms.at(-1), /^將用 test-model 依 3 篇文獻為「Self-efficacy」產生 AI 綜整，會產生一次 API 費用。\n預估費用：約 US\$/);
-
-	assert.equal(env.requests.length, 1);
-	let req = env.requests[0];
-	assert.equal(req.url, "https://api.anthropic.com/v1/messages");
-	assert.equal(req.headers["x-api-key"], "sk-ant-test");
-	assert.equal(req.body.model, "test-model");
-	let system = req.body.system.map(b => b.text).join("\n");
-	assert.match(system, /引用只能使用提供的代號 \[S1\]、\[S2\]/);
-	let content = req.body.messages[0].content;
-	let user = typeof content === "string" ? content : content.map(x => x.text || "").join("\n");
-	assert.match(user, /^以下是 3 篇文獻（代號 S1、S2、S3）。/);
-	// Newest first: S1 = Study 3, S2 = the long-term care study, S3 = Study 1 (its AI note and study data)
-	assert.match(user, /<source id="S1">\n標題：Study 3 of fall prevention/);
-	assert.match(user, /<source id="S3">\n標題：Study 1 of fall prevention\n年份：2021\n[\s\S]*<study_data>\n研究設計：RCT[\s\S]*自我效能分數提升 12\.5 分。/);
-	assert.match(user, /<concept>\n名稱：Self-efficacy\n其他寫法：self efficacy、自我效能\n類型：概念\n<\/concept>/);
-
-	let card = fs.readFileSync(sePath, "utf8");
-	assert.match(card, /ai_synthesis: "[^"]+"\n/);
-	assert.match(card, /%% zotero-bridge:end %%\n\n%% zotero-bridge:concept-ai:start[^\n]*\n\n## 🤖 AI 綜整（草稿）\n\n> \[!warning\] AI 草稿：由 test-model 於/);
-	assert.match(card, /### 定義與內涵\n自我效能是相信自己能完成特定行為的信念 \[\[Zotero\/author3\|Author3, 2023\]\]。/);
-	// The Chinese-titled item is cited in Chinese APA (apa-zh.js)
-	assert.match(card, /另一研究為 40 分 \[\[Zotero\/author2\|Author2, M\.，2022\]\]。/);
-	assert.match(card, /缺少長期追蹤 【⚠️ 未知來源 S7】。/);
-	assert.doesNotMatch(card, /不應出現/);
-	assert.match(card, /### 參考文獻\n/);
-	assert.match(card, /> \[!warning\] 2 項需要回原文確認/);
-	// 12.5 is in Study 1's note, but the sentence cites S1 (Study 3)
-	assert.match(card, /中找不到 12\.5、40\n/);
-	assert.doesNotMatch(card, /Pandoc/);
-	assert.match(card, /concept-ai:end %%\n\n## ✍️ 我的筆記\n\n我的想法。\n$/);
-	assert.match(env.descriptions.join("\n"), /查核清單有 2 項需要回原文確認/);
-	// The ledger has the call
-	let ledger = JSON.parse(env.prefStore["extensions.zotero-bridge.usage.ledger"]);
-	let month = Object.values(ledger)[0];
-	assert.equal(month.byModel["test-model"].calls, 1);
-	assert.equal(month.byModel["test-model"].output, 3000);
-
-	// A rebuild keeps the AI block
-	await ZB.concepts.update(await ZB.main.readSettings());
-	assert.match(fs.readFileSync(sePath, "utf8"), /## 🤖 AI 綜整（草稿）[\s\S]*我的想法。\n$/);
-
-	// Cancelled at the list or at the cost: no request
-	let cancelled = await setup({ select: () => null });
-	await cancelled.context.ZB.secrets.set("anthropicKey", "sk-ant-test");
-	await cancelled.context.ZB.main.run(library(cancelled), { targets: ["obsidian"], ai: "reuse" });
-	await cancelled.context.ZB.concepts.synthesizeFromMenu();
-	assert.equal(cancelled.selects.length, 1);
-	let noCost = await setup({ confirm: () => false });
-	await noCost.context.ZB.secrets.set("anthropicKey", "sk-ant-test");
-	await noCost.context.ZB.main.run(library(noCost), { targets: ["obsidian"], ai: "reuse" });
-	await noCost.context.ZB.concepts.synthesizeFromMenu();
-	assert.equal(noCost.confirms.length, 1);
-	assert.deepEqual([cancelled.requests, noCost.requests], [[], []]);
-	assert.deepEqual([env.errors, cancelled.errors, noCost.errors], [[], [], []]);
-});
-
-test("AI synthesis needs an API key and two papers on one concept", async () => {
+test("a card's 「AI 綜整（草稿）」 block from 0.43.0 stays byte-for-byte through a sync and a rebuild; nothing asks an AI", async () => {
 	let env = await setup();
+	let ZB = env.context.ZB;
+	await ZB.main.run(library(env), { targets: ["obsidian"], ai: "reuse" });
+	let sePath = path.join(conceptDir(env), "Self-efficacy.md");
+	let card = fs.readFileSync(sePath, "utf8");
+	// What 0.43.0's 「為概念卡片產生 AI 綜整…」 left: the block after the managed region, ai_synthesis in the frontmatter
+	let block = "%% zotero-bridge:concept-ai:start — AI 綜整由 ZotMax 產生，重新產生時會覆寫；要保留修改請複製到區塊外 %%\n\n## 🤖 AI 綜整（草稿）\n\n"
+		+ "> [!warning] AI 草稿：由 test-model 於 2026-10-08 依 2 篇文獻的 AI 筆記產生；引用已轉為筆記連結，使用前請回原文確認。重新產生會覆寫這個區塊。\n\n"
+		+ "### 定義與內涵\n自我效能是信念 [[Zotero/author1|Author1, 2021]]。 \t\n\n### 參考文獻\n\n- Author1, M. (2021). Study 1 of fall prevention.\n\n%% zotero-bridge:concept-ai:end %%";
+	let end = "%% zotero-bridge:end %%";
+	let { frontmatter, body } = ZB.core.splitFrontmatter(card);
+	let at = body.indexOf(end) + end.length;
+	let withAI = `---\n${ZB.core.setFrontmatterValue(frontmatter, "ai_synthesis", "2026-10-08T12:00:00.000Z")}\n---\n` + body.slice(0, at) + "\n\n" + block + body.slice(at) + "我的想法。\n";
+	fs.writeFileSync(sePath, withAI);
+	let tail = withAI.slice(withAI.indexOf(end));
+
+	// A manual sync brings a third paper on the concept: only the managed region and the counts change
+	let e = paper(env, 5);
+	addAINote(env, e, ["Self-efficacy"], {});
+	await ZB.main.run([e], { targets: ["obsidian"], ai: "reuse" });
+	let synced = fs.readFileSync(sePath, "utf8");
+	assert.match(synced, /papers: 3\n/);
+	assert.match(synced, /ai_synthesis: "2026-10-08T12:00:00\.000Z"\n/);
+	assert.equal(synced.slice(synced.indexOf(end)), tail);
+	assert.ok(synced.includes(end + "\n\n" + block + "\n\n## ✍️ 我的筆記\n\n我的想法。\n"));
+	// 更新概念卡片 from the toolbar or 快速指令: nothing to change, the card is left alone
 	let before = env.descriptions.length;
-	tools(env).ai.onCommand();
+	tools(env).update.onCommand();
 	await settle(() => env.descriptions.length > before);
-	assert.match(env.descriptions.at(-1), /AI 綜整需要 LLM API key/);
-	await env.context.ZB.secrets.set("anthropicKey", "sk-ant-test");
-	let a = paper(env, 1);
-	addAINote(env, a, ["Only once"], {});
-	await env.context.ZB.main.run([a], { targets: ["obsidian"], ai: "reuse" });
-	before = env.descriptions.length;
-	await env.context.ZB.concepts.synthesizeFromMenu();
-	assert.ok(env.descriptions.length > before);
-	assert.match(env.descriptions.at(-1), /AI 綜整需要至少 2 篇文獻提到同一個概念/);
-	assert.deepEqual(env.selects, []);
+	assert.equal(fs.readFileSync(sePath, "utf8"), synced);
+	// The synthesis itself is gone
+	assert.equal(ZB.concepts.synthesizeFromMenu, undefined);
+	assert.equal(ZB.concepts.buildAIBlock, undefined);
 	assert.deepEqual(env.requests, []);
 	assert.deepEqual(env.errors, []);
 });

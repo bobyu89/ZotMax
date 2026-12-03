@@ -262,7 +262,7 @@ function addAINote(env, item, at) {
 function toolsEntry(env) {
 	let C = env.ZB.commands;
 	assert.equal(C.get("progress-report").l10n, "zotero-bridge-menu-progress-report");
-	assert.equal(C.get("progress-report").group, "ai");
+	assert.equal(C.get("progress-report").group, "write");
 	return { onCommand: () => C.execute("progress-report") };
 }
 

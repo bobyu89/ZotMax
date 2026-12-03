@@ -563,7 +563,7 @@ test("星球與島嶼: two sub-collections make 碩論 a planet — its page wit
 	fs.rmSync(path.join(planetDir, "00 碩論 星球地圖.html"));
 	await ZB.dashboard.update(settings);
 	assert.ok(!exists(planetDir, "00 碩論 星球地圖.html"));
-	assert.ok(!read(planetDir, "文獻回顧", "00 文獻回顧 總覽.md").includes("回到星球"));
+	assert.match(read(planetDir, "文獻回顧", "00 文獻回顧 總覽.md"), /🪐 回到星球「碩論」\]\]/);
 	assert.deepEqual(env.errors, []);
 	await vm.runInContext("shutdown()", env.context);
 });

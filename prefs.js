@@ -19,22 +19,25 @@ pref("extensions.zotero-bridge.dashboard.autoUpdate", true);
 pref("extensions.zotero-bridge.dashboard.topicPages", true);
 // 🗺️ 證據地圖: a Canvas per topic page, cards grouped by effect direction (topics.js)
 pref("extensions.zotero-bridge.dashboard.canvas", true);
-pref("extensions.zotero-bridge.dashboard.planet", true);
+// 群島地圖 (the planetMap switch in features.js; content/planet.js, topics.js): the 🪐 island cards, 首頁's 我的星球,
+// the map and the planet Canvas; off by default (選用, on in ⚙️ 完整)
+pref("extensions.zotero-bridge.dashboard.planet", false);
+// 依島文獻探討大綱 on a planet's topic page (content/planet.js): written whenever topic pages are on, with or without the map
+pref("extensions.zotero-bridge.planet.outline", true);
 pref("extensions.zotero-bridge.planet.history", "{}");
 pref("extensions.zotero-bridge.planet.quests", "{}");
 pref("extensions.zotero-bridge.planet.lastBuild", "");
 // 文獻探討大綱的主張鷹架 (content/planet.js): the claim prompt, studies by effect direction, the verified-vs-other
-// contrast, the certainty line and the setting prompt; the outline itself follows dashboard.planet
+// contrast, the certainty line and the setting prompt; the outline follows planet.outline
 pref("extensions.zotero-bridge.planet.outlineScaffold", true);
 // Concept hub notes (content/concepts.js): rebuild <folder>/<concepts.folder>/*.md after each manual sync;
-// measures (and outcomes) from the structured data as concepts; alias groups, one per line: 跌倒 = Accidental Falls = falls;
-// a custom prompt for 「為概念卡片產生 AI 綜整」 (empty = built-in)
+// measures (and outcomes) from the structured data as concepts; alias groups (同義詞表, read whatever the switch says),
+// one per line: 跌倒 = Accidental Falls = falls
 pref("extensions.zotero-bridge.concepts.autoUpdate", true);
 pref("extensions.zotero-bridge.concepts.folder", "概念");
 pref("extensions.zotero-bridge.concepts.measures", true);
 pref("extensions.zotero-bridge.concepts.outcomes", false);
 pref("extensions.zotero-bridge.concepts.aliases", "");
-pref("extensions.zotero-bridge.concepts.aiPrompt", "");
 pref("extensions.zotero-bridge.includeNotes", true);
 pref("extensions.zotero-bridge.images.export", true);
 pref("extensions.zotero-bridge.images.sendToAI", false);
@@ -83,9 +86,9 @@ pref("extensions.zotero-bridge.apaZh.enabled", true);
 pref("extensions.zotero-bridge.apaZh.style", "thesis");
 pref("extensions.zotero-bridge.apaZh.chineseFirst", true);
 pref("extensions.zotero-bridge.batch.pending", "");
-// Claude Message Batches for bulk AI notes (content/ai-batch.js): off by default; used when a manual run
-// needs AI notes for at least batchThreshold items; batch.ai keeps the submitted batches across restarts
-pref("extensions.zotero-bridge.llm.batchAPI", false);
+// Claude Message Batches for bulk AI notes (content/ai-batch.js): offered when a manual run needs AI notes for at
+// least batchThreshold items with Claude; batch.ai keeps the submitted batches across restarts
+pref("extensions.zotero-bridge.llm.batchAPI", true);
 pref("extensions.zotero-bridge.llm.batchThreshold", "10");
 pref("extensions.zotero-bridge.batch.ai", "");
 // Systematic/scoping review screening (content/screening.js): Zotero tag prefixes, exclusion
@@ -153,14 +156,16 @@ pref("extensions.zotero-bridge.searchLinks.paneLinks", true);
 pref("extensions.zotero-bridge.searchLinks.noteCallout", true);
 pref("extensions.zotero-bridge.searchLinks.picoComparison", false);
 pref("extensions.zotero-bridge.searchLinks.meshHelper", true);
-// Feature switches (content/features.js), defaults = the 研究生引導 (guided) preset. Features that had
-// an enable pref before use it instead: llm.enabled, llm.batchAPI, status.enabled, apaZh.enabled,
-// images.export. features.version: the one-time migrations done (0 = none yet; 1 turns everything on for
-// profiles that used the plugin before the switches existed; 2 gives 進階 profiles the v0.10.0 switches:
-// 全文筆記, 文獻自動分類, 工具列按鈕, AI 標重點 and AI 主題分類; 3 the v0.12.0 switches: 評讀陪練;
-// 4 the v0.14.0 switch: 中文文獻補強; 5 the v0.17.0 switch: 匯出給 Gemini Notebook; … 9 the v0.40.0 switch: 檢索日誌與 PRISMA-S;
-// 10 the v0.41.0 switches: 撤稿提醒 and 檢索驗證; 11 the v0.42.0 switches: 指導教授會議, 草稿綜整健檢 and 缺口論證卡)
+// Feature switches (content/features.js), defaults = the 🎓 研究生論文 identity. Features that had an enable pref
+// before use it instead: llm.enabled, llm.batchAPI, status.enabled, apaZh.enabled, images.export, dashboard.planet.
+// features.version: the one-time migrations done (0 = none yet; 1 turns everything on for profiles that used the
+// plugin before the switches existed; 2–12 give 進階 profiles the switches each version added, from the switch table
+// as 0.43.0 shipped it; 13 (0.44.0) pins the prefs whose default changed for existing profiles, maps them to the
+// closest identity and asks for the one-time notice). features.identity: graduate | clinical | complete;
+// features.identityNotice: "" | "pending" | "done" (content/setup.js shows the 0.44.0 window once)
 pref("extensions.zotero-bridge.features.version", 0);
+pref("extensions.zotero-bridge.features.identity", "graduate");
+pref("extensions.zotero-bridge.features.identityNotice", "");
 pref("extensions.zotero-bridge.feature.sync", true);
 pref("extensions.zotero-bridge.feature.bibliography", true);
 pref("extensions.zotero-bridge.feature.dashboard", true);
@@ -168,22 +173,20 @@ pref("extensions.zotero-bridge.feature.concepts", true);
 pref("extensions.zotero-bridge.feature.fullTextMarkdown", true);
 pref("extensions.zotero-bridge.feature.searchLinks", true);
 pref("extensions.zotero-bridge.feature.pubmedWatch", false);
-pref("extensions.zotero-bridge.feature.citationChase", false);
-pref("extensions.zotero-bridge.feature.topicBot", false);
+pref("extensions.zotero-bridge.feature.citationChase", true);
+pref("extensions.zotero-bridge.feature.topicBot", true);
 pref("extensions.zotero-bridge.feature.screening", true);
 pref("extensions.zotero-bridge.feature.appraisalForm", true);
-pref("extensions.zotero-bridge.feature.synthesis", false);
+pref("extensions.zotero-bridge.feature.synthesis", true);
 pref("extensions.zotero-bridge.feature.reviewDraft", false);
-pref("extensions.zotero-bridge.feature.progressReport", false);
-pref("extensions.zotero-bridge.feature.conceptsAI", false);
+pref("extensions.zotero-bridge.feature.progressReport", true);
 pref("extensions.zotero-bridge.feature.aiHighlights", false);
-pref("extensions.zotero-bridge.feature.autoClassify", true);
+pref("extensions.zotero-bridge.feature.autoClassify", false);
 pref("extensions.zotero-bridge.feature.classifyAI", false);
 pref("extensions.zotero-bridge.feature.toolbarButton", true);
-pref("extensions.zotero-bridge.feature.appraisalCoach", false);
+pref("extensions.zotero-bridge.feature.appraisalCoach", true);
 pref("extensions.zotero-bridge.feature.statsExplainer", false);
 pref("extensions.zotero-bridge.feature.zhMeta", true);
-pref("extensions.zotero-bridge.feature.geminiExport", false);
 pref("extensions.zotero-bridge.feature.pico", true);
 pref("extensions.zotero-bridge.feature.grade", true);
 pref("extensions.zotero-bridge.feature.searchLog", true);
@@ -193,6 +196,7 @@ pref("extensions.zotero-bridge.feature.advisorMeeting", true);
 pref("extensions.zotero-bridge.feature.draftCheck", true);
 pref("extensions.zotero-bridge.feature.gapCards", true);
 pref("extensions.zotero-bridge.feature.topicWizard", true);
+pref("extensions.zotero-bridge.feature.weeklyQuests", false);
 // 指導教授會議 (content/advisor.js): candidates in the 進度報告 dialog, 「不清楚」 merged from this many papers,
 // the decision log, the defense question bank, 首頁's 今天先做這件, and the ⚠️ sentences flagged 想問老師 (≤ 100)
 pref("extensions.zotero-bridge.advisor.candidates", true);
@@ -240,15 +244,6 @@ pref("extensions.zotero-bridge.setup.done", false);
 // 中文文獻補強 (content/zh-meta.js): what the last 套用勾選的修正 changed (JSON: per item the fields,
 // authors and item type before and after), for 復原上一次中文文獻修正
 pref("extensions.zotero-bridge.zhMeta.lastRun", "");
-// 匯出給 Gemini Notebook (content/gemini-export.js): where the export folder goes (a folder the user picked; empty =
-// Google Drive's My Drive/ZotMax/Gemini Notebook when Drive for desktop is found and preferDrive is on, else
-// Downloads), how many sources a notebook takes before the window warns (Gemini Notebook: about 50, varies by
-// plan), the last choices of 「也複製 PDF」 and 「我的劃線與評讀」
-pref("extensions.zotero-bridge.geminiExport.folder", "");
-pref("extensions.zotero-bridge.geminiExport.preferDrive", true);
-pref("extensions.zotero-bridge.geminiExport.cap", "50");
-pref("extensions.zotero-bridge.geminiExport.copyPDF", false);
-pref("extensions.zotero-bridge.geminiExport.highlights", false);
 // PICO 問題卡 and PICO 表 (content/pico.js): the cards, one per research project (a collection, or the library), as
 // JSON keyed by "library/collections/KEY"; where the PICO 表 goes when there is no Obsidian vault (empty = Downloads)
 pref("extensions.zotero-bridge.pico.cards", "{}");

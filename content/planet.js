@@ -1,5 +1,12 @@
 /*
- * ZotMax — 星球與島嶼: a topic as a planet, its Zotero sub-collections as islands (pref dashboard.planet).
+ * ZotMax — 星球與島嶼: a topic as a planet, its Zotero sub-collections as islands.
+ *
+ * Three parts, each with its own gate (topics.js asks; the planets themselves are always found while topic pages are on):
+ *   群島地圖 (feature planetMap, pref dashboard.planet): the island cards, the map, the Canvas, 首頁's 「🪐 我的星球」,
+ *            the island log and history (pref planet.history), the progress report's 島嶼開發度 (enabled()).
+ *   每週任務 (feature weeklyQuests, needs planetMap): 🎯 本週任務 (pref planet.quests), the quest log, ☀️ 今天先做這件.
+ *   📝 文獻探討大綱（依島） (pref planet.outline, default on): written on the planet's topic page whether or not the
+ *            map is on.
  *
  *   星球     a Zotero collection with at least two sub-collections that have literature notes (in them or below
  *            them). Its topic page (topics.js) gets 「🪐 星球」: one card per island with its 開發度, the
@@ -16,8 +23,8 @@
  *            the vault already has, is written to the user's own disk and is never uploaded.
  *   日誌     the island log: notes added, AI notes generated, topic-bot imports and island level-ups (kept in the
  *            pref planet.history: each island's last 開發度 and the level-ups of the last weeks).
- *   今天先做這件  首頁's one quest for today (todayPick, while 指導教授會議's option advisor.todayPick is on): of this
- *            week's open quests, 核對評讀 first, then 補 AI 筆記, then 讀完. A sea shows its 缺口論證卡 status
+ *   今天先做這件  首頁's one quest for today (todayPick, while 每週任務 and 指導教授會議's option advisor.todayPick are on):
+ *            of this week's open quests, 核對評讀 first, then 補 AI 筆記, then 讀完. A sea shows its 缺口論證卡 status
  *            (gap-cards.js) while that feature is on.
  *
  * The functions down to "Zotero" are pure (Node tests); the rest needs Zotero.
@@ -885,10 +892,13 @@
 
 	/**
 	 * 「🪐 星球」 on the planet's topic page. data: planetData(planet); meta: { layout, links: { collection path →
-	 * wikilink target }, mapURL, canvasLink (vault), botLink (vault), quests: updateQuests().entry, gapIndex: the
-	 * planet's 缺口論證卡 (gap-cards.js gapIndexFor: gap id → { link, label }) while that feature is on }.
+	 * wikilink target }, mapURL, canvasLink (vault), botLink (vault), quests: updateQuests().entry (null: 每週任務 off),
+	 * gapIndex: the planet's 缺口論證卡 (gap-cards.js gapIndexFor: gap id → { link, label }) while that feature is on,
+	 * map: 群島地圖 on (default true; false: only the outline), outline: 📝 文獻探討大綱 on (default true) }.
 	 */
 	function planetSection(planet, data, meta = {}) {
+		let outline = meta.outline !== false ? outlineSection(data, meta.layout) : "";
+		if (meta.map === false) return outline;
 		let links = meta.links || {};
 		let name = is => links[is.path] ? wikilink(links[is.path], is.name) : is.name;
 		let withPath = data.islands.map((is, k) => Object.assign({ path: planet.islands[k].path }, is));
@@ -906,7 +916,7 @@
 				"| 島 | 階段 | 開發度 | 文獻 | 已讀 | 評讀已核對 | AI 筆記 | 最強證據 | 升級 | 缺口 |\n|---|---|---|---|---|---|---|---|---|---|\n" + rows.join("\n"),
 				seaLine, harborLine,
 				...(questLines(meta.quests) ? [`### 🎯 本週任務（${questLines(meta.quests).done}／${questLines(meta.quests).total}）`, questLines(meta.quests).lines.join("\n"), QUEST_NOTE] : []),
-				outlineSection(data, "classic"),
+				outline,
 			].filter(Boolean).join("\n\n");
 		}
 		let cards = withPath.map((is) => {
@@ -925,7 +935,6 @@
 		let extra = [seaLine, harborLine].filter(Boolean);
 		if (extra.length) cards.push([`> [!zm-next|wide] 海域與港口`, ...extra.map(l => `> - ${l}`)].join("\n"));
 		let body = [`> [!zm-links] 群島\n> ${top}`, ...cards].join("\n\n");
-		let outline = outlineSection(data, "board");
 		return `> [!zm-board] ${head}\n` + body.split("\n").map(l => (l.trim() ? `> ${l}` : ">")).join("\n") + (outline ? `\n\n${outline}` : "");
 	}
 
@@ -1032,9 +1041,39 @@
 		Zotero.Prefs.set(PREF + key, value, true);
 	}
 
-	/** On unless the pref dashboard.planet is false. */
+	/**
+	 * A switch from features.js; while features.js does not know the id (or is not there), the prefs: dashboard.planet,
+	 * and fallbackPref too when given (unset counts as on).
+	 */
+	function switchOn(id, fallbackPref) {
+		try {
+			let F = scope.ZB && scope.ZB.features;
+			if (F) return !!F.isEnabled(id);
+		}
+		catch (e) {
+			// an unknown feature id: read the prefs below
+		}
+		return pref("dashboard.planet") !== false && (!fallbackPref || pref(fallbackPref) !== false);
+	}
+
+	/** 群島地圖 (feature planetMap): the island cards, the map, the Canvas, 「🪐 我的星球」 and the island history. */
+	function mapOn() {
+		return switchOn("planetMap");
+	}
+
+	/** 每週任務 (feature weeklyQuests): 🎯 本週任務, the quest log and ☀️ 今天先做這件; never without 群島地圖. */
+	function questsOn() {
+		return mapOn() && switchOn("weeklyQuests", "feature.weeklyQuests");
+	}
+
+	/** 📝 文獻探討大綱（依島） on the planet's topic page: on unless the pref planet.outline is false (not the map's switch). */
+	function outlineOn() {
+		return pref("planet.outline") !== false;
+	}
+
+	/** 群島地圖 on (progress-report.js reads its 島嶼開發度 through this). */
 	function enabled() {
-		return pref("dashboard.planet") !== false;
+		return mapOn();
 	}
 
 	function init(opts = {}) {
@@ -1205,7 +1244,7 @@
 				return null;
 			}
 			if (!enabled()) {
-				ZB.main.notify(headline, "群島地圖已關閉：到 設定 → ZotMax → Obsidian 勾選「主題頁加上星球與島嶼」。");
+				ZB.main.notify(headline, "群島地圖已關閉：到 設定 → ZotMax → 功能 → 進階：逐項開關 →「研究儀表板」底下打開「群島地圖」。");
 				return null;
 			}
 			try {
@@ -1236,6 +1275,6 @@
 		keyPapers, writingPrompts, outlineSection, directionGroups, qualityContrast, settingOf, certaintyLines, settingPrompt, outcomeRating, CLAIM_PROMPT, CEBM_NOTE, CEBM_NOTE_OFF,
 		islandProgress, progressLine, trendOf,
 		planetData, tourOf, fillTemplate, mapNote, mapLink, planetCanvas, canvasIsOurs, planetSection, homePlanets, backLink,
-		enabled, init, readHistory, saveHistory, readQuests, saveQuests, cardForPath, gradeForPath, gradeOn, scaffoldOn, writeMap, writeCanvas, openForCollection,
+		enabled, mapOn, questsOn, outlineOn, init, readHistory, saveHistory, readQuests, saveQuests, cardForPath, gradeForPath, gradeOn, scaffoldOn, writeMap, writeCanvas, openForCollection,
 	};
 });

@@ -2,7 +2,7 @@
  * ZotMax — the command catalog: one list of everything the plugin can be asked to do.
  *
  * Every surface is generated from it, so a command reads and behaves the same everywhere:
- *   - the toolbar button's menu (toolbar.js): every command, grouped by research workflow
+ *   - the toolbar button's menu (toolbar.js): every command, grouped by the six research stages
  *   - the item and collection right-click menus (menus.js): one 「ZotMax ▸」 submenu each,
  *     holding the commands whose `menus` name that surface, with the same groups
  *   - the Tools menu (menus.js): 設定…, 快速指令… and the commands marked `tools` (batch entries that
@@ -10,7 +10,7 @@
  *   - 快速指令, the command palette (palette.js): every command plus 設定精靈…, 回報問題…, 試用回饋… and the
  *     settings destinations
  *
- * A command: id, group, l10n (a Fluent message with a .label) and label (its zh-TW text, identical to
+ * A command: id, group (its stage), l10n (a Fluent message with a .label) and label (its zh-TW text, identical to
  * the FTL), features (switches in features.js; shown while any is on, none = always), needs (what it
  * acts on: "items", "collection", "itemsOrCollection" or null), menus (the right-click surfaces it
  * appears on: "item", "collection"), tools (also in the Tools menu), when() (an extra live
@@ -42,13 +42,14 @@
 	const NEED_REVIEW_COLLECTION = "請先在左側選取系統性回顧的分類（回顧專案）。";
 	const NEED_COLLECTION = "請先在左側選取分類。";
 
-	/** Workflow groups, in the order of the research workflow (DESIGN.md › Command catalog). */
+	/** The six stages of a research project, in order (DESIGN.md › Command catalog; features.js has the same six). */
 	const GROUPS = [
-		{ id: "sync", l10n: "zotero-bridge-toolbar-group-sync", label: "同步" },
-		{ id: "organize", l10n: "zotero-bridge-toolbar-group-organize", label: "整理" },
-		{ id: "search", l10n: "zotero-bridge-toolbar-group-search", label: "找文獻" },
-		{ id: "appraise", l10n: "zotero-bridge-toolbar-group-appraise", label: "篩選與評讀" },
-		{ id: "ai", l10n: "zotero-bridge-toolbar-group-ai", label: "AI 輔助與寫作" },
+		{ id: "question", l10n: "zotero-bridge-stage-question", label: "1 研究問題" },
+		{ id: "search", l10n: "zotero-bridge-stage-search", label: "2 檢索" },
+		{ id: "inbox", l10n: "zotero-bridge-stage-inbox", label: "3 每日新文獻" },
+		{ id: "screen", l10n: "zotero-bridge-stage-screen", label: "4 篩選" },
+		{ id: "read", l10n: "zotero-bridge-stage-read", label: "5 閱讀與評讀" },
+		{ id: "write", l10n: "zotero-bridge-stage-write", label: "6 寫作" },
 	];
 
 	function ZB() {
@@ -254,149 +255,26 @@
 	};
 
 	/**
-	 * The catalog, in workflow order. Labels are the zh-TW text of the l10n message (test/commands
+	 * The catalog, by stage in the order of a research project. Labels are the zh-TW text of the l10n message (test/commands
 	 * checks they match the FTL), used for searching and wherever Fluent isn't available.
 	 */
 	const COMMANDS = [
-		// ---------- 同步 ----------
-		{ id: "sync", group: "sync", l10n: "zotero-bridge-menu-sync", label: "同步（沒有 AI 筆記才產生）",
-			features: ["sync"], needs: "items", menus: ["item", "collection"],
-			keywords: [...KW.sync, "AI 筆記", "ai note", "文獻筆記", "literature note"],
-			run: sync({ targets: BOTH, ai: "missing" }) },
-		{ id: "sync-no-ai", group: "sync", l10n: "zotero-bridge-menu-no-ai", label: "同步但不呼叫 AI（沿用既有 AI 筆記）",
-			features: ["sync"], needs: "items", menus: ["item", "collection"],
-			keywords: [...KW.sync, "不用 AI", "沒有 AI", "no ai", "without ai", "免費"],
-			run: sync({ targets: BOTH, ai: "reuse" }) },
-		{ id: "sync-obsidian", group: "sync", l10n: "zotero-bridge-menu-obsidian", label: "只同步到 Obsidian",
-			features: ["sync"], needs: "items", menus: ["item", "collection"],
-			keywords: ["同步", "sync", "obsidian", "vault", "markdown"],
-			run: sync({ targets: ["obsidian"], ai: "reuse" }) },
-		{ id: "sync-notion", group: "sync", l10n: "zotero-bridge-menu-notion", label: "只同步到 Notion",
-			features: ["sync"], needs: "items", menus: ["item", "collection"],
-			keywords: ["同步", "sync", "notion", "資料庫", "database"],
-			run: sync({ targets: ["notion"], ai: "reuse" }) },
-		{ id: "status", group: "sync", l10n: "zotero-bridge-menu-status", label: "同步閱讀狀態",
-			features: ["status"], needs: null, menus: [],
-			keywords: ["閱讀狀態", "狀態", "status", "reading status", "待讀", "已讀", "閱讀中", "已引用", "read", "to read"],
-			run: () => ZB().status.runPass() },
-		// Resuming syncs: hidden while 「同步到 Obsidian／Notion」 is off (discarding stays possible)
-		{ id: "resume", group: "sync", l10n: "zotero-bridge-menu-resume", label: "繼續未完成的 ZotMax 同步（{ $count } 筆）",
-			features: ["sync"], needs: null, menus: [], tools: true,
-			when: () => {
-				let b = batchStatus();
-				return !b.active && b.count > 0;
-			},
-			args: () => ({ count: batchStatus().count }),
-			keywords: ["繼續", "接續", "續傳", "resume", "continue", "未完成", "失敗", "重試", "retry", "同步", "sync"],
-			run: () => ZB().main.resumeBatch() },
-		{ id: "stop", group: "sync", l10n: "zotero-bridge-menu-stop", label: "停止 ZotMax 同步",
-			features: [], needs: null, menus: [], tools: true,
-			when: () => batchStatus().running,
-			keywords: ["停止", "中止", "取消", "stop", "cancel", "同步", "sync"],
-			run: () => ZB().main.cancelBatch() },
-		{ id: "discard", group: "sync", l10n: "zotero-bridge-menu-discard", label: "放棄未完成的 ZotMax 同步",
-			features: [], needs: null, menus: [], tools: true,
-			when: () => {
-				let b = batchStatus();
-				return !b.active && !!b.pending;
-			},
-			keywords: ["放棄", "清除", "discard", "clear", "未完成", "同步", "sync"],
-			run: () => ZB().main.discardBatch() },
-
-		// ---------- 整理 ----------
-		{ id: "classify", group: "organize", l10n: "zotero-bridge-classify-tools", label: "文獻自動分類（所選文獻或目前分類）…",
-			features: ["autoClassify"], needs: "itemsOrCollection", menus: ["item", "collection"],
-			keywords: ["分類", "自動分類", "子分類", "classify", "classification", "collection", "sub-collection", "subcollection",
-				"研究設計", "study design", "pico", "規則", "rules", "主題", "topic", "整理", "organize"],
-			run: (sel) => {
-				let items;
-				if (sel.surface === "item") items = sel.items;
-				else if (sel.surface === "collection") items = itemsInCollections(sel.collections);
-				else items = sel.items.length ? sel.items : sel.collection ? ZB().adapter.itemsInCollection(sel.collection, true) : [];
-				return ZB().classify.run(items);
-			} },
-		// Not gated: what was applied can always be taken back, also after the switch went off
-		{ id: "classify-undo", group: "organize", l10n: "zotero-bridge-classify-undo", label: "復原上次分類",
-			features: [], needs: null, menus: [],
-			when: () => !!ZB().classify.readLastRun(),
-			keywords: ["復原", "還原", "undo", "revert", "分類", "classify", "子分類"],
-			run: () => ZB().classify.undoLast() },
-		{ id: "dashboard", group: "organize", l10n: "zotero-bridge-menu-dashboard", label: "更新研究儀表板",
-			features: ["dashboard"], needs: null, menus: [],
-			keywords: ["儀表板", "dashboard", "進度", "progress", "待讀", "統計", "statistics", "obsidian"],
-			run: () => ZB().dashboard.runFromMenu() },
-		// 星球與島嶼 (planet.js): the selected collection's planet, or the planet the collection is an island of
-		{ id: "planet-map", group: "organize", l10n: "zotero-bridge-cmd-planet-map", label: "開啟群島地圖（目前分類）",
-			features: ["dashboard"], needs: null, menus: ["collection"],
-			keywords: ["星球", "島嶼", "群島", "地圖", "planet", "island", "map", "開發度", "進度", "缺口", "子分類", "obsidian"],
-			run: sel => ZB().planet.openForCollection(targetCollections(sel)[0] || null) },
-		// 建造星球 (planet-build.js): a topic's papers grouped into sub-collections (islands); undo while there is a record
-		{ id: "planet-build", group: "organize", l10n: "zotero-bridge-cmd-planet-build", label: "建造星球：把這個分類分成島（目前分類）…",
-			features: ["dashboard"], needs: null, menus: ["collection"],
-			keywords: ["星球", "島嶼", "建造", "分島", "子分類", "planet", "island", "build", "分類", "主題", "子題"],
-			run: sel => ZB().planetBuild.run(targetCollections(sel)[0] || null) },
-		{ id: "planet-build-undo", group: "organize", l10n: "zotero-bridge-cmd-planet-build-undo", label: "復原上次建造星球",
-			features: ["dashboard"], needs: null, menus: [],
-			when: () => !!ZB().planetBuild.readLast(),
-			keywords: ["復原", "還原", "undo", "星球", "建造", "子分類"],
-			run: () => ZB().planetBuild.undoLast() },
-		// 整理 vault 資料夾 (vault-layout.js): the flat layout moved to 10 文獻/<collection> and the numbered folders
-		{ id: "vault-layout", group: "organize", l10n: "zotero-bridge-cmd-vault-layout", label: "整理 Obsidian 資料夾結構…",
-			features: [], needs: null, menus: [],
-			keywords: ["整理", "資料夾", "folder", "folders", "vault", "obsidian", "結構", "structure", "搬移", "move",
-				"reorganize", "首頁", "migrate", "遷移", "layout"],
-			run: () => ZB().vaultLayout.run() },
-		// Word 中文 APA 樣式 (word-style.js): the CSL styles for the Zotero Word plugin
-		{ id: "word-style", group: "organize", l10n: "zotero-bridge-cmd-word-style", label: "安裝 Word 中文 APA 樣式",
-			features: ["apaZh"], needs: null, menus: [],
-			keywords: ["word", "apa", "中文 apa", "引用", "citation", "citation style", "樣式", "style", "csl", "參考文獻", "bibliography",
-				"等", "et al", "中英混排", "libreoffice", "文書處理"],
-			run: () => ZB().wordStyle.runFromMenu() },
-		{ id: "concepts", group: "organize", l10n: "zotero-bridge-menu-concepts-update", label: "更新概念卡片",
-			features: ["concepts"], needs: null, menus: [],
-			keywords: ["概念", "概念卡片", "concept", "concepts", "卡片", "card", "索引", "index", "mesh", "wikilink"],
-			run: () => ZB().concepts.runFromMenu() },
-		{ id: "bibliography", group: "organize", l10n: "zotero-bridge-menu-export-library", label: "匯出參考文獻到 Obsidian",
-			features: ["bibliography"], needs: null, menus: [],
-			keywords: ["參考文獻", "references", "references.json", "bibliography", "csl", "json", "bibtex", "bib", "pandoc", "citekey", "匯出", "export", "引用", "citation", "apa"],
-			run: () => ZB().bibliography.exportLibrary() },
-		{ id: "export-collection", group: "organize", l10n: "zotero-bridge-cmd-export-collection", label: "匯出目前分類的參考文獻",
-			features: ["bibliography"], needs: "collection", menus: ["collection"],
-			keywords: ["參考文獻", "references", "bibliography", "csl", "json", "bibtex", "bib", "pandoc", "citekey", "匯出", "export", "引用", "citation"],
-			run: async (sel) => {
-				let cols = targetCollections(sel);
-				if (!cols.length) {
-					notify(NEED_COLLECTION);
-					return null;
-				}
-				return ZB().bibliography.exportCollections(cols);
-			} },
-		// 中文文獻補強 (zh-meta.js): the selected items, else the selected collection's
-		{ id: "zh-meta", group: "organize", l10n: "zotero-bridge-cmd-zh-meta", label: "檢查中文文獻資料（選取項目或分類）…",
-			features: ["zhMeta"], needs: "itemsOrCollection", menus: ["item", "collection"],
-			keywords: ["中文文獻", "中文", "補強", "檢查", "資料", "華藝", "airiti", "博碩士", "ndltd", "民國", "卷期", "頁碼", "doi", "作者", "姓名",
-				"語言", "zh-tw", "apa", "metadata", "chinese", "fix", "check"],
-			run: (sel) => {
-				let items;
-				if (sel.surface === "item") items = sel.items;
-				else if (sel.surface === "collection") items = itemsInCollections(sel.collections);
-				else items = regular(sel).length ? sel.items : sel.collection ? ZB().adapter.itemsInCollection(sel.collection, true) : [];
-				return ZB().zhMeta.run(items);
-			} },
-		// Not gated: what was applied can always be taken back, also after the switch went off
-		{ id: "zh-meta-undo", group: "organize", l10n: "zotero-bridge-cmd-zh-meta-undo", label: "復原上一次中文文獻修正",
-			features: [], needs: null, menus: [],
-			when: () => !!ZB().zhMeta.readLastRun(),
-			keywords: ["復原", "還原", "undo", "revert", "中文文獻", "補強", "修正", "chinese"],
-			run: () => ZB().zhMeta.undoLast() },
-
-		// ---------- 找文獻 ----------
+		// ---------- 1 研究問題 ----------
 		// 研究主題精靈 (topic-wizard.js): the right-clicked collection, else the selected one (it asks for one without)
-		{ id: "topic-wizard", group: "search", l10n: "zotero-bridge-cmd-topic-wizard", label: "研究主題精靈…",
+		{ id: "topic-wizard", group: "question", l10n: "zotero-bridge-cmd-topic-wizard", label: "研究主題精靈…",
 			features: ["topicWizard"], needs: null, menus: ["collection"],
 			keywords: ["研究主題", "主題精靈", "精靈", "topic", "wizard", "關鍵字", "keywords", "mesh", "pubmed", "檢索式", "search string", "每日", "機器人", "bot",
 				"chatgpt", "claude", "grok", "ai", "提示詞", "prompt", "pico", "研究問題", "開始", "start"],
 			run: sel => ZB().topicWizard.open(targetCollections(sel)[0] || null, sel && sel.window) },
+		// PICO 問題卡 (pico.js): the card of the right-clicked collection, else the selected one, else the library
+		{ id: "pico-card", group: "question", l10n: "zotero-bridge-cmd-pico-card", label: "PICO 問題卡（目前分類）…",
+			features: ["pico"], needs: null, menus: ["collection"],
+			keywords: ["pico", "picot", "pico 問題卡", "問題卡", "臨床問題", "研究問題", "clinical question", "research question", "ask",
+				"族群", "介入", "對照", "結果", "population", "intervention", "comparison", "outcome", "ebp", "實證", "檢索式", "search string",
+				"檢索詞表", "mesh", "entry terms", "cinahl", "關鍵字表", "樂詞網", "同義詞"],
+			run: sel => ZB().pico.openCard(sel.surface === "collection" ? sel.collections[0] : sel.collection) },
+
+		// ---------- 2 檢索 ----------
 		{ id: "quick-search", group: "search", l10n: "zotero-bridge-search-tools", label: "醫學文獻快速搜尋…",
 			features: ["searchLinks"], needs: null, menus: [],
 			keywords: ["搜尋", "快速搜尋", "search", "quick search", "關鍵字", "keyword", "mesh", "pubmed", "cinahl", "cochrane", "華藝", "資料庫", "database"],
@@ -435,10 +313,16 @@
 						return ZB().searchLinks.showMore(item);
 					} },
 			] },
-		{ id: "pubmed-watch", group: "search", l10n: "zotero-bridge-menu-pubmed-watch", label: "檢查新文獻（PubMed 追蹤）",
-			features: ["pubmedWatch"], needs: null, menus: [],
-			keywords: ["pubmed", "新文獻", "追蹤", "watch", "alert", "new articles", "檢索式", "query", "訂閱"],
-			run: () => ZB().pubmedWatch.runAll() },
+		// Without a selected collection: the library's log
+		{ id: "search-log", group: "search", l10n: "zotero-bridge-cmd-search-log", label: "檢索日誌（目前分類）…",
+			features: ["searchLog"], needs: null, menus: ["collection"],
+			keywords: ["檢索日誌", "檢索紀錄", "search log", "search history", "prisma-s", "prisma", "記一筆", "命中", "hits", "華藝", "cinahl", "灰色文獻", "grey literature", "去重", "對帳"],
+			run: sel => ZB().searchLog.open(targetCollections(sel)[0] || null) },
+		// 檢索驗證 (search-validation.js): asks for a collection itself when none is selected
+		{ id: "search-validation", group: "search", l10n: "zotero-bridge-cmd-search-validation", label: "檢索驗證：基準文獻回收率（目前分類）…",
+			features: ["searchValidation"], needs: null, menus: ["collection"],
+			keywords: ["檢索驗證", "基準文獻", "回收率", "recall", "benchmark", "known items", "press", "驗證", "漏掉", "mesh", "pubmed", "必收"],
+			run: sel => ZB().searchValidation.open(targetCollections(sel)[0] || null) },
 		// chaseItems shows its own message when nothing is selected
 		{ id: "chase-items", group: "search", l10n: "zotero-bridge-toolbar-chase-items", label: "引文追蹤所選文獻（OpenAlex）",
 			features: ["citationChase"], needs: "items", menus: ["item"],
@@ -467,36 +351,67 @@
 				}
 				return ZB().citationChase.importChecked(c);
 			} },
-		{ id: "topic-bot-setup", group: "search", l10n: "zotero-bridge-cmd-topic-bot-setup", label: "主題搜尋機器人：建立或修改（目前分類）…",
+
+		// ---------- 3 每日新文獻 ----------
+		{ id: "topic-bot-setup", group: "inbox", l10n: "zotero-bridge-cmd-topic-bot-setup", label: "主題搜尋機器人：建立或修改（目前分類）…",
 			features: ["topicBot"], needs: null, menus: ["collection"],
 			keywords: ["搜尋機器人", "機器人", "bot", "alert", "主題", "topic", "新文獻", "追蹤", "pubmed", "openalex", "被引用", "cited by", "檢索式", "自動搜尋", "訂閱",
 				"臨床指引", "guideline", "grade", "過期"],
 			run: sel => ZB().topicBot.setup(targetCollections(sel)[0] || null) },
 		// Without a selected collection: every bot
-		{ id: "topic-bot-run", group: "search", l10n: "zotero-bridge-cmd-topic-bot-run", label: "主題搜尋機器人：立即搜尋",
+		{ id: "topic-bot-run", group: "inbox", l10n: "zotero-bridge-cmd-topic-bot-run", label: "主題搜尋機器人：立即搜尋",
 			features: ["topicBot"], needs: null, menus: ["collection"],
 			keywords: ["搜尋機器人", "機器人", "bot", "立即搜尋", "run", "新文獻", "pubmed", "openalex"],
 			run: (sel) => {
 				let c = targetCollections(sel)[0] || null;
 				return c ? ZB().topicBot.run(c, { manual: true }) : ZB().topicBot.runAll({ manual: true });
 			} },
-		{ id: "topic-bot-import", group: "search", l10n: "zotero-bridge-cmd-topic-bot-import", label: "匯入主題搜尋機器人勾選的文獻",
+		{ id: "topic-bot-import", group: "inbox", l10n: "zotero-bridge-cmd-topic-bot-import", label: "匯入主題搜尋機器人勾選的文獻",
 			features: ["topicBot"], needs: null, menus: ["collection"],
 			keywords: ["搜尋機器人", "機器人", "bot", "匯入", "import", "勾選", "候選", "新文獻"],
 			run: sel => ZB().topicBot.importChecked(targetCollections(sel)[0] || null) },
-		// Without a selected collection: the library's log
-		{ id: "search-log", group: "search", l10n: "zotero-bridge-cmd-search-log", label: "檢索日誌（目前分類）…",
-			features: ["searchLog"], needs: null, menus: ["collection"],
-			keywords: ["檢索日誌", "檢索紀錄", "search log", "search history", "prisma-s", "prisma", "記一筆", "命中", "hits", "華藝", "cinahl", "灰色文獻", "grey literature", "去重", "對帳"],
-			run: sel => ZB().searchLog.open(targetCollections(sel)[0] || null) },
-		// 檢索驗證 (search-validation.js): asks for a collection itself when none is selected
-		{ id: "search-validation", group: "search", l10n: "zotero-bridge-cmd-search-validation", label: "檢索驗證：基準文獻回收率（目前分類）…",
-			features: ["searchValidation"], needs: null, menus: ["collection"],
-			keywords: ["檢索驗證", "基準文獻", "回收率", "recall", "benchmark", "known items", "press", "驗證", "漏掉", "mesh", "pubmed", "必收"],
-			run: sel => ZB().searchValidation.open(targetCollections(sel)[0] || null) },
+		{ id: "pubmed-watch", group: "inbox", l10n: "zotero-bridge-menu-pubmed-watch", label: "檢查新文獻（PubMed 追蹤）",
+			features: ["pubmedWatch"], needs: null, menus: [],
+			keywords: ["pubmed", "新文獻", "追蹤", "watch", "alert", "new articles", "檢索式", "query", "訂閱"],
+			run: () => ZB().pubmedWatch.runAll() },
+		// 中文文獻補強 (zh-meta.js): the selected items, else the selected collection's
+		{ id: "zh-meta", group: "inbox", l10n: "zotero-bridge-cmd-zh-meta", label: "檢查中文文獻資料（選取項目或分類）…",
+			features: ["zhMeta"], needs: "itemsOrCollection", menus: ["item", "collection"],
+			keywords: ["中文文獻", "中文", "補強", "檢查", "資料", "華藝", "airiti", "博碩士", "ndltd", "民國", "卷期", "頁碼", "doi", "作者", "姓名",
+				"語言", "zh-tw", "apa", "metadata", "chinese", "fix", "check"],
+			run: (sel) => {
+				let items;
+				if (sel.surface === "item") items = sel.items;
+				else if (sel.surface === "collection") items = itemsInCollections(sel.collections);
+				else items = regular(sel).length ? sel.items : sel.collection ? ZB().adapter.itemsInCollection(sel.collection, true) : [];
+				return ZB().zhMeta.run(items);
+			} },
+		// Not gated: what was applied can always be taken back, also after the switch went off
+		{ id: "zh-meta-undo", group: "inbox", l10n: "zotero-bridge-cmd-zh-meta-undo", label: "復原上一次中文文獻修正",
+			features: [], needs: null, menus: [],
+			when: () => !!ZB().zhMeta.readLastRun(),
+			keywords: ["復原", "還原", "undo", "revert", "中文文獻", "補強", "修正", "chinese"],
+			run: () => ZB().zhMeta.undoLast() },
+		{ id: "classify", group: "inbox", l10n: "zotero-bridge-classify-tools", label: "文獻自動分類（所選文獻或目前分類）…",
+			features: ["autoClassify"], needs: "itemsOrCollection", menus: ["item", "collection"],
+			keywords: ["分類", "自動分類", "子分類", "classify", "classification", "collection", "sub-collection", "subcollection",
+				"研究設計", "study design", "pico", "規則", "rules", "主題", "topic", "整理", "organize"],
+			run: (sel) => {
+				let items;
+				if (sel.surface === "item") items = sel.items;
+				else if (sel.surface === "collection") items = itemsInCollections(sel.collections);
+				else items = sel.items.length ? sel.items : sel.collection ? ZB().adapter.itemsInCollection(sel.collection, true) : [];
+				return ZB().classify.run(items);
+			} },
+		// Not gated: what was applied can always be taken back, also after the switch went off
+		{ id: "classify-undo", group: "inbox", l10n: "zotero-bridge-classify-undo", label: "復原上次分類",
+			features: [], needs: null, menus: [],
+			when: () => !!ZB().classify.readLastRun(),
+			keywords: ["復原", "還原", "undo", "revert", "分類", "classify", "子分類"],
+			run: () => ZB().classify.undoLast() },
 
-		// ---------- 篩選與評讀 ----------
-		{ id: "screen", group: "appraise", l10n: "zotero-bridge-toolbar-screen", label: "篩選所選文獻",
+		// ---------- 4 篩選 ----------
+		{ id: "screen", group: "screen", l10n: "zotero-bridge-toolbar-screen", label: "篩選所選文獻",
 			features: ["screening"], needs: "items", menus: ["item"],
 			keywords: [...KW.screening, "納入", "排除", "include", "exclude", "標題摘要", "全文", "title abstract", "full text", "決定", "decision"],
 			variants: [
@@ -518,34 +433,151 @@
 				{ id: "screen-duplicate", l10n: "zotero-bridge-screen-duplicate", label: "標記為重複", keywords: ["duplicate", "重複"], run: screen({ duplicate: true }) },
 				{ id: "screen-clear", l10n: "zotero-bridge-screen-clear", label: "清除篩選決定", keywords: ["clear", "清除", "重設", "reset"], run: screen({ clear: true }) },
 			] },
-		{ id: "dedup", group: "appraise", l10n: "zotero-bridge-screen-tools-dedup", label: "找出目前分類中可能重複的文獻",
+		{ id: "dedup", group: "screen", l10n: "zotero-bridge-screen-tools-dedup", label: "找出目前分類中可能重複的文獻",
 			features: ["screening"], needs: "collection", menus: ["collection"],
 			keywords: ["重複", "去重", "duplicate", "duplicates", "dedup", "deduplicate", ...KW.screening],
 			run: eachCollection(c => ZB().screening.dedupCollection(c)) },
-		{ id: "prisma", group: "appraise", l10n: "zotero-bridge-screen-tools-prisma", label: "產生 PRISMA 流程圖與證據表（目前分類）",
+		{ id: "prisma", group: "screen", l10n: "zotero-bridge-screen-tools-prisma", label: "產生 PRISMA 流程圖與證據表（目前分類）",
 			features: ["screening"], needs: "collection", menus: ["collection"],
 			keywords: ["prisma", "prisma 2020", "流程圖", "flow diagram", "flowchart", "證據表", "evidence table", "篩選", "screening", "系統性回顧", "systematic review", "回顧專案", "檢索健康檢查", "search health"],
 			run: eachCollection(c => ZB().screening.generateReport(c)) },
-		{ id: "appraisal-summary", group: "appraise", l10n: "zotero-bridge-appraisal-tools-summary", label: "匯出文獻評讀總表（目前分類）",
-			features: ["appraisalForm"], needs: "collection", menus: ["collection"],
-			keywords: ["評讀", "評讀總表", "評讀表", "appraisal", "critical appraisal", "casp", "jbi", "品質", "quality", "kappa", "一致性", "總表", "summary"],
-			// exportCollections says 「請先在左側選取分類。」 when there is none
-			run: sel => ZB().appraisalForm.exportCollections(targetCollections(sel)) },
+
+		// ---------- 5 閱讀與評讀 ----------
+		{ id: "sync", group: "read", l10n: "zotero-bridge-menu-sync", label: "同步（沒有 AI 筆記才產生）",
+			features: ["sync"], needs: "items", menus: ["item", "collection"],
+			keywords: [...KW.sync, "AI 筆記", "ai note", "文獻筆記", "literature note"],
+			run: sync({ targets: BOTH, ai: "missing" }) },
+		{ id: "sync-no-ai", group: "read", l10n: "zotero-bridge-menu-no-ai", label: "同步但不呼叫 AI（沿用既有 AI 筆記）",
+			features: ["sync"], needs: "items", menus: ["item", "collection"],
+			keywords: [...KW.sync, "不用 AI", "沒有 AI", "no ai", "without ai", "免費"],
+			run: sync({ targets: BOTH, ai: "reuse" }) },
+		{ id: "sync-obsidian", group: "read", l10n: "zotero-bridge-menu-obsidian", label: "只同步到 Obsidian",
+			features: ["sync"], needs: "items", menus: ["item", "collection"],
+			keywords: ["同步", "sync", "obsidian", "vault", "markdown"],
+			run: sync({ targets: ["obsidian"], ai: "reuse" }) },
+		{ id: "sync-notion", group: "read", l10n: "zotero-bridge-menu-notion", label: "只同步到 Notion",
+			features: ["sync"], needs: "items", menus: ["item", "collection"],
+			keywords: ["同步", "sync", "notion", "資料庫", "database"],
+			run: sync({ targets: ["notion"], ai: "reuse" }) },
+		{ id: "status", group: "read", l10n: "zotero-bridge-menu-status", label: "同步閱讀狀態",
+			features: ["status"], needs: null, menus: [],
+			keywords: ["閱讀狀態", "狀態", "status", "reading status", "待讀", "已讀", "閱讀中", "已引用", "read", "to read"],
+			run: () => ZB().status.runPass() },
+		// Resuming syncs: hidden while 「同步到 Obsidian／Notion」 is off (discarding stays possible)
+		{ id: "resume", group: "read", l10n: "zotero-bridge-menu-resume", label: "繼續未完成的 ZotMax 同步（{ $count } 筆）",
+			features: ["sync"], needs: null, menus: [], tools: true,
+			when: () => {
+				let b = batchStatus();
+				return !b.active && b.count > 0;
+			},
+			args: () => ({ count: batchStatus().count }),
+			keywords: ["繼續", "接續", "續傳", "resume", "continue", "未完成", "失敗", "重試", "retry", "同步", "sync"],
+			run: () => ZB().main.resumeBatch() },
+		{ id: "stop", group: "read", l10n: "zotero-bridge-menu-stop", label: "停止 ZotMax 同步",
+			features: [], needs: null, menus: [], tools: true,
+			when: () => batchStatus().running,
+			keywords: ["停止", "中止", "取消", "stop", "cancel", "同步", "sync"],
+			run: () => ZB().main.cancelBatch() },
+		{ id: "discard", group: "read", l10n: "zotero-bridge-menu-discard", label: "放棄未完成的 ZotMax 同步",
+			features: [], needs: null, menus: [], tools: true,
+			when: () => {
+				let b = batchStatus();
+				return !b.active && !!b.pending;
+			},
+			keywords: ["放棄", "清除", "discard", "clear", "未完成", "同步", "sync"],
+			run: () => ZB().main.discardBatch() },
+		{ id: "regenerate", group: "read", l10n: "zotero-bridge-menu-regenerate", label: "重新產生 AI 筆記並同步",
+			features: ["aiNotes"], needs: "items", menus: ["item", "collection"],
+			keywords: [...KW.ai, "重新產生", "regenerate", "redo", "ai 筆記", "ai note", "文獻筆記", "同步", "sync"],
+			run: sync({ targets: BOTH, ai: "regenerate" }) },
+		// 網頁版 AI (manual-ai.js): no API key; the prompt is copied, the chat's answer pasted back
+		{ id: "manual-ai", group: "read", l10n: "zotero-bridge-cmd-manual-ai", label: "AI 筆記（複製貼上，免 API key）…",
+			features: ["aiNotes"], needs: "items", menus: ["item"],
+			keywords: [...KW.ai, "免 key", "免費", "free", "no key", "api key", "沒有 key", "複製", "貼上", "copy", "paste", "chatgpt", "gemini",
+				"網頁版", "web", "ai 筆記", "ai note", "文獻筆記", "訂閱", "subscription"],
+			run: sel => ZB().manualAI.run(sel.items) },
 		// Disabled (not hidden) until the user answered every item themselves: blocked() says why
-		{ id: "appraisal-coach", group: "appraise", l10n: "zotero-bridge-cmd-appraisal-coach", label: "評讀陪練：對照 AI",
+		{ id: "appraisal-coach", group: "read", l10n: "zotero-bridge-cmd-appraisal-coach", label: "評讀陪練：對照 AI",
 			features: ["appraisalCoach"], needs: "items", menus: ["item"],
 			keywords: [...KW.ai, "評讀陪練", "陪練", "對照", "評讀", "評讀表", "appraisal", "critical appraisal", "coach", "casp", "jbi", "compare", "second opinion", "練習"],
 			blocked: sel => ZB().appraisalCoach.blockedReason(firstItem(sel)),
 			run: sel => ZB().appraisalCoach.runFromCommand(sel.items) },
-		// PICO 問題卡 (pico.js): the card of the right-clicked collection, else the selected one, else the library
-		{ id: "pico-card", group: "appraise", l10n: "zotero-bridge-cmd-pico-card", label: "PICO 問題卡（目前分類）…",
-			features: ["pico"], needs: null, menus: ["collection"],
-			keywords: ["pico", "picot", "pico 問題卡", "問題卡", "臨床問題", "研究問題", "clinical question", "research question", "ask",
-				"族群", "介入", "對照", "結果", "population", "intervention", "comparison", "outcome", "ebp", "實證", "檢索式", "search string",
-				"檢索詞表", "mesh", "entry terms", "cinahl", "關鍵字表", "樂詞網", "同義詞"],
-			run: sel => ZB().pico.openCard(sel.surface === "collection" ? sel.collections[0] : sel.collection) },
+		{ id: "appraisal-summary", group: "read", l10n: "zotero-bridge-appraisal-tools-summary", label: "匯出文獻評讀總表（目前分類）",
+			features: ["appraisalForm"], needs: "collection", menus: ["collection"],
+			keywords: ["評讀", "評讀總表", "評讀表", "appraisal", "critical appraisal", "casp", "jbi", "品質", "quality", "kappa", "一致性", "總表", "summary"],
+			// exportCollections says 「請先在左側選取分類。」 when there is none
+			run: sel => ZB().appraisalForm.exportCollections(targetCollections(sel)) },
+		// GRADE 證據確定性 (grade.js): the rating of the right-clicked collection, else the selected one, else the library
+		{ id: "grade", group: "read", l10n: "zotero-bridge-cmd-grade", label: "GRADE 證據確定性（目前分類）…",
+			features: ["grade"], needs: null, menus: ["collection"],
+			keywords: ["grade", "證據確定性", "證據品質", "certainty", "certainty of evidence", "quality of evidence", "summary of findings", "sof",
+				"證據摘要表", "evidence profile", "證據剖面", "系統性回顧", "systematic review", "統合分析", "meta-analysis", "降級", "升級",
+				"偏誤風險", "risk of bias", "不一致", "間接", "不精確", "發表偏誤", "評讀表", "多篇"],
+			run: sel => ZB().grade.open(sel.surface === "collection" ? sel.collections[0] : sel.collection) },
+		// The text selected in the PDF reader (its selection popup has the same as a button)
+		{ id: "explain-stats", group: "read", l10n: "zotero-bridge-cmd-explain-stats", label: "解釋所選統計",
+			features: ["statsExplainer"], needs: null, menus: [],
+			keywords: [...KW.ai, "讀懂統計", "統計", "statistics", "解釋", "explain", "odds ratio", "信賴區間", "confidence interval", "p 值", "p value", "效果量", "effect size", "pdf"],
+			run: sel => ZB().statsExplainer.explainCurrentSelection(sel && sel.window) },
+		// Like the Tools entries: only while batches are pending
+		{ id: "ai-batch-check", group: "read", l10n: "zotero-bridge-menu-ai-batch-check", label: "檢查 AI 批次進度",
+			features: [], needs: null, menus: [], tools: true,
+			when: () => aiBatches().length > 0,
+			keywords: [...KW.ai, "批次", "batch", "進度", "progress", "檢查", "check", "status"],
+			run: () => ZB().aiBatch.check({ manual: true }) },
+		{ id: "ai-batch-cancel", group: "read", l10n: "zotero-bridge-menu-ai-batch-cancel", label: "取消 AI 批次",
+			features: [], needs: null, menus: [], tools: true,
+			when: () => aiBatches().some(b => b.status !== "ended"),
+			keywords: [...KW.ai, "批次", "batch", "取消", "cancel", "停止", "stop"],
+			run: () => ZB().aiBatch.cancelAll() },
+		// 整理 vault 資料夾 (vault-layout.js): the flat layout moved to 10 文獻/<collection> and the numbered folders
+		{ id: "vault-layout", group: "read", l10n: "zotero-bridge-cmd-vault-layout", label: "整理 Obsidian 資料夾結構…",
+			features: [], needs: null, menus: [],
+			keywords: ["整理", "資料夾", "folder", "folders", "vault", "obsidian", "結構", "structure", "搬移", "move",
+				"reorganize", "首頁", "migrate", "遷移", "layout"],
+			run: () => ZB().vaultLayout.run() },
+
+		// ---------- 6 寫作 ----------
+		// 草稿綜整健檢 (draft-check.js): a draft in 40 寫作 or pasted text; the draft itself is never written
+		{ id: "draft-check", group: "write", l10n: "zotero-bridge-cmd-draft-check", label: "檢查我的草稿（草稿綜整健檢）…",
+			features: ["draftCheck"], needs: null, menus: [],
+			keywords: ["草稿", "健檢", "檢查", "綜整", "draft", "check", "文獻探討", "literature review", "逐篇摘要", "引用", "citation", "apa", "pandoc", "word"],
+			run: sel => ZB().draftCheck.open(sel && sel.window) },
+		// 缺口論證卡 (gap-cards.js): the arguable gaps of the selected collection's topic
+		{ id: "gap-card", group: "write", l10n: "zotero-bridge-cmd-gap-card", label: "缺口論證卡（目前分類）…",
+			features: ["gapCards"], needs: null, menus: ["collection"],
+			keywords: ["缺口", "研究缺口", "gap", "research gap", "論證", "證據缺口地圖", "漏找", "pubmed", "為什麼重要"],
+			run: sel => ZB().gapCards.open(targetCollections(sel)[0] || null, sel && sel.window) },
+		{ id: "progress-report", group: "write", l10n: "zotero-bridge-menu-progress-report", label: "產生進度報告（給指導教授）",
+			features: ["progressReport"], needs: null, menus: [],
+			keywords: ["進度", "進度報告", "progress", "progress report", "指導教授", "advisor", "supervisor", "meeting", "會議", "meeting notes", "想問老師", "候選問題", "決定", "卡關"],
+			run: () => ZB().progressReport.run() },
+		// 指導教授會議 (advisor.js): the append-only decision log and the defense question bank, both in 40 寫作
+		{ id: "decision-log", group: "write", l10n: "zotero-bridge-cmd-decision-log", label: "決策紀錄：新增一筆…",
+			features: ["advisorMeeting"], needs: null, menus: [],
+			keywords: ["決策紀錄", "決定", "decision", "decision log", "指導教授", "advisor", "方法章", "計畫偏離", "deviation", "年份限制", "語言限制"],
+			run: sel => ZB().advisor.addDecision(sel && sel.window) },
+		{ id: "defense-bank", group: "write", l10n: "zotero-bridge-cmd-defense-bank", label: "口試問題庫：更新「口試準備」",
+			features: ["advisorMeeting"], needs: null, menus: [],
+			keywords: ["口試", "口試準備", "問題庫", "defense", "viva", "oral exam", "委員", "prisma-s", "grade", "casp"],
+			run: () => ZB().advisor.updateDefense() },
+		// The writing commands bring their own messages (「…至少需要 2 篇文獻。」)
+		{ id: "synthesis", group: "write", l10n: "zotero-bridge-menu-synthesis", label: "產生文獻比較表（AI）",
+			features: ["synthesis"], needs: "itemsOrCollection", menus: ["item", "collection"],
+			keywords: [...KW.ai, "比較表", "文獻比較", "synthesis", "comparison", "matrix", "table", "研究缺口", "gap", "主題整理", "themes"],
+			run: (sel) => {
+				let t = writingTarget(sel);
+				return ZB().main.runSynthesis(t.items, t.scope);
+			} },
+		{ id: "review-draft", group: "write", l10n: "zotero-bridge-menu-review-draft", label: "產生文獻探討草稿（AI）",
+			features: ["reviewDraft"], needs: "itemsOrCollection", menus: ["item", "collection"],
+			keywords: [...KW.ai, "文獻探討", "文獻回顧", "第二章", "literature review", "review draft", "草稿", "draft", "論文", "thesis", "chapter 2"],
+			run: (sel) => {
+				let t = writingTarget(sel);
+				return ZB().reviewDraft.run(t.items, t.scope, t.context);
+			} },
 		// PICO 表 (pico.js): the selected items, else the selected collection; the collection's card and screening apply
-		{ id: "pico-table", group: "appraise", l10n: "zotero-bridge-cmd-pico-table", label: "匯出 PICO 表（選取項目或分類）…",
+		{ id: "pico-table", group: "write", l10n: "zotero-bridge-cmd-pico-table", label: "匯出 PICO 表（選取項目或分類）…",
 			features: ["pico"], needs: "itemsOrCollection", menus: ["item", "collection"],
 			keywords: ["pico", "pico 表", "pico table", "證據表", "evidence table", "匯出", "export", "word", "csv", "表格", "table",
 				"族群", "介入", "對照", "結果", "主要結果", "證據等級", "evidence level", "實證", "ebp", "實證報告"],
@@ -554,94 +586,50 @@
 				let name = sel.surface === "collection" ? t.scope.label : t.scope.collection ? (t.scope.collection.name || "") : "";
 				return ZB().pico.exportTable(t.items, { name, collection: t.scope.collection || sel.collection || null });
 			} },
-		// GRADE 證據確定性 (grade.js): the rating of the right-clicked collection, else the selected one, else the library
-		{ id: "grade", group: "appraise", l10n: "zotero-bridge-cmd-grade", label: "GRADE 證據確定性（目前分類）…",
-			features: ["grade"], needs: null, menus: ["collection"],
-			keywords: ["grade", "證據確定性", "證據品質", "certainty", "certainty of evidence", "quality of evidence", "summary of findings", "sof",
-				"證據摘要表", "evidence profile", "證據剖面", "系統性回顧", "systematic review", "統合分析", "meta-analysis", "降級", "升級",
-				"偏誤風險", "risk of bias", "不一致", "間接", "不精確", "發表偏誤", "評讀表", "多篇"],
-			run: sel => ZB().grade.open(sel.surface === "collection" ? sel.collections[0] : sel.collection) },
-
-		// ---------- AI 輔助與寫作 ----------
-		{ id: "regenerate", group: "ai", l10n: "zotero-bridge-menu-regenerate", label: "重新產生 AI 筆記並同步",
-			features: ["aiNotes"], needs: "items", menus: ["item", "collection"],
-			keywords: [...KW.ai, "重新產生", "regenerate", "redo", "ai 筆記", "ai note", "文獻筆記", "同步", "sync"],
-			run: sync({ targets: BOTH, ai: "regenerate" }) },
-		// 網頁版 AI (manual-ai.js): no API key; the prompt is copied, the chat's answer pasted back
-		{ id: "manual-ai", group: "ai", l10n: "zotero-bridge-cmd-manual-ai", label: "AI 筆記（複製貼上，免 API key）…",
-			features: ["aiNotes"], needs: "items", menus: ["item"],
-			keywords: [...KW.ai, "免 key", "免費", "free", "no key", "api key", "沒有 key", "複製", "貼上", "copy", "paste", "chatgpt", "gemini",
-				"網頁版", "web", "ai 筆記", "ai note", "文獻筆記", "訂閱", "subscription"],
-			run: sel => ZB().manualAI.run(sel.items) },
-		// The writing commands bring their own messages (「…至少需要 2 篇文獻。」)
-		{ id: "synthesis", group: "ai", l10n: "zotero-bridge-menu-synthesis", label: "產生文獻比較表（AI）",
-			features: ["synthesis"], needs: "itemsOrCollection", menus: ["item", "collection"],
-			keywords: [...KW.ai, "比較表", "文獻比較", "synthesis", "comparison", "matrix", "table", "研究缺口", "gap", "主題整理", "themes"],
-			run: (sel) => {
-				let t = writingTarget(sel);
-				return ZB().main.runSynthesis(t.items, t.scope);
+		{ id: "bibliography", group: "write", l10n: "zotero-bridge-menu-export-library", label: "匯出參考文獻到 Obsidian",
+			features: ["bibliography"], needs: null, menus: [],
+			keywords: ["參考文獻", "references", "references.json", "bibliography", "csl", "json", "bibtex", "bib", "pandoc", "citekey", "匯出", "export", "引用", "citation", "apa"],
+			run: () => ZB().bibliography.exportLibrary() },
+		{ id: "export-collection", group: "write", l10n: "zotero-bridge-cmd-export-collection", label: "匯出目前分類的參考文獻",
+			features: ["bibliography"], needs: "collection", menus: ["collection"],
+			keywords: ["參考文獻", "references", "bibliography", "csl", "json", "bibtex", "bib", "pandoc", "citekey", "匯出", "export", "引用", "citation"],
+			run: async (sel) => {
+				let cols = targetCollections(sel);
+				if (!cols.length) {
+					notify(NEED_COLLECTION);
+					return null;
+				}
+				return ZB().bibliography.exportCollections(cols);
 			} },
-		{ id: "review-draft", group: "ai", l10n: "zotero-bridge-menu-review-draft", label: "產生文獻探討草稿（AI）",
-			features: ["reviewDraft"], needs: "itemsOrCollection", menus: ["item", "collection"],
-			keywords: [...KW.ai, "文獻探討", "文獻回顧", "第二章", "literature review", "review draft", "草稿", "draft", "論文", "thesis", "chapter 2"],
-			run: (sel) => {
-				let t = writingTarget(sel);
-				return ZB().reviewDraft.run(t.items, t.scope, t.context);
-			} },
-		{ id: "progress-report", group: "ai", l10n: "zotero-bridge-menu-progress-report", label: "產生進度報告（給指導教授）",
-			features: ["progressReport"], needs: null, menus: [],
-			keywords: ["進度", "進度報告", "progress", "progress report", "指導教授", "advisor", "supervisor", "meeting", "會議", "meeting notes", "想問老師", "候選問題", "決定", "卡關"],
-			run: () => ZB().progressReport.run() },
-		// 指導教授會議 (advisor.js): the append-only decision log and the defense question bank, both in 40 寫作
-		{ id: "decision-log", group: "ai", l10n: "zotero-bridge-cmd-decision-log", label: "決策紀錄：新增一筆…",
-			features: ["advisorMeeting"], needs: null, menus: [],
-			keywords: ["決策紀錄", "決定", "decision", "decision log", "指導教授", "advisor", "方法章", "計畫偏離", "deviation", "年份限制", "語言限制"],
-			run: sel => ZB().advisor.addDecision(sel && sel.window) },
-		{ id: "defense-bank", group: "ai", l10n: "zotero-bridge-cmd-defense-bank", label: "口試問題庫：更新「口試準備」",
-			features: ["advisorMeeting"], needs: null, menus: [],
-			keywords: ["口試", "口試準備", "問題庫", "defense", "viva", "oral exam", "委員", "prisma-s", "grade", "casp"],
-			run: () => ZB().advisor.updateDefense() },
-		// 草稿綜整健檢 (draft-check.js): a draft in 40 寫作 or pasted text; the draft itself is never written
-		{ id: "draft-check", group: "ai", l10n: "zotero-bridge-cmd-draft-check", label: "檢查我的草稿（草稿綜整健檢）…",
-			features: ["draftCheck"], needs: null, menus: [],
-			keywords: ["草稿", "健檢", "檢查", "綜整", "draft", "check", "文獻探討", "literature review", "逐篇摘要", "引用", "citation", "apa", "pandoc", "word"],
-			run: sel => ZB().draftCheck.open(sel && sel.window) },
-		// 缺口論證卡 (gap-cards.js): the arguable gaps of the selected collection's topic
-		{ id: "gap-card", group: "ai", l10n: "zotero-bridge-cmd-gap-card", label: "缺口論證卡（目前分類）…",
-			features: ["gapCards"], needs: null, menus: ["collection"],
-			keywords: ["缺口", "研究缺口", "gap", "research gap", "論證", "證據缺口地圖", "漏找", "pubmed", "為什麼重要"],
-			run: sel => ZB().gapCards.open(targetCollections(sel)[0] || null, sel && sel.window) },
-		{ id: "concepts-ai", group: "ai", l10n: "zotero-bridge-menu-concepts-ai", label: "為概念卡片產生 AI 綜整…",
-			features: ["conceptsAI"], needs: null, menus: [],
-			keywords: [...KW.ai, "概念", "概念卡片", "concept", "綜整", "synthesis", "summary"],
-			run: () => ZB().concepts.synthesizeFromMenu() },
-		// The text selected in the PDF reader (its selection popup has the same as a button)
-		{ id: "explain-stats", group: "ai", l10n: "zotero-bridge-cmd-explain-stats", label: "解釋所選統計",
-			features: ["statsExplainer"], needs: null, menus: [],
-			keywords: [...KW.ai, "讀懂統計", "統計", "statistics", "解釋", "explain", "odds ratio", "信賴區間", "confidence interval", "p 值", "p value", "效果量", "effect size", "pdf"],
-			run: sel => ZB().statsExplainer.explainCurrentSelection(sel && sel.window) },
-		// 匯出給 Gemini Notebook (gemini-export.js): only writes files; the selected items, else the selected collection
-		{ id: "gemini-export", group: "ai", l10n: "zotero-bridge-cmd-gemini-export", label: "匯出給 Gemini Notebook（選取項目或分類）…",
-			features: ["geminiExport"], needs: "itemsOrCollection", menus: ["item", "collection"],
-			keywords: ["gemini", "gemini notebook", "notebooklm", "notebook lm", "google", "匯出", "export", "來源", "sources", "上傳", "upload",
-				"全文", "full text", "markdown", "pdf", "參考文獻", "references", "apa", "筆記本", "notebook"],
-			run: (sel) => {
-				let t = writingTarget(sel);
-				// The folder is named after the collection when a collection is exported, else 「選取的文獻」
-				let name = sel.surface === "collection" ? t.scope.label : t.scope.collection ? (t.scope.collection.name || "") : "";
-				return ZB().geminiExport.run(t.items, { name });
-			} },
-		// Like the Tools entries: only while batches are pending
-		{ id: "ai-batch-check", group: "ai", l10n: "zotero-bridge-menu-ai-batch-check", label: "檢查 AI 批次進度",
-			features: [], needs: null, menus: [], tools: true,
-			when: () => aiBatches().length > 0,
-			keywords: [...KW.ai, "批次", "batch", "進度", "progress", "檢查", "check", "status"],
-			run: () => ZB().aiBatch.check({ manual: true }) },
-		{ id: "ai-batch-cancel", group: "ai", l10n: "zotero-bridge-menu-ai-batch-cancel", label: "取消 AI 批次",
-			features: [], needs: null, menus: [], tools: true,
-			when: () => aiBatches().some(b => b.status !== "ended"),
-			keywords: [...KW.ai, "批次", "batch", "取消", "cancel", "停止", "stop"],
-			run: () => ZB().aiBatch.cancelAll() },
+		// Word 中文 APA 樣式 (word-style.js): the CSL styles for the Zotero Word plugin
+		{ id: "word-style", group: "write", l10n: "zotero-bridge-cmd-word-style", label: "安裝 Word 中文 APA 樣式",
+			features: ["apaZh"], needs: null, menus: [],
+			keywords: ["word", "apa", "中文 apa", "引用", "citation", "citation style", "樣式", "style", "csl", "參考文獻", "bibliography",
+				"等", "et al", "中英混排", "libreoffice", "文書處理"],
+			run: () => ZB().wordStyle.runFromMenu() },
+		{ id: "dashboard", group: "write", l10n: "zotero-bridge-menu-dashboard", label: "更新研究儀表板",
+			features: ["dashboard"], needs: null, menus: [],
+			keywords: ["儀表板", "dashboard", "進度", "progress", "待讀", "統計", "statistics", "obsidian"],
+			run: () => ZB().dashboard.runFromMenu() },
+		// 星球與島嶼 (planet.js): the selected collection's planet, or the planet the collection is an island of
+		{ id: "planet-map", group: "write", l10n: "zotero-bridge-cmd-planet-map", label: "開啟群島地圖（目前分類）",
+			features: ["planetMap"], needs: null, menus: ["collection"],
+			keywords: ["星球", "島嶼", "群島", "地圖", "planet", "island", "map", "開發度", "進度", "缺口", "子分類", "obsidian"],
+			run: sel => ZB().planet.openForCollection(targetCollections(sel)[0] || null) },
+		// 建造星球 (planet-build.js): a topic's papers grouped into sub-collections (islands); undo while there is a record
+		{ id: "planet-build", group: "write", l10n: "zotero-bridge-cmd-planet-build", label: "建造星球：把這個分類分成島（目前分類）…",
+			features: ["dashboard"], needs: null, menus: ["collection"],
+			keywords: ["星球", "島嶼", "建造", "分島", "子分類", "planet", "island", "build", "分類", "主題", "子題"],
+			run: sel => ZB().planetBuild.run(targetCollections(sel)[0] || null) },
+		{ id: "planet-build-undo", group: "write", l10n: "zotero-bridge-cmd-planet-build-undo", label: "復原上次建造星球",
+			features: ["dashboard"], needs: null, menus: [],
+			when: () => !!ZB().planetBuild.readLast(),
+			keywords: ["復原", "還原", "undo", "星球", "建造", "子分類"],
+			run: () => ZB().planetBuild.undoLast() },
+		{ id: "concepts", group: "write", l10n: "zotero-bridge-menu-concepts-update", label: "更新概念卡片",
+			features: ["concepts"], needs: null, menus: [],
+			keywords: ["概念", "概念卡片", "concept", "concepts", "卡片", "card", "索引", "index", "mesh", "wikilink"],
+			run: () => ZB().concepts.runFromMenu() },
 	];
 
 	/** Outside the groups: the first and the last entry of the toolbar menu, and the Tools menu. */
@@ -678,7 +666,8 @@
 	 * show the section (any of them).
 	 */
 	const SECTIONS = [
-		{ id: "features", label: "功能", features: [], keywords: ["功能", "開關", "features", "switch", "preset", "研究生引導", "進階", "模式", "mode", "toolbar", "工具列"] },
+		{ id: "features", label: "功能", features: [], keywords: ["功能", "開關", "features", "switch", "身分", "identity", "研究生論文", "臨床", "ebp", "完整",
+			"preset", "研究生引導", "進階", "advanced", "模式", "mode", "toolbar", "工具列"] },
 		{ id: "sync", label: "同步", features: ["sync"], keywords: ["同步", "sync", "筆記", "notes"] },
 		{ id: "obsidian", label: "Obsidian", features: ["sync"], keywords: ["obsidian", "vault", "資料夾", "folder", "檔名", "filename", "base"] },
 		{ id: "notion", label: "Notion", features: ["sync", "screening", "progressReport", "synthesis"], keywords: ["notion", "token", "資料庫", "database", "欄位", "columns"] },
@@ -687,7 +676,9 @@
 		{ id: "status", label: "閱讀狀態", features: ["status"], keywords: ["閱讀狀態", "status", "待讀", "已讀"] },
 		{ id: "apaZh", label: "中文 APA", features: ["apaZh"], keywords: ["apa", "中文", "chinese", "引用格式", "citation style"] },
 		{ id: "bibliography", label: "參考文獻檔", features: ["bibliography"], keywords: ["參考文獻", "references", "bibtex", "csl", "pandoc"] },
-		{ id: "concepts", label: "概念卡片", features: ["concepts"], keywords: ["概念", "concept", "卡片"] },
+		// 同義詞表: always shown (the aliases are read whatever the switch says); the concept-card options inside follow it
+		{ id: "concepts", label: "同義詞表", l10n: "zotero-bridge-synonyms-heading", features: [],
+			keywords: ["同義詞表", "同義詞", "synonyms", "synonym", "thesaurus", "別名", "概念", "concept", "卡片"] },
 		{ id: "fulltext", label: "全文筆記", features: ["fullTextMarkdown"], keywords: ["全文", "full text", "markdown", "markitdown", "pdf"] },
 		{ id: "colors", label: "劃線顏色與意義", features: ["sync"], keywords: ["顏色", "劃線", "highlight", "color", "colour", "annotation", "標註"] },
 		{ id: "classify", label: "文獻自動分類", features: ["autoClassify"], keywords: ["分類", "classify", "規則", "rules", "主題", "topics", "pico"] },
@@ -702,19 +693,17 @@
 		{ id: "screening", label: "篩選", features: ["screening"], keywords: ["篩選", "screening", "prisma", "排除原因", "exclusion reasons", "檢索健康檢查", "search health", "停止理由"] },
 		{ id: "retraction", label: "撤稿提醒", features: ["retraction"], keywords: ["撤稿", "retraction", "retracted", "retraction watch"] },
 		{ id: "pico", label: "PICO", features: ["pico"], keywords: ["pico", "picot", "問題卡", "pico 表", "證據表", "evidence table", "臨床問題", "clinical question", "word", "csv"] },
-		{ id: "ai", label: "AI 服務", features: ["aiNotes", "aiBatch", "synthesis", "reviewDraft", "progressReport", "conceptsAI"],
+		{ id: "ai", label: "AI 服務", features: ["aiNotes", "aiBatch", "synthesis", "reviewDraft", "progressReport"],
 			keywords: ["ai", "api key", "claude", "openai", "anthropic", "模型", "model", "提示詞", "prompt"] },
-		{ id: "usage", label: "本月 AI 用量", features: ["aiNotes", "aiBatch", "synthesis", "reviewDraft", "progressReport", "conceptsAI"],
+		{ id: "usage", label: "本月 AI 用量", features: ["aiNotes", "aiBatch", "synthesis", "reviewDraft", "progressReport"],
 			keywords: ["用量", "費用", "usage", "cost", "token", "花費"] },
-		{ id: "geminiNotebook", label: "Gemini Notebook", features: ["geminiExport"],
-			keywords: ["gemini", "gemini notebook", "notebooklm", "匯出", "export", "上傳", "upload", "來源", "sources", "google"] },
 		{ id: "advisor", label: "指導教授會議", features: ["advisorMeeting"], keywords: ["指導教授", "想問老師", "決策紀錄", "口試", "今天先做這件", "advisor"] },
 		{ id: "draftCheck", label: "草稿綜整健檢", features: ["draftCheck"], keywords: ["草稿", "健檢", "綜整", "draft check", "引用"] },
 		{ id: "gapCards", label: "缺口論證卡", features: ["gapCards"], keywords: ["缺口", "論證", "gap", "漏找"] },
 	];
 	for (let s of SECTIONS) {
-		// aiBatch → ai-batch, pubmedWatch → pubmed-watch
-		s.l10n = `zotero-bridge-section-${s.id.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase()}`;
+		// aiBatch → ai-batch, pubmedWatch → pubmed-watch (unless the section names its own message)
+		s.l10n = s.l10n || `zotero-bridge-section-${s.id.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase()}`;
 	}
 
 	const BY_ID = new Map();

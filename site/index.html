@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="zb.css">
 <style>
-/* 首頁：上半是「交班單」（說明產品分工），接著功能組合、兩個網頁工具、驗證紀錄，最後是安裝精靈 */
+/* 首頁：上半是「交班單」（說明產品分工），接著三個身分的功能開關、兩個網頁工具、驗證紀錄，最後是安裝精靈 */
 .top { max-width: 1120px; margin: 0 auto; padding: 24px var(--gutter) 0; display: grid; gap: 40px; }
 
 /* ---------- 交班單 ---------- */
@@ -58,12 +58,15 @@
 .switches th, .switches td { padding: 12px 14px; vertical-align: middle; }
 .switches thead th { font-size: 13px; }
 .switches th.st, .switches td.st { text-align: center; width: 92px; white-space: nowrap; }
+.switches thead th.st { white-space: normal; line-height: 1.35; }
+.switches th .ic { display: block; font-size: 16px; line-height: 1.2; }
 .switches th .def { display: block; font-weight: 400; font-size: 12px; color: var(--ink-2); }
 .switches th .what { display: block; font-size: 13px; color: var(--ink-2); line-height: 1.55; margin-top: 2px; }
 .switches th .tags { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 6px; vertical-align: 1px; }
 .tagx { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 99px; background: var(--panel); color: var(--ink-2); white-space: nowrap; }
 .tagx.cost { background: var(--unclear-soft); color: var(--unclear); }
 .tagx.net { background: var(--pen-soft); color: var(--pen); }
+.tagx.opt { background: transparent; border: 1px dashed var(--line-strong); padding: 0 6px; }
 .switches tbody th { white-space: normal; background: var(--surface); font-size: 15px; font-weight: 600; text-align: left; }
 .switches tr.rest th, .switches tr.rest td { background: var(--panel); }
 .sw { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
@@ -75,7 +78,7 @@
 .switches .cap { padding: 12px 14px; font-size: 13px; color: var(--ink-2); border-top: 1px solid var(--line); line-height: 1.65; }
 @media (max-width: 560px) {
   .switches th, .switches td { padding: 10px 10px; }
-  .switches th.st, .switches td.st { width: 64px; }
+  .switches th.st, .switches td.st { width: 58px; padding-left: 4px; padding-right: 4px; }
   .sw b { display: none; }
   .switches th .tags { display: flex; margin: 4px 0 0; }
 }
@@ -96,7 +99,7 @@
 
 /* ---------- 安裝精靈 ---------- */
 /* 分工：網站精靈負責 Zotero 外面的準備（下載、vault、Notion、API 金鑰）和把 .xpi 裝進 Zotero；
-   裝好後 Zotero 裡的「首次設定精靈」接手選模式、指定筆記位置、試同步一篇。 */
+   裝好後 Zotero 裡的「首次設定精靈」接手選身分、指定筆記位置、試同步一篇。 */
 #install { scroll-margin-top: 12px; }
 .wiz { max-width: 1120px; margin: 0 auto; padding: 48px var(--gutter) 24px; display: grid; gap: 18px; }
 .wiz-head { display: grid; gap: 6px; }
@@ -334,7 +337,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
           <li><svg class="ico" aria-hidden="true"><use href="#i-pen"/></svg><span>讀全文，自己回答每一題評讀</span></li>
           <li><svg class="ico" aria-hidden="true"><use href="#i-pen"/></svg><span>寫文獻探討、實證報告和論文</span></li>
         </ul>
-        <span class="seal" aria-label="新使用者的預設組合：研究生引導">研究生引導<small>預設</small></span>
+        <span class="seal" aria-label="新使用者的預設身分：研究生論文">研究生論文<small>預設</small></span>
       </section>
     </div>
     <div class="sheet-foot">
@@ -344,33 +347,33 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
     </div>
   </article>
 
-  <!-- 功能組合 -->
+  <!-- 三個身分的功能開關 -->
   <section class="sec" aria-labelledby="h-presets">
-    <h2 id="h-presets">每個功能都能關，新使用者從「研究生引導」開始</h2>
-    <p>會替你找文獻、替你寫的功能，在「研究生引導」都先關著；想全部打開就選「進階」。改了任何一個開關，組合就會顯示「自訂」。都在 Zotero 設定 › ZotMax 裡切換，隨時改得回來。</p>
+    <h2 id="h-presets">先選一個身分，每個功能還是都能關</h2>
+    <p>第一次打開 ZotMax 只問一題：你主要用它做什麼。🎓 研究生論文（預設）打開寫論文用得到的功能；🩺 臨床 EBP 報告只留一份實證報告用得到的；⚙️ 完整全部打開。標「選用」的功能只有「完整」預設打開。選好之後，工具列只排出這個身分常用的指令，其他放在「更多…」，快速指令什麼都找得到。想逐項調整，到 Zotero 設定 › ZotMax ›「功能」›「進階：逐項開關」；身分隨時換得回來，關掉的功能筆記和資料都留著。</p>
     <div class="switches">
       <div class="table-wrap" style="border:0;border-radius:0">
         <table>
-          <thead><tr><th scope="col">功能</th><th scope="col" class="st">研究生引導<span class="def">預設</span></th><th scope="col" class="st">進階</th></tr></thead>
+          <thead><tr><th scope="col">功能</th><th scope="col" class="st"><span class="ic" aria-hidden="true">🎓</span>研究生論文<span class="def">預設</span></th><th scope="col" class="st"><span class="ic" aria-hidden="true">🩺</span>臨床 EBP 報告</th><th scope="col" class="st"><span class="ic" aria-hidden="true">⚙️</span>完整</th></tr></thead>
           <tbody>
-            <tr><th scope="row">PubMed 新文獻追蹤<span class="tags"><span class="tagx net">連網</span></span><span class="what">定期把符合你檢索式的新文獻匯入 Zotero。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
-            <tr><th scope="row">引文追蹤<span class="tags"><span class="tagx net">連網</span></span><span class="what">從納入研究查它的參考文獻與引用它的文獻（OpenAlex）。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
-            <tr><th scope="row">主題搜尋機器人<span class="tags"><span class="tagx net">連網</span></span><span class="what">定期查 PubMed 和引用核心文獻的新研究，依你的 PICO 排序並寫出理由；你勾選的才匯入，不用 AI。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
-            <tr><th scope="row">文獻比較表（AI 綜整）<span class="tags"><span class="tagx cost">AI・花費</span></span><span class="what">AI 讀多篇筆記，寫比較表、主題與研究缺口。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
-            <tr><th scope="row">文獻探討草稿<span class="tags"><span class="tagx cost">AI・花費</span></span><span class="what">AI 依你的文獻寫第二章初稿。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
-            <tr><th scope="row">進度報告<span class="tags"><span class="tagx">AI 摘要選用</span></span><span class="what">整理兩次會議之間的進度，給指導教授看。報告本身不用 AI；AI 摘要另外勾選，產生前先確認費用。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
-            <tr><th scope="row">概念卡片 AI 綜整<span class="tags"><span class="tagx cost">AI・花費</span></span><span class="what">AI 為一個概念綜整多篇文獻。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
-            <tr><th scope="row">AI 主題分類<span class="tags"><span class="tagx cost">AI・花費</span></span><span class="what">自動分類時由 AI 判斷文獻屬於你列的哪些主題，結果仍由你勾選。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
-            <tr><th scope="row">批次 API<span class="tags"><span class="tagx cost">AI・花費</span></span><span class="what">一次產生大量 AI 筆記時用批次 API，約半價、最長等 24 小時。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
-            <tr><th scope="row">AI 標重點<span class="tags"><span class="tagx cost">AI・花費</span></span><span class="what">寫 AI 筆記時順便挑幾句關鍵原句，核對後標在全文筆記裡，僅供參考。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
-            <tr><th scope="row">評讀陪練<span class="tags"><span class="tagx cost">AI・花費</span></span><span class="what">自己答完評讀表後，請 AI 只看原文作答，列出跟你不同的題目；改不改由你決定。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
-            <tr><th scope="row">讀懂統計<span class="tags"><span class="tagx cost">AI・花費</span></span><span class="what">在 PDF 選一段文字，AI 用白話解釋裡面的統計和要注意的地方，每個數字都和原文核對。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
-            <tr><th scope="row">匯出給 Gemini Notebook<span class="what">把文獻整理成資料夾（全文 Markdown、APA 參考文獻、說明），只寫入你的電腦，上傳由你自己來。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
-            <tr class="rest"><th scope="row">其他功能<span class="what">同步、全文筆記、閱讀狀態、評讀表、PRISMA 篩選、PICO 問題卡與 PICO 表、資料庫搜尋連結、文獻自動分類（研究設計、規則、PICO）、工具列按鈕等，兩種組合一樣。</span></th><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
+            <tr><th scope="row">研究主題精靈<span class="tags"><span class="tagx net">連網</span><span class="tagx">AI 選用</span></span><span class="what">從一句研究主題整理出 PICO、中英文關鍵字和 MeSH，組成檢索式，接上主題搜尋機器人。AI 只建議關鍵字，也可以不用 AI。</span></th><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
+            <tr><th scope="row">引文追蹤<span class="tags"><span class="tagx net">連網</span></span><span class="what">從納入研究查它的參考文獻與引用它的文獻（OpenAlex）。</span></th><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
+            <tr><th scope="row">主題搜尋機器人<span class="tags"><span class="tagx net">連網</span></span><span class="what">定期查 PubMed 和引用核心文獻的新研究，依你的 PICO 排序並寫出理由；你勾選的才匯入，不用 AI。</span></th><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
+            <tr><th scope="row">文獻比較表<span class="tags"><span class="tagx cost">AI・花費</span></span><span class="what">選幾篇文獻，AI 寫比較表、主題整理與研究缺口。</span></th><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
+            <tr><th scope="row">進度報告與指導教授會議<span class="tags"><span class="tagx">AI 摘要選用</span></span><span class="what">整理兩次會議之間的進度給指導教授看，附想問老師的問題、決策紀錄和口試問題庫。報告本身不用 AI；AI 摘要另外勾選，產生前先確認費用。</span></th><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
+            <tr><th scope="row">其他寫論文的工具<span class="tags"><span class="tagx net">連網</span></span><span class="what">GRADE 證據確定性、檢索驗證、草稿綜整健檢、研究儀表板（主題頁、依島文獻探討大綱、概念卡片）、缺口論證卡（查 PubMed 筆數會連網）。都不呼叫 AI。</span></th><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
+            <tr><th scope="row">PubMed 新文獻追蹤<span class="tags"><span class="tagx net">連網</span></span><span class="what">定期把符合你檢索式的新文獻匯入 Zotero。前兩個身分改用主題搜尋機器人（你勾選的才匯入）。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
+            <tr><th scope="row">文獻自動分類、AI 主題分類<span class="tags"><span class="tagx opt">選用</span><span class="tagx cost">AI・花費</span></span><span class="what">依研究設計、規則、PICO 把新文獻分進子分類；AI 主題分類由 AI 判斷主題，結果仍由你勾選。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
+            <tr><th scope="row">AI 標重點<span class="tags"><span class="tagx opt">選用</span><span class="tagx cost">AI・花費</span></span><span class="what">寫 AI 筆記時順便挑幾句關鍵原句，核對後標在全文筆記裡，僅供參考。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
+            <tr><th scope="row">讀懂統計<span class="tags"><span class="tagx opt">選用</span><span class="tagx cost">AI・花費</span></span><span class="what">在 PDF 選一段文字，AI 用白話解釋裡面的統計和要注意的地方，每個數字都和原文核對。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
+            <tr><th scope="row">文獻探討草稿<span class="tags"><span class="tagx opt">選用</span><span class="tagx cost">AI・花費</span></span><span class="what">AI 依你的文獻寫第二章初稿。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
+            <tr><th scope="row">群島地圖、每週任務<span class="tags"><span class="tagx opt">選用</span></span><span class="what">把有子分類的分類畫成星球與島嶼，每週替最需要開墾的島挑幾件事。關著時，依島文獻探討大綱照樣寫在主題頁。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
+            <tr><th scope="row">AI 文獻筆記、評讀陪練、批次 API<span class="tags"><span class="tagx cost">AI・花費</span></span><span class="what">要你自己接上 AI 才會用（自備 API 金鑰，或網頁版 AI 複製貼上免金鑰）。評讀陪練在你自己答完評讀表之後才對照；評讀陪練和批次 API 執行前都先告訴你費用。</span></th><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
+            <tr class="rest"><th scope="row">其他功能<span class="what">同步、閱讀狀態、圖片劃線、全文筆記、文獻評讀表、PICO 問題卡與 PICO 表、醫學資料庫搜尋連結、檢索日誌與 PRISMA-S、中文文獻補強、篩選與 PRISMA、撤稿提醒、參考文獻檔、中文 APA、工具列按鈕，三個身分都打開。</span></th><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
           </tbody>
         </table>
       </div>
-      <p class="cap">標「AI・花費」的功能要用你自己的 Claude、OpenAI 或 OpenRouter API 金鑰，依用量付費（OpenRouter 有免費模型；AI 文獻筆記也能用網頁版 AI 複製貼上，免金鑰）；標「連網」的會連到外部網站。關著的功能不會在背景執行。</p>
+      <p class="cap">標「AI・花費」的功能要用你自己的 Claude、OpenAI 或 OpenRouter API 金鑰，依用量付費（OpenRouter 有免費模型；AI 文獻筆記也能用網頁版 AI 複製貼上，免金鑰）；沒有接上 AI 就不會呼叫。標「連網」的會連到外部網站；標「選用」的只有「完整」預設打開。關著的功能不會在背景執行。</p>
     </div>
   </section>
 
@@ -554,7 +557,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
           <li><span>點右上角的 <b>齒輪</b> › <kbd class="long">Install Plugin From File…</kbd>，選剛剛下載的 <code>.xpi</code>。也可以直接把 <code>.xpi</code> 拖進這個視窗。</span></li>
           <li><span>清單裡出現 <b>ZotMax</b> 就裝好了。之後有新版本，Zotero 會自動更新。</span></li>
         </ol>
-        <div class="note next"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-bridge"/></svg><p><strong>裝好後 Zotero 會自動打開 ZotMax 的首次設定精靈，接下來在那裡選模式、指定筆記位置、試同步一篇。</strong></p></div>
+        <div class="note next"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-bridge"/></svg><p><strong>裝好後 Zotero 會自動打開 ZotMax 的首次設定精靈，接下來在那裡選模式、指定筆記位置、試同步一篇。</strong>第一題問你的身分（🎓 研究生論文、🩺 臨床 EBP 報告或 ⚙️ 完整）。</p></div>
         <fieldset class="check">
           <legend>打勾確認</legend>
           <label><input type="checkbox" id="k-installed"><span class="box"></span><span>外掛清單裡看得到 <b>ZotMax</b>，而且是啟用狀態。</span></label>
@@ -566,7 +569,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
         <h2>跟著 Zotero 裡的首次設定精靈走</h2>
         <p class="lead">剛剛準備的東西，在這裡用上。精靈裡有四件事，每一步都可以略過：</p>
         <ol class="how">
-          <li><span><b>選模式：</b>新使用者建議「研究生引導」：自動找文獻、AI 寫草稿、評讀陪練和讀懂統計先關著，整理、評讀、搜尋照常可用。想全部打開就選「進階」。之後在 設定 › ZotMax ›「功能」隨時改。</span></li>
+          <li><span><b>選身分：</b>你主要用 ZotMax 做什麼：寫論文選「🎓 研究生論文」（預設），寫一份實證報告選「🩺 臨床 EBP 報告」，想全部打開選「⚙️ 完整」。剛剛準備好的筆記位置和金鑰要接上，請按 <b>套用，再接上筆記工具和 AI（約 3 分鐘）</b>；按「開始使用」會直接到完成，之後再按那裡的「接上筆記工具…」也可以。身分之後在 設定 › ZotMax ›「功能」隨時換。</span></li>
           <li><span><b>指定筆記位置：</b><span class="only-obsidian">選剛剛那個 Obsidian vault 的資料夾</span><span class="only-both">；</span><span class="only-notion">貼上 Notion 的 token 和資料庫連結</span>。</span></li>
           <li><span><b>AI（選填）：</b><span class="only-ai">貼上剛剛申請的 API 金鑰，<span class="only-anthropic">服務商選 <b>Claude</b></span><span class="only-openai">服務商選 <b>OpenAI</b></span><span class="only-openrouter">服務商選 <b>OpenRouter</b></span>；金鑰存進 Zotero 的密碼管理。</span><span class="only-manual">選「不用 key：網頁版 AI（複製貼上）」，不用填金鑰。</span><span class="only-noai">選「先不用 AI」，之後想用再回來。</span></span></li>
           <li><span><b>試同步一篇：</b>挑一篇有 PDF、最好有劃線的文獻，先試一篇確認都接上了。</span></li>
@@ -634,7 +637,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
               <dt>精靈、選單或面板裡都沒有 ZotMax</dt>
               <dd>確認 Zotero 是 10 版，外掛清單裡 ZotMax 是啟用的；重新啟動 Zotero 再試。</dd>
               <dt>選單裡找不到某個功能</dt>
-              <dd>到 設定 › ZotMax ›「功能」看開關是不是關著（研究生引導有些預設關閉），或按快速指令打功能名稱，它會告訴你去哪裡打開。</dd>
+              <dd>先看工具列選單最下面的「更多…」：不常用的指令放在那裡。還是沒有，就是功能關著（每個身分打開的不一樣）：按快速指令打功能名稱，按「打開設定」會直接帶你到 設定 › ZotMax ›「功能」›「進階：逐項開關」裡那個開關。</dd>
               <dt class="only-notion">Notion：401 或 unauthorized</dt>
               <dd class="only-notion">Token 貼錯或多了空白，請重新複製。</dd>
               <dt class="only-notion">Notion：404 或 object_not_found</dt>
@@ -651,7 +654,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
 
         <fieldset class="check">
           <legend>打勾確認</legend>
-          <label><input type="checkbox" id="k-setup"><span class="box"></span><span>選好模式，也指定好筆記位置（精靈或手動都可以）。</span></label>
+          <label><input type="checkbox" id="k-setup"><span class="box"></span><span>選好身分，也指定好筆記位置（精靈或手動都可以）。</span></label>
           <label class="only-obsidian"><input type="checkbox" id="k-sync-obsidian"><span class="box"></span><span>試同步的那篇出現在 Obsidian 的 <code>Zotero/</code> 資料夾。</span></label>
           <label class="only-notion"><input type="checkbox" id="k-sync-notion"><span class="box"></span><span>試同步的那篇出現在 Notion 資料庫。</span></label>
           <label class="only-ai"><input type="checkbox" id="k-keyset"><span class="box"></span><span>API 金鑰已貼進 設定 › ZotMax ›「AI」分頁，服務商選對了。</span></label>
@@ -670,7 +673,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
         <ol class="how">
           <li><span><b>側邊面板：</b>選一篇文獻（或在 PDF 閱讀器裡），按右側面板右緣的<b>橋形圖示</b>，就是這一篇的 ZotMax 面板：重點、你的劃線、閱讀狀態與評讀，下面的「動作」直接同步這一篇。</span></li>
           <li><span><b>快速指令：</b>按 <span class="only-win"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></span><span class="only-mac"><kbd>⇧⌘P</kbd></span>，打字找功能，中英文都可以（例如「評讀」、「PRISMA」、「sync」）。關著的功能也找得到，會告訴你去哪裡打開。</span></li>
-          <li><span><b>工具列按鈕：</b>文獻清單上方、<kbd>新增筆記</kbd> 右邊的 <b>ZotMax</b> 按鈕（右鍵 › <kbd>ZotMax</kbd> 也一樣），依「同步、整理、找文獻、篩選與評讀、AI 輔助與寫作」分組，最下面是設定。</span></li>
+          <li><span><b>工具列按鈕：</b>文獻清單上方、<kbd>新增筆記</kbd> 右邊的 <b>ZotMax</b> 按鈕（右鍵 › <kbd>ZotMax</kbd> 也一樣），依研究的六個階段排（1 研究問題、2 檢索、3 每日新文獻、4 篩選、5 閱讀與評讀、6 寫作），只排出你的身分常用的指令，其他在「更多…」；最下面是設定。右鍵選單也依同樣的六個階段分組。</span></li>
         </ol>
 
         <h3>同步選項速查</h3>
@@ -685,7 +688,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
         </div>
 
         <h3>自己做完，再請 AI 對照</h3>
-        <p class="zh">這兩個在「研究生引導」預設關著，要用時到 設定 › ZotMax ›「功能」打開<span class="only-noai">，也要先有 API 金鑰</span>。都會呼叫 AI、依用量付費。</p>
+        <p class="zh">評讀陪練在「研究生論文」和「臨床 EBP 報告」都預設打開；讀懂統計是選用功能，只有「完整」預設打開，其他身分要用時到 設定 › ZotMax ›「功能」›「進階：逐項開關」打開。兩個都要先有 API 金鑰<span class="only-noai">（你選了先不用 AI，之後想用再回來設定）</span>，都會呼叫 AI、依用量付費。</p>
         <ol class="how">
           <li><span><b>評讀陪練：</b>在文獻評讀表自己答完 CASP／JBI 每一題，按「對照 AI」。AI 只看原文、看不到你的答案，ZotMax 只列出跟你不同的題目，改不改由你決定。</span></li>
           <li><span><b>讀懂統計：</b>在 PDF 選一段看不懂的統計（OR、95% CI、p 值…），按選取框裡的 <kbd>ZotMax：解釋統計</kbd>，面板多出「統計解釋」；AI 寫的每個數字都和原文核對。</span></li>

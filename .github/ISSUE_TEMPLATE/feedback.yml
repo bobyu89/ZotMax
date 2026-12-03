@@ -16,9 +16,9 @@ body:
   - type: input
     id: preset
     attributes:
-      label: 用的是哪個模式
-      description: 研究生引導、進階或自訂；不確定可以空著。
-      placeholder: 研究生引導
+      label: 用的是哪個身分
+      description: 研究生論文、臨床 EBP 報告或完整；不確定可以空著。
+      placeholder: 研究生論文
   - type: dropdown
     id: setup-finished
     attributes:

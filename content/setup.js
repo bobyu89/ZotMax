@@ -1,24 +1,27 @@
 /*
- * ZotMax — 設定精靈, the first-run setup wizard.
+ * ZotMax — 設定精靈, the first-run setup wizard, and the one-time 0.44.0 upgrade window.
  *
  * A small window (content/setup.xhtml, served from chrome://zotero-bridge/ like 快速指令) that takes a
  * new user from "just installed" to "first literature note synced" without the settings pane:
  *
- *   1 歡迎        what ZotMax does and its stance, in plain words
- *   2 選模式      研究生引導 or 進階 (features.js applyPreset)
- *   3 筆記放哪裡  Obsidian (folder picker, a check that it is a folder and looks like a vault),
+ *   1 身分        one question: 🎓 研究生論文, 🩺 臨床 EBP 報告 or ⚙️ 完整 (features.js applyIdentity).
+ *                 「開始使用」 applies it and goes straight to 完成 (one question, one click);
+ *                 「套用，再接上筆記工具和 AI」 applies it and goes on to 筆記放哪裡
+ *   2 筆記放哪裡  Obsidian (folder picker, a check that it is a folder and looks like a vault),
  *                 Notion (token into the login manager, database link, 「測試連線」 = main.testNotion;
  *                 no database yet: 「找可以放資料庫的頁面」 lists the pages shared with the integration and
  *                 「在這個頁面建立資料庫」 creates one there (main.createNotionDatabase), fills the link, tests)
- *   4 AI（選填）  provider and key (secrets.js); the key is only checked for its format: no call that
+ *   3 AI（選填）  provider and key (secrets.js); the key is only checked for its format: no call that
  *                 costs money just to test it, and the key is never shown back or logged
- *   5 試一次      sync one item with the catalog's sync-no-ai command (costs nothing), show the note
- *   6 完成        where things are: toolbar button, ZotMax panel, 快速指令, 設定 → ZotMax
+ *   4 試一次      sync one item with the catalog's sync-no-ai command (costs nothing), show the note
+ *   5 完成        where things are: toolbar button (six stages, 更多…), ZotMax panel, 快速指令,
+ *                 設定 → ZotMax; with no Obsidian or Notion yet, 「接上筆記工具…」 goes back to step 2
  *
- * Every step writes its settings the moment the user confirms it (下一步), so closing half way keeps
- * what was done; 略過 and 上一步 write nothing. Finishing or closing the window (Esc, the window's own
- * close button) sets extensions.zotero-bridge.setup.done; the wizard can be opened again at any time
- * from 快速指令 (「設定精靈…」), the toolbar menu and 設定 → 功能.
+ * Every step writes its settings the moment the user confirms it (開始使用, 下一步), so closing half
+ * way keeps what was done; 略過 and 上一步 write nothing. Finishing or closing the window (Esc, the
+ * window's own close button) sets extensions.zotero-bridge.setup.done; the wizard can be opened again at
+ * any time from 快速指令 (「設定精靈…」), the toolbar menu and 設定 → 功能. Reopened, the identity step
+ * shows the stored identity and, when the switches differ from it, what 開始使用 would turn on or off.
  *
  * Opens by itself once, after the main window is ready (uiReadyPromise), on a profile that has never
  * finished it and has nothing configured yet (decide()): a fresh install (ADDON_INSTALL) or a profile
@@ -26,8 +29,16 @@
  * a Notion database, a stored key, earlier use) never sees it pop up: setup.done is set silently.
  * Started without a reason (tests that load the plugin by hand) it never opens on its own.
  *
- * Lifecycle: init({ reason }) from main.init, shutdown() from bootstrap.js closes the window; after
- * shutdown no callback touches the plugin (alive()).
+ * The upgrade window (mode "upgrade"): an existing profile that migration step 13 left with
+ * features.identityNotice = "pending" and that does not get the wizard sees one screen, once: the
+ * toolbar now follows six stages, the closest identity (already stored) preselected, an unticked box to
+ * also set the switches. 套用 stores the identity (with the switches when ticked); 維持現在的樣子, Esc and
+ * the close button store nothing else; both set the notice to "done". A profile that gets the wizard
+ * has the notice set to "done" when the wizard opens (its identity step asks the same question).
+ *
+ * Lifecycle: init({ reason }) from main.init, shutdown() from bootstrap.js closes the window without
+ * writing anything; the window closing because Zotero quits writes nothing either (quitting()), so the
+ * upgrade window shows again next time; after shutdown no callback touches the plugin (alive()).
  */
 (function (root) {
 	const DIALOG_URL = "chrome://zotero-bridge/content/setup.xhtml";
@@ -41,7 +52,9 @@
 	const AUTO_OPEN_DELAY_MS = 1500;
 	const SITE_URL = "https://bobyu89.github.io/ZotMax/#install";
 	const HTML_NS = "http://www.w3.org/1999/xhtml";
-	const STEPS = ["welcome", "mode", "notes", "ai", "try", "done"];
+	const STEPS = ["identity", "notes", "ai", "try", "done"];
+	// The two removed features' switches (0.44.0): the upgrade window says they are gone when the user had turned one on
+	const REMOVED_PREFS = ["feature.conceptsAI", "feature.geminiExport"];
 	// Secrets whose presence means the profile is already set up (secrets.js names)
 	const CONFIG_SECRETS = ["notionToken", "anthropicKey", "openaiKey"];
 	const KEY_NAMES = { anthropic: "anthropicKey", openai: "openaiKey", openrouter: "openrouterKey" };
@@ -50,10 +63,9 @@
 	// zh-TW text of the wizard's Fluent messages (identical to locale/zh-TW; tests check)
 	const STRINGS = {
 		title: ["zotero-bridge-setup-title", "ZotMax 設定精靈"],
-		stepCount: ["zotero-bridge-setup-step-count", "第 { $count } 步，共 6 步"],
+		stepCountOf: ["zotero-bridge-setup-step-count-of", "第 { $count } 步，共 { $total } 步"],
 		stepsLabel: ["zotero-bridge-setup-steps-label", "設定步驟"],
-		step_welcome: ["zotero-bridge-setup-step-welcome", "歡迎"],
-		step_mode: ["zotero-bridge-setup-step-mode", "選模式"],
+		step_identity: ["zotero-bridge-setup-step-identity", "身分"],
 		step_notes: ["zotero-bridge-setup-step-notes", "筆記放哪裡"],
 		step_ai: ["zotero-bridge-setup-step-ai", "AI（選填）"],
 		step_try: ["zotero-bridge-setup-step-try", "試一次"],
@@ -61,30 +73,27 @@
 		back: ["zotero-bridge-setup-back", "上一步"],
 		next: ["zotero-bridge-setup-next", "下一步"],
 		skip: ["zotero-bridge-setup-skip", "略過"],
-		start: ["zotero-bridge-setup-start", "開始設定"],
 		finish: ["zotero-bridge-setup-finish", "完成"],
 		foot: ["zotero-bridge-setup-foot", "Esc 關閉。做過的設定都會留著，之後在快速指令搜「設定精靈」就能再打開。"],
 		saving: ["zotero-bridge-setup-saving", "儲存中…"],
 		saveFailed: ["zotero-bridge-setup-save-failed", "沒有存成功：{ $error }"],
 		error: ["zotero-bridge-setup-error", "設定精靈沒有開啟（{ $error }）。可以改到 設定 → ZotMax 設定。"],
 
-		welcomeTitle: ["zotero-bridge-setup-welcome-title", "歡迎使用 ZotMax"],
-		welcomeLead: ["zotero-bridge-setup-welcome-lead", "ZotMax 是給 Zotero 的外掛：把你收的文獻、PDF 劃線、筆記和評讀，整理進你自己的 Obsidian 或 Notion。"],
-		welcomeFind: ["zotero-bridge-setup-welcome-find", "找文獻和寫作留給你，它只幫忙整理、追蹤和評讀這些雜事。"],
-		welcomeAI: ["zotero-bridge-setup-welcome-ai", "AI 只在你自己打開、填了 API key 之後才會出現。"],
-		welcomeSwitch: ["zotero-bridge-setup-welcome-switch", "每個功能都能關，之後在 設定 → ZotMax 隨時改。"],
-		welcomeTime: ["zotero-bridge-setup-welcome-time", "接下來大約 3 分鐘：選模式、接上筆記工具、AI（選填），最後同步一篇看看。每一步都能略過。"],
-
-		modeTitle: ["zotero-bridge-setup-mode-title", "選一個起點"],
-		modeLead: ["zotero-bridge-setup-mode-lead", "兩種模式差在一開始打開哪些功能。之後可在 設定 → 功能 改，也能逐項開關。"],
-		modeRecommended: ["zotero-bridge-setup-mode-recommended", "建議新手"],
-		modeGuided: ["zotero-bridge-preset-guided", "研究生引導"],
-		modeGuidedDesc: ["zotero-bridge-preset-guided-desc", "找文獻與寫作留給你自己：自動找新文獻、引文追蹤和 AI 寫的草稿先關著，整理、評讀和搜尋連結照常幫你。"],
-		modeAdvanced: ["zotero-bridge-preset-advanced", "進階"],
-		modeAdvancedDesc: ["zotero-bridge-preset-advanced-desc", "全部打開，包括 AI 草稿、批次 API 和自動追蹤新文獻。"],
-		modeCustomName: ["zotero-bridge-preset-custom", "自訂"],
-		modeCustom: ["zotero-bridge-setup-mode-custom", "你現在的開關是「自訂」；兩個都不選，就維持原樣。"],
-		modeSaved: ["zotero-bridge-setup-mode-saved", "已切換到「{ $name }」。"],
+		identityTitle: ["zotero-bridge-setup-identity-title", "歡迎使用 ZotMax：你主要用它做什麼？"],
+		identityLead: ["zotero-bridge-setup-identity-lead", "ZotMax 把文獻、PDF 劃線和 AI 筆記整理進你的 Obsidian 或 Notion，陪你從研究問題走到寫作。選最接近的一個，只打開你會用到的功能；之後在 設定 → ZotMax → 功能 隨時換。"],
+		identityHint: ["zotero-bridge-setup-identity-hint", "AI 只在你自己設定之後才會用；每個功能都能關。"],
+		identitySaved: ["zotero-bridge-setup-identity-saved", "已選「{ $name }」。"],
+		identityWillOn: ["zotero-bridge-setup-identity-will-on", "會打開：{ $list }"],
+		identityWillOff: ["zotero-bridge-setup-identity-will-off", "會關掉：{ $list }（筆記和資料都保留，之後可以再打開）"],
+		identityDefault: ["zotero-bridge-identity-default-tag", "預設"],
+		identity_graduate: ["zotero-bridge-identity-graduate", "🎓 研究生論文"],
+		identity_graduate_desc: ["zotero-bridge-identity-graduate-desc", "寫碩博士論文：研究主題精靈、PICO、檢索與引文追蹤、每日新文獻、篩選與 PRISMA、AI 筆記與評讀、GRADE、草稿健檢和進度報告都打開；AI 寫的文獻探討草稿、自動分類、群島地圖等選用功能先關著。"],
+		identity_clinical: ["zotero-bridge-identity-clinical", "🩺 臨床 EBP 報告"],
+		identity_clinical_desc: ["zotero-bridge-identity-clinical-desc", "寫實證讀書報告、案例分析或臨床 EBP 報告：PICO 問題卡、醫學文獻快速搜尋（6S）、檢索日誌、篩選、評讀表與評讀陪練、AI 筆記、PICO 表和中文 APA；每日機器人、寫作工具和選用功能先關著。"],
+		identity_complete: ["zotero-bridge-identity-complete", "⚙️ 完整"],
+		identity_complete_desc: ["zotero-bridge-identity-complete-desc", "全部打開，包括選用功能（AI 文獻探討草稿、自動分類、AI 標重點、讀懂統計、群島地圖、每週任務），也可以逐項開關。"],
+		startNow: ["zotero-bridge-setup-start-now", "開始使用"],
+		continue: ["zotero-bridge-setup-continue", "套用，再接上筆記工具和 AI（約 3 分鐘）"],
 
 		notesTitle: ["zotero-bridge-setup-notes-title", "筆記要放在哪裡？"],
 		notesLead: ["zotero-bridge-setup-notes-lead", "同步時，每篇文獻會變成一份筆記，放在你選的地方。"],
@@ -182,7 +191,7 @@
 
 		doneTitle: ["zotero-bridge-setup-done-title", "設定好了"],
 		doneLead: ["zotero-bridge-setup-done-lead", "之後在 Zotero 裡，從這幾個地方用 ZotMax："],
-		doneToolbar: ["zotero-bridge-setup-done-toolbar", "工具列的 ZotMax 按鈕（文獻清單上方，「新增筆記」右邊）：所有功能依研究流程分組。"],
+		doneToolbarStages: ["zotero-bridge-setup-done-toolbar-stages", "工具列的 ZotMax 按鈕（文獻清單上方，「新增筆記」右邊）：指令依研究的六個階段排好，不常用的在「更多…」。"],
 		doneToolbarOff: ["zotero-bridge-setup-done-toolbar-off", "工具列的 ZotMax 按鈕目前關著，要用的話到 設定 → 功能 打開「工具列按鈕」。"],
 		donePanel: ["zotero-bridge-setup-done-panel", "右側的 ZotMax 面板（橋形圖示）：選一篇文獻，就看得到重點、你的劃線和常用動作。"],
 		donePalette: ["zotero-bridge-setup-done-palette", "快速指令 { $shortcut }：輸入功能名稱就找得到，例如「PRISMA」、「分類」。"],
@@ -190,16 +199,29 @@
 		doneSettings: ["zotero-bridge-setup-done-settings", "設定 → ZotMax：每個功能的細項設定。"],
 		doneReopen: ["zotero-bridge-setup-done-reopen", "想再跑一次設定精靈：在快速指令搜「設定精靈」，或從工具列按鈕選單選「設定精靈…」。"],
 		doneSummary: ["zotero-bridge-setup-done-summary", "目前的設定"],
-		summaryMode: ["zotero-bridge-setup-summary-mode", "模式：{ $name }"],
+		summaryIdentity: ["zotero-bridge-setup-summary-identity", "身分：{ $name }"],
 		summaryNotes: ["zotero-bridge-setup-summary-notes", "筆記：{ $name }"],
 		summaryNotesNone: ["zotero-bridge-setup-summary-notes-none", "筆記：還沒設定"],
 		summaryAI: ["zotero-bridge-setup-summary-ai", "AI：{ $name }"],
 		summaryAINone: ["zotero-bridge-setup-summary-ai-none", "AI：不使用（不花錢）"],
 		openSettings: ["zotero-bridge-setup-open-settings", "打開 ZotMax 設定"],
+		doneNoNotes: ["zotero-bridge-setup-done-no-notes", "還沒接上 Obsidian 或 Notion：同步和 AI 筆記需要一個放筆記的地方。"],
+		doneConnect: ["zotero-bridge-setup-done-connect", "接上筆記工具…"],
+
+		upgradeTitle: ["zotero-bridge-setup-upgrade-title", "ZotMax 0.44.0：選單改成研究的六個階段"],
+		upgradeLead: ["zotero-bridge-setup-upgrade-lead", "你的功能開關一個都沒有改。依你現在打開的功能，最接近的是「{ $name }」。選一個身分，工具列選單只排出這個身分常用的指令，其他放在「更多…」；快速指令照樣找得到全部。"],
+		upgradeSwitches: ["zotero-bridge-setup-upgrade-switches", "同時把功能開關換成這個身分的預設"],
+		upgradeSame: ["zotero-bridge-setup-upgrade-same", "開關已經跟這個身分一樣。"],
+		upgradeRemoved: ["zotero-bridge-setup-upgrade-removed", "「概念卡片 AI 綜整」和「匯出給 Gemini Notebook」已經移除：之前產生的概念綜整和匯出的資料夾都還在。要把文獻交給其他 AI，可以用「AI 筆記（複製貼上）」或研究主題精靈的提示詞。"],
+		upgradeApply: ["zotero-bridge-setup-upgrade-apply", "套用"],
+		upgradeKeep: ["zotero-bridge-setup-upgrade-keep", "維持現在的樣子"],
+		upgradeSaved: ["zotero-bridge-setup-upgrade-saved", "已選「{ $name }」。之後在 設定 → ZotMax → 功能 隨時換。"],
 	};
 
 	let live = false;
 	let current = null;
+	// "wizard" | "upgrade": what the open window is, so closing it writes the right pref
+	let currentMode = null;
 	let openCount = 0;
 	let autoTried = false;
 	let autoTimer = null;
@@ -247,6 +269,51 @@
 		}
 	}
 
+	function noticePending() {
+		return pref(ZB().features.NOTICE_PREF) === "pending";
+	}
+
+	/** The one-time upgrade notice is answered (or covered by the wizard's identity step). */
+	function noticeDone() {
+		try {
+			setPref(ZB().features.NOTICE_PREF, "done");
+		}
+		catch (e) {
+			log(e);
+		}
+	}
+
+	/** What closing a window of this mode means: the wizard is done; the upgrade notice is answered. */
+	function finish(mode) {
+		if (mode === "upgrade") noticeDone();
+		else markDone();
+	}
+
+	/**
+	 * Zotero is quitting: it closes every window itself (before the add-on's shutdown()), which is not
+	 * the user closing ours, so the wizard opens again and the upgrade notice stays pending.
+	 */
+	function quitting() {
+		try {
+			return !!(typeof Services !== "undefined" && Services.startup && Services.startup.shuttingDown);
+		}
+		catch (e) {
+			return false;
+		}
+	}
+
+	/** A pref the user set to true themselves (a removed feature's switch has no default any more). */
+	function ownTrue(key) {
+		if (pref(key) !== true) return false;
+		try {
+			if (typeof Services !== "undefined" && Services.prefs && Services.prefs.prefHasUserValue) {
+				return !!Services.prefs.prefHasUserValue(PREF + key);
+			}
+		}
+		catch (e) {}
+		return true;
+	}
+
 	// ---------- the automatic first opening ----------
 
 	/**
@@ -285,15 +352,20 @@
 		let found = await evidence();
 		if (!alive()) return null;
 		let decision = decide({ reason, done: isDone(), evidence: found });
-		Zotero.debug(`ZotMax: setup wizard ${decision}${reason === ADDON_INSTALL ? " (new install)" : ""}${found.length ? `; configured: ${found.join(", ")}` : ""}`);
+		// Not the wizard, and migration step 13 asked for the notice: the upgrade window, once
+		let upgrade = decision !== "open" && noticePending();
+		Zotero.debug(`ZotMax: setup wizard ${decision}${reason === ADDON_INSTALL ? " (new install)" : ""}${found.length ? `; configured: ${found.join(", ")}` : ""}${upgrade ? "; upgrade notice" : ""}`);
 		if (decision === "mark-done") markDone();
-		if (decision !== "open") return null;
+		if (decision !== "open" && !upgrade) return null;
 		let win = Zotero.getMainWindow();
 		if (!win) return null;
-		return open(win, { auto: true });
+		return open(win, { auto: true, mode: upgrade ? "upgrade" : "wizard" });
 	}
 
-	/** At startup (main.init): opens the wizard once, after the main window is ready, when decide() says so. */
+	/**
+	 * At startup (main.init): after the main window is ready, opens the wizard once when decide() says
+	 * so, else the upgrade window when its notice is pending.
+	 */
 	function init(opts = {}) {
 		live = true;
 		autoTried = false;
@@ -454,24 +526,35 @@
 
 	// ---------- texts ----------
 
+	/** STRINGS plus every feature's name (feature_<id>), for the 會打開／會關掉 lines. */
+	function allStrings() {
+		let out = Object.assign({}, STRINGS);
+		for (let f of ZB().features.FEATURES) out[`feature_${f.id}`] = [f.l10n.name, f.label];
+		return out;
+	}
+
 	/** string(name, args): the main window's Fluent (it carries zotero-bridge.ftl), else the zh-TW text. */
 	async function localize(doc) {
-		return ZB().palette.localizeStrings(doc, STRINGS);
+		return ZB().palette.localizeStrings(doc, allStrings());
 	}
 
 	function fallbackString(name, args) {
-		return String(STRINGS[name][1]).replace(/\{ \$(\w+) \}/g, (m, k) => (args && args[k] !== undefined ? String(args[k]) : m));
+		let entry = STRINGS[name] || allStrings()[name];
+		return String(entry[1]).replace(/\{ \$(\w+) \}/g, (m, k) => (args && args[k] !== undefined ? String(args[k]) : m));
 	}
 
 	// ---------- rendering ----------
 
 	/**
-	 * Draw the wizard into `rootEl`. opts: string (localize()), win (the main window), deps
-	 * (defaultDeps(), overridable for tests), onClose() (Esc), onFinish() (完成), onOpenSettings().
-	 * Returns { step(), go(name), next(), skip(), back(), status(), busy() } for tests; next/skip/back
-	 * resolve when the step's writes are done.
+	 * Draw the wizard (or, opts.mode "upgrade", the one-screen upgrade window) into `rootEl`. opts:
+	 * string (localize()), win (the main window), deps (defaultDeps(), overridable for tests), onClose()
+	 * (Esc; 維持現在的樣子), onFinish() (完成; 套用), onOpenSettings(). Returns { step(), go(name), next(),
+	 * alt(), skip(), back(), status(), busy() } for tests; next/alt/skip/back resolve when the step's
+	 * writes are done.
 	 */
 	function render(doc, rootEl, opts) {
+		let upgradeMode = opts.mode === "upgrade";
+		let steps = upgradeMode ? ["upgrade"] : STEPS;
 		let string = opts.string || fallbackString;
 		let deps = Object.assign(defaultDeps(), opts.deps || {});
 		let win = opts.win || null;
@@ -502,8 +585,9 @@
 
 		rootEl.replaceChildren();
 		try {
-			doc.title = t("title");
-			if (doc.documentElement) doc.documentElement.setAttribute("title", t("title"));
+			let title = t(upgradeMode ? "upgradeTitle" : "title");
+			doc.title = title;
+			if (doc.documentElement) doc.documentElement.setAttribute("title", title);
 		}
 		catch (e) {}
 
@@ -521,16 +605,23 @@
 		let head = h("div", { class: "zb-su-head" },
 			h("div", { class: "zb-su-head-line" }, h("p", { class: "zb-su-title" }, t("title")), count),
 			stepList);
+		// The upgrade window is one screen: no step list, no 上一步; its heading says what it is
+		head.hidden = upgradeMode;
 		let body = h("div", { class: "zb-su-body" });
 		let status = h("p", { id: "zb-su-status", class: "zb-su-status", role: "status", "aria-live": "polite" });
 		let backButton = h("button", { type: "button", id: "zb-su-back", class: "zb-su-back" }, t("back"));
 		let skipButton = h("button", { type: "button", id: "zb-su-skip", class: "zb-su-skip" }, t("skip"));
+		// A second way on, shown only when a step defines one (the identity step's 「套用，再接上…」)
+		let altButton = h("button", { type: "button", id: "zb-su-alt", class: "zb-su-alt" }, "");
+		altButton.hidden = true;
 		let nextButton = h("button", { type: "button", id: "zb-su-next", class: "zb-su-next zb-su-primary" }, t("next"));
-		let actions = h("div", { class: "zb-su-actions" }, backButton, h("span", { class: "zb-su-spacer" }), skipButton, nextButton);
+		let actions = h("div", { class: "zb-su-actions" }, backButton, h("span", { class: "zb-su-spacer" }), skipButton, altButton, nextButton);
 		let foot = h("p", { class: "zb-su-foot" }, t("foot"));
+		foot.hidden = upgradeMode;
 		rootEl.append(head, body, h("div", { class: "zb-su-bottom" }, status, actions, foot));
 
-		let state = { index: 0, busy: false, view: null };
+		// trail: the steps the user came through, for 上一步 (開始使用 jumps from 身分 straight to 完成)
+		let state = { index: 0, busy: false, view: null, trail: [] };
 
 		function say(text, kind) {
 			status.textContent = text || "";
@@ -539,12 +630,13 @@
 
 		function setBusy(on) {
 			state.busy = on;
-			for (let b of [backButton, skipButton, nextButton]) {
+			for (let b of [backButton, skipButton, altButton, nextButton]) {
 				if (on) b.setAttribute("aria-busy", "true");
 				else b.removeAttribute("aria-busy");
 			}
 			backButton.disabled = on || state.index === 0;
 			skipButton.disabled = on;
+			altButton.disabled = on;
 			nextButton.disabled = on || !!(state.view && state.view.nextDisabled && state.view.nextDisabled());
 			// A step whose main button depends on a choice (the AI step: 儲存並繼續 or 用網頁版 AI)
 			if (state.view && typeof state.view.nextLabel === "function") nextButton.textContent = t(state.view.nextLabel());
@@ -583,42 +675,69 @@
 			else input.removeAttribute("aria-invalid");
 		}
 
+		// ---------- identities (the first step and the upgrade window) ----------
+
+		/**
+		 * The three identity options, `chosen` checked; 🎓 tagged 預設. Returns { labels, picked() } (the
+		 * checked identity, read from the radios themselves: the step is not in the window yet at first).
+		 */
+		function identityOptions(chosen) {
+			let opts3 = F.IDENTITY_ORDER.map(name => option("identity", name, t(`identity_${name}`), t(`identity_${name}_desc`),
+				name === "graduate" ? h("span", { class: "zb-su-tag" }, t("identityDefault")) : null));
+			for (let o of opts3) if (o.radio.value === chosen) o.radio.checked = true;
+			let picked = () => {
+				let o = opts3.find(x => x.radio.checked);
+				return o ? o.radio.value : null;
+			};
+			return { labels: opts3.map(o => o.label), radios: opts3.map(o => o.radio), picked };
+		}
+
+		/** 會打開／會關掉 if `name` were applied with its switches; [] when nothing would change. */
+		function diffLines(name) {
+			if (!name) return [];
+			let d = F.identityDiff(name);
+			let list = ids => ids.map(id => t(`feature_${id}`)).join("、");
+			let lines = [];
+			if (d.on.length) lines.push(t("identityWillOn", { list: list(d.on) }));
+			if (d.off.length) lines.push(t("identityWillOff", { list: list(d.off) }));
+			return lines;
+		}
+
+		function showDiff(el, lines) {
+			el.replaceChildren(...lines.map(line => h("p", { class: "zb-su-diff-line" }, line)));
+			el.hidden = !lines.length;
+		}
+
 		// ---------- the steps ----------
 
 		let views = {
-			welcome() {
-				let el = h("section", { class: "zb-su-step", "data-zb-step": "welcome", "aria-labelledby": "zb-su-h-welcome" },
-					heading("zb-su-h-welcome", "welcomeTitle"),
-					h("p", { class: "zb-su-lead" }, t("welcomeLead")),
-					h("ul", { class: "zb-su-points" },
-						h("li", {}, t("welcomeFind")),
-						h("li", {}, t("welcomeAI")),
-						h("li", {}, t("welcomeSwitch"))),
-					h("p", { class: "zb-su-hint" }, t("welcomeTime")));
-				return { el, nextLabel: "start", skip: false, next: async () => true };
-			},
-
-			mode() {
-				let preset = F.currentPreset();
-				let guided = option("mode", "guided", t("modeGuided"), t("modeGuidedDesc"),
-					h("span", { class: "zb-su-tag" }, t("modeRecommended")));
-				let advanced = option("mode", "advanced", t("modeAdvanced"), t("modeAdvancedDesc"));
-				if (preset === "guided") guided.radio.checked = true;
-				else if (preset === "advanced") advanced.radio.checked = true;
-				let el = h("section", { class: "zb-su-step", "data-zb-step": "mode", "aria-labelledby": "zb-su-h-mode" },
-					heading("zb-su-h-mode", "modeTitle"),
-					h("p", { class: "zb-su-lead" }, t("modeLead")),
-					h("div", { class: "zb-su-options", role: "radiogroup", "aria-labelledby": "zb-su-h-mode" }, guided.label, advanced.label),
-					preset === "custom" ? h("p", { class: "zb-su-hint" }, t("modeCustom")) : null);
+			identity() {
+				let choice = identityOptions(F.identity());
+				// What 開始使用 would turn on or off (a reopened wizard whose switches differ; another identity)
+				let diff = h("div", { id: "zb-su-identity-diff", class: "zb-su-diff", role: "status", "aria-live": "polite" });
+				let update = () => showDiff(diff, diffLines(choice.picked()));
+				for (let r of choice.radios) onPick(r, update);
+				update();
+				let el = h("section", { class: "zb-su-step", "data-zb-step": "identity", "aria-labelledby": "zb-su-h-identity" },
+					heading("zb-su-h-identity", "identityTitle"),
+					h("p", { class: "zb-su-lead" }, t("identityLead")),
+					h("div", { class: "zb-su-options zb-su-identities", role: "radiogroup", "aria-labelledby": "zb-su-h-identity" }, ...choice.labels),
+					h("p", { class: "zb-su-hint" }, t("identityHint")),
+					diff);
+				// The identity with its switches (the user sees what changes), then 完成 or 筆記放哪裡
+				let apply = (to) => {
+					let name = choice.picked();
+					if (!name) return to;
+					F.applyIdentity(name);
+					say(t("identitySaved", { name: t(`identity_${name}`) }));
+					return to;
+				};
 				return {
 					el,
-					async next() {
-						let name = checked("mode");
-						if (!name) return true;
-						if (F.currentPreset() !== name) F.applyPreset(name);
-						say(t("modeSaved", { name: t(name === "guided" ? "modeGuided" : "modeAdvanced") }));
-						return true;
-					},
+					nextLabel: "startNow",
+					altLabel: "continue",
+					next: async () => apply("done"),
+					alt: async () => apply("notes"),
 				};
 			},
 
@@ -1112,22 +1231,31 @@
 				listen(settingsButton, "click", () => {
 					if (opts.onOpenSettings) opts.onOpenSettings();
 				});
+				// No Obsidian or Notion yet (the short way skipped 筆記放哪裡): say so, and a way back to it
+				let noNotes = h("p", { class: "zb-su-check is-error", id: "zb-su-done-no-notes" }, t("doneNoNotes"));
+				let connectButton = h("button", { type: "button", id: "zb-su-done-connect" }, t("doneConnect"));
+				noNotes.hidden = true;
+				connectButton.hidden = true;
+				listen(connectButton, "click", () => {
+					if (!state.busy) return go("notes");
+					return null;
+				});
 				let el = h("section", { class: "zb-su-step", "data-zb-step": "done", "aria-labelledby": "zb-su-h-done" },
 					heading("zb-su-h-done", "doneTitle"),
 					h("p", { class: "zb-su-lead" }, t("doneLead")),
 					h("ul", { class: "zb-su-points zb-su-places" },
-						h("li", {}, t(toolbarOn ? "doneToolbar" : "doneToolbarOff")),
+						h("li", {}, t(toolbarOn ? "doneToolbarStages" : "doneToolbarOff")),
 						h("li", {}, t("donePanel")),
 						h("li", {}, shortcut ? t("donePalette", { shortcut }) : t("donePaletteMenu")),
 						h("li", {}, t("doneSettings")),
 						h("li", {}, t("doneReopen"))),
 					h("h2", { class: "zb-su-subheading", id: "zb-su-summary-title" }, t("doneSummary")),
 					summary,
-					h("div", { class: "zb-su-row" }, settingsButton));
+					noNotes,
+					h("div", { class: "zb-su-row" }, connectButton, settingsButton));
 				summary.setAttribute("aria-labelledby", "zb-su-summary-title");
 				let ready = (async () => {
-					let preset = F.currentPreset();
-					let mode = t(preset === "guided" ? "modeGuided" : preset === "advanced" ? "modeAdvanced" : "modeCustomName");
+					let identity = t(`identity_${F.identity()}`);
 					let w = await targets(deps);
 					let stored = pref("llm.provider");
 					// 網頁版（複製貼上）不需要 key；其他服務商照實際存的顯示，不再一律當成 Claude
@@ -1136,25 +1264,74 @@
 					let key = manual || (await hasSecret(deps, KEY_NAMES[provider]));
 					if (!alive()) return;
 					let notes = [w.obsidian ? "Obsidian" : "", w.notion ? "Notion" : ""].filter(Boolean).join(" + ");
+					noNotes.hidden = !!notes;
+					connectButton.hidden = !!notes;
 					summary.replaceChildren(
-						h("li", {}, t("summaryMode", { name: mode })),
+						h("li", {}, t("summaryIdentity", { name: identity })),
 						h("li", {}, notes ? t("summaryNotes", { name: notes }) : t("summaryNotesNone")),
 						h("li", {}, key ? t("summaryAI", { name: manual ? t("aiManual") : PROVIDER_NAMES[provider] }) : t("summaryAINone")));
 				})();
 				return { el, ready, nextLabel: "finish", skip: false, next: async () => true, last: true };
 			},
+
+			upgrade() {
+				let mapped = F.identity();
+				let choice = identityOptions(mapped);
+				// Unticked: 套用 stores the identity only (the toolbar layout); ticked: the switches too
+				let box = h("input", { type: "checkbox", id: "zb-su-upgrade-switches", "aria-describedby": "zb-su-upgrade-diff" });
+				let diff = h("div", { id: "zb-su-upgrade-diff", class: "zb-su-diff", role: "status", "aria-live": "polite" });
+				let update = () => {
+					if (!box.checked) {
+						showDiff(diff, []);
+						return;
+					}
+					let lines = diffLines(choice.picked());
+					showDiff(diff, lines.length ? lines : [t("upgradeSame")]);
+				};
+				for (let r of choice.radios) onPick(r, update);
+				onPick(box, update);
+				update();
+				let removed = REMOVED_PREFS.some(ownTrue)
+					? h("p", { class: "zb-su-hint zb-su-removed", id: "zb-su-upgrade-removed" }, t("upgradeRemoved"))
+					: null;
+				let el = h("section", { class: "zb-su-step", "data-zb-step": "upgrade", "aria-labelledby": "zb-su-h-upgrade" },
+					heading("zb-su-h-upgrade", "upgradeTitle"),
+					h("p", { class: "zb-su-lead" }, t("upgradeLead", { name: t(`identity_${mapped}`) })),
+					h("div", { class: "zb-su-options zb-su-identities", role: "radiogroup", "aria-labelledby": "zb-su-h-upgrade" }, ...choice.labels),
+					h("label", { class: "zb-su-checkbox", for: "zb-su-upgrade-switches" }, box, h("span", {}, t("upgradeSwitches"))),
+					diff,
+					removed);
+				return {
+					el,
+					// 維持現在的樣子 = Esc = the close button: only the notice is answered
+					skipLabel: "upgradeKeep",
+					skipAction: () => {
+						if (opts.onClose) opts.onClose();
+					},
+					nextLabel: "upgradeApply",
+					last: true,
+					async next() {
+						let name = choice.picked() || mapped;
+						if (box.checked) F.applyIdentity(name);
+						else F.setIdentity(name);
+						noticeDone();
+						say(t("upgradeSaved", { name: t(`identity_${name}`) }));
+						return true;
+					},
+				};
+			},
 		};
 
 		function show(index) {
 			state.index = index;
-			let name = STEPS[index];
+			let name = steps[index];
 			let view = views[name]();
 			state.view = view;
 			body.replaceChildren(view.el);
 			say("");
-			count.textContent = t("stepCount", { count: index + 1 });
+			count.textContent = upgradeMode ? "" : t("stepCountOf", { count: index + 1, total: steps.length });
 			for (let [step, li] of stepItems) {
-				let i = STEPS.indexOf(step);
+				let i = steps.indexOf(step);
 				li.classList.toggle("is-current", i === index);
 				li.classList.toggle("is-done", i < index);
 				if (i === index) li.setAttribute("aria-current", "step");
@@ -1164,6 +1341,8 @@
 			skipButton.hidden = view.skip === false;
 			skipButton.textContent = t(view.skipLabel || "skip");
 			skipButton.classList.toggle("zb-su-primary", !!view.skipPrimary);
+			altButton.hidden = !view.alt;
+			altButton.textContent = view.alt ? t(view.altLabel) : "";
 			nextButton.textContent = t((typeof view.nextLabel === "function" ? view.nextLabel() : view.nextLabel) || "next");
 			nextButton.classList.toggle("zb-su-primary", !view.skipPrimary);
 			setBusy(false);
@@ -1176,14 +1355,29 @@
 			return view.ready || Promise.resolve();
 		}
 
-		async function next() {
+		/** On to a step, remembering where from: 上一步 goes back the way the user came. */
+		function forward(index) {
+			if (index !== state.index) state.trail.push(state.index);
+			return show(index);
+		}
+
+		function go(name) {
+			return forward(Math.max(0, steps.indexOf(name)));
+		}
+
+		/**
+		 * Confirm the step with its main (next) or second (alt) button: the step writes, then the wizard
+		 * moves on. A step's handler returns false (stay), true (the following step) or a step name.
+		 */
+		async function confirm(which) {
 			if (state.busy || !alive()) return false;
 			let view = state.view;
+			if (typeof view[which] !== "function") return false;
 			setBusy(true);
 			say(t("saving"));
 			let ok = false;
 			try {
-				ok = await view.next();
+				ok = await view[which]();
 			}
 			catch (e) {
 				log(e);
@@ -1202,22 +1396,33 @@
 			}
 			// What the step said it saved stays visible on the next step
 			let said = status.classList.contains("is-error") || status.textContent === t("saving") ? "" : status.textContent;
-			await show(state.index + 1);
+			await (typeof ok === "string" ? go(ok) : forward(state.index + 1));
 			if (said) say(said);
 			return true;
 		}
 
+		let next = () => confirm("next");
+		let alt = () => confirm("alt");
+
 		function skip() {
-			if (state.busy || state.index >= STEPS.length - 1) return Promise.resolve(false);
-			return show(state.index + 1).then(() => true);
+			if (state.busy) return Promise.resolve(false);
+			if (state.view && state.view.skipAction) {
+				state.view.skipAction();
+				return Promise.resolve(true);
+			}
+			if (state.index >= steps.length - 1) return Promise.resolve(false);
+			return forward(state.index + 1).then(() => true);
 		}
 
+		/** The step the user came from (from 完成 after 開始使用: 身分, not 試一次), else the one before. */
 		function back() {
 			if (state.busy || state.index === 0) return Promise.resolve(false);
-			return show(state.index - 1).then(() => true);
+			let to = state.trail.length ? state.trail.pop() : state.index - 1;
+			return show(to).then(() => true);
 		}
 
 		listen(nextButton, "click", next);
+		listen(altButton, "click", alt);
 		listen(skipButton, "click", skip);
 		listen(backButton, "click", back);
 		listen(doc, "keydown", (ev) => {
@@ -1237,9 +1442,9 @@
 
 		let first = show(0);
 		return {
-			step: () => STEPS[state.index],
-			go: name => show(Math.max(0, STEPS.indexOf(name))),
-			next, skip, back,
+			step: () => steps[state.index],
+			go,
+			next, alt, skip, back,
 			ready: () => first,
 			view: () => state.view,
 			status: () => status.textContent,
@@ -1249,10 +1454,16 @@
 
 	// ---------- the window ----------
 
+	/**
+	 * Close the open window. done (default): what closing it means is written (the wizard: setup.done;
+	 * the upgrade window: the notice answered); shutdown passes false.
+	 */
 	function close({ done = true } = {}) {
 		let win = current;
+		let mode = currentMode;
 		current = null;
-		if (done && alive()) markDone();
+		currentMode = null;
+		if (done && alive()) finish(mode);
 		try {
 			if (win && !win.closed) win.close();
 		}
@@ -1260,9 +1471,10 @@
 	}
 
 	/**
-	 * Open the wizard for a main window (default: the most recent one); an open wizard comes to the
-	 * front instead. opts.onOpen(dialogWindow, view) once it shows its first step (tests); opts.deps
-	 * replaces what the steps act on (tests). Resolves with the dialog window, or null.
+	 * Open the wizard for a main window (default: the most recent one); an open wizard (or upgrade
+	 * window) comes to the front instead. opts.mode "upgrade": the one-screen upgrade window.
+	 * opts.onOpen(dialogWindow, view) once it shows its first step (tests); opts.deps replaces what the
+	 * steps act on (tests). Resolves with the dialog window, or null.
 	 */
 	async function open(win, opts = {}) {
 		if (!alive()) return null;
@@ -1274,6 +1486,7 @@
 			catch (e) {}
 			return current;
 		}
+		let mode = opts.mode === "upgrade" ? "upgrade" : "wizard";
 		let string = await localize(win && win.document);
 		if (!alive()) return null;
 		let dialog;
@@ -1281,29 +1494,42 @@
 			// A fresh window name each time, so reopening right after closing never gets the closing window
 			dialog = win.openDialog(DIALOG_URL, `${DIALOG_NAME}-${++openCount}`, "chrome,dialog=no,resizable,centerscreen");
 			current = dialog;
+			currentMode = mode;
 			let rootEl = await ZB().palette.waitForDialog(dialog, { root: DIALOG_ROOT, what: "設定精靈視窗沒有開啟" });
 			if (current !== dialog || !alive()) return null;
-			// The window's own close button: closed means done (it can be opened again any time)
+			// The window's own close button: closed means done (the wizard can be opened again any time;
+			// the upgrade window is answered). Closed by Zotero quitting: nothing, as shutdown()
 			dialog.addEventListener("unload", () => {
 				if (current !== dialog) return;
 				current = null;
-				if (alive()) markDone();
+				currentMode = null;
+				if (alive() && !quitting()) finish(mode);
 			});
 			let view = render(dialog.document, rootEl, {
-				string, win, deps: opts.deps,
+				string, win, mode, deps: opts.deps,
 				onClose: () => close(),
-				onFinish: () => close(),
+				onFinish: () => {
+					// The upgrade window closes on 套用: its saved line goes to Zotero's corner notice
+					let said = mode === "upgrade" ? view.status() : "";
+					close();
+					if (said && alive()) ZB().main.notify("ZotMax", said);
+				},
 				onOpenSettings: () => {
 					close();
 					C().openSettings();
 				},
 			});
+			// The wizard's identity step asks what the upgrade window would: it is not shown as well
+			if (mode === "wizard" && noticePending()) noticeDone();
 			if (opts.onOpen) opts.onOpen(dialog, view);
 			return dialog;
 		}
 		catch (e) {
 			log(e);
-			if (current === dialog) current = null;
+			if (current === dialog) {
+				current = null;
+				currentMode = null;
+			}
 			try {
 				if (dialog && !dialog.closed) dialog.close();
 			}
@@ -1325,5 +1551,6 @@
 		DIALOG_URL, DIALOG_ROOT, DONE_PREF, STEPS, STRINGS, ADDON_INSTALL, SITE_URL,
 		init, shutdown, open, close, render, decide, evidence, checkVault, checkNotion, checkKey, findItem,
 		get isOpen() { return !!(current && !current.closed); },
+		get openMode() { return current && !current.closed ? currentMode : null; },
 	};
 })(this);

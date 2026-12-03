@@ -1,8 +1,10 @@
 @namespace html url("http://www.w3.org/1999/xhtml");
 
 /*
- * 匯出給 Gemini Notebook: the export window's own rows. Tokens, head, list, foot and focus come from
- * classify-review.css; the root carries both classes (.zb-classify .zb-gemini). DESIGN.md (Export window).
+ * The export window's rows, shared by the PICO windows (pico-card.xhtml, pico-table.xhtml; the window it was
+ * made for, 匯出給 Gemini Notebook, was removed in 0.44.0, so the class names keep its .zb-gemini / .zb-ge-
+ * prefix). Tokens, head, list, foot and focus come from classify-review.css; the root carries both classes
+ * (.zb-classify .zb-gemini). DESIGN.md (Export window).
  */
 #zotero-bridge-gemini-window {
 	background: var(--material-background, Canvas);

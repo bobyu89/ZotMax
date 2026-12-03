@@ -656,3 +656,81 @@ test("☀️ 今天先做這件: todayPick takes 核對評讀, then 補 AI 筆�
 	assert.ok(pick && entry.items.some(i => i.link === pick.link && i.kind === pick.kind));
 	for (let w of ["你不懂", "不懂", "錯誤", "分數"]) assert.ok(!board.includes(w) && !classic.includes(w), w);
 });
+
+// ---------- 0.44.0: 群島地圖 (planetMap), 每週任務 (weeklyQuests) and the outline (planet.outline) apart ----------
+
+test("planetSection with meta.map false: only 「📝 文獻探討大綱（依島）」 (nothing when the outline is off); meta.outline false drops it from the cards", () => {
+	let { pl, data } = dataFor(archipelago(), { bot: { pending: 2, high: 0, imported: 0, imports: [] } });
+	let quests = P.updateQuests(null, pl, NOW).entry;
+	for (let layout of ["board", "classic"]) {
+		let full = P.planetSection(pl, data, { layout, mapURL: "file:///m.html", botLink: "b", quests });
+		let outline = P.outlineSection(data, layout);
+		assert.ok(outline && full.endsWith(outline), layout);
+		assert.equal(P.planetSection(pl, data, { layout, map: false }), outline, `${layout}: the outline alone`);
+		assert.equal(P.planetSection(pl, data, { layout, map: false, quests, mapURL: "file:///m.html" }), outline, `${layout}: no cards, quests or map link`);
+		assert.equal(P.planetSection(pl, data, { layout, map: false, outline: false }), "", `${layout}: no planet block at all`);
+		let cards = P.planetSection(pl, data, { layout, mapURL: "file:///m.html", botLink: "b", quests, outline: false });
+		assert.ok(!cards.includes("文獻探討大綱"), layout);
+		assert.ok(full.startsWith(cards), `${layout}: the same cards, without the outline`);
+		assert.match(cards, /🎯 本週任務/);
+		assert.equal(P.planetSection(pl, data, { layout, mapURL: "file:///m.html", botLink: "b", quests, outline: true }), full, "outline true = the default");
+	}
+});
+
+test("the gates: mapOn / questsOn ask features.js (planetMap, weeklyQuests ⇒ planetMap), else the prefs; outlineOn is planet.outline; enabled() = mapOn", () => {
+	let saved = { ZB: globalThis.ZB, Zotero: globalThis.Zotero };
+	let prefs = {};
+	let gates = () => [P.mapOn(), P.questsOn(), P.outlineOn(), P.enabled()];
+	try {
+		globalThis.Zotero = { Prefs: { get: k => prefs[k.replace("extensions.zotero-bridge.", "")] } };
+		// features.js without the ids (before 0.44.0's catalog), or not loaded: dashboard.planet, then feature.weeklyQuests
+		for (let features of [{ isEnabled: (id) => { throw new Error(`Unknown feature: ${id}`); } }, null]) {
+			globalThis.ZB = features ? { features } : {};
+			prefs = {};
+			assert.deepEqual(gates(), [true, true, true, true], "unset: as 0.43.0");
+			prefs["feature.weeklyQuests"] = false;
+			assert.deepEqual(gates(), [true, false, true, true]);
+			prefs = { "dashboard.planet": false };
+			assert.deepEqual(gates(), [false, false, true, false], "the outline does not follow the map");
+			prefs = { "planet.outline": false };
+			assert.deepEqual(gates(), [true, true, false, true]);
+		}
+		// features.js with the ids: its answer wins over the prefs; quests never without the map
+		let on = {};
+		globalThis.ZB = { features: { isEnabled: id => !!on[id] } };
+		prefs = { "dashboard.planet": true, "feature.weeklyQuests": true };
+		assert.deepEqual(gates(), [false, false, true, false]);
+		on.weeklyQuests = true;
+		assert.deepEqual(gates(), [false, false, true, false], "weeklyQuests needs planetMap");
+		on.planetMap = true;
+		assert.deepEqual(gates(), [true, true, true, true]);
+		on.weeklyQuests = false;
+		assert.deepEqual(gates(), [true, false, true, true]);
+		globalThis.Zotero = undefined;
+		assert.equal(P.outlineOn(), true, "no Zotero: on");
+	}
+	finally {
+		globalThis.ZB = saved.ZB;
+		globalThis.Zotero = saved.Zotero;
+	}
+});
+
+test("開啟群島地圖 with 群島地圖 off says where to turn it on and builds nothing", async () => {
+	let saved = { ZB: globalThis.ZB };
+	let notes = [];
+	let updates = 0;
+	try {
+		globalThis.ZB = {
+			adapter: { collectionPath: c => c.path },
+			features: { isEnabled: id => id !== "planetMap" },
+			dashboard: { update: async () => { updates++; return null; } },
+			main: { notify: (h, t) => notes.push([h, t]), enqueue: fn => fn(), readSettings: async () => ({ vaultPath: "/vault" }) },
+		};
+		assert.equal(await P.openForCollection({ path: "碩論" }), null);
+		assert.deepEqual(notes, [["ZotMax：群島地圖", "群島地圖已關閉：到 設定 → ZotMax → 功能 → 進階：逐項開關 →「研究儀表板」底下打開「群島地圖」。"]]);
+		assert.equal(updates, 0);
+	}
+	finally {
+		globalThis.ZB = saved.ZB;
+	}
+});

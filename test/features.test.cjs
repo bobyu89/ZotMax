@@ -1,5 +1,7 @@
-// Feature switches and presets (content/features.js): the catalog, presets, 自訂 detection, the
-// one-time migration, menu gating, and that prefs.js and both FTL files agree with the catalog.
+// Feature switches and identities (content/features.js): the catalog, the three identities, the deprecated
+// preset aliases, the one-time migration (steps 1–12 writing exactly what 0.43.0 wrote, step 13 keeping every
+// switch's effective value), menu gating, and that prefs.js, both FTL files, the command catalog and the
+// settings markup agree with the catalog.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -7,8 +9,11 @@ const path = require("node:path");
 
 const ROOT = path.join(__dirname, "..");
 const F = require("../content/features.js");
+const C = require("../content/commands.js");
+// content/features.js as 0.43.0 shipped it: the golden result for steps 1–12
+const OLD = require("./fixtures/features-0.43.0.js");
 
-// A prefs store like Zotero.Prefs for keys under extensions.zotero-bridge. (undefined = no value)
+// A prefs store like the test stores of 0.43.0 (undefined = no value, no default branch)
 function store(values = {}) {
 	let data = Object.assign({}, values);
 	let s = {
@@ -24,819 +29,595 @@ function store(values = {}) {
 	return s;
 }
 
-test.afterEach(() => F.setStore(null));
+/** prefs.js (or another prefs file's text) as { key: default } under extensions.zotero-bridge. */
+function prefDefaults(text = fs.readFileSync(path.join(ROOT, "prefs.js"), "utf8")) {
+	let defaults = {};
+	for (let m of text.matchAll(/^pref\("extensions\.zotero-bridge\.([^"]+)",\s*(.+)\);$/gm)) defaults[m[1]] = JSON.parse(m[2]);
+	return defaults;
+}
 
-test("catalog: unique IDs, known groups and requirements, both presets on every feature", () => {
+// The switch defaults 0.43.0's prefs.js had (= its guided values), plus the planet option
+const OLD_DEFAULTS = Object.assign(Object.fromEntries(F.V12_SWITCHES.map(sw => [sw.pref, sw.guided])), { "dashboard.planet": true });
+const NEW_DEFAULTS = prefDefaults();
+
+/**
+ * Like Zotero.Prefs: a default branch and a user branch, hasUserValue for the user branch. clearOnDefault:
+ * setting the default value clears the user value, as Gecko's prefs do.
+ */
+function zstore(defaults, user = {}, { clearOnDefault = false } = {}) {
+	let s = {
+		user: Object.assign({}, user),
+		writes: [],
+		get: key => (key in s.user ? s.user[key] : defaults[key]),
+		set: (key, value) => {
+			s.writes.push(key);
+			if (clearOnDefault && defaults[key] === value) delete s.user[key];
+			else s.user[key] = value;
+		},
+		hasUserValue: key => key in s.user,
+	};
+	return s;
+}
+
+test.afterEach(() => {
+	F.setStore(null);
+	OLD.setStore(null);
+});
+
+// ---------- the catalog ----------
+
+const TABLE = {
+	// id: [group, folded, graduate, clinical, complete]
+	topicWizard: ["question", null, 1, 0, 1], pico: ["question", null, 1, 1, 1],
+	searchLinks: ["search", null, 1, 1, 1], searchLog: ["search", "searchLinks", 1, 1, 1], searchValidation: ["search", "searchLinks", 1, 0, 1],
+	citationChase: ["search", null, 1, 0, 1],
+	topicBot: ["inbox", null, 1, 0, 1], pubmedWatch: ["inbox", "topicBot", 0, 0, 1], zhMeta: ["inbox", null, 1, 1, 1],
+	autoClassify: ["inbox", null, 0, 0, 1], classifyAI: ["inbox", "autoClassify", 0, 0, 1],
+	screening: ["screen", null, 1, 1, 1], retraction: ["screen", null, 1, 1, 1],
+	sync: ["read", null, 1, 1, 1], status: ["read", "sync", 1, 1, 1], annotationImages: ["read", "sync", 1, 1, 1],
+	fullTextMarkdown: ["read", "sync", 1, 1, 1], aiNotes: ["read", null, 1, 1, 1], aiBatch: ["read", "aiNotes", 1, 1, 1],
+	aiHighlights: ["read", "aiNotes", 0, 0, 1], appraisalForm: ["read", null, 1, 1, 1], appraisalCoach: ["read", null, 1, 1, 1],
+	grade: ["read", null, 1, 0, 1], statsExplainer: ["read", null, 0, 0, 1],
+	draftCheck: ["write", null, 1, 0, 1], progressReport: ["write", null, 1, 0, 1], advisorMeeting: ["write", "progressReport", 1, 0, 1],
+	synthesis: ["write", null, 1, 0, 1], gapCards: ["write", null, 1, 0, 1], reviewDraft: ["write", null, 0, 0, 1],
+	bibliography: ["write", null, 1, 1, 1], apaZh: ["write", null, 1, 1, 1], dashboard: ["write", null, 1, 0, 1],
+	planetMap: ["write", "dashboard", 0, 0, 1], weeklyQuests: ["write", "dashboard", 0, 0, 1], concepts: ["write", "dashboard", 1, 0, 1],
+	toolbarButton: ["base", null, 1, 1, 1],
+};
+
+test("catalog: 37 switches by stage, the identity table exactly, folded hosts, optional ones; the two removed ones gone", () => {
 	let ids = F.FEATURES.map(f => f.id);
+	assert.equal(ids.length, 37);
+	assert.deepEqual(ids, Object.keys(TABLE), "catalog order = the stage table");
 	assert.equal(new Set(ids).size, ids.length);
 	assert.equal(new Set(F.FEATURES.map(f => f.pref)).size, ids.length, "one pref per feature");
-	let groups = F.GROUPS.map(g => g.id);
+	for (let gone of ["conceptsAI", "geminiExport"]) assert.throws(() => F.get(gone), /Unknown feature/);
+	assert.deepEqual(F.GROUPS.map(g => g.id), ["question", "search", "inbox", "screen", "read", "write", "base"]);
+	assert.deepEqual(F.GROUPS.slice(0, 6).map(g => g.id), C.GROUPS.map(g => g.id), "the six stages of the command catalog");
+	for (let g of F.GROUPS) assert.ok(F.FEATURES.some(f => f.group === g.id), `group ${g.id} is not empty`);
 	for (let f of F.FEATURES) {
-		assert.ok(groups.includes(f.group), `${f.id}: group ${f.group}`);
-		assert.equal(typeof f.presets.guided, "boolean", f.id);
-		assert.equal(typeof f.presets.advanced, "boolean", f.id);
+		let [group, folded, graduate, clinical, complete] = TABLE[f.id];
+		assert.equal(f.group, group, f.id);
+		assert.equal(f.folded, folded, `${f.id} folded`);
+		assert.deepEqual(f.identities, { graduate: !!graduate, clinical: !!clinical, complete: !!complete }, f.id);
+		assert.deepEqual(f.presets, { guided: !!graduate, advanced: !!complete }, `${f.id}: deprecated presets follow 🎓 / ⚙️`);
 		assert.ok(f.label && f.desc, f.id);
 		for (let r of f.requires) assert.ok(ids.includes(r), `${f.id} requires unknown ${r}`);
 		assert.match(f.l10n.name, /^zotero-bridge-feature-[a-z0-9-]+$/);
 		assert.equal(f.l10n.desc, f.l10n.name + "-desc");
+		if (f.folded) {
+			let host = F.get(f.folded);
+			assert.equal(host.folded, null, `${f.id}: its host ${host.id} is not folded itself`);
+			assert.equal(host.group, f.group, `${f.id}: same stage as its host`);
+			assert.equal(F.hostOf(f.id), host.id);
+		}
+		else {
+			assert.equal(F.hostOf(f.id), null);
+		}
 	}
-	assert.ok(F.GROUPS.every(g => F.FEATURES.some(f => f.group === g.id)), "no empty group");
-});
-
-test("presets: 研究生引導 leaves finding literature and writing to the user; 進階 turns everything on", () => {
-	let offInGuided = F.FEATURES.filter(f => !f.presets.guided).map(f => f.id).sort();
-	assert.deepEqual(offInGuided, ["aiBatch", "aiHighlights", "appraisalCoach", "citationChase", "classifyAI", "conceptsAI", "geminiExport", "progressReport", "pubmedWatch", "reviewDraft", "statsExplainer", "synthesis", "topicBot"]);
-	assert.ok(F.FEATURES.every(f => f.presets.advanced), "advanced: all on");
-	// The features that help the user do it themselves stay on
-	for (let id of ["sync", "aiNotes", "status", "apaZh", "dashboard", "concepts", "autoClassify", "toolbarButton", "bibliography", "screening", "searchLinks", "appraisalForm", "annotationImages", "fullTextMarkdown"]) {
-		assert.equal(F.get(id).presets.guided, true, id);
+	assert.equal(F.FEATURES.filter(f => f.folded).length, 13, "13 folded: 24 rows in the 進階 list");
+	assert.deepEqual(F.foldedUnder("sync").map(f => f.id), ["status", "annotationImages", "fullTextMarkdown"]);
+	assert.deepEqual(F.foldedUnder("dashboard").map(f => f.id), ["planetMap", "weeklyQuests", "concepts"]);
+	assert.deepEqual(F.foldedUnder("pico"), []);
+	assert.throws(() => F.foldedUnder("nope"), /Unknown feature/);
+	assert.deepEqual(F.FEATURES.filter(f => f.optional).map(f => f.id).sort(),
+		["aiHighlights", "autoClassify", "classifyAI", "planetMap", "reviewDraft", "statsExplainer", "weeklyQuests"]);
+	assert.equal(F.FEATURES.filter(f => f.identities.graduate).length, 29);
+	assert.equal(F.FEATURES.filter(f => f.identities.clinical).length, 17);
+	assert.equal(F.FEATURES.filter(f => f.identities.complete).length, 37);
+	// requires: unchanged, plus the two new switches
+	assert.deepEqual(F.get("planetMap").requires, ["dashboard"]);
+	assert.deepEqual(F.get("weeklyQuests").requires, ["planetMap"]);
+	assert.deepEqual(F.get("classifyAI").requires, ["autoClassify", "aiNotes"]);
+	assert.deepEqual(F.get("appraisalCoach").requires, ["appraisalForm", "aiNotes"]);
+	assert.deepEqual(F.get("topicWizard").requires, ["pico"]);
+	assert.deepEqual(F.get("gapCards").requires, ["dashboard"]);
+	assert.deepEqual(F.get("fullTextMarkdown").requires, ["sync"]);
+	// Every identity satisfies its own requirements: nothing it turns on stays dead
+	for (let name of F.IDENTITY_ORDER) {
+		for (let f of F.FEATURES.filter(x => x.identities[name])) {
+			for (let r of f.requires) assert.ok(F.get(r).identities[name], `${name}: ${f.id} needs ${r}`);
+		}
 	}
-	// Every AI feature is marked, and so is every feature that goes online on its own
-	for (let id of ["aiNotes", "aiBatch", "synthesis", "reviewDraft", "conceptsAI", "classifyAI", "aiHighlights", "appraisalCoach", "statsExplainer"]) {
+	// AI and network marks
+	for (let id of ["aiNotes", "aiBatch", "synthesis", "reviewDraft", "classifyAI", "aiHighlights", "appraisalCoach", "statsExplainer"]) {
 		assert.equal(F.get(id).usesAI, true, id);
 		assert.equal(F.get(id).usesNetwork, true, id);
 	}
-	for (let id of ["pubmedWatch", "citationChase", "topicBot", "searchLinks", "sync"]) assert.equal(F.get(id).usesNetwork, true, id);
-	// The topic bot calls no AI
-	assert.equal(F.get("topicBot").usesAI, undefined);
-	// The progress report itself uses no AI; only its optional summary does (its own tick-box, with a cost confirm)
-	assert.equal(F.get("progressReport").usesAI, undefined, "progress report without AI");
-	assert.equal(F.get("progressReport").usesNetwork, true, "it can write a Notion page");
-	assert.equal(F.get("dashboard").usesAI, undefined);
-	assert.equal(F.get("concepts").usesAI, undefined, "concept cards without AI");
-	// 文獻自動分類 itself calls no AI and goes nowhere; its AI topic dimension is a switch of its own
-	assert.equal(F.get("autoClassify").usesAI, undefined);
-	assert.equal(F.get("autoClassify").usesNetwork, undefined);
-	assert.equal(F.get("autoClassify").group, "organize");
-	assert.equal(F.get("classifyAI").group, "ai");
-	assert.deepEqual(F.get("classifyAI").requires, ["autoClassify", "aiNotes"]);
-	// The toolbar button: plain UI, in 整理與同步, on in both presets
-	assert.equal(F.get("toolbarButton").group, "organize");
-	assert.equal(F.get("toolbarButton").usesAI, undefined);
-	assert.equal(F.get("toolbarButton").usesNetwork, undefined);
-	assert.deepEqual(F.get("toolbarButton").requires, []);
-	assert.equal(F.get("fullTextMarkdown").usesAI, undefined, "the full-text note needs no AI");
-	assert.deepEqual(F.get("fullTextMarkdown").requires, ["sync"]);
-	assert.deepEqual(F.get("aiHighlights").requires, ["aiNotes"], "AI key sentences come with the AI note");
-	// 評讀陪練: an AI feature (grouped with the other AI switches), on top of the form and the AI service
-	assert.equal(F.get("appraisalCoach").group, "ai");
-	assert.deepEqual(F.get("appraisalCoach").requires, ["appraisalForm", "aiNotes"]);
+	for (let id of ["pubmedWatch", "citationChase", "topicBot", "searchLinks", "sync", "topicWizard"]) assert.equal(F.get(id).usesNetwork, true, id);
+	for (let id of ["topicBot", "progressReport", "dashboard", "concepts", "autoClassify", "planetMap", "weeklyQuests", "toolbarButton"]) {
+		assert.equal(F.get(id).usesAI, undefined, `${id} calls no AI`);
+	}
+	for (let id of ["planetMap", "weeklyQuests", "autoClassify", "toolbarButton"]) assert.equal(F.get(id).usesNetwork, undefined, `${id} stays offline`);
 });
 
-test("reused enable prefs stay the single source of truth", () => {
+test("reused enable prefs stay the single source of truth; the planet map reuses dashboard.planet", () => {
 	let reused = Object.fromEntries(F.FEATURES.filter(f => f.reused).map(f => [f.id, f.pref]));
 	assert.deepEqual(reused, {
 		status: "status.enabled", apaZh: "apaZh.enabled", annotationImages: "images.export", aiNotes: "llm.enabled", aiBatch: "llm.batchAPI",
+		planetMap: "dashboard.planet",
 	});
 	for (let f of F.FEATURES.filter(x => !x.reused)) assert.equal(f.pref, `feature.${f.id}`);
 });
 
-test("prefs.js defaults are the 研究生引導 values, and the migration marker starts at 0", () => {
-	let text = fs.readFileSync(path.join(ROOT, "prefs.js"), "utf8");
-	let defaults = {};
-	for (let m of text.matchAll(/^pref\("extensions\.zotero-bridge\.([^"]+)",\s*(.+)\);$/gm)) defaults[m[1]] = JSON.parse(m[2]);
-	for (let f of F.FEATURES) assert.equal(defaults[f.pref], f.presets.guided, `${f.pref} default`);
+test("prefs.js defaults are the 🎓 values; the markers, identity, notice and island outline start as they should; removed prefs are gone", () => {
+	let defaults = NEW_DEFAULTS;
+	for (let f of F.FEATURES) assert.equal(defaults[f.pref], f.identities.graduate, `${f.pref} default`);
 	assert.equal(defaults[F.MIGRATION_PREF], 0);
+	assert.equal(defaults[F.IDENTITY_PREF], "graduate");
+	assert.equal(defaults[F.NOTICE_PREF], "");
+	assert.equal(defaults["planet.outline"], true);
+	assert.equal(defaults["planet.outlineScaffold"], true);
+	for (let gone of ["feature.conceptsAI", "concepts.aiPrompt", "feature.geminiExport", "geminiExport.folder", "geminiExport.preferDrive",
+		"geminiExport.cap", "geminiExport.copyPDF", "geminiExport.highlights"]) {
+		assert.ok(!(gone in defaults), `${gone} has no default any more`);
+	}
+	// New installs against the old 研究生引導: on topicBot, citationChase, appraisalCoach, progressReport, synthesis, aiBatch;
+	// off autoClassify and the planet; weekly quests off
+	let changed = F.FEATURES.filter(f => f.pref in OLD_DEFAULTS && OLD_DEFAULTS[f.pref] !== defaults[f.pref]).map(f => f.id).sort();
+	assert.deepEqual(changed, ["aiBatch", "appraisalCoach", "autoClassify", "citationChase", "planetMap", "progressReport", "synthesis", "topicBot"]);
+	assert.equal(defaults["feature.weeklyQuests"], false);
 });
 
-test("isEnabled: unset prefs fall back to guided; requirements switch dependants off", () => {
+test("isEnabled: unset prefs fall back to 🎓; requirements switch dependants off", () => {
 	store();
 	assert.equal(F.isEnabled("sync"), true);
-	assert.equal(F.isEnabled("synthesis"), false);
-	assert.equal(F.isEnabled("aiNotes"), true);
-	let s = store({ "llm.batchAPI": true });
+	assert.equal(F.isEnabled("synthesis"), true);
+	assert.equal(F.isEnabled("reviewDraft"), false);
 	assert.equal(F.isEnabled("aiBatch"), true);
-	s.set("feature.sync", false);
+	assert.equal(F.isEnabled("planetMap"), false);
+	let s = store({ "feature.sync": false });
 	assert.equal(F.rawValue("aiNotes"), true, "its own switch is still on");
 	assert.equal(F.isEnabled("aiNotes"), false, "but AI notes need the sync");
 	assert.equal(F.isEnabled("aiBatch"), false, "and the batch API needs AI notes");
-	s.set("feature.conceptsAI", true);
-	s.set("feature.concepts", false);
-	assert.equal(F.isEnabled("conceptsAI"), false);
-	// AI 主題分類 needs both 文獻自動分類 and AI 文獻筆記 (and so the sync)
-	s = store({ "feature.classifyAI": true });
+	// 每週任務 needs the map, the map needs the dashboard
+	s = store({ "dashboard.planet": true, "feature.weeklyQuests": true });
+	assert.equal(F.isEnabled("weeklyQuests"), true);
+	s.set("dashboard.planet", false);
+	assert.equal(F.isEnabled("weeklyQuests"), false);
+	s.set("dashboard.planet", true);
+	s.set("feature.dashboard", false);
+	assert.equal(F.isEnabled("planetMap"), false);
+	assert.equal(F.isEnabled("weeklyQuests"), false);
+	// AI 主題分類 needs both 文獻自動分類 and AI 文獻筆記
+	s = store({ "feature.classifyAI": true, "feature.autoClassify": true });
 	assert.equal(F.isEnabled("classifyAI"), true);
-	s.set("feature.autoClassify", false);
-	assert.equal(F.isEnabled("classifyAI"), false);
-	s.set("feature.autoClassify", true);
 	s.set("llm.enabled", false);
 	assert.equal(F.isEnabled("classifyAI"), false);
 	// Non-boolean junk counts as unset
-	store({ "feature.synthesis": "yes" });
-	assert.equal(F.isEnabled("synthesis"), false);
+	store({ "feature.reviewDraft": "yes" });
+	assert.equal(F.isEnabled("reviewDraft"), false);
 	assert.throws(() => F.isEnabled("nope"), /Unknown feature/);
 });
 
-test("applyPreset, currentPreset (自訂 when mixed) and restore for undo", () => {
+// ---------- identities ----------
+
+test("identities: the stored identity (validated), values, diff, apply with undo, apply without switches", () => {
+	assert.deepEqual(F.IDENTITY_ORDER, ["graduate", "clinical", "complete"]);
+	assert.deepEqual(Object.keys(F.IDENTITIES), F.IDENTITY_ORDER);
+	assert.deepEqual(Object.values(F.IDENTITIES).map(i => i.icon), ["🎓", "🩺", "⚙️"]);
+	assert.equal(F.IDENTITY_PREF, "features.identity");
+	assert.equal(F.NOTICE_PREF, "features.identityNotice");
+	let s = store();
+	assert.equal(F.identity(), "graduate", "nothing stored");
+	for (let junk of ["", "guided", "advanced", "constructor", 3, true]) {
+		s.data[F.IDENTITY_PREF] = junk;
+		assert.equal(F.identity(), "graduate", String(junk));
+	}
+	F.setIdentity("clinical");
+	assert.equal(s.data[F.IDENTITY_PREF], "clinical");
+	assert.equal(F.identity(), "clinical");
+	assert.throws(() => F.setIdentity("custom"), /Unknown identity/);
+
+	// A fresh profile is 🎓 exactly
+	s = store();
+	assert.ok(F.matchesIdentity("graduate"));
+	assert.deepEqual(F.identityValues("graduate"), F.snapshot());
+	assert.deepEqual(F.identityDiff("graduate"), { on: [], off: [] });
+	// 🩺 from 🎓: catalog order
+	let toClinical = F.identityDiff("clinical");
+	assert.deepEqual(toClinical.on, []);
+	assert.deepEqual(toClinical.off, ["topicWizard", "searchValidation", "citationChase", "topicBot", "grade", "draftCheck", "progressReport",
+		"advisorMeeting", "synthesis", "gapCards", "dashboard", "concepts"]);
+	assert.deepEqual(F.identityDiff("complete").on, ["pubmedWatch", "autoClassify", "classifyAI", "aiHighlights", "statsExplainer", "reviewDraft", "planetMap", "weeklyQuests"]);
+	assert.deepEqual(F.identityDiff("complete").off, []);
+	assert.throws(() => F.identityDiff("custom"), /Unknown identity/);
+
+	// Applying writes only what differs, stores the identity; restoreIdentity undoes both
+	s.writes.length = 0;
+	let before = F.applyIdentity("clinical");
+	assert.deepEqual(before, { identity: "graduate", values: F.identityValues("graduate") });
+	assert.deepEqual([...s.writes].sort(), [F.IDENTITY_PREF, ...toClinical.off.map(id => F.get(id).pref)].sort());
+	assert.equal(F.identity(), "clinical");
+	assert.ok(F.matchesIdentity("clinical"));
+	F.restoreIdentity(before);
+	assert.equal(F.identity(), "graduate");
+	assert.ok(F.matchesIdentity("graduate"));
+	// switches: false stores the identity only
+	s.writes.length = 0;
+	before = F.applyIdentity("complete", { switches: false });
+	assert.deepEqual(s.writes, [F.IDENTITY_PREF]);
+	assert.equal(F.identity(), "complete");
+	assert.ok(F.matchesIdentity("graduate"), "switches untouched");
+	F.restoreIdentity(before);
+	assert.equal(F.identity(), "graduate");
+	F.restoreIdentity(null);
+	// A single switch later never changes the stored identity
+	F.applyIdentity("complete");
+	F.setEnabled("reviewDraft", false);
+	assert.equal(F.identity(), "complete");
+	assert.deepEqual(F.identityDiff("complete"), { on: ["reviewDraft"], off: [] });
+	assert.equal(F.matchesIdentity("complete"), false);
+	// identityDiff takes any values
+	assert.deepEqual(F.identityDiff("graduate", F.identityValues("clinical")).on, toClinical.off);
+});
+
+test("closestIdentity: fewest differing switches; ties go graduate, clinical, complete", () => {
+	store();
+	for (let name of F.IDENTITY_ORDER) assert.equal(F.closestIdentity(F.identityValues(name)), name);
+	assert.equal(F.closestIdentity(), "graduate", "a fresh profile");
+	// 0.43.0's 研究生引導 at defaults, after the pins: 9 from 🎓, 11 from ⚙️
+	let oldGuided = Object.fromEntries(F.FEATURES.map(f => [f.id, f.pref in OLD_DEFAULTS ? OLD_DEFAULTS[f.pref] : true]));
+	let count = name => { let d = F.identityDiff(name, oldGuided); return d.on.length + d.off.length; };
+	assert.deepEqual([count("graduate"), count("complete")], [9, 11]);
+	assert.equal(F.closestIdentity(oldGuided), "graduate");
+	// A tie between graduate and complete: graduate
+	let graduate = F.identityValues("graduate");
+	let complete = F.identityValues("complete");
+	let diff = F.identityDiff("complete", graduate).on;
+	assert.equal(diff.length, 8);
+	let half = Object.assign({}, graduate);
+	for (let id of diff.slice(0, 4)) half[id] = true;
+	assert.equal(count.call(null, "graduate") >= 0, true);
+	assert.equal(F.closestIdentity(half), "graduate", "4 vs 4: graduate first");
+	for (let id of diff.slice(4, 5)) half[id] = true;
+	assert.equal(F.closestIdentity(half), "complete", "5 on: now nearer ⚙️");
+	// A tie between clinical and complete goes to clinical
+	let clinical = F.identityValues("clinical");
+	let cx = F.identityDiff("complete", clinical).on;
+	let mid = Object.assign({}, clinical);
+	for (let id of cx.slice(0, cx.length / 2)) mid[id] = true;
+	let dg = F.identityDiff("graduate", mid);
+	assert.ok(dg.on.length + dg.off.length > cx.length / 2, "graduate is further away");
+	assert.equal(F.closestIdentity(mid), "clinical");
+	assert.equal(F.closestIdentity(complete), "complete");
+});
+
+test("deprecated aliases: PRESETS, applyPreset, presetOf and currentPreset map guided ↔ graduate and advanced ↔ complete", () => {
+	assert.deepEqual(Object.keys(F.PRESETS), ["guided", "advanced", "custom"]);
 	let s = store();
 	assert.equal(F.currentPreset(), "guided", "a fresh profile");
 	let before = F.applyPreset("advanced");
+	assert.deepEqual(before, F.identityValues("graduate"), "returns the switch values before, for restore()");
+	assert.equal(F.identity(), "complete");
 	assert.equal(F.currentPreset(), "advanced");
 	assert.ok(F.FEATURES.every(f => F.isEnabled(f.id)));
-	assert.equal(s.data["llm.batchAPI"], true, "reused prefs are written too");
-	assert.equal(before.synthesis, false);
-	F.setEnabled("synthesis", false);
+	assert.equal(s.data["dashboard.planet"], true, "reused prefs are written too");
+	F.setEnabled("reviewDraft", false);
 	assert.equal(F.currentPreset(), "custom");
 	F.restore(before);
 	assert.equal(F.currentPreset(), "guided");
-	// Applying only writes what changes
 	s.writes.length = 0;
 	F.applyPreset("guided");
-	assert.deepEqual(s.writes, []);
-	assert.equal(F.presetOf(Object.fromEntries(F.FEATURES.map(f => [f.id, f.presets.advanced]))), "advanced");
+	assert.deepEqual(s.writes, [F.IDENTITY_PREF], "only the identity: the switches already match");
+	assert.equal(F.identity(), "graduate");
+	assert.equal(F.presetOf(F.identityValues("complete")), "advanced");
+	assert.equal(F.presetOf(F.identityValues("clinical")), "custom");
 	assert.throws(() => F.applyPreset("custom"), /Unknown preset/);
 });
 
-test("migrate: a fresh profile stays guided; earlier use turns the new switches on once, reused prefs keep the user's values", () => {
-	// Fresh install
-	let s = store();
-	assert.deepEqual(F.migrate(), { preset: "guided", evidence: [], steps: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], added: F.FEATURES.filter(f => f.since === 12).map(f => f.id), newSwitches: false });
-	assert.equal(s.data[F.MIGRATION_PREF], F.MIGRATION_VERSION);
-	assert.equal(F.currentPreset(), "guided");
-	assert.equal(F.migrate(), null, "runs once");
+// ---------- migration ----------
 
-	// An install from before the switches: a vault and AI usage, the batch API never turned on
-	s = store({ "obsidian.vaultPath": "/vault", "usage.ledger": '{"2026-09":{}}', "llm.enabled": false });
-	let result = F.migrate();
-	assert.equal(result.preset, "advanced");
-	assert.deepEqual(result.evidence, ["obsidian.vaultPath", "usage.ledger"]);
-	for (let f of F.FEATURES.filter(x => !x.reused)) assert.equal(s.data[f.pref], true, f.pref);
-	assert.equal(s.data["llm.enabled"], false, "the user's own choice is kept");
-	assert.equal(s.data["llm.batchAPI"], true, "the batch API, never set by the user, is turned on");
-	assert.equal(F.isEnabled("synthesis"), true);
-	assert.equal(F.isEnabled("pubmedWatch"), true);
-	assert.equal(F.currentPreset(), "custom", "AI notes stay off as the user set them");
+// What step 13 may write; everything else a run writes, steps 1–12 wrote
+const STEP13_KEYS = new Set([...F.PINS_V13.map(p => p[0]), "feature.weeklyQuests", "planet.outline", F.IDENTITY_PREF, F.NOTICE_PREF]);
 
-	// Same install with every pref at its default: lands on a clean 進階
-	s = store({ "obsidian.vaultPath": "/vault" });
-	assert.equal(F.migrate().preset, "advanced");
-	assert.equal(F.currentPreset(), "advanced");
-
-	// The user turned the batch API off themselves: kept off
-	s = store({ "obsidian.vaultPath": "/vault", "llm.batchAPI": false });
-	s.hasUserValue = key => key in s.data;
-	F.migrate();
-	assert.equal(s.data["llm.batchAPI"], false, "an explicit choice is kept");
-	assert.equal(F.currentPreset(), "custom");
-
-	// Later: the user picks 研究生引導; a restart must not undo it
-	F.applyPreset("guided");
-	assert.equal(F.migrate(), null);
-	assert.equal(F.currentPreset(), "guided");
-
-	// Other evidence; empty defaults are not evidence
-	for (let [key, value] of [["notion.database", "https://notion.so/x"], ["routing.rules", '[{"name":"a"}]'],
-		["pubmedWatch.watches", '[{"query":"falls"}]'], ["batch.pending", "{}"], ["batch.ai", '{"batches":[]}']]) {
-		store({ [key]: value });
-		assert.equal(F.migrate().preset, "advanced", key);
+/**
+ * The new module's run left the prefs 0.43.0's run left, apart from step 13's own keys. With Gecko-like
+ * clearing only prefs whose default both versions share can be compared by their user values.
+ */
+function sameAsGolden(s, old, label, gecko = false) {
+	for (let k of new Set([...Object.keys(old.user), ...Object.keys(s.user)])) {
+		if (k === F.MIGRATION_PREF) continue;
+		if (gecko && OLD_DEFAULTS[k] !== NEW_DEFAULTS[k]) continue;
+		if (k in old.user) assert.equal(s.user[k], old.user[k], `${label}: ${k}`);
+		else assert.ok(STEP13_KEYS.has(k), `${label}: ${k} written, not by 0.43.0's steps`);
 	}
-	store({ "obsidian.vaultPath": " ", "usage.ledger": "{}", "routing.rules": "[]", "pubmedWatch.watches": "[]", "batch.pending": "" });
-	assert.equal(F.migrate().preset, "guided");
-});
+}
 
-test("migrate to version 2: profiles already on 進階 get the new switches on, others keep the defaults", () => {
-	assert.equal(F.MIGRATION_VERSION, 12);
-	// One version-2 step for every switch v0.10.0 adds
-	let added = F.FEATURES.filter(f => f.since === 2).map(f => f.id).sort();
-	assert.deepEqual(added, ["aiHighlights", "autoClassify", "classifyAI", "fullTextMarkdown", "toolbarButton"]);
-	assert.ok(F.FEATURES.filter(f => !added.includes(f.id)).every(f => [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].includes(f.since)));
-	let v1Advanced = () => {
-		let values = { "features.version": 1, "obsidian.vaultPath": "/vault" };
-		for (let f of F.FEATURES.filter(x => x.since === 1)) values[f.pref] = f.presets.advanced;
-		return values;
+/** 0.43.0's migrate() on the same profile. */
+function golden(s) {
+	OLD.setStore(s);
+	return OLD.migrate();
+}
+
+/** Effective values with 0.43.0's catalog: its switches, and the planet (dashboard.planet with the dashboard). */
+function effectiveBefore(s) {
+	OLD.setStore(s);
+	let out = Object.fromEntries(OLD.FEATURES.map(f => [f.id, OLD.isEnabled(f.id)]));
+	let planet = s.get("dashboard.planet") !== false && out.dashboard;
+	return Object.assign(out, { planetMap: planet, weeklyQuests: planet });
+}
+
+function effectiveAfter(s) {
+	F.setStore(s);
+	return Object.fromEntries(F.FEATURES.map(f => [f.id, F.isEnabled(f.id)]));
+}
+
+function sameEffective(before, after, label) {
+	for (let id of Object.keys(after)) assert.equal(after[id], before[id], `${label}: ${id}`);
+}
+
+// A seeded random number generator, so a failure can be reproduced
+function rng(seed) {
+	return () => {
+		seed = (seed * 1103515245 + 12345) % 2147483648;
+		return seed / 2147483648;
 	};
+}
 
-	// On 進階 since version 1: lands on a clean 進階 again
-	let s = store(v1Advanced());
-	assert.equal(F.currentPreset(), "custom", "AI 主題分類 is still at its default before the migration");
-	let result = F.migrate();
-	assert.equal(result.preset, "advanced");
-	assert.deepEqual(result.steps, [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-	assert.deepEqual(result.added.sort(), ["topicWizard"], "the last step's switches");
-	assert.equal(s.data["feature.aiHighlights"], true);
-	assert.equal(s.data["feature.classifyAI"], true);
-	assert.equal(s.data["feature.autoClassify"], true);
-	assert.equal(s.data["feature.toolbarButton"], true, "written, so a later default change can't hide it");
-	assert.equal(s.data[F.MIGRATION_PREF], F.MIGRATION_VERSION);
-	assert.equal(F.currentPreset(), "advanced");
-	assert.equal(F.migrate(), null, "runs once");
+test("migration: MIGRATION_VERSION 13, one entry per step; the frozen 0.43.0 table and the computed pins", () => {
+	assert.equal(F.MIGRATION_VERSION, 13);
+	assert.deepEqual(F.MIGRATIONS.map(m => m.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+	// V12_SWITCHES is 0.43.0's catalog, exactly
+	assert.deepEqual(F.V12_SWITCHES, OLD.FEATURES.map(f => ({ id: f.id, pref: f.pref, reused: !!f.reused, since: f.since, guided: f.presets.guided, advanced: f.presets.advanced })));
+	assert.equal(F.V12_SWITCHES.length, 37);
+	// The pins: computed, exactly these 8 with their 0.43.0 defaults
+	assert.deepEqual(Object.fromEntries(F.PINS_V13), {
+		"feature.topicBot": false, "feature.citationChase": false, "feature.appraisalCoach": false, "feature.progressReport": false,
+		"feature.synthesis": false, "llm.batchAPI": false, "feature.autoClassify": true, "dashboard.planet": true,
+	});
+	for (let [pref, value] of F.PINS_V13) assert.equal(OLD_DEFAULTS[pref], value, `${pref}: its 0.43.0 default`);
+});
 
-	// 研究生引導 since version 1: the defaults (AI 主題分類 off), nothing written but the marker
-	s = store({ "features.version": 1, "obsidian.vaultPath": "/vault" });
-	s.writes.length = 0;
-	result = F.migrate();
-	assert.equal(result.preset, "guided");
-	assert.deepEqual(s.writes, [F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF], "steps 2 to 12");
-	assert.equal(F.isEnabled("classifyAI"), false);
-	assert.equal(F.isEnabled("autoClassify"), true);
-	assert.equal(F.isEnabled("toolbarButton"), true, "the toolbar button is on by default");
-	assert.equal(F.currentPreset(), "guided", "the new switches at their defaults keep 研究生引導");
+test("migrate: a fresh profile gets nothing written (the markers only), stays 🎓 with no notice; runs once", () => {
+	for (let s of [store(), zstore(NEW_DEFAULTS), zstore(NEW_DEFAULTS, {}, { clearOnDefault: true })]) {
+		F.setStore(s);
+		let r = F.migrate();
+		assert.deepEqual(r.steps, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+		assert.equal(r.fresh, true);
+		assert.equal(r.identity, "graduate");
+		assert.deepEqual(r.pinned, []);
+		assert.deepEqual(r.evidence, []);
+		assert.equal(r.preset, "guided");
+		assert.ok(s.writes.every(k => k === F.MIGRATION_PREF), `only the marker: ${s.writes}`);
+		assert.equal(s.get(F.MIGRATION_PREF), 13);
+		assert.equal(F.identity(), "graduate");
+		assert.equal(s.get(F.NOTICE_PREF) || "", "");
+		assert.ok(F.matchesIdentity("graduate"));
+		assert.equal(F.migrate(), null, "runs once");
+	}
+});
 
-	// 自訂 (one earlier switch away from 進階): defaults, still 自訂
-	let custom = v1Advanced();
-	custom["feature.synthesis"] = false;
-	s = store(custom);
-	result = F.migrate();
-	assert.equal(result.preset, "custom");
-	assert.equal(s.data["feature.classifyAI"], undefined);
-	assert.equal(F.isEnabled("classifyAI"), false);
-	assert.equal(s.data["feature.toolbarButton"], undefined);
-	assert.equal(F.isEnabled("toolbarButton"), true);
-
-	// A switch the user already set by hand is kept
-	let preset = Object.assign(v1Advanced(), { "feature.classifyAI": false, "feature.toolbarButton": false });
-	s = store(preset);
-	s.hasUserValue = key => key in s.data;
+test("migrate: 0.43.0's 研究生引導 at defaults gets exactly the 8 pins with their old values, weekly quests on, identity 🎓, the notice", () => {
+	let s = zstore(NEW_DEFAULTS, { "features.version": 12, "obsidian.vaultPath": "/vault" });
+	let before = effectiveBefore(zstore(OLD_DEFAULTS, s.user));
+	F.setStore(s);
+	let r = F.migrate();
+	assert.deepEqual(r.steps, [13]);
+	assert.equal(r.fresh, false);
+	assert.deepEqual(r.pinned.sort(), F.PINS_V13.map(p => p[0]).sort());
+	assert.deepEqual(Object.keys(s.user).sort(), ["dashboard.planet", "feature.appraisalCoach", "feature.autoClassify", "feature.citationChase",
+		"feature.progressReport", "feature.synthesis", "feature.topicBot", "feature.weeklyQuests", F.IDENTITY_PREF, F.NOTICE_PREF,
+		"features.version", "llm.batchAPI", "obsidian.vaultPath"]);
+	for (let [pref, value] of F.PINS_V13) assert.equal(s.user[pref], value, pref);
+	assert.equal(s.user["feature.weeklyQuests"], true, "the quests showed whenever the planet did");
+	assert.equal(s.user[F.IDENTITY_PREF], "graduate");
+	assert.equal(r.identity, "graduate");
+	assert.equal(s.user[F.NOTICE_PREF], "pending");
+	assert.equal(s.user["planet.outline"], undefined, "the outline follows its default (on)");
+	sameEffective(before, effectiveAfter(s), "guided at defaults");
+	assert.equal(F.migrate(), null, "second startup");
+	// The same with Gecko's prefs, where writing the default clears the user value
+	s = zstore(NEW_DEFAULTS, { "features.version": 12, "obsidian.vaultPath": "/vault" }, { clearOnDefault: true });
+	F.setStore(s);
 	F.migrate();
-	assert.equal(s.data["feature.classifyAI"], false);
-	assert.equal(s.data["feature.toolbarButton"], false, "a hidden toolbar button stays hidden");
-
-	// A profile from before the switches (version 0) follows the earlier evidence logic for all switches
-	s = store({ "obsidian.vaultPath": "/vault" });
-	assert.equal(F.migrate().preset, "advanced");
-	assert.equal(s.data["feature.classifyAI"], true);
-	assert.equal(s.data["feature.toolbarButton"], true);
-	assert.equal(F.currentPreset(), "advanced");
-	s = store();
-	assert.equal(F.migrate().preset, "guided");
-	assert.equal(F.isEnabled("classifyAI"), false);
-	assert.equal(F.isEnabled("toolbarButton"), true);
-	assert.equal(s.data[F.MIGRATION_PREF], F.MIGRATION_VERSION);
+	sameEffective(before, effectiveAfter(s), "guided at defaults (Gecko)");
+	assert.equal(F.identity(), "graduate");
+	assert.equal(s.get(F.NOTICE_PREF), "pending");
 });
 
-test("migrate step 2: a 進階 profile gets 全文筆記 and AI 標重點 at their advanced values; others keep the guided defaults", () => {
-	assert.deepEqual(F.MIGRATIONS.map(m => m.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "one entry per step, in order");
-	let newOnes = F.FEATURES.filter(f => f.since === 2).map(f => f.id);
-	assert.deepEqual(newOnes.sort(), ["aiHighlights", "autoClassify", "classifyAI", "fullTextMarkdown", "toolbarButton"]);
-	let advancedBefore = Object.fromEntries(F.FEATURES.filter(f => f.since === 1).map(f => [f.pref, f.presets.advanced]));
+test("migrate: 進階 maps to ⚙️ with nothing turned off; the user's own planet off keeps the outline and the quests off; own values win", () => {
+	// 0.43.0's 進階: every switch written at its advanced value by step 1
+	let advanced = Object.assign({ "features.version": 12, "obsidian.vaultPath": "/vault" }, Object.fromEntries(F.V12_SWITCHES.map(sw => [sw.pref, true])));
+	let s = zstore(NEW_DEFAULTS, advanced);
+	let before = effectiveBefore(zstore(OLD_DEFAULTS, s.user));
+	F.setStore(s);
+	let r = F.migrate();
+	assert.equal(r.identity, "complete");
+	assert.deepEqual(r.pinned, ["dashboard.planet"], "the switches had own values already");
+	assert.ok(F.matchesIdentity("complete"));
+	sameEffective(before, effectiveAfter(s), "進階");
 
-	// Migrated to 進階 by version 1 (everything from then on), AI 標重點 still at its default
-	let s = store(Object.assign({ [F.MIGRATION_PREF]: 1 }, advancedBefore));
-	let result = F.migrate();
-	assert.deepEqual(result.steps, [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], "only the new steps run");
-	assert.equal(result.newSwitches, true);
-	assert.equal(s.data["feature.aiHighlights"], true);
-	assert.equal(F.isEnabled("fullTextMarkdown"), true);
-	assert.equal(result.preset, "advanced");
-	assert.equal(F.currentPreset(), "advanced", "still 進階 with the new switches");
-	assert.equal(s.data[F.MIGRATION_PREF], F.MIGRATION_VERSION);
-	assert.equal(F.migrate(), null, "runs once");
+	// The planet turned off by the user: no outline, no quests, as before
+	s = zstore(NEW_DEFAULTS, { "features.version": 12, "obsidian.vaultPath": "/vault", "dashboard.planet": false });
+	before = effectiveBefore(zstore(OLD_DEFAULTS, s.user));
+	F.setStore(s);
+	r = F.migrate();
+	assert.ok(!r.pinned.includes("dashboard.planet"));
+	assert.equal(s.user["planet.outline"], false);
+	assert.equal(s.user["feature.weeklyQuests"], false);
+	assert.equal(r.identity, "graduate");
+	sameEffective(before, effectiveAfter(s), "planet off");
 
-	// A 研究生引導 profile at version 1: the new switches keep their guided values
-	s = store({ [F.MIGRATION_PREF]: 1 });
-	result = F.migrate();
-	assert.equal(result.newSwitches, false);
-	assert.equal(s.data["feature.aiHighlights"], undefined, "nothing written");
-	assert.equal(F.currentPreset(), "guided");
+	// 研究儀表板 switched off (the planet at its default): the quests follow the planet switch, so they stay
+	// hidden now (requires) and come back with the planet when the dashboard is turned on again, as in 0.43.0
+	for (let gecko of [false, true]) {
+		s = zstore(NEW_DEFAULTS, { "features.version": 12, "obsidian.vaultPath": "/vault", "feature.dashboard": false }, { clearOnDefault: gecko });
+		before = effectiveBefore(zstore(OLD_DEFAULTS, s.user, { clearOnDefault: gecko }));
+		F.setStore(s);
+		F.migrate();
+		sameEffective(before, effectiveAfter(s), `dashboard off${gecko ? " (Gecko)" : ""}`);
+		assert.equal(F.isEnabled("weeklyQuests"), false);
+		assert.equal(s.user["feature.weeklyQuests"], true);
+		let old = zstore(OLD_DEFAULTS, { "features.version": 12, "obsidian.vaultPath": "/vault", "feature.dashboard": false }, { clearOnDefault: gecko });
+		OLD.setStore(old);
+		OLD.setEnabled("dashboard", true);
+		F.setStore(s);
+		F.setEnabled("dashboard", true);
+		sameEffective(effectiveBefore(old), effectiveAfter(s), `dashboard on again${gecko ? " (Gecko)" : ""}`);
+		assert.equal(F.isEnabled("weeklyQuests"), true, "the quests come back with the planet");
+	}
 
-	// A custom profile (one switch off) is left alone
-	s = store(Object.assign({ [F.MIGRATION_PREF]: 1 }, advancedBefore, { "feature.synthesis": false }));
-	assert.equal(F.migrate().newSwitches, false);
-	assert.equal(F.isEnabled("aiHighlights"), false);
+	// 研究生引導 + the topic bot turned on by the user: left alone, the other pins written
+	s = zstore(NEW_DEFAULTS, { "features.version": 12, "obsidian.vaultPath": "/vault", "feature.topicBot": true });
+	F.setStore(s);
+	r = F.migrate();
+	assert.ok(!r.pinned.includes("feature.topicBot"));
+	assert.equal(r.pinned.length, 7);
+	assert.equal(s.user["feature.topicBot"], true);
+	assert.equal(r.identity, "graduate");
 
-	// 進階, but the user already turned AI 標重點 off themselves: kept off
-	s = store(Object.assign({ [F.MIGRATION_PREF]: 1 }, advancedBefore, { "feature.aiHighlights": false }));
-	s.hasUserValue = key => key in s.data;
-	// Step 2 still moves it along; step 3 then finds a 自訂 profile (AI 標重點 off) and leaves 評讀陪練 alone
-	assert.equal(F.migrate().newSwitches, false);
-	assert.equal(s.data["feature.aiHighlights"], false);
-	assert.equal(s.data["feature.appraisalCoach"], undefined);
-});
+	// An identity or a weekly-quests value the profile already has is kept
+	s = zstore(NEW_DEFAULTS, { "features.version": 12, "obsidian.vaultPath": "/vault", [F.IDENTITY_PREF]: "clinical", "feature.weeklyQuests": false });
+	F.setStore(s);
+	r = F.migrate();
+	assert.equal(r.identity, "clinical");
+	assert.equal(s.user["feature.weeklyQuests"], false);
 
-test("migrate step 3: a 進階 profile gets 評讀陪練 at its advanced value unless the user set it; others keep the guided default", () => {
-	assert.equal(F.MIGRATION_VERSION, 12);
-	assert.deepEqual(F.FEATURES.filter(f => f.since === 3).map(f => f.id), ["appraisalCoach", "statsExplainer"]);
-	let advancedBefore = Object.fromEntries(F.FEATURES.filter(f => f.since < 3).map(f => [f.pref, f.presets.advanced]));
-
-	// 進階 at version 2: only step 3 runs, and the profile stays 進階
-	let s = store(Object.assign({ [F.MIGRATION_PREF]: 2 }, advancedBefore));
-	assert.equal(F.currentPreset(), "custom", "評讀陪練 is still at its guided default");
-	let result = F.migrate();
-	assert.deepEqual(result.steps, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-	assert.deepEqual(result.added, ["topicWizard"], "the last step's switches");
-	assert.equal(result.newSwitches, true);
-	assert.equal(s.data["feature.appraisalCoach"], true, "written, so a later default change can't switch it off");
-	assert.equal(F.isEnabled("appraisalCoach"), true);
-	assert.equal(F.currentPreset(), "advanced");
-	assert.equal(s.data[F.MIGRATION_PREF], F.MIGRATION_VERSION);
-	assert.equal(F.migrate(), null, "runs once");
-
-	// 研究生引導 at version 2: nothing but the markers (steps 3 to 7); 評讀陪練 stays off
-	s = store({ [F.MIGRATION_PREF]: 2 });
-	s.writes.length = 0;
-	result = F.migrate();
-	assert.equal(result.newSwitches, false);
-	assert.deepEqual(s.writes, [F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF]);
-	assert.equal(F.isEnabled("appraisalCoach"), false);
-	assert.equal(F.currentPreset(), "guided");
-
-	// 自訂 at version 2 (one switch off): left alone
-	s = store(Object.assign({ [F.MIGRATION_PREF]: 2 }, advancedBefore, { "feature.synthesis": false }));
-	assert.equal(F.migrate().newSwitches, false);
-	assert.equal(s.data["feature.appraisalCoach"], undefined);
-	assert.equal(F.isEnabled("appraisalCoach"), false);
-
-	// 進階, but the user already set 評讀陪練 off: kept off (step 3 moved it along; step 4 then finds 自訂)
-	s = store(Object.assign({ [F.MIGRATION_PREF]: 2 }, advancedBefore, { "feature.appraisalCoach": false }));
-	s.hasUserValue = key => key in s.data;
-	assert.equal(F.migrate().newSwitches, false);
-	assert.equal(s.data["feature.appraisalCoach"], false);
-
-	// Off while the form or the AI service is off, whatever its own switch says
-	s = store(Object.assign({}, advancedBefore, { "feature.appraisalCoach": true, "feature.appraisalForm": false }));
-	assert.equal(F.isEnabled("appraisalCoach"), false);
-	s = store(Object.assign({}, advancedBefore, { "feature.appraisalCoach": true, "llm.enabled": false }));
-	assert.equal(F.isEnabled("appraisalCoach"), false);
-});
-
-test("migrate step 3: 讀懂統計 follows a 進階 profile, stays off in 研究生引導 and 自訂", () => {
-	assert.equal(F.MIGRATION_VERSION, 12);
-	let added = F.FEATURES.filter(f => f.since === 3).map(f => f.id);
-	assert.ok(added.includes("statsExplainer"));
-	let f = F.get("statsExplainer");
-	assert.equal(f.group, "ai");
-	assert.equal(f.pref, "feature.statsExplainer");
-	assert.deepEqual(f.presets, { guided: false, advanced: true });
-	assert.deepEqual(f.requires, ["aiNotes"], "the API key and provider of AI 文獻筆記");
-	assert.equal(f.usesAI, true);
-	assert.equal(f.usesNetwork, true);
-	let advancedBefore = Object.fromEntries(F.FEATURES.filter(x => x.since < 3).map(x => [x.pref, x.presets.advanced]));
-
-	// 進階 at version 2: the new switches on, still 進階
-	let s = store(Object.assign({ [F.MIGRATION_PREF]: 2 }, advancedBefore));
-	let result = F.migrate();
-	assert.deepEqual(result.steps, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-	assert.equal(result.newSwitches, true);
-	assert.equal(s.data["feature.statsExplainer"], true);
-	assert.equal(F.isEnabled("statsExplainer"), true);
-	assert.equal(F.currentPreset(), "advanced");
-	assert.equal(F.migrate(), null, "runs once");
-
-	// 研究生引導 at version 2: off, nothing written but the markers
-	s = store({ [F.MIGRATION_PREF]: 2 });
-	assert.equal(F.migrate().newSwitches, false);
-	assert.deepEqual(s.writes, [F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF]);
-	assert.equal(F.isEnabled("statsExplainer"), false);
-	assert.equal(F.currentPreset(), "guided");
-
-	// 自訂: left alone
-	s = store(Object.assign({ [F.MIGRATION_PREF]: 2 }, advancedBefore, { "feature.synthesis": false }));
-	assert.equal(F.migrate().newSwitches, false);
-	assert.equal(s.data["feature.statsExplainer"], undefined);
-
-	// The user set it already: kept (step 4 then finds 自訂)
-	s = store(Object.assign({ [F.MIGRATION_PREF]: 2 }, advancedBefore, { "feature.statsExplainer": false }));
-	s.hasUserValue = key => key in s.data;
-	assert.equal(F.migrate().newSwitches, false);
-	assert.equal(s.data["feature.statsExplainer"], false);
-
-	// Needs AI 文獻筆記 (and so the sync)
-	s = store({ "feature.statsExplainer": true });
-	assert.equal(F.isEnabled("statsExplainer"), true);
-	s.set("llm.enabled", false);
-	assert.equal(F.isEnabled("statsExplainer"), false);
-});
-
-test("migrate step 4: 中文文獻補強 is on in both presets; a 進階 profile gets it written, others keep the default", () => {
-	assert.equal(F.MIGRATION_VERSION, 12);
-	assert.deepEqual(F.MIGRATIONS.map(m => m.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-	assert.deepEqual(F.FEATURES.filter(f => f.since === 4).map(f => f.id), ["zhMeta"]);
-	let f = F.get("zhMeta");
-	assert.equal(f.group, "organize");
-	assert.equal(f.pref, "feature.zhMeta");
-	assert.deepEqual(f.presets, { guided: true, advanced: true });
-	assert.deepEqual(f.requires, []);
-	assert.ok(!f.usesAI && !f.usesNetwork, "no AI, no network");
-	assert.match(f.desc, /不連網，也不呼叫 AI/);
-	let advancedBefore = Object.fromEntries(F.FEATURES.filter(x => x.since < 4).map(x => [x.pref, x.presets.advanced]));
-
-	// 進階 at version 3: steps 4 to 7 run, the switch is written on, still 進階
-	let s = store(Object.assign({ [F.MIGRATION_PREF]: 3 }, advancedBefore, { "feature.geminiExport": true, "feature.topicBot": true }));
-	assert.equal(F.currentPreset(), "advanced", "on by default, so 進階 before the step too");
-	let result = F.migrate();
-	assert.deepEqual(result.steps, [4, 5, 6, 7, 8, 9, 10, 11, 12]);
-	assert.equal(result.newSwitches, true);
-	assert.equal(s.data["feature.zhMeta"], true, "written, so a later default change can't switch it off");
-	assert.equal(s.data[F.MIGRATION_PREF], 12);
-	assert.equal(F.currentPreset(), "advanced");
-	assert.equal(F.migrate(), null, "runs once");
-
-	// 研究生引導 at version 3: only the markers are written, and the switch is on by its default
-	s = store({ [F.MIGRATION_PREF]: 3 });
-	s.writes.length = 0;
-	result = F.migrate();
-	assert.equal(result.newSwitches, false);
-	assert.deepEqual(s.writes, [F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF]);
-	assert.equal(F.isEnabled("zhMeta"), true);
-	assert.equal(F.currentPreset(), "guided");
-
-	// 自訂 at version 3: left alone, still on by default
-	s = store(Object.assign({ [F.MIGRATION_PREF]: 3 }, advancedBefore, { "feature.synthesis": false }));
-	assert.equal(F.migrate().newSwitches, false);
-	assert.equal(s.data["feature.zhMeta"], undefined);
-	assert.equal(F.isEnabled("zhMeta"), true);
-
-	// 進階, but the user had already turned it off: kept off (step 4 moved it along; step 5 then finds 自訂)
-	s = store(Object.assign({ [F.MIGRATION_PREF]: 3 }, advancedBefore, { "feature.zhMeta": false }));
-	s.hasUserValue = key => key in s.data;
-	assert.deepEqual(F.migrate().steps, [4, 5, 6, 7, 8, 9, 10, 11, 12]);
-	assert.equal(s.data["feature.zhMeta"], false);
-	assert.equal(F.isEnabled("zhMeta"), false);
-
-	// A fresh profile: every step, guided, on
-	s = store();
-	assert.deepEqual(F.migrate().steps, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-	assert.equal(F.isEnabled("zhMeta"), true);
-	// The preset buttons set it like any other switch
-	F.setEnabled("zhMeta", false);
-	assert.equal(F.currentPreset(), "custom");
-	F.applyPreset("guided");
-	assert.equal(F.isEnabled("zhMeta"), true);
-});
-
-test("migrate step 5: 匯出給 Gemini Notebook follows a 進階 profile, stays off in 研究生引導 and 自訂", () => {
-	assert.equal(F.MIGRATION_VERSION, 12);
-	assert.deepEqual(F.MIGRATIONS.map(m => m.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-	assert.deepEqual(F.FEATURES.filter(f => f.since === 5).map(f => f.id), ["geminiExport"]);
-	let f = F.get("geminiExport");
-	assert.equal(f.group, "ai", "it feeds an external AI tool");
-	assert.equal(f.pref, "feature.geminiExport");
-	assert.deepEqual(f.presets, { guided: false, advanced: true });
-	assert.deepEqual(f.requires, []);
-	assert.ok(!f.usesAI && !f.usesNetwork, "it only writes files: no AI, no network");
-	assert.match(f.desc, /只寫入你電腦上的檔案，上傳由你自己來/);
-	let advancedBefore = Object.fromEntries(F.FEATURES.filter(x => x.since < 5).map(x => [x.pref, x.presets.advanced]));
-
-	// 進階 at version 4: steps 5 to 7 run, the switch is written on, still 進階
-	let s = store(Object.assign({ [F.MIGRATION_PREF]: 4 }, advancedBefore));
-	assert.equal(F.currentPreset(), "custom", "the new switch is still at its guided default");
-	let result = F.migrate();
-	assert.deepEqual(result.steps, [5, 6, 7, 8, 9, 10, 11, 12]);
-	assert.deepEqual(result.added, ["topicWizard"], "the last step's switches");
-	assert.equal(result.newSwitches, true);
-	assert.equal(s.data["feature.geminiExport"], true, "written, so a later default change can't switch it off");
-	assert.equal(s.data[F.MIGRATION_PREF], 12);
-	assert.equal(F.currentPreset(), "advanced");
-	assert.equal(F.migrate(), null, "runs once");
-
-	// 研究生引導 at version 4: only the markers; off
-	s = store({ [F.MIGRATION_PREF]: 4 });
-	s.writes.length = 0;
-	result = F.migrate();
-	assert.equal(result.newSwitches, false);
-	assert.deepEqual(s.writes, [F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF]);
-	assert.equal(F.isEnabled("geminiExport"), false);
-	assert.equal(F.currentPreset(), "guided");
-
-	// 自訂 at version 4: left alone, off
-	s = store(Object.assign({ [F.MIGRATION_PREF]: 4 }, advancedBefore, { "feature.synthesis": false }));
-	assert.equal(F.migrate().newSwitches, false);
-	assert.equal(s.data["feature.geminiExport"], undefined);
-	assert.equal(F.isEnabled("geminiExport"), false);
-
-	// 進階, but the user already set it off: kept off (step 5 moved it along; step 6 then finds 自訂)
-	s = store(Object.assign({ [F.MIGRATION_PREF]: 4 }, advancedBefore, { "feature.geminiExport": false }));
-	s.hasUserValue = key => key in s.data;
-	assert.deepEqual(F.migrate().steps, [5, 6, 7, 8, 9, 10, 11, 12]);
-	assert.equal(s.data["feature.geminiExport"], false);
-
-	// The presets set it like any other switch
-	s = store();
-	F.applyPreset("advanced");
-	assert.equal(F.isEnabled("geminiExport"), true);
-	F.applyPreset("guided");
-	assert.equal(F.isEnabled("geminiExport"), false);
-	assert.match(fs.readFileSync(path.join(ROOT, "prefs.js"), "utf8"), /pref\("extensions\.zotero-bridge\.feature\.geminiExport", false\);/, "off by default (研究生引導)");
-});
-
-test("migrate step 6: PICO 問題卡與 PICO 表 is on in both presets; a 進階 profile gets it written, others keep the default", () => {
-	assert.equal(F.MIGRATION_VERSION, 12);
-	assert.deepEqual(F.MIGRATIONS.map(m => m.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-	assert.deepEqual(F.FEATURES.filter(f => f.since === 6).map(f => f.id), ["pico"]);
-	let f = F.get("pico");
-	assert.equal(f.group, "appraise");
-	assert.equal(f.pref, "feature.pico");
-	assert.deepEqual(f.presets, { guided: true, advanced: true });
-	assert.deepEqual(f.requires, []);
-	assert.ok(!f.usesAI && !f.usesNetwork, "no AI; only 查 MeSH goes online, through 醫學資料庫搜尋連結");
-	// v0.41.0: the 檢索詞表's 查 MeSH connects to NCBI, so the desc no longer says 不連網
-	assert.match(f.desc, /不呼叫 AI。$/);
-	assert.doesNotMatch(f.desc, /不連網/);
-	assert.match(f.desc, /檢索詞表/);
-	assert.match(f.desc, /問題由你寫/);
-	let advancedBefore = Object.fromEntries(F.FEATURES.filter(x => x.since < 6).map(x => [x.pref, x.presets.advanced]));
-
-	// 進階 at version 5: only step 6 runs, the switch is written on, still 進階
-	let s = store(Object.assign({ [F.MIGRATION_PREF]: 5 }, advancedBefore, { "feature.topicBot": true }));
-	assert.equal(F.currentPreset(), "advanced", "on by default, so 進階 before the step too");
-	let result = F.migrate();
-	assert.deepEqual(result.steps, [6, 7, 8, 9, 10, 11, 12]);
-	assert.deepEqual(result.added, ["topicWizard"], "the last step's switches");
-	assert.equal(result.newSwitches, true);
-	assert.equal(s.data["feature.pico"], true, "written, so a later default change can't switch it off");
-	assert.equal(s.data[F.MIGRATION_PREF], 12);
-	assert.equal(F.currentPreset(), "advanced");
-	assert.equal(F.migrate(), null, "runs once");
-
-	// 研究生引導 at version 5: only the marker is written, and the switch is on by its default
-	s = store({ [F.MIGRATION_PREF]: 5 });
-	s.writes.length = 0;
-	result = F.migrate();
-	assert.equal(result.newSwitches, false);
-	assert.deepEqual(s.writes, [F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF]);
-	assert.equal(F.isEnabled("pico"), true);
-	assert.equal(F.currentPreset(), "guided");
-
-	// 自訂 at version 5: left alone, still on by default
-	s = store(Object.assign({ [F.MIGRATION_PREF]: 5 }, advancedBefore, { "feature.synthesis": false }));
-	assert.equal(F.migrate().newSwitches, false);
-	assert.equal(s.data["feature.pico"], undefined);
-	assert.equal(F.isEnabled("pico"), true);
-
-	// 進階, but the user had already turned it off: kept off
-	s = store(Object.assign({ [F.MIGRATION_PREF]: 5 }, advancedBefore, { "feature.pico": false }));
-	s.hasUserValue = key => key in s.data;
-	// newSwitches reports the last step (7), and with PICO off the profile is 自訂 by then
-	assert.deepEqual(F.migrate().steps, [6, 7, 8, 9, 10, 11, 12]);
-	assert.equal(s.data["feature.pico"], false);
-	assert.equal(F.isEnabled("pico"), false);
-
-	// The preset buttons set it like any other switch; prefs.js has it on
-	s = store();
-	F.setEnabled("pico", false);
-	assert.equal(F.currentPreset(), "custom");
-	F.applyPreset("guided");
-	assert.equal(F.isEnabled("pico"), true);
-	assert.match(fs.readFileSync(path.join(ROOT, "prefs.js"), "utf8"), /pref\("extensions\.zotero-bridge\.feature\.pico", true\);/, "on by default");
-});
-
-test("migrate step 7: GRADE 證據確定性 is on in both presets; a 進階 profile gets it written, others keep the default", () => {
-	assert.equal(F.MIGRATION_VERSION, 12);
-	assert.deepEqual(F.FEATURES.filter(f => f.since === 7).map(f => f.id), ["grade"]);
-	let f = F.get("grade");
-	assert.equal(f.group, "appraise");
-	assert.equal(f.pref, "feature.grade");
-	assert.deepEqual(f.presets, { guided: true, advanced: true });
-	assert.deepEqual(f.requires, []);
-	assert.ok(!f.usesAI && !f.usesNetwork, "no AI, no network");
-	assert.match(f.desc, /不連網，也不呼叫 AI/);
-	assert.match(f.desc, /由你選並寫理由/);
-	let advancedBefore = Object.fromEntries(F.FEATURES.filter(x => x.since < 7).map(x => [x.pref, x.presets.advanced]));
-
-	// 進階 at version 6: only step 7 runs, the switch is written on, still 進階
-	let s = store(Object.assign({ [F.MIGRATION_PREF]: 6 }, advancedBefore));
-	let result = F.migrate();
-	assert.deepEqual(result.steps, [7, 8, 9, 10, 11, 12]);
-	assert.deepEqual(result.added, ["topicWizard"], "the last step's switches");
-	assert.equal(result.newSwitches, true);
-	assert.equal(s.data["feature.grade"], true, "written, so a later default change can't switch it off");
-	assert.equal(s.data[F.MIGRATION_PREF], 12);
-	assert.equal(F.currentPreset(), "advanced");
-	assert.equal(F.migrate(), null, "runs once");
-
-	// 研究生引導 at version 6: only the marker is written, and the switch is on by its default
-	s = store({ [F.MIGRATION_PREF]: 6 });
-	s.writes.length = 0;
-	result = F.migrate();
-	assert.equal(result.newSwitches, false);
-	assert.deepEqual(s.writes, [F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF]);
-	assert.equal(F.isEnabled("grade"), true);
-	assert.equal(F.currentPreset(), "guided");
-
-	// 進階, but the user had already turned it off: kept off
-	s = store(Object.assign({ [F.MIGRATION_PREF]: 6 }, advancedBefore, { "feature.grade": false }));
-	s.hasUserValue = key => key in s.data;
+	// Removed features' prefs: left as the user had them, read by nothing
+	s = zstore(NEW_DEFAULTS, { "features.version": 12, "obsidian.vaultPath": "/vault", "feature.conceptsAI": true, "feature.geminiExport": true, "geminiExport.folder": "/x" });
+	F.setStore(s);
 	F.migrate();
-	assert.equal(s.data["feature.grade"], false);
-	assert.equal(F.isEnabled("grade"), false);
-	assert.match(fs.readFileSync(path.join(ROOT, "prefs.js"), "utf8"), /pref\("extensions\.zotero-bridge\.feature\.grade", true\);/, "on by default");
+	assert.equal(s.user["feature.conceptsAI"], true);
+	assert.equal(s.user["feature.geminiExport"], true);
+	assert.equal(s.user["geminiExport.folder"], "/x");
+	assert.ok(!s.writes.some(k => /conceptsAI|geminiExport/.test(k)), "never written by step 13");
 });
 
-test("migrate step 8: 主題搜尋機器人 follows a 進階 profile, stays off in 研究生引導 and 自訂", () => {
-	assert.equal(F.MIGRATION_VERSION, 12);
-	assert.deepEqual(F.MIGRATIONS.map(m => m.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-	assert.deepEqual(F.FEATURES.filter(f => f.since === 8).map(f => f.id), ["topicBot"]);
-	let f = F.get("topicBot");
-	assert.equal(f.group, "search");
-	assert.equal(f.pref, "feature.topicBot");
-	assert.deepEqual(f.presets, { guided: false, advanced: true });
-	assert.ok(!f.usesAI && f.usesNetwork, "online, no AI");
-	assert.match(f.desc, /你勾選的才匯入。不用 AI/);
-	let advancedBefore = Object.fromEntries(F.FEATURES.filter(x => x.since < 8).map(x => [x.pref, x.presets.advanced]));
-
-	// 進階 at version 7: steps 8 and 9 run, the switch is written on, still 進階
-	let s = store(Object.assign({ [F.MIGRATION_PREF]: 7 }, advancedBefore));
-	assert.equal(F.currentPreset(), "custom", "the new switch is still at its guided default");
-	let result = F.migrate();
-	assert.deepEqual(result.steps, [8, 9, 10, 11, 12]);
-	assert.deepEqual(result.added, ["topicWizard"], "the last step's switches");
-	assert.equal(result.newSwitches, true);
-	assert.equal(s.data["feature.topicBot"], true);
-	assert.equal(F.currentPreset(), "advanced");
-
-	// 研究生引導 at version 7: off, only the marker written
-	s = store({ [F.MIGRATION_PREF]: 7 });
-	s.writes.length = 0;
-	assert.equal(F.migrate().newSwitches, false);
-	assert.deepEqual(s.writes, [F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF]);
-	assert.equal(F.isEnabled("topicBot"), false);
-	assert.equal(F.currentPreset(), "guided");
-
-	// 自訂 at version 7: left alone
-	s = store(Object.assign({ [F.MIGRATION_PREF]: 7 }, advancedBefore, { "feature.synthesis": false }));
-	assert.equal(F.migrate().newSwitches, false);
-	assert.equal(F.isEnabled("topicBot"), false);
-	assert.match(fs.readFileSync(path.join(ROOT, "prefs.js"), "utf8"), /pref\("extensions\.zotero-bridge\.feature\.topicBot", false\);/, "off by default");
+test("migrate: a profile from before the switches (version 0, a vault) gets 0.43.0's step 1, then step 13: ⚙️", () => {
+	let s = zstore(NEW_DEFAULTS, { "obsidian.vaultPath": "/vault", "usage.ledger": '{"2026-09":{}}' });
+	let old = zstore(OLD_DEFAULTS, s.user);
+	let goldenResult = golden(old);
+	F.setStore(s);
+	let r = F.migrate();
+	assert.deepEqual(r.evidence, ["obsidian.vaultPath", "usage.ledger"]);
+	assert.equal(r.preset, goldenResult.preset);
+	assert.equal(r.fresh, false);
+	assert.equal(r.identity, "complete");
+	// Steps 1–12 wrote what 0.43.0 wrote (including the two removed switches), step 13 only its own keys
+	for (let [k, v] of Object.entries(old.user)) assert.equal(s.user[k], k === F.MIGRATION_PREF ? 13 : v, k);
+	assert.equal(s.user["feature.conceptsAI"], true, "a replayed step 1 may write it: harmless");
+	sameEffective(effectiveBefore(old), effectiveAfter(s), "pre-switch");
+	assert.equal(s.user[F.NOTICE_PREF], "pending");
+	// The batch API: never set by the user, so step 1 turned it on, as in 0.43.0
+	assert.equal(s.user["llm.batchAPI"], true);
 });
 
-test("migrate step 9: 檢索日誌與 PRISMA-S is on in both presets; a 進階 profile gets it written, others keep the default", () => {
-	assert.equal(F.MIGRATION_VERSION, 12);
-	assert.deepEqual(F.MIGRATIONS.map(m => m.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-	assert.deepEqual(F.FEATURES.filter(f => f.since === 9).map(f => f.id), ["searchLog"]);
-	let f = F.get("searchLog");
-	assert.equal(f.group, "search");
-	assert.equal(f.pref, "feature.searchLog");
-	assert.deepEqual(f.presets, { guided: true, advanced: true });
-	assert.deepEqual(f.requires, []);
-	assert.ok(!f.usesAI && !f.usesNetwork, "no AI, no network");
-	assert.match(f.desc, /0 筆也記/);
-	assert.match(f.desc, /不連網，也不呼叫 AI/);
-	let advancedBefore = Object.fromEntries(F.FEATURES.filter(x => x.since < 9).map(x => [x.pref, x.presets.advanced]));
-
-	// 進階 at version 8: only step 9 runs, the switch is written on, still 進階
-	let s = store(Object.assign({ [F.MIGRATION_PREF]: 8 }, advancedBefore));
-	let result = F.migrate();
-	assert.deepEqual(result.steps, [9, 10, 11, 12]);
-	assert.deepEqual(result.added, ["topicWizard"], "the last step's switches");
-	assert.equal(result.newSwitches, true);
-	assert.equal(s.data["feature.searchLog"], true, "written, so a later default change can't switch it off");
-	assert.equal(F.currentPreset(), "advanced");
-	assert.equal(F.migrate(), null, "runs once");
-
-	// 研究生引導 at version 8: only the marker is written, and the switch is on by its default
-	s = store({ [F.MIGRATION_PREF]: 8 });
-	s.writes.length = 0;
-	assert.equal(F.migrate().newSwitches, false);
-	assert.deepEqual(s.writes, [F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF]);
-	assert.equal(F.isEnabled("searchLog"), true);
-	assert.equal(F.currentPreset(), "guided");
-
-	// 進階, but the user had already turned it off: kept off
-	s = store(Object.assign({ [F.MIGRATION_PREF]: 8 }, advancedBefore, { "feature.searchLog": false }));
-	s.hasUserValue = key => key in s.data;
+test("migrate: a 0.30 profile (version 7) replays steps 8–12 exactly as 0.43.0, then step 13", () => {
+	// 進階 at version 7: the switches up to v7 on
+	let advanced7 = Object.assign({ "features.version": 7, "obsidian.vaultPath": "/vault" },
+		Object.fromEntries(F.V12_SWITCHES.filter(sw => sw.since <= 7).map(sw => [sw.pref, true])));
+	for (let user of [advanced7, Object.assign({}, advanced7, { "feature.synthesis": false }), { "features.version": 7 }]) {
+		let old = zstore(OLD_DEFAULTS, user);
+		let goldenResult = golden(old);
+		let s = zstore(NEW_DEFAULTS, user);
+		F.setStore(s);
+		let r = F.migrate();
+		assert.deepEqual(goldenResult.steps, [8, 9, 10, 11, 12]);
+		assert.deepEqual(r.steps, [8, 9, 10, 11, 12, 13]);
+		assert.equal(r.newSwitches, goldenResult.newSwitches);
+		sameAsGolden(s, old, "steps 8–12");
+		// And step 13 keeps the effective values
+		assert.equal(r.fresh, false);
+		sameEffective(effectiveBefore(old), effectiveAfter(s), `version 7 ${JSON.stringify(user).slice(0, 60)}`);
+	}
+	// The 進階 one lands on ⚙️
+	let s = zstore(NEW_DEFAULTS, advanced7);
+	F.setStore(s);
+	assert.equal(F.migrate().identity, "complete");
+	// A test store (no default branch, no hasUserValue): the same replay as 0.43.0's test stores
+	let a = store(Object.assign({}, advanced7));
+	let b = { data: Object.assign({}, advanced7) };
+	b.get = k => b.data[k];
+	b.set = (k, v) => { b.data[k] = v; };
+	golden(b);
+	F.setStore(a);
 	F.migrate();
-	assert.equal(s.data["feature.searchLog"], false);
-	assert.equal(F.isEnabled("searchLog"), false);
-	assert.match(fs.readFileSync(path.join(ROOT, "prefs.js"), "utf8"), /pref\("extensions\.zotero-bridge\.feature\.searchLog", true\);/, "on by default");
+	for (let [k, v] of Object.entries(b.data)) if (k !== F.MIGRATION_PREF) assert.equal(a.data[k], v, k);
+	for (let k of Object.keys(a.data)) assert.ok(k in b.data || STEP13_KEYS.has(k), k);
 });
 
-test("migrate step 10: 撤稿提醒 and 檢索驗證 are on in both presets; a 進階 profile gets them written, others keep the defaults", () => {
-	assert.equal(F.MIGRATION_VERSION, 12);
-	assert.deepEqual(F.MIGRATIONS.map(m => m.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-	assert.deepEqual(F.FEATURES.filter(f => f.since === 10).map(f => f.id), ["searchValidation", "retraction"]);
-	let r = F.get("retraction");
-	assert.equal(r.group, "appraise");
-	assert.equal(r.pref, "feature.retraction");
-	assert.deepEqual(r.presets, { guided: true, advanced: true });
-	assert.deepEqual(r.requires, []);
-	assert.ok(!r.usesAI && !r.usesNetwork, "no AI; the data is Zotero's own");
-	assert.match(r.desc, /沒有旗標不代表沒有問題/);
-	assert.match(r.desc, /不刪條目、不改篩選標籤/);
-	assert.equal(F.FEATURES[F.FEATURES.indexOf(r) - 1].id, "grade", "right after GRADE");
-	let v = F.get("searchValidation");
-	assert.equal(v.group, "search");
-	assert.equal(v.pref, "feature.searchValidation");
-	assert.deepEqual(v.presets, { guided: true, advanced: true });
-	assert.ok(!v.usesAI && v.usesNetwork, "PubMed, no AI");
-	assert.match(v.desc, /不改你的檢索式/);
-	assert.equal(F.FEATURES[F.FEATURES.indexOf(v) - 1].id, "searchLog", "right after 檢索日誌");
-	for (let f of [r, v]) {
-		for (let word of ["查完了", "已完整", "足夠", "合格", "不及格", "紅燈", "綠燈", "不要引用", "請刪除", "已排除", "必須排除"]) {
-			assert.ok(!f.desc.includes(word), `${f.id}: ${word}`);
+test("migrate: random profiles at every version: steps 1–12 match 0.43.0 exactly; step 13 never changes an effective value", () => {
+	let rand = rng(4242);
+	let prefsPool = [...F.V12_SWITCHES.map(sw => sw.pref), "dashboard.planet"];
+	let evidencePool = [{}, {}, { "obsidian.vaultPath": "/vault" }, { "notion.database": "https://notion.so/x" }, { "batch.ai": "{}" }];
+	let checked = 0;
+	for (let i = 0; i < 400; i++) {
+		let user = Object.assign({}, evidencePool[Math.floor(rand() * evidencePool.length)]);
+		let version = Math.floor(rand() * 13);
+		if (version) user["features.version"] = version;
+		// Mostly 進階-like or 研究生引導-like, with some own values
+		let base = rand() < 0.5;
+		for (let p of prefsPool) {
+			let r = rand();
+			if (r < 0.35) user[p] = base ? true : (OLD_DEFAULTS[p]);
+			else if (r < 0.45) user[p] = !OLD_DEFAULTS[p];
+		}
+		for (let clearOnDefault of [false, true]) {
+			let old = zstore(OLD_DEFAULTS, user, { clearOnDefault });
+			let goldenResult = golden(old);
+			let s = zstore(NEW_DEFAULTS, user, { clearOnDefault });
+			F.setStore(s);
+			let r = F.migrate();
+			let label = `profile ${i}${clearOnDefault ? " (Gecko)" : ""}`;
+			sameAsGolden(s, old, label, clearOnDefault);
+			if (goldenResult) {
+				assert.deepEqual(r.evidence, goldenResult.evidence, label);
+				assert.deepEqual(r.steps, [...goldenResult.steps, 13], label);
+			}
+			else {
+				assert.equal(version, 12, "0.43.0 had nothing left to do");
+				assert.deepEqual(r.steps, [13]);
+			}
+			if (r.fresh) {
+				assert.equal(version, 0);
+				assert.deepEqual(r.evidence, []);
+				continue;
+			}
+			sameEffective(effectiveBefore(old), effectiveAfter(s), label);
+			assert.ok(F.IDENTITY_ORDER.includes(F.identity()));
+			assert.equal(s.get(F.NOTICE_PREF), "pending");
+			checked++;
 		}
 	}
-	let advancedBefore = Object.fromEntries(F.FEATURES.filter(x => x.since < 10).map(x => [x.pref, x.presets.advanced]));
-
-	// 進階 at version 9: steps 10 and 11 run, both switches are written on, still 進階
-	let s = store(Object.assign({ [F.MIGRATION_PREF]: 9 }, advancedBefore));
-	let result = F.migrate();
-	assert.deepEqual(result.steps, [10, 11, 12]);
-	assert.deepEqual(result.added, ["topicWizard"], "the last step's switches");
-	assert.equal(result.newSwitches, true);
-	assert.equal(s.data["feature.retraction"], true, "written, so a later default change can't switch it off");
-	assert.equal(s.data["feature.searchValidation"], true);
-	assert.equal(F.currentPreset(), "advanced");
-	assert.equal(F.migrate(), null, "runs once");
-
-	// 研究生引導 at version 9: only the marker is written, and both switches are on by their defaults
-	s = store({ [F.MIGRATION_PREF]: 9 });
-	s.writes.length = 0;
-	assert.equal(F.migrate().newSwitches, false);
-	assert.deepEqual(s.writes, [F.MIGRATION_PREF, F.MIGRATION_PREF, F.MIGRATION_PREF]);
-	assert.equal(F.isEnabled("retraction"), true);
-	assert.equal(F.isEnabled("searchValidation"), true);
-	assert.equal(F.currentPreset(), "guided");
-
-	// 進階, but the user had already turned 撤稿提醒 off: kept off
-	s = store(Object.assign({ [F.MIGRATION_PREF]: 9 }, advancedBefore, { "feature.retraction": false }));
-	s.hasUserValue = key => key in s.data;
-	F.migrate();
-	assert.equal(s.data["feature.retraction"], false);
-	assert.equal(s.data["feature.searchValidation"], true);
-	let prefs = fs.readFileSync(path.join(ROOT, "prefs.js"), "utf8");
-	assert.match(prefs, /pref\("extensions\.zotero-bridge\.feature\.retraction", true\);/, "on by default");
-	assert.match(prefs, /pref\("extensions\.zotero-bridge\.feature\.searchValidation", true\);/, "on by default");
-	for (let [key, value] of [["retraction.refreshNotes", "true"], ["retraction.seen", "\"\\[\\]\""], ["searchValidation.lookupDOI", "true"],
-		["citationChase.rounds", "true"], ["topicBot.guidelineTier", "true"], ["topicBot.gradeFlag", "true"], ["topicBot.expire", "false"],
-		["topicBot.expireWeeks", "\"4\""], ["pico.vocab", "true"]]) {
-		assert.match(prefs, new RegExp(`pref\\("extensions\\.zotero-bridge\\.${key.replace(".", "\\.")}", ${value}\\);`), key);
-	}
+	assert.ok(checked > 400, `existing profiles checked: ${checked}`);
 });
 
-test("migrate step 11: 指導教授會議, 草稿綜整健檢 and 缺口論證卡 are on in both presets; a 進階 profile gets them written, others keep the defaults", () => {
-	assert.equal(F.MIGRATION_VERSION, 12);
-	assert.deepEqual(F.FEATURES.filter(f => f.since === 11).map(f => f.id), ["advisorMeeting", "draftCheck", "gapCards"]);
-	let ids = F.FEATURES.map(f => f.id);
-	assert.deepEqual(ids.slice(ids.indexOf("progressReport"), ids.indexOf("progressReport") + 4), ["progressReport", "advisorMeeting", "draftCheck", "gapCards"], "right after 進度報告");
-	for (let f of F.FEATURES.filter(x => x.since === 11)) {
-		assert.equal(f.group, "ai", f.id);
-		assert.equal(f.pref, `feature.${f.id}`);
-		assert.deepEqual(f.presets, { guided: true, advanced: true });
-		assert.ok(!f.usesAI, `${f.id}: no AI`);
-		assert.match(f.desc, /不呼叫 AI/);
-		for (let word of ["你不懂", "錯誤", "答錯", "做錯", "不及格", "不合格", "分數", "確定是缺口", "值得做"]) assert.ok(!f.desc.includes(word), `${f.id}: ${word}`);
-	}
-	assert.ok(!F.get("advisorMeeting").usesNetwork && !F.get("draftCheck").usesNetwork);
-	assert.ok(F.get("gapCards").usesNetwork, "the PubMed count");
-	assert.deepEqual(F.get("gapCards").requires, ["dashboard"]);
-	assert.deepEqual(F.get("advisorMeeting").requires, []);
-	assert.equal(F.get("advisorMeeting").label, "指導教授會議");
-	assert.equal(F.get("draftCheck").label, "草稿綜整健檢");
-	assert.equal(F.get("gapCards").label, "缺口論證卡");
-	let advancedBefore = Object.fromEntries(F.FEATURES.filter(x => x.since < 11).map(x => [x.pref, x.presets.advanced]));
-
-	// 進階 at version 10: steps 11 and 12 run, the three switches are written on, still 進階
-	let s = store(Object.assign({ [F.MIGRATION_PREF]: 10 }, advancedBefore));
-	let result = F.migrate();
-	assert.deepEqual(result.steps, [11, 12]);
-	assert.deepEqual(result.added, ["topicWizard"], "the last step's switches");
-	assert.equal(result.newSwitches, true);
-	for (let id of ["advisorMeeting", "draftCheck", "gapCards"]) assert.equal(s.data[`feature.${id}`], true, id);
-	assert.equal(F.currentPreset(), "advanced");
-	assert.equal(F.migrate(), null, "runs once");
-
-	// 研究生引導 at version 10: only the marker is written; all three on by their defaults (gapCards needs the dashboard, on too)
-	s = store({ [F.MIGRATION_PREF]: 10 });
-	s.writes.length = 0;
-	assert.equal(F.migrate().newSwitches, false);
-	assert.deepEqual(s.writes, [F.MIGRATION_PREF, F.MIGRATION_PREF]);
-	for (let id of ["advisorMeeting", "draftCheck", "gapCards"]) assert.equal(F.isEnabled(id), true, id);
-	assert.equal(F.currentPreset(), "guided");
-	// 缺口論證卡 follows the dashboard
-	F.setEnabled("dashboard", false);
-	assert.equal(F.isEnabled("gapCards"), false);
-
-	let prefs = fs.readFileSync(path.join(ROOT, "prefs.js"), "utf8");
-	for (let [key, value] of [["feature.advisorMeeting", "true"], ["feature.draftCheck", "true"], ["feature.gapCards", "true"],
-		["advisor.candidates", "true"], ["advisor.unclearMin", "\"2\""], ["advisor.decisionLog", "true"], ["advisor.defenseBank", "true"],
-		["advisor.todayPick", "true"], ["advisor.quoteFlags", "\"\\[\\]\""], ["draftCheck.runLength", "\"3\""], ["gapCards.pubmedCount", "true"]]) {
-		assert.match(prefs, new RegExp(`pref\\("extensions\\.zotero-bridge\\.${key.replace(".", "\\.")}", ${value}\\);`), key);
-	}
+test("migrate: the result keeps 0.43.0's fields (preset, evidence, steps, added, newSwitches) and adds fresh, identity, pinned", () => {
+	let s = store({ "features.version": 11 });
+	let r = F.migrate();
+	assert.deepEqual(r.steps, [12, 13]);
+	assert.deepEqual(r.added, ["topicWizard"]);
+	assert.equal(r.newSwitches, false);
+	assert.equal(r.fresh, false);
+	assert.equal(r.identity, "graduate");
+	assert.equal(typeof r.preset, "string");
+	assert.ok(Array.isArray(r.pinned));
+	assert.equal(s.data[F.MIGRATION_PREF], 13);
+	assert.equal(F.migrate(), null);
 });
 
-test("migrate step 12: 研究主題精靈 is on in both presets and needs the PICO card; a 進階 profile gets it written, others keep the default", () => {
-	assert.equal(F.MIGRATION_VERSION, 12);
-	assert.deepEqual(F.FEATURES.filter(f => f.since === 12).map(f => f.id), ["topicWizard"]);
-	let ids = F.FEATURES.map(f => f.id);
-	assert.equal(ids[ids.indexOf("searchValidation") + 1], "topicWizard", "the last of 找文獻");
-	let f = F.get("topicWizard");
-	assert.deepEqual([f.group, f.pref, f.presets, f.requires, !!f.usesNetwork, !!f.usesAI, f.label], ["search", "feature.topicWizard", { guided: true, advanced: true }, ["pico"], true, false, "研究主題精靈"]);
-	assert.match(f.desc, /AI 只建議關鍵字，文獻一律來自 PubMed/);
-	assert.match(f.desc, /全部預設不勾/);
-	assert.match(f.desc, /只有你按「請已設定的 AI 建議」時才呼叫 AI/);
-	let advancedBefore = Object.fromEntries(F.FEATURES.filter(x => x.since < 12).map(x => [x.pref, x.presets.advanced]));
-	// 進階 at version 11: only step 12 runs, the switch is written on, still 進階
-	let s = store(Object.assign({ [F.MIGRATION_PREF]: 11 }, advancedBefore));
-	let result = F.migrate();
-	assert.deepEqual(result.steps, [12]);
-	assert.deepEqual(result.added, ["topicWizard"]);
-	assert.equal(result.newSwitches, true);
-	assert.equal(s.data["feature.topicWizard"], true);
-	assert.equal(F.currentPreset(), "advanced");
-	assert.equal(F.migrate(), null, "runs once");
-	// 研究生引導 at version 11: only the marker; on by its default; off with the PICO card
-	s = store({ [F.MIGRATION_PREF]: 11 });
-	s.writes.length = 0;
-	assert.equal(F.migrate().newSwitches, false);
-	assert.deepEqual(s.writes, [F.MIGRATION_PREF]);
-	assert.equal(F.isEnabled("topicWizard"), true);
-	assert.equal(F.currentPreset(), "guided");
-	F.setEnabled("pico", false);
-	assert.equal(F.isEnabled("topicWizard"), false);
-	let prefs = fs.readFileSync(path.join(ROOT, "prefs.js"), "utf8");
-	assert.match(prefs, /pref\("extensions\.zotero-bridge\.feature\.topicWizard", true\);/);
-	assert.match(prefs, /pref\("extensions\.zotero-bridge\.topicWizard\.aiNotes", true\);/);
-});
+// ---------- menus ----------
 
 test("gateMenus: hidden while off, the entry's own onShowing decides while on, registration unchanged", () => {
 	store();
@@ -845,7 +626,7 @@ test("gateMenus: hidden while off, the entry's own onShowing decides while on, r
 		{ menuType: "menuitem", l10nID: "a", onCommand: () => {} },
 		{ menuType: "menuitem", l10nID: "b", onShowing: (ev, ctx) => { own.push("b"); ctx.setVisible(ctx.flag); } },
 	];
-	let gated = F.gateMenus("synthesis", menus);
+	let gated = F.gateMenus("reviewDraft", menus);
 	assert.equal(gated.length, 2);
 	assert.equal(gated[0].l10nID, "a");
 	assert.equal(gated[0].onCommand, menus[0].onCommand);
@@ -858,32 +639,87 @@ test("gateMenus: hidden while off, the entry's own onShowing decides while on, r
 	assert.equal(show(gated[0]), false);
 	assert.equal(show(gated[1], true), false);
 	assert.deepEqual(own, [], "the own hook does not run while the feature is off");
-	F.setEnabled("synthesis", true);
+	F.setEnabled("reviewDraft", true);
 	assert.equal(show(gated[0]), true, "made visible again (MenuManager reuses the element)");
 	assert.equal(show(gated[1], false), false);
 	assert.equal(show(gated[1], true), true);
 	// Any of several features
-	let either = F.gateMenus(["pubmedWatch", "citationChase"], [{ menuType: "menuitem", l10nID: "c" }]);
+	let either = F.gateMenus(["pubmedWatch", "statsExplainer"], [{ menuType: "menuitem", l10nID: "c" }]);
 	assert.equal(show(either[0]), false);
-	F.setEnabled("citationChase", true);
+	F.setEnabled("statsExplainer", true);
 	assert.equal(show(either[0]), true);
 	assert.throws(() => F.gateMenus("nope", []), /Unknown feature/);
+	assert.deepEqual(F.prefKeys(), F.FEATURES.map(f => f.pref));
+});
+
+// ---------- every feature ID used anywhere is known ----------
+
+test("every feature ID in the commands, the settings destinations, the settings markup and folded is a known switch", () => {
+	let known = new Set(F.FEATURES.map(f => f.id));
+	for (let c of [...C.COMMANDS, C.PALETTE, C.SETTINGS, C.SETUP, ...C.HELP]) {
+		for (let id of c.features) assert.ok(known.has(id), `command ${c.id}: ${id}`);
+	}
+	for (let s of C.SECTIONS) for (let id of s.features) assert.ok(known.has(id), `section ${s.id}: ${id}`);
+	let xhtml = fs.readFileSync(path.join(ROOT, "content", "preferences.xhtml"), "utf8");
+	let used = [...xhtml.matchAll(/data-zb-feature="([^"<]*)"/g)].flatMap(m => m[1].split(/\s+/).filter(Boolean));
+	assert.ok(used.length > 20);
+	for (let id of used) assert.ok(known.has(id), `preferences.xhtml data-zb-feature ${id}`);
+	for (let f of F.FEATURES) if (f.folded) assert.ok(known.has(f.folded));
+	// 同義詞表 is always shown; its concept-card options follow the switch
+	assert.match(xhtml, /<groupbox data-zb-section="concepts">/);
+	assert.match(xhtml, /preference="extensions\.zotero-bridge\.feature\.concepts"/);
+	assert.match(xhtml, /<vbox data-zb-feature="concepts">/);
+	assert.doesNotMatch(xhtml, /geminiNotebook|geminiExport|conceptsAI/);
+	for (let pref of ["feature.weeklyQuests", "planet.outline", "dashboard.planet"]) {
+		assert.match(xhtml, new RegExp(`preference="extensions\\.zotero-bridge\\.${pref.replace(".", "\\.")}"`), pref);
+	}
+	assert.equal(C.SECTIONS.find(s => s.id === "concepts").label, "同義詞表");
+	assert.deepEqual(C.SECTIONS.find(s => s.id === "concepts").features, []);
+	assert.ok(!C.SECTIONS.some(s => s.id === "geminiNotebook"));
+});
+
+test("source: the removed features are gone from content/ (but for the frozen 0.43.0 table and setup.js's upgrade notice)", () => {
+	let dir = path.join(ROOT, "content");
+	for (let gone of ["gemini-export.js", "gemini-export.xhtml", "gemini-export.css"]) assert.ok(!fs.existsSync(path.join(dir, gone)), gone);
+	assert.ok(fs.existsSync(path.join(dir, "export-window.css")), "the PICO windows' stylesheet, renamed");
+	for (let f of ["pico-card.xhtml", "pico-table.xhtml"]) {
+		assert.match(fs.readFileSync(path.join(dir, f), "utf8"), /href="chrome:\/\/zotero-bridge\/content\/export-window\.css"/, f);
+	}
+	assert.doesNotMatch(fs.readFileSync(path.join(ROOT, "bootstrap.js"), "utf8"), /gemini/i);
+	for (let name of fs.readdirSync(dir).filter(n => /\.(js|xhtml|css)$/.test(n))) {
+		let text = fs.readFileSync(path.join(dir, name), "utf8");
+		if (name === "features.js") {
+			text = text.replace(/const V12_SWITCHES = \[[\s\S]*?\]\.map/, "");
+			text = text.replace(/conceptsAI and geminiExport live on here only/, "");
+		}
+		if (name === "setup.js") text = text.replace(/"feature\.(conceptsAI|geminiExport)"/g, "");
+		for (let needle of ["gemini-export.js", "synthesizeFromMenu", "\"conceptsAI\"", "\"geminiExport\"", "geminiExport", "conceptsAI"]) {
+			assert.ok(!text.includes(needle), `${name} still mentions ${needle}`);
+		}
+	}
 });
 
 // ---------- l10n: both FTL files, the catalog and the settings pane agree ----------
 
+/** Messages by ID: the value, or for a message without one its continuation lines (select expressions). */
 function ftlMessages(locale) {
 	let text = fs.readFileSync(path.join(ROOT, "locale", locale, "zotero-bridge.ftl"), "utf8");
 	let messages = new Map();
 	let current = null;
+	let hasValue = false;
 	for (let line of text.split("\n")) {
 		let m = /^([a-z][a-z0-9-]*)\s*=\s*(.*)$/.exec(line);
 		if (m) {
 			current = m[1];
+			hasValue = m[2].trim() !== "";
 			messages.set(current, m[2]);
 		}
 		else if (current && /^\s+\S/.test(line)) {
+			if (hasValue && /^\s+\./.test(line)) continue;
 			messages.set(current, (messages.get(current) + "\n" + line).trim());
+		}
+		else {
+			current = null;
 		}
 	}
 	return messages;
@@ -894,6 +730,58 @@ test("both FTL files define the same messages", () => {
 	let en = ftlMessages("en-US");
 	assert.deepEqual([...zh.keys()].sort(), [...en.keys()].sort());
 	for (let [id, text] of [...zh, ...en]) assert.ok(text.trim(), `${id} is empty`);
+	for (let id of zh.keys()) assert.doesNotMatch(id, /gemini|concepts-ai/, `${id}: a removed feature's message`);
+});
+
+test("0.44.0: every message stage B needs exists in both languages, with the zh-TW text of the design", () => {
+	let zh = ftlMessages("zh-TW");
+	let en = ftlMessages("en-US");
+	let ids = [
+		...["question", "search", "inbox", "screen", "read", "write"].map(s => `zotero-bridge-stage-${s}`),
+		"zotero-bridge-feature-group-base",
+		...F.IDENTITY_ORDER.flatMap(n => [`zotero-bridge-identity-${n}`, `zotero-bridge-identity-${n}-desc`]),
+		...["default-tag", "group", "intro", "current", "current-diff", "applied", "applied-off", "reset", "summary-title"].map(s => `zotero-bridge-identity-${s}`),
+		"zotero-bridge-features-advanced", "zotero-bridge-feature-tag-optional", "zotero-bridge-toolbar-more",
+		...["search", "chase", "inbox", "ai-notes", "appraise", "progress"].map(b => `zotero-bridge-bundle-${b}`),
+		"zotero-bridge-feature-planet-map", "zotero-bridge-feature-planet-map-desc", "zotero-bridge-feature-weekly-quests", "zotero-bridge-feature-weekly-quests-desc",
+		"zotero-bridge-synonyms-heading", "zotero-bridge-synonyms-intro",
+		"zotero-bridge-setup-step-identity", "zotero-bridge-setup-step-count-of",
+		...["title", "lead", "hint", "saved", "will-on", "will-off"].map(s => `zotero-bridge-setup-identity-${s}`),
+		"zotero-bridge-setup-start-now", "zotero-bridge-setup-continue", "zotero-bridge-setup-summary-identity", "zotero-bridge-setup-done-toolbar-stages",
+		"zotero-bridge-setup-done-no-notes", "zotero-bridge-setup-done-connect",
+		...["title", "lead", "switches", "same", "removed", "apply", "keep", "saved"].map(s => `zotero-bridge-setup-upgrade-${s}`),
+	];
+	for (let id of ids) {
+		assert.ok(zh.has(id), `zh-TW lacks ${id}`);
+		assert.ok(en.has(id), `en-US lacks ${id}`);
+	}
+	let text = fs.readFileSync(path.join(ROOT, "locale", "zh-TW", "zotero-bridge.ftl"), "utf8");
+	// Stage captions are menu captions (.label) and pane headings (value), identical
+	for (let g of F.GROUPS.slice(0, 6)) assert.match(text, new RegExp(`^${g.l10n} = ${g.label}\\n    \\.label = ${g.label}$`, "m"));
+	for (let [id, want] of [
+		["zotero-bridge-feature-group-base", "介面"],
+		["zotero-bridge-identity-default-tag", "預設"],
+		["zotero-bridge-feature-tag-optional", "選用"],
+		["zotero-bridge-synonyms-heading", "同義詞表"],
+		["zotero-bridge-setup-step-identity", "身分"],
+		["zotero-bridge-setup-start-now", "開始使用"],
+		["zotero-bridge-setup-continue", "套用，再接上筆記工具和 AI（約 3 分鐘）"],
+		["zotero-bridge-setup-identity-will-on", "會打開：{ $list }"],
+		["zotero-bridge-setup-identity-will-off", "會關掉：{ $list }（筆記和資料都保留，之後可以再打開）"],
+		["zotero-bridge-setup-step-count-of", "第 { $count } 步，共 { $total } 步"],
+		["zotero-bridge-features-advanced", "進階：逐項開關（{ $count } 項）"],
+		["zotero-bridge-setup-upgrade-keep", "維持現在的樣子"],
+		["zotero-bridge-setup-upgrade-apply", "套用"],
+	]) assert.equal(zh.get(id), want, id);
+	for (let b of ["search", "chase", "inbox", "ai-notes", "appraise", "progress"]) assert.match(text, new RegExp(`^zotero-bridge-bundle-${b} =\\n    \\.label = `, "m"));
+	assert.match(text, /^zotero-bridge-toolbar-more =\n {4}\.label = 更多…$/m);
+	// The select messages cover every identity
+	for (let id of ["zotero-bridge-identity-current", "zotero-bridge-identity-current-diff", "zotero-bridge-identity-applied"]) {
+		for (let n of F.IDENTITY_ORDER) {
+			assert.match(zh.get(id), new RegExp(`\\[${n}\\].*${F.IDENTITIES[n].label}`), `${id} ${n}`);
+			assert.match(en.get(id), new RegExp(`\\[${n}\\]`), `${id} ${n} (en-US)`);
+		}
+	}
 });
 
 test("every l10n ID used by the feature catalog and the settings pane exists, and zh-TW matches the fallback text", () => {
@@ -909,6 +797,11 @@ test("every l10n ID used by the feature catalog and the settings pane exists, an
 	for (let g of F.GROUPS) {
 		ids.add(g.l10n);
 		assert.equal(zh.get(g.l10n), g.label);
+	}
+	for (let [name, i] of Object.entries(F.IDENTITIES)) {
+		assert.equal(i.l10n, `zotero-bridge-identity-${name}`);
+		assert.equal(zh.get(i.l10n), `${i.icon} ${i.label}`);
+		assert.equal(zh.get(i.l10n + "-desc"), i.desc);
 	}
 	for (let p of Object.values(F.PRESETS)) {
 		assert.equal(zh.get(p.l10n), p.label);
@@ -932,4 +825,8 @@ test("every l10n ID used by the feature catalog and the settings pane exists, an
 		assert.match(zh.get("zotero-bridge-feature-requires"), new RegExp(`\\[${id}\\] 要先打開「${F.get(id).label}」`));
 		assert.match(en.get("zotero-bridge-feature-requires"), new RegExp(`\\[${id}\\]`));
 	}
+	// The settings pane's 功能 lead and 同義詞表 heading use the new messages with their zh-TW text
+	let xhtml = fs.readFileSync(path.join(ROOT, "content", "preferences.xhtml"), "utf8");
+	assert.match(xhtml, new RegExp(`data-l10n-id="zotero-bridge-identity-intro">${zh.get("zotero-bridge-identity-intro")}<`));
+	assert.match(xhtml, new RegExp(`data-l10n-id="zotero-bridge-synonyms-intro">${zh.get("zotero-bridge-synonyms-intro")}<`));
 });

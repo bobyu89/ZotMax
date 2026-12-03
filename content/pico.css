@@ -2,7 +2,7 @@
 
 /*
  * PICO 問題卡 and PICO 表: the two windows' own rows. Tokens, head, list, foot and focus come from classify-review.css,
- * the folder row and the options from gemini-export.css; the root carries all three classes
+ * the folder row and the options from export-window.css; the root carries all three classes
  * (.zb-classify .zb-gemini .zb-pico). DESIGN.md (PICO windows).
  */
 #zotero-bridge-pico-card-window,

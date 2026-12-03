@@ -324,7 +324,10 @@
 			}
 			let result = { created: record.created.length, added: record.added.length, islands: plan.map(p => p.name) };
 			notify(`「${collection.name}」建好 ${plan.length} 座島（新建 ${result.created} 個子分類，加入 ${result.added} 筆）。`
-				+ (settings && settings.vaultPath ? "星球已出現在主題頁和首頁；也可以按右鍵 → 開啟群島地圖。" : ""));
+				+ (!(settings && settings.vaultPath) ? ""
+					// 0.44.0: 群島地圖 is its own switch (off in 🎓); without it the topic page carries only the outline
+					: ZB.planet && ZB.planet.mapOn && !ZB.planet.mapOn() ? "主題頁會出現依島的文獻探討大綱。"
+						: "星球已出現在主題頁和首頁；也可以按右鍵 → 開啟群島地圖。"));
 			return result;
 		}
 		catch (e) {

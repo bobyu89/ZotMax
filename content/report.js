@@ -6,14 +6,14 @@
  *             取消), then opens issues/new?template=bug.yml&env=<text>: an issue form prefills a field
  *             from the query parameter named after the field's id.
  *   試用回饋…  the same for the one-week trial questionnaire: issues/new?template=feedback.yml with the
- *             version and the mode (研究生引導／進階／自訂) filled in.
+ *             version and the identity (研究生論文／臨床 EBP 報告／完整) filled in.
  *
- * The environment text says how ZotMax is set up, never what is in it: versions, OS, locale, the mode
- * and the switches that differ from it, whether Obsidian / Notion / an AI key are configured (yes or
+ * The environment text says how ZotMax is set up, never what is in it: versions, OS, locale, the
+ * identity and the switches that differ from it, whether Obsidian / Notion / an AI key are configured (yes or
  * no: no paths, names, IDs or keys), setup.done, the library size as a bucket, and the last ZotMax
  * errors from the error console, each passed through scrub() (paths, URLs, emails, tokens, IDs,
  * quoted text and the profile's own names removed). Pure parts (scrub, buildEnv, reportURL,
- * feedbackURL, pickErrors, presetDiff) are exported for the Node tests; the rest touches Zotero only
+ * feedbackURL, pickErrors, identityDiff) are exported for the Node tests; the rest touches Zotero only
  * when a command runs.
  *
  * Lifecycle: nothing to set up. A late callback after shutdown (bootstrap.js drops ZB) does nothing
@@ -40,7 +40,9 @@
 	const MAX_ERRORS = 5;
 	const MAX_ERROR_CHARS = 240;
 	const MAX_SCRUB_INPUT = 4000;
-	const PRESET_LABELS = { guided: "研究生引導", advanced: "進階", custom: "自訂" };
+	// features.js IDENTITIES: icon and label (identical to the FTL; tests check)
+	const IDENTITY_LABELS = { graduate: "🎓 研究生論文", clinical: "🩺 臨床 EBP 報告", complete: "⚙️ 完整" };
+	const IDENTITY_NAMES = { graduate: "研究生論文", clinical: "臨床 EBP 報告", complete: "完整" };
 	const PROVIDER_NAMES = { anthropic: "Claude", openai: "OpenAI", openrouter: "OpenRouter", manual: "網頁版 AI（免 key）" };
 
 	// zh-TW text of the dialogs' Fluent messages (identical to locale/zh-TW; tests check)
@@ -233,21 +235,17 @@
 	}
 
 	/**
-	 * The mode and how the switches differ from it: { preset, base, on, off }. preset: guided,
-	 * advanced or custom; base: the preset compared with (custom: the nearest one); on/off: switch IDs
-	 * that are on although base has them off, and the reverse.
+	 * The identity and how the switches differ from it: { identity, on, off }. identity: the stored one
+	 * (graduate when unknown); on/off: switch IDs that are on although the identity has them off, and the
+	 * reverse (catalog order).
 	 */
-	function presetDiff(features, values) {
-		let diffs = name => features.filter(f => values[f.id] !== f.presets[name]);
-		let guided = diffs("guided");
-		let advanced = diffs("advanced");
-		let preset = !guided.length ? "guided" : !advanced.length ? "advanced" : "custom";
-		let base = preset === "custom" ? (advanced.length < guided.length ? "advanced" : "guided") : preset;
-		let list = base === "guided" ? guided : advanced;
+	function identityDiff(features, values, identity) {
+		let name = IDENTITY_LABELS[identity] ? identity : "graduate";
+		let diff = features.filter(f => !!values[f.id] !== f.identities[name]);
 		return {
-			preset, base,
-			on: list.filter(f => values[f.id]).map(f => f.id),
-			off: list.filter(f => !values[f.id]).map(f => f.id),
+			identity: name,
+			on: diff.filter(f => values[f.id]).map(f => f.id),
+			off: diff.filter(f => !values[f.id]).map(f => f.id),
 		};
 	}
 
@@ -280,7 +278,7 @@
 
 	/**
 	 * The environment text, line by line (fixed zh-TW labels: it is read by the maintainer). info:
-	 * { version, zotero, os, locale, preset, base, on, off, obsidian, notion, ai: { configured,
+	 * { version, zotero, os, locale, identity, on, off, obsidian, notion, ai: { configured,
 	 * provider }, setupDone, items, errors: [{ text, source, line }] (oldest first), dropped, known }.
 	 * Every value from outside the catalog goes through scrub().
 	 */
@@ -293,15 +291,16 @@
 			`系統：${short(info.os)}`,
 			`語言：${short(info.locale)}`,
 		];
-		let preset = PRESET_LABELS[info.preset] ? info.preset : "custom";
-		let base = PRESET_LABELS[info.base] && info.base !== "custom" ? info.base : "guided";
-		lines.push(preset === "custom" ? `模式：自訂（最接近${PRESET_LABELS[base]}）` : `模式：${PRESET_LABELS[preset]}`);
+		let identity = IDENTITY_LABELS[info.identity] ? info.identity : "graduate";
 		let on = ids(info.on);
 		let off = ids(info.off);
+		lines.push(on.length || off.length
+			? `身分：${IDENTITY_LABELS[identity]}（另外打開 ${on.length} 項、關掉 ${off.length} 項）`
+			: `身分：${IDENTITY_LABELS[identity]}`);
 		let parts = [];
 		if (on.length) parts.push(`多開 ${on.join("、")}`);
 		if (off.length) parts.push(`關掉 ${off.join("、")}`);
-		lines.push(`和模式不同的開關：${parts.length ? parts.join("；") : "無"}`);
+		lines.push(`和身分不同的開關：${parts.length ? parts.join("；") : "無"}`);
 		lines.push(`筆記：Obsidian ${yes(info.obsidian)}，Notion ${yes(info.notion)}`);
 		let ai = info.ai || {};
 		lines.push(ai.configured ? `AI：有設定（${PROVIDER_NAMES[ai.provider] || "其他"}）` : "AI：沒有設定");
@@ -357,10 +356,13 @@
 		return { url: issueURL(TEMPLATES.bug, { [FIELDS.env]: env }), env, dropped: errors.length };
 	}
 
-	/** The 試用回饋 URL: the version line and the mode filled in. { url, version, preset } */
+	/**
+	 * The 試用回饋 URL: the version line and the identity filled in (the form's field keeps its id
+	 * "preset"). { url, version, preset }
+	 */
 	function feedbackURL(info = {}) {
 		let version = `ZotMax ${scrub(info.version, { max: 40 }) || "不明"} · Zotero ${scrub(info.zotero, { max: 40 }) || "不明"}`;
-		let preset = PRESET_LABELS[info.preset] || PRESET_LABELS.custom;
+		let preset = IDENTITY_NAMES[info.identity] || IDENTITY_NAMES.graduate;
 		return { url: issueURL(TEMPLATES.feedback, { [FIELDS.version]: version, [FIELDS.preset]: preset }), version, preset };
 	}
 
@@ -487,7 +489,7 @@
 	/** Everything buildEnv() needs, read from the profile. */
 	async function gather() {
 		let F = ZB().features;
-		let diff = presetDiff(F.FEATURES, F.snapshot());
+		let diff = identityDiff(F.FEATURES, F.snapshot(), F.identity());
 		let provider = ZB().llm.normalizeProvider(pref("llm.provider"));
 		let secret = ZB().llm.providerInfo(provider).secret;
 		let notionDB = !!String(pref("notion.database") || "").trim();
@@ -586,13 +588,13 @@
 		}
 	}
 
-	/** 試用回饋…: say what the questionnaire is, then open it with the version and mode filled in. */
+	/** 試用回饋…: say what the questionnaire is, then open it with the version and identity filled in. */
 	async function trialFeedback(win) {
 		if (!alive()) return null;
 		let string = await localize();
 		if (!alive()) return null;
 		try {
-			let r = feedbackURL({ version: ZB().version, zotero: Zotero.version, preset: ZB().features.currentPreset() });
+			let r = feedbackURL({ version: ZB().version, zotero: Zotero.version, identity: ZB().features.identity() });
 			let body = `${string("feedbackLead")}\n\n${string("feedbackPrivacy")}\n\n${string("feedbackFill")}\n${r.version}\n${r.preset}`;
 			let choice = runtime.confirm(win || mainWindow(), string("feedbackTitle"), body, { open: string("open") });
 			if (!alive()) return null;
@@ -607,8 +609,8 @@
 	}
 
 	self = {
-		REPO_URL, ISSUE_URL, TEMPLATES, FIELDS, MAX_URL, MAX_ERRORS, STRINGS, PRESET_LABELS,
-		scrub, bucket, presetDiff, fileLine, pickErrors, buildEnv, issueURL, reportURL, feedbackURL,
+		REPO_URL, ISSUE_URL, TEMPLATES, FIELDS, MAX_URL, MAX_ERRORS, STRINGS, IDENTITY_LABELS, IDENTITY_NAMES,
+		scrub, bucket, identityDiff, fileLine, pickErrors, buildEnv, issueURL, reportURL, feedbackURL,
 		gather, knownNames, reportIssue, trialFeedback, runtime,
 	};
 	return self;

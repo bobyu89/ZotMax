@@ -96,8 +96,6 @@ zotero-bridge-menu-progress-report =
     .label = 產生進度報告（給指導教授）
 zotero-bridge-menu-concepts-update =
     .label = 更新概念卡片
-zotero-bridge-menu-concepts-ai =
-    .label = 為概念卡片產生 AI 綜整…
 zotero-bridge-screen-menu =
     .label = ZotMax：篩選（系統性／範圍回顧）
 zotero-bridge-screen-ta-include =
@@ -192,16 +190,6 @@ zotero-bridge-classify-undo =
     .label = 復原上次分類
 
 ## Toolbar button in the main window (content/toolbar.js)
-zotero-bridge-toolbar-group-sync =
-    .label = 同步
-zotero-bridge-toolbar-group-organize =
-    .label = 整理
-zotero-bridge-toolbar-group-search =
-    .label = 找文獻
-zotero-bridge-toolbar-group-appraise =
-    .label = 篩選與評讀
-zotero-bridge-toolbar-group-ai =
-    .label = AI 輔助與寫作
 zotero-bridge-toolbar-sync =
     .label = 同步所選文獻
 zotero-bridge-toolbar-chase-items =
@@ -271,10 +259,7 @@ zotero-bridge-section-gap-cards = 缺口論證卡
 
 ## 設定精靈, the first-run setup wizard (content/setup.js, setup.xhtml)
 zotero-bridge-setup-title = ZotMax 設定精靈
-zotero-bridge-setup-step-count = 第 { $count } 步，共 6 步
 zotero-bridge-setup-steps-label = 設定步驟
-zotero-bridge-setup-step-welcome = 歡迎
-zotero-bridge-setup-step-mode = 選模式
 zotero-bridge-setup-step-notes = 筆記放哪裡
 zotero-bridge-setup-step-ai = AI（選填）
 zotero-bridge-setup-step-try = 試一次
@@ -282,23 +267,11 @@ zotero-bridge-setup-step-done = 完成
 zotero-bridge-setup-back = 上一步
 zotero-bridge-setup-next = 下一步
 zotero-bridge-setup-skip = 略過
-zotero-bridge-setup-start = 開始設定
 zotero-bridge-setup-finish = 完成
 zotero-bridge-setup-foot = Esc 關閉。做過的設定都會留著，之後在快速指令搜「設定精靈」就能再打開。
 zotero-bridge-setup-saving = 儲存中…
 zotero-bridge-setup-save-failed = 沒有存成功：{ $error }
 zotero-bridge-setup-error = 設定精靈沒有開啟（{ $error }）。可以改到 設定 → ZotMax 設定。
-zotero-bridge-setup-welcome-title = 歡迎使用 ZotMax
-zotero-bridge-setup-welcome-lead = ZotMax 是給 Zotero 的外掛：把你收的文獻、PDF 劃線、筆記和評讀，整理進你自己的 Obsidian 或 Notion。
-zotero-bridge-setup-welcome-find = 找文獻和寫作留給你，它只幫忙整理、追蹤和評讀這些雜事。
-zotero-bridge-setup-welcome-ai = AI 只在你自己打開、填了 API key 之後才會出現。
-zotero-bridge-setup-welcome-switch = 每個功能都能關，之後在 設定 → ZotMax 隨時改。
-zotero-bridge-setup-welcome-time = 接下來大約 3 分鐘：選模式、接上筆記工具、AI（選填），最後同步一篇看看。每一步都能略過。
-zotero-bridge-setup-mode-title = 選一個起點
-zotero-bridge-setup-mode-lead = 兩種模式差在一開始打開哪些功能。之後可在 設定 → 功能 改，也能逐項開關。
-zotero-bridge-setup-mode-recommended = 建議新手
-zotero-bridge-setup-mode-custom = 你現在的開關是「自訂」；兩個都不選，就維持原樣。
-zotero-bridge-setup-mode-saved = 已切換到「{ $name }」。
 zotero-bridge-setup-notes-title = 筆記要放在哪裡？
 zotero-bridge-setup-notes-lead = 同步時，每篇文獻會變成一份筆記，放在你選的地方。
 zotero-bridge-setup-notes-obsidian = Obsidian
@@ -392,7 +365,6 @@ zotero-bridge-setup-try-nothing = 沒有寫出筆記。看看 Zotero 角落的�
 zotero-bridge-setup-try-failed = 同步失敗：{ $error }
 zotero-bridge-setup-done-title = 設定好了
 zotero-bridge-setup-done-lead = 之後在 Zotero 裡，從這幾個地方用 ZotMax：
-zotero-bridge-setup-done-toolbar = 工具列的 ZotMax 按鈕（文獻清單上方，「新增筆記」右邊）：所有功能依研究流程分組。
 zotero-bridge-setup-done-toolbar-off = 工具列的 ZotMax 按鈕目前關著，要用的話到 設定 → 功能 打開「工具列按鈕」。
 zotero-bridge-setup-done-panel = 右側的 ZotMax 面板（橋形圖示）：選一篇文獻，就看得到重點、你的劃線和常用動作。
 zotero-bridge-setup-done-palette = 快速指令 { $shortcut }：輸入功能名稱就找得到，例如「PRISMA」、「分類」。
@@ -400,7 +372,6 @@ zotero-bridge-setup-done-palette-menu = 快速指令（工具列按鈕選單的�
 zotero-bridge-setup-done-settings = 設定 → ZotMax：每個功能的細項設定。
 zotero-bridge-setup-done-reopen = 想再跑一次設定精靈：在快速指令搜「設定精靈」，或從工具列按鈕選單選「設定精靈…」。
 zotero-bridge-setup-done-summary = 目前的設定
-zotero-bridge-setup-summary-mode = 模式：{ $name }
 zotero-bridge-setup-summary-notes = 筆記：{ $name }
 zotero-bridge-setup-summary-notes-none = 筆記：還沒設定
 zotero-bridge-setup-summary-ai = AI：{ $name }
@@ -409,7 +380,6 @@ zotero-bridge-setup-open-settings = 打開 ZotMax 設定
 
 ## Settings → 功能: presets and feature switches (content/features.js, preferences.js)
 zotero-bridge-features-heading = 功能
-zotero-bridge-features-intro = 先選一個起點，再逐項調整。開關馬上生效；關掉的功能，其他分頁裡它的設定也會收起來。
 zotero-bridge-prefs-open-setup = 開啟設定精靈
 zotero-bridge-prefs-open-setup-hint = 第一次用？精靈會帶你接上 Obsidian 或 Notion，再同步一篇看看。
 ## 回報問題 and 試用回饋 (content/report.js; the GitHub issue forms in .github/ISSUE_TEMPLATE)
@@ -432,8 +402,6 @@ zotero-bridge-feedback-lead = 會在瀏覽器打開 ZotMax 在 GitHub 的試用�
 zotero-bridge-feedback-privacy = 需要 GitHub 帳號（免費）。問卷回覆是公開的：請不要寫進未發表的研究資料或病人資訊。
 zotero-bridge-feedback-fill = 會幫你填入：
 zotero-bridge-report-failed = 沒有打開 GitHub（{ $error }）。也可以直接到 github.com/bobyu89/ZotMax/issues 回報。
-zotero-bridge-preset-group =
-    .aria-label = 模式
 zotero-bridge-preset-guided = 研究生引導
 zotero-bridge-preset-guided-desc = 找文獻與寫作留給你自己：自動找新文獻、引文追蹤和 AI 寫的草稿先關著，整理、評讀和搜尋連結照常幫你。
 zotero-bridge-preset-advanced = 進階
@@ -446,16 +414,7 @@ zotero-bridge-preset-current =
         [advanced] 目前：進階
        *[custom] 目前：自訂（開關跟兩種模式都不完全一樣）
     }
-zotero-bridge-preset-applied =
-    { $preset ->
-        [guided] 已切換到「研究生引導」。
-       *[advanced] 已切換到「進階」。
-    }
-zotero-bridge-preset-undo = 復原
-zotero-bridge-feature-group-organize = 整理與同步
-zotero-bridge-feature-group-search = 找文獻
-zotero-bridge-feature-group-appraise = 篩選與評讀
-zotero-bridge-feature-group-ai = AI 輔助與寫作
+zotero-bridge-identity-undo = 復原
 zotero-bridge-feature-tag-ai = AI・要付費
 zotero-bridge-feature-tag-network = 連網
 zotero-bridge-feature-requires =
@@ -466,6 +425,7 @@ zotero-bridge-feature-requires =
         [appraisalForm] 要先打開「文獻評讀表」才會生效。
         [dashboard] 要先打開「研究儀表板」才會生效。
         [pico] 要先打開「PICO 問題卡與 PICO 表」才會生效。
+        [planetMap] 要先打開「群島地圖」才會生效。
        *[concepts] 要先打開「概念卡片」才會生效。
     }
 zotero-bridge-feature-sync = 同步到 Obsidian／Notion
@@ -479,7 +439,7 @@ zotero-bridge-feature-annotation-images-desc = PDF 上框選的圖表截圖一�
 zotero-bridge-feature-bibliography = 參考文獻檔
 zotero-bridge-feature-bibliography-desc = 匯出 references.json（可加 BibTeX），寫作時用 Pandoc 或 Obsidian 外掛引用。
 zotero-bridge-feature-dashboard = 研究儀表板
-zotero-bridge-feature-dashboard-desc = 在 Obsidian 整理閱讀進度、待讀清單和資料缺漏。只讀 vault，不連網。
+zotero-bridge-feature-dashboard-desc = 在 Obsidian 整理閱讀進度、待讀清單和資料缺漏，替每個分類寫一頁主題頁，有子分類時加上「依島文獻探討大綱」。底下可再打開群島地圖、每週任務和概念卡片；同義詞表不論開關都能在設定裡編輯。只讀 vault，不連網。
 zotero-bridge-feature-concepts = 概念卡片
 zotero-bridge-feature-concepts-desc = 把筆記裡的 [[概念]] 整理成卡片和索引，看得出哪些文獻談同一件事。不呼叫 AI。
 zotero-bridge-feature-full-text-markdown = 全文筆記
@@ -509,7 +469,7 @@ zotero-bridge-feature-appraisal-form-desc = 在條目旁用 CASP、JBI 逐題評
 zotero-bridge-feature-ai-notes = AI 文獻筆記
 zotero-bridge-feature-ai-notes-desc = 同步時請 AI 整理研讀筆記（設計、樣本、PICO、評讀初稿），引文會回原文核對。自備 API key。
 zotero-bridge-feature-ai-batch = 批次 API
-zotero-bridge-feature-ai-batch-desc = 一次產生很多篇 AI 筆記時改用 Claude 批次 API：約半價，但最久要等 24 小時。
+zotero-bridge-feature-ai-batch-desc = 一次產生很多篇 AI 筆記（預設 10 篇以上）時，自動提議改用 Claude 批次 API：約半價，最久 24 小時。
 zotero-bridge-feature-ai-highlights = AI 標重點
 zotero-bridge-feature-ai-highlights-desc = 產生 AI 筆記時順便請 AI 挑出幾句關鍵原句，核對後用跟你的劃線不同的記號標出，僅供參考。不另外呼叫 AI。
 zotero-bridge-feature-synthesis = 文獻比較表
@@ -518,14 +478,12 @@ zotero-bridge-feature-review-draft = 文獻探討草稿
 zotero-bridge-feature-review-draft-desc = 讓 AI 依你選的文獻寫第二章文獻探討的草稿。
 zotero-bridge-feature-progress-report = 進度報告
 zotero-bridge-feature-progress-report-desc = 整理這段時間讀了什麼、篩選到哪裡、下一步，給指導教授看。報告本身不用 AI；要加 AI「本期摘要」時另外勾選，產生前會先確認費用。
-zotero-bridge-feature-concepts-ai = 概念卡片 AI 綜整
-zotero-bridge-feature-concepts-ai-desc = 讓 AI 為一張概念卡片寫綜整草稿，附數字查核清單。
 zotero-bridge-feature-classify-ai = AI 主題分類
 zotero-bridge-feature-classify-ai-desc = 自動分類時讓 AI 依標題和摘要判斷文獻屬於你列的哪些主題；執行前先告訴你篇數和預估費用。
 zotero-bridge-feature-appraisal-coach = 評讀陪練
 zotero-bridge-feature-appraisal-coach-desc = 自己答完評讀表後，請 AI 只看原文獨立作答，列出跟你不同的題目和原文依據；要不要改由你決定。執行前先告訴你預估費用。
 zotero-bridge-feature-advisor-meeting = 指導教授會議
-zotero-bridge-feature-advisor-meeting-desc = 進度報告對話框列出可勾選的「想問老師」候選問題（預設不勾，從你的評讀、篩選和 GRADE 紀錄整理）；決策紀錄只增不改，可用在方法章；口試問題庫依專案狀態出題、附出處，答案你自己寫；首頁的星球卡加上「今天先做這件」。全部用規則，不連網，也不呼叫 AI。
+zotero-bridge-feature-advisor-meeting-desc = 進度報告對話框列出可勾選的「想問老師」候選問題（預設不勾，從你的評讀、篩選和 GRADE 紀錄整理）；決策紀錄只增不改，可用在方法章；口試問題庫依專案狀態出題、附出處，答案你自己寫；首頁的「今天先做這件」需要打開每週任務。全部用規則，不連網，也不呼叫 AI。
 zotero-bridge-feature-draft-check = 草稿綜整健檢
 zotero-bridge-feature-draft-check-desc = 檢查你在 40 寫作 的草稿或貼上的文字：連續幾段各只引用一篇、多篇引用卻沒有比較、用語比證據強、引用不在納入清單。結果寫成另一則健檢筆記，每項只問一個問題，不改你的草稿。支援 Pandoc 引文和純文字 APA 引文。不連網，也不呼叫 AI。
 zotero-bridge-feature-gap-cards = 缺口論證卡
@@ -660,19 +618,93 @@ zotero-bridge-pico-folder = 沒有 Obsidian vault 時，PICO 表放在（留空 
 zotero-bridge-pico-folder-pick =
     .label = 選擇資料夾…
 
-## 匯出給 Gemini Notebook (content/gemini-export.js): the switch, the commands, the settings section
-zotero-bridge-feature-gemini-export = 匯出給 Gemini Notebook
-zotero-bridge-feature-gemini-export-desc = 把選取的文獻或分類匯出成一個資料夾（全文 Markdown、APA 參考文獻、使用說明）給 Gemini Notebook 當來源；只寫入你電腦上的檔案，上傳由你自己來。
-zotero-bridge-cmd-gemini-export =
-    .label = 匯出給 Gemini Notebook（選取項目或分類）…
-zotero-bridge-section-gemini-notebook = Gemini Notebook
-zotero-bridge-gemini-heading = Gemini Notebook
-zotero-bridge-gemini-intro = 「匯出給 Gemini Notebook…」會在你的電腦上建立一個資料夾：每篇一個全文 Markdown 檔、參考文獻清單（APA 7）和使用說明。上傳由你自己到 notebook.google.com 做，ZotMax 不會送出任何東西。
-zotero-bridge-gemini-folder = 匯出到（留空 = Google 雲端硬碟或下載資料夾）：
-zotero-bridge-gemini-folder-pick =
-    .label = 選擇資料夾…
-zotero-bridge-gemini-prefer-drive =
-    .label = 偵測到 Google 雲端硬碟時，預設匯出到雲端硬碟
-zotero-bridge-gemini-prefer-drive-hint = 有安裝 Google 雲端硬碟電腦版時，匯出到「我的雲端硬碟/ZotMax/Gemini Notebook」，之後在 Gemini Notebook 用「新增來源」→「Google 雲端硬碟」加入，不必上傳檔案。上面有指定資料夾時，以指定的為準。
-zotero-bridge-gemini-cap = 一本筆記本的來源上限（超過時提醒你）：
-zotero-bridge-gemini-cap-hint = Gemini Notebook 每本筆記本約 50 個來源（依方案而異），每個上傳的檔案算一個來源。
+## 0.44.0: identities, the six stages, toolbar bundles, 群島地圖 and 每週任務, 同義詞表, first run and the upgrade window
+## (content/features.js, commands.js, stages.js, toolbar.js, preferences.js, setup.js)
+zotero-bridge-stage-question = 1 研究問題
+    .label = 1 研究問題
+zotero-bridge-stage-search = 2 檢索
+    .label = 2 檢索
+zotero-bridge-stage-inbox = 3 每日新文獻
+    .label = 3 每日新文獻
+zotero-bridge-stage-screen = 4 篩選
+    .label = 4 篩選
+zotero-bridge-stage-read = 5 閱讀與評讀
+    .label = 5 閱讀與評讀
+zotero-bridge-stage-write = 6 寫作
+    .label = 6 寫作
+zotero-bridge-feature-group-base = 介面
+zotero-bridge-identity-graduate = 🎓 研究生論文
+zotero-bridge-identity-graduate-desc = 寫碩博士論文：研究主題精靈、PICO、檢索與引文追蹤、每日新文獻、篩選與 PRISMA、AI 筆記與評讀、GRADE、草稿健檢和進度報告都打開；AI 寫的文獻探討草稿、自動分類、群島地圖等選用功能先關著。
+zotero-bridge-identity-clinical = 🩺 臨床 EBP 報告
+zotero-bridge-identity-clinical-desc = 寫實證讀書報告、案例分析或臨床 EBP 報告：PICO 問題卡、醫學文獻快速搜尋（6S）、檢索日誌、篩選、評讀表與評讀陪練、AI 筆記、PICO 表和中文 APA；每日機器人、寫作工具和選用功能先關著。
+zotero-bridge-identity-complete = ⚙️ 完整
+zotero-bridge-identity-complete-desc = 全部打開，包括選用功能（AI 文獻探討草稿、自動分類、AI 標重點、讀懂統計、群島地圖、每週任務），也可以逐項開關。
+zotero-bridge-identity-default-tag = 預設
+zotero-bridge-identity-group =
+    .aria-label = 身分
+zotero-bridge-identity-intro = 選一個身分，ZotMax 只打開這個身分會用到的功能，工具列選單也依研究的六個階段排好。
+zotero-bridge-identity-current =
+    { $identity ->
+        [graduate] 目前：🎓 研究生論文
+        [clinical] 目前：🩺 臨床 EBP 報告
+       *[complete] 目前：⚙️ 完整
+    }
+zotero-bridge-identity-current-diff =
+    { $identity ->
+        [graduate] 目前：🎓 研究生論文（另外打開 { $on } 項、關掉 { $off } 項）
+        [clinical] 目前：🩺 臨床 EBP 報告（另外打開 { $on } 項、關掉 { $off } 項）
+       *[complete] 目前：⚙️ 完整（另外打開 { $on } 項、關掉 { $off } 項）
+    }
+zotero-bridge-identity-applied =
+    { $identity ->
+        [graduate] 已切換到「🎓 研究生論文」。
+        [clinical] 已切換到「🩺 臨床 EBP 報告」。
+       *[complete] 已切換到「⚙️ 完整」。
+    }
+zotero-bridge-identity-applied-off = 關掉了：{ $list }（筆記和資料都保留，隨時能再打開）。
+zotero-bridge-identity-reset = 回到這個身分的預設
+zotero-bridge-identity-summary-title = 這個身分打開的功能
+zotero-bridge-features-advanced = 進階：逐項開關（{ $count } 項）
+zotero-bridge-feature-tag-optional = 選用
+zotero-bridge-toolbar-more =
+    .label = 更多…
+zotero-bridge-bundle-search =
+    .label = 檢索
+zotero-bridge-bundle-chase =
+    .label = 引文追蹤
+zotero-bridge-bundle-inbox =
+    .label = 新文獻收件匣
+zotero-bridge-bundle-ai-notes =
+    .label = AI 筆記
+zotero-bridge-bundle-appraise =
+    .label = 評讀
+zotero-bridge-bundle-progress =
+    .label = 進度報告與指導教授
+zotero-bridge-feature-planet-map = 群島地圖
+zotero-bridge-feature-planet-map-desc = 有子分類的分類畫成星球與島嶼：主題頁的島嶼卡片（開發度、未探索海域、港口）、首頁的「我的星球」、可在瀏覽器開啟的群島地圖和星球 Canvas。關掉時，「依島文獻探討大綱」照樣寫在主題頁。只讀 vault，不連網。
+zotero-bridge-feature-weekly-quests = 每週任務
+zotero-bridge-feature-weekly-quests-desc = 每週一替最需要開墾的島挑幾件事（核對評讀、補 AI 筆記、讀完），更新研究儀表板時自動打勾；首頁的「今天先做這件」從這裡挑。需要群島地圖。
+zotero-bridge-synonyms-heading = 同義詞表
+zotero-bridge-synonyms-intro = 一行一組同義詞，第一個是名稱，用 = 分隔。證據缺口地圖、缺口論證卡、PICO 檢索詞表、主題搜尋機器人和自動分類都會用它把同一個概念的不同寫法合在一起。
+zotero-bridge-setup-step-identity = 身分
+zotero-bridge-setup-step-count-of = 第 { $count } 步，共 { $total } 步
+zotero-bridge-setup-identity-title = 歡迎使用 ZotMax：你主要用它做什麼？
+zotero-bridge-setup-identity-lead = ZotMax 把文獻、PDF 劃線和 AI 筆記整理進你的 Obsidian 或 Notion，陪你從研究問題走到寫作。選最接近的一個，只打開你會用到的功能；之後在 設定 → ZotMax → 功能 隨時換。
+zotero-bridge-setup-identity-hint = AI 只在你自己設定之後才會用；每個功能都能關。
+zotero-bridge-setup-identity-saved = 已選「{ $name }」。
+zotero-bridge-setup-identity-will-on = 會打開：{ $list }
+zotero-bridge-setup-identity-will-off = 會關掉：{ $list }（筆記和資料都保留，之後可以再打開）
+zotero-bridge-setup-start-now = 開始使用
+zotero-bridge-setup-continue = 套用，再接上筆記工具和 AI（約 3 分鐘）
+zotero-bridge-setup-summary-identity = 身分：{ $name }
+zotero-bridge-setup-done-toolbar-stages = 工具列的 ZotMax 按鈕（文獻清單上方，「新增筆記」右邊）：指令依研究的六個階段排好，不常用的在「更多…」。
+zotero-bridge-setup-done-no-notes = 還沒接上 Obsidian 或 Notion：同步和 AI 筆記需要一個放筆記的地方。
+zotero-bridge-setup-done-connect = 接上筆記工具…
+zotero-bridge-setup-upgrade-title = ZotMax 0.44.0：選單改成研究的六個階段
+zotero-bridge-setup-upgrade-lead = 你的功能開關一個都沒有改。依你現在打開的功能，最接近的是「{ $name }」。選一個身分，工具列選單只排出這個身分常用的指令，其他放在「更多…」；快速指令照樣找得到全部。
+zotero-bridge-setup-upgrade-switches = 同時把功能開關換成這個身分的預設
+zotero-bridge-setup-upgrade-same = 開關已經跟這個身分一樣。
+zotero-bridge-setup-upgrade-removed = 「概念卡片 AI 綜整」和「匯出給 Gemini Notebook」已經移除：之前產生的概念綜整和匯出的資料夾都還在。要把文獻交給其他 AI，可以用「AI 筆記（複製貼上）」或研究主題精靈的提示詞。
+zotero-bridge-setup-upgrade-apply = 套用
+zotero-bridge-setup-upgrade-keep = 維持現在的樣子
+zotero-bridge-setup-upgrade-saved = 已選「{ $name }」。之後在 設定 → ZotMax → 功能 隨時換。

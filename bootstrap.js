@@ -2,13 +2,12 @@
 var ZB;
 // chrome://zotero-bridge/content/ (the review dialog of 文獻自動分類, content/classify-review.xhtml,
 // the 快速指令 window, content/palette.xhtml, and the 設定精靈 window, content/setup.xhtml; also the
-// 中文文獻補強 review dialog, content/zh-meta-review.xhtml, and the 匯出給 Gemini Notebook window,
-// content/gemini-export.xhtml, and the PICO 問題卡 and PICO 表 windows, content/pico-card.xhtml and
-// content/pico-table.xhtml, the GRADE 證據確定性 window, content/grade.xhtml, and the AI 筆記（複製貼上） window,
+// 中文文獻補強 review dialog, content/zh-meta-review.xhtml, the PICO 問題卡 and PICO 表 windows,
+// content/pico-card.xhtml and content/pico-table.xhtml, the GRADE 證據確定性 window, content/grade.xhtml, and the AI 筆記（複製貼上） window,
 // content/manual-ai.xhtml)
 var chromeHandle = null;
 
-const SCRIPTS = ["apa-zh.js", "appraisal-tools.js", "core.js", "query-check.js", "markdown.js", "notion.js", "llm.js", "synthesis.js", "verify.js", "fulltext-md.js", "scanned.js", "usage.js", "secrets.js", "zotero-adapter.js", "retraction.js", "fulltext.js", "export.js", "annotation-images.js", "status.js", "review-draft.js", "screening.js", "pubmed-watch.js", "dashboard.js", "draft-check.js", "citation-chase.js", "topic-bot.js", "search-links.js", "search-log.js", "search-validation.js", "ai-batch.js", "appraisal-coach.js", "appraisal-form.js", "vocab.js", "pico.js", "grade.js", "progress-report.js", "defense-questions.js", "advisor.js", "concepts.js", "planet.js", "planet-build.js", "gap-cards.js", "topics.js", "vault-layout.js", "manual-ai.js", "topic-wizard.js", "classify.js", "zh-meta.js", "word-style.js", "stats-explainer.js", "gemini-export.js", "obsidian-style.js", "features.js", "commands.js", "menus.js", "palette.js", "setup.js", "report.js", "toolbar.js", "sidepanel.js", "main.js"];
+const SCRIPTS = ["apa-zh.js", "appraisal-tools.js", "core.js", "query-check.js", "markdown.js", "notion.js", "llm.js", "synthesis.js", "verify.js", "fulltext-md.js", "scanned.js", "usage.js", "secrets.js", "zotero-adapter.js", "retraction.js", "fulltext.js", "export.js", "annotation-images.js", "status.js", "review-draft.js", "screening.js", "pubmed-watch.js", "dashboard.js", "draft-check.js", "citation-chase.js", "topic-bot.js", "search-links.js", "search-log.js", "search-validation.js", "ai-batch.js", "appraisal-coach.js", "appraisal-form.js", "vocab.js", "pico.js", "grade.js", "progress-report.js", "defense-questions.js", "advisor.js", "concepts.js", "planet.js", "planet-build.js", "gap-cards.js", "topics.js", "vault-layout.js", "manual-ai.js", "topic-wizard.js", "classify.js", "zh-meta.js", "word-style.js", "stats-explainer.js", "obsidian-style.js", "stages.js", "features.js", "commands.js", "menus.js", "palette.js", "setup.js", "report.js", "toolbar.js", "sidepanel.js", "main.js"];
 
 function install() {}
 

@@ -472,7 +472,7 @@ test("文獻評讀表: pane prefilled from the AI note → answers, B reviewer, 
 	// The same command in the toolbar menu and 快速指令 (the selected collection), and its Fluent ID
 	let cmd = ZB.commands.get("appraisal-summary");
 	assert.equal(cmd.l10n, "zotero-bridge-appraisal-tools-summary");
-	assert.equal(cmd.group, "appraise");
+	assert.equal(cmd.group, "read");
 	for (let lang of ["zh-TW", "en-US"]) {
 		let ftl = fs.readFileSync(path.join(ROOT, "locale", lang, "zotero-bridge.ftl"), "utf8");
 		assert.match(ftl, new RegExp(`^${cmd.l10n} =\\n {4}\\.label = .+$`, "m"), `${lang} ${cmd.l10n}`);
