@@ -2606,8 +2606,11 @@ const TESTS = [
 				box.value = "分類";
 				box.dispatchEvent(new win.Event("input"));
 				d.searchClassify = found();
-				check(d.searchClassify.includes("classify"), `search 「分類」 found ${JSON.stringify(d.searchClassify)}`);
-				check(shown(c.querySelector('[data-zb-section="classify"]')), "the 文獻自動分類 section should be rendered while searching");
+				check(d.searchClassify.includes("screening"), `search 「分類」 found ${JSON.stringify(d.searchClassify)}`);
+				// 文獻自動分類 is off in 🎓: not shown, but offered under 「關著的功能裡也有」 as a button to its switch
+				check(!d.searchClassify.includes("classify"), "the switched-off 文獻自動分類 section should not be a search match");
+				let offNote = c.querySelector("#zb-search-off");
+				check(offNote && !offNote.hidden && offNote.querySelector("button"), "search 「分類」 should offer the switched-off 文獻自動分類 under 「關著的功能裡也有」");
 				check(!shown(c.querySelector('[data-zb-section="autosync"]')), "自動同步 doesn't match 「分類」 and should be hidden");
 				box.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
 				eq(box.value, "", "search box after Esc");
