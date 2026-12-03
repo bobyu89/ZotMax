@@ -6,8 +6,9 @@
  * Zotero's own toolbar button classes, so size, hover, active, focus ring and dropmarker match the
  * buttons next to it (content/toolbar.css only adds the icon).
  *
- * Clicking it opens 快速指令… first, then the commands of the command catalog (commands.js) under the six
- * research stages (1 研究問題 … 6 寫作), then 回報問題… and 試用回饋…, 設定精靈… and 設定…. Which commands show
+ * Clicking it opens 快速指令… first, then 研究專案頁… (project.js; hidden with its switch), then the commands of the
+ * command catalog (commands.js) under the six research stages (1 研究問題 … 6 寫作), then 回報問題… and 試用回饋…,
+ * 設定精靈… and 設定…. Which commands show
  * top-level, which sit in a small submenu (a bundle) and which go under 「更多…」 depends on the identity
  * (features.js) and is decided by stages.js; ⚙️ 完整 shows every command flat. The right-click menus
  * (menus.js) and the palette (palette.js) come from the same catalog and still list every command by
@@ -178,15 +179,18 @@
 			commands: C().COMMANDS,
 			groups: C().GROUPS,
 			isVisible: cmd => C().isVisible(cmd),
+			// 更新研究儀表板 and 開啟群島地圖 are buttons of the 研究專案頁 window: with that switched off, back in 更多…
+			viaProject: C().isVisible(C().PROJECT),
 		});
 	}
 
 	function buildPopup(doc, win) {
 		let popup = xul(doc, "menupopup");
 		popup.id = POPUP_ID;
-		// 快速指令… first: the way to everything below by typing
+		// 快速指令… first: the way to everything below by typing; then 研究專案頁… (outside the stages, hidden with its switch)
 		let palette = menuitem(doc, win, C().PALETTE);
-		popup.append(palette);
+		let project = menuitem(doc, win, C().PROJECT);
+		popup.append(palette, project);
 		let paletteSep = xul(doc, "menuseparator");
 		paletteSep.setAttribute("data-zb-palette-separator", "true");
 		popup.append(paletteSep);
@@ -206,7 +210,7 @@
 
 	/**
 	 * Build the stages from the model (stages.js) for the stored identity and the switches as they are:
-	 * per stage that shows a separator (none above the first: 快速指令… has its own), its caption and its
+	 * per stage that shows a separator (none above the first: 快速指令… and 研究專案頁… have their own), its caption and its
 	 * entries, then 「更多…」 when anything is left for it. Rebuilt each time the menu opens, so an identity
 	 * or switch change shows on the next open. Returns the stage IDs shown top-level.
 	 */
@@ -246,6 +250,9 @@
 			nodes.push(moreMenu(doc, win, m.more));
 		}
 		end.before(...nodes);
+		// 研究專案頁… follows its switch (projectPage)
+		let project = popup.querySelector('[data-zb-entry="project"]');
+		if (project) project.hidden = !C().isVisible(C().PROJECT);
 		// The shortcut next to 快速指令… (palette.js), when it is registered
 		let palette = popup.querySelector('[data-zb-entry="palette"]');
 		let accel = ZB().palette && ZB().palette.shortcutLabel();

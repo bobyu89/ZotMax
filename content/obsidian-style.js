@@ -7,7 +7,8 @@
  * `[!zm-chart]`, `[!zm-topic]` and the to-do list cards; below it the long parts sit in four folded groups
  * (`[!zm-mine]`, `[!zm-form]`, `[!zm-ai]`, `[!zm-ref]`). Without the snippet they read as stacked callouts; with it the
  * board becomes a grid of flat cards (two to four columns, two or one on a phone), 研究概要 becomes tiles, PICO a
- * grid with letter badges, and KPI numbers are set large. Every card shares one look (neutral, titles and Lucide
+ * grid with letter badges, and KPI numbers are set large. A topic page's 「🧭 研究專案：六個階段」 (`[!zm-project]`,
+ * project.js) is one card of its own, its 「你現在在」 line in the attention colour. Every card shares one look (neutral, titles and Lucide
  * icons in the theme's accent colour); only colour that means something stays. `cssclasses: zm-compact-props` on a
  * note hides the properties the board already shows. Only Obsidian's own CSS variables are used, so light, dark and
  * any theme follow. The snippet arranges and colours; it never carries meaning (DESIGN.md, Plain-Markdown Rule).
@@ -31,7 +32,7 @@
 	const SNIPPET = "zotmax";
 	const FILE_NAME = `${SNIPPET}.css`;
 	// Bumped whenever the CSS changes, so installed copies are refreshed on the next sync
-	const VERSION = 11;
+	const VERSION = 12;
 	const HEADER_RE = /^\/\* ZotMax 看板樣式 v(\d+)\b/;
 
 	/**
@@ -371,6 +372,39 @@ ${groups} {
 	padding: 0 14px 12px;
 }
 
+/* 主題頁最上面的「🧭 研究專案：六個階段」（project.js）：一張卡；「你現在在」那行用提醒色，每個階段一行，最後一行小字 */
+.callout[data-callout="zm-project"] {
+	--callout-icon: lucide-route;
+	margin: 10px 0;
+	padding: 10px 14px 12px;
+	background-color: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 14px;
+}
+.callout[data-callout="zm-project"] > .callout-title {
+	font-size: 0.95em;
+	font-weight: 600;
+	color: var(--text-accent);
+	padding: 0 0 6px;
+}
+.callout[data-callout="zm-project"] > .callout-content > p {
+	margin: 0 0 6px;
+}
+.callout[data-callout="zm-project"] > .callout-content > p:first-child:not(:has(br)) {
+	padding: 6px 10px;
+	border-radius: 8px;
+	background-color: rgba(var(--zm-attention), 0.06);
+	border: 1px solid rgba(var(--zm-attention), 0.35);
+}
+.callout[data-callout="zm-project"] > .callout-content > p:has(br) {
+	line-height: 1.9;
+}
+.callout[data-callout="zm-project"] > .callout-content > p:last-child {
+	margin-bottom: 0;
+	font-size: 0.85em;
+	color: var(--text-muted);
+}
+
 /* 最上面的「更新於…」：小字、收起來 */
 .callout[data-callout="zm-meta"] {
 	--callout-icon: lucide-info;
@@ -465,6 +499,10 @@ ${reviewHidden}
 }
 .is-mobile .callout[data-callout="zm-board"] > .callout-content > .callout[data-callout="zm-stats"] {
 	padding: 0;
+}
+.is-mobile .callout[data-callout="zm-project"] {
+	padding: 8px 10px 10px;
+	border-radius: 12px;
 }
 .is-phone .callout[data-callout="zm-stats"] ul {
 	grid-template-columns: repeat(2, minmax(0, 1fr));

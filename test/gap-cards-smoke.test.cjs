@@ -417,9 +417,49 @@ test("feature off: notifyFeatureOff, no dialog, no card, and the topic page has 
 	let empty = env.addCollection(9, "空的");
 	assert.equal(await ZB.gapCards.open(empty), null);
 	assert.match(env.descriptions.at(-1), /^這個分類目前沒有可以論證的缺口：至少要兩篇文獻的 AI 筆記有「介入」和「結果指標」/);
+	// No notes folder: asks for a plain folder (with the 「先同步」 sentence); 取消 → nothing, no message
 	env.prefStore["extensions.zotero-bridge.obsidian.vaultPath"] = "";
+	let asked = [];
+	ZB.main.runtime.prompt = (win, title, text) => {
+		asked.push({ title, text });
+		return "cancel";
+	};
+	let before = env.descriptions.length;
 	assert.equal(await ZB.gapCards.open(falls), null);
-	assert.equal(env.descriptions.at(-1), "缺口論證卡寫在 Obsidian：請先到 設定 → ZotMax 填入 Obsidian vault 路徑。");
+	assert.equal(asked.length, 1);
+	assert.equal(asked[0].title, "ZotMax：缺口論證卡");
+	assert.match(asked[0].text, /^缺口論證卡要存成 Markdown 檔，放在電腦裡的一個資料夾。/);
+	assert.match(asked[0].text, /\n\n缺口論證卡讀的是資料夾裡的文獻筆記：先同步這個分類（同步但不呼叫 AI）再回來。$/);
+	assert.equal(env.descriptions.length, before, "cancelled quietly");
+	assert.notEqual(env.prefStore["extensions.zotero-bridge.notes.app"], "folder");
+	assert.deepEqual(env.errors, []);
+});
+
+test("plain notes folder: the buttons read 「開啟卡片檔」 and open the card file itself", async () => {
+	let env = await setup("organized", { "extensions.zotero-bridge.notes.app": "folder" });
+	let falls = await library(env);
+	let ZB = env.ZB;
+	let seen = script(env, {
+		list: (m, s) => (s.filter(x => x.view === "list").length === 1 ? { action: "create", id: PAIR_ID } : { action: "cancel" }),
+		query: () => ({ action: "only" }),
+		done: () => ({ action: "open" }),
+	});
+	let result = await ZB.gapCards.open(falls);
+	assert.ok(result, "the card is written");
+	assert.equal(seen[0].model.openLabel, "開啟卡片檔");
+	assert.equal(seen.find(x => x.view === "done").model.openLabel, "開啟卡片檔");
+	assert.deepEqual(env.launched, [path.join(env.vault, ...result.rel.split("/"))]);
+	assert.ok(fs.existsSync(env.launched[0]));
+	// Without the test hook it goes through main.openNote: Zotero.launchFile with the same path
+	let files = [];
+	env.context.Zotero.launchFile = p => files.push(p);
+	env.context.Zotero.launchURL = u => { throw new Error(`no obsidian:// link in a plain folder: ${u}`); };
+	delete ZB.gapCards.runtime.launch;
+	script(env, {
+		list: (m, s) => (s.filter(x => x.view === "list").length === 1 ? { action: "open", id: PAIR_ID } : { action: "cancel" }),
+	});
+	await ZB.gapCards.open(falls);
+	assert.deepEqual(files, [path.join(env.vault, ...result.rel.split("/"))]);
 	assert.deepEqual(env.errors, []);
 });
 

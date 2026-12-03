@@ -13,6 +13,8 @@ const { work, openAlexMock } = require("./openalex-mock.cjs");
 
 const ROOT = path.join(__dirname, "..");
 const ROOT_URI = "file://" + ROOT + "/";
+// Objects from the plugin's vm context compare by value
+const same = (actual, expected, message) => assert.deepEqual(JSON.parse(JSON.stringify(actual)), expected, message);
 
 // The parts of Zotero, Gecko and the plugin scope that citation searching touches (from screening-smoke)
 function makeEnv({ prefs, fetch, confirm = () => true, lookup = {}, confirmEx = () => 1 }) {
@@ -25,6 +27,17 @@ function makeEnv({ prefs, fetch, confirm = () => true, lookup = {}, confirmEx = 
 	let confirms = [];
 	let translations = [];
 	let confirmExCalls = [];
+	// 勾選清單 windows (checklist.xhtml in a DOM) and what was opened (main.openNote)
+	let dialogs = [];
+	let launched = [];
+	let mainWindow = {
+		openDialog(url, name, features) {
+			assert.equal(url, "chrome://zotero-bridge/content/checklist.xhtml");
+			let dom = new JSDOM(fs.readFileSync(path.join(ROOT, "content", "checklist.xhtml"), "utf8"), { contentType: "application/xml" });
+			dialogs.push(dom.window);
+			return dom.window;
+		},
+	};
 
 	class MockItem {
 		constructor(type, fields = {}) {
@@ -74,7 +87,9 @@ function makeEnv({ prefs, fetch, confirm = () => true, lookup = {}, confirmEx = 
 		ItemPaneManager: { registerSection: o => o.paneID, unregisterSection: () => true },
 		PreferencePanes: { register: async () => "pane" },
 		getMainWindows: () => [],
-		getMainWindow: () => ({}),
+		getMainWindow: () => mainWindow,
+		launchURL: (u) => { launched.push(u); },
+		launchFile: (p) => { launched.push(p); },
 		getActiveZoteroPane: () => ({ getSelectedCollections: () => (activeCollection ? [activeCollection] : []) }),
 		Items: {
 			get: ids => (Array.isArray(ids) ? ids.map(id => items.get(id)) : items.get(ids)),
@@ -187,7 +202,7 @@ function makeEnv({ prefs, fetch, confirm = () => true, lookup = {}, confirmEx = 
 	});
 	vm.runInContext(fs.readFileSync(path.join(ROOT, "bootstrap.js"), "utf8"), context, { filename: "bootstrap.js" });
 	return {
-		context, MockItem, items, menus, progressLines, descriptions, errors, confirms, confirmExCalls, translations, prefStore, addCollection,
+		context, MockItem, items, menus, progressLines, descriptions, errors, confirms, confirmExCalls, translations, prefStore, addCollection, dialogs, launched,
 		setActiveCollection: (c) => { activeCollection = c; },
 	};
 }
@@ -219,7 +234,7 @@ async function setup(opts = {}) {
 			"extensions.zotero-bridge.obsidian.vaultPath": vault,
 			"extensions.zotero-bridge.obsidian.folder": "Zotero",
 			"extensions.zotero-bridge.citationChase.email": "nurse@example.com",
-			// Off in the 研究生引導 preset (features.js); on here, also for a profile without a vault
+			// On here (🎓 and ⚙️ have it on; features.js), also for a profile without a vault
 			"extensions.zotero-bridge.feature.citationChase": true,
 		}, opts.prefs),
 	});
@@ -395,9 +410,14 @@ test("selected items without a collection, OpenAlex failures, the request cap an
 	assert.ok(env.api.log.every(u => !u.includes("cites:")), "backward only");
 	assert.ok(env.api.log.every(u => !u.includes("mailto=")));
 	assert.match(env.descriptions.join("\n"), /1 篇沒有完整查詢：Author2, 2024（失敗：無法連線到 OpenAlex：NetworkError）/);
-	// Import with no collection selected reads the same note and saves into My Library
-	await env.context.ZB.citationChase.importChecked(null);
-	assert.match(env.descriptions.at(-1), /所選文獻 引文追蹤\.md 沒有新勾選的文獻/);
+	// Import with no collection selected reads the same note: nothing ticked yet, so the 勾選清單 opens (closed here)
+	let shown = null;
+	env.context.ZB.checklist.runtime.onOpen = (win, view) => {
+		shown = [win.document.querySelector(".zb-ck-path").textContent, view.boxes.length];
+		win.document.querySelector(".zb-cl-cancel").click();
+	};
+	assert.equal((await env.context.ZB.citationChase.importChecked(null)).cancelled, true);
+	same(shown, ["清單筆記：Zotero/Reviews/所選文獻 引文追蹤.md", 1]);
 
 	// The request cap
 	let capped = await setup({ prefs: { "extensions.zotero-bridge.citationChase.maxRequests": "2" } });
@@ -416,12 +436,21 @@ test("selected items without a collection, OpenAlex failures, the request cap an
 	assert.match(bare.descriptions.at(-1), /「空的回顧」還沒有全文納入的研究（標籤「篩選\/全文\/納入」）/);
 	bare.context.ZB.commands.execute("chase-included");
 	await settle(() => /請先在左側選取系統性回顧的分類/.test(bare.descriptions.at(-1)));
+	// No notes folder: asks for one (main.notesPlace); cancelled, nothing is said, asked or written
 	let noVault = await setup({ prefs: { "extensions.zotero-bridge.obsidian.vaultPath": "" } });
 	let nv = review(noVault);
+	let prompts = [];
+	noVault.context.ZB.main.runtime.prompt = (win, title, text) => {
+		prompts.push({ title, text });
+		return "cancel";
+	};
+	let said = noVault.descriptions.length;
 	assert.equal(await noVault.context.ZB.citationChase.chaseCollection(nv.collection), null);
-	assert.match(noVault.descriptions.at(-1), /請先到 設定 → ZotMax 填入 Obsidian vault 路徑/);
-	assert.equal(noVault.api.log.length, 0);
 	assert.equal(await noVault.context.ZB.citationChase.importChecked(nv.collection), null);
+	same(prompts.map(p => p.title), ["ZotMax：引文追蹤", "ZotMax：匯入引文追蹤"]);
+	assert.match(prompts[0].text, /^引文追蹤的候選清單要存成 Markdown 檔，放在電腦裡的一個資料夾。/);
+	assert.equal(noVault.descriptions.length, said, "cancelled: nothing said");
+	assert.equal(noVault.api.log.length, 0);
 	// Import before any chase
 	let fresh = await setup({});
 	assert.equal(await fresh.context.ZB.citationChase.importChecked(review(fresh).collection), null);
@@ -552,4 +581,45 @@ test("rounds: k > 0 offers 用新納入的／全部重查／取消; the option o
 	assert.ok(!plain.includes("追蹤輪次"));
 	assert.ok(!fs.readdirSync(path.join(off.vault, "Zotero", "Reviews")).some(f => /第 \d+ 輪/.test(f)));
 	assert.deepEqual(off.confirmExCalls, []);
+});
+
+test("no notes folder: 引文追蹤 asks once; accepted, a plain folder gets the note; 匯入 opens the 勾選清單 there, ticking two imports exactly those", async () => {
+	let folder = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-chase-folder-"));
+	let env = await setup({ lookup: LOOKUP, prefs: { "extensions.zotero-bridge.obsidian.vaultPath": "" } });
+	let ZB = env.context.ZB;
+	let { collection } = review(env);
+	let prompts = [];
+	ZB.main.runtime.prompt = (win, title, text) => {
+		prompts.push(text);
+		return "pick";
+	};
+	ZB.main.runtime.pickFolder = async () => folder;
+	await ZB.citationChase.chaseCollection(collection);
+	assert.equal(prompts.length, 1, "asked once (the round check and the chase share the answer)");
+	assert.equal(env.prefStore["extensions.zotero-bridge.notes.app"], "folder");
+	let notePath = path.join(folder, ...NOTE);
+	assert.ok(fs.existsSync(notePath));
+	assert.ok(env.descriptions.includes("候選清單：Zotero/Reviews/跌倒預防 SR 引文追蹤.md。用「匯入引文追蹤勾選的文獻」打開勾選清單，勾選的才加入 Zotero。"));
+	let note = fs.readFileSync(notePath, "utf8");
+
+	let shown = null;
+	ZB.checklist.runtime.onOpen = (win, view) => {
+		shown = view.boxes.map(b => [b.row.title, b.box.checked]);
+		for (let b of view.boxes) b.box.click();
+		win.document.querySelector(".zb-cl-apply").click();
+	};
+	let confirms = env.confirms.length;
+	let r = await ZB.citationChase.importChecked(collection);
+	same(shown, [["Exercise for preventing falls in older people (2020)", false], ["Nurse-led bundles: a follow-up (2025)", false]]);
+	same([r.imported, r.skipped, r.failed], [2, 0, []]);
+	same(env.translations.map(t => t.identifier), [{ DOI: "10.5555/w11" }, { DOI: "10.5555/w21(a)" }]);
+	assert.equal(env.confirms.length, confirms, "the window's button was the question");
+	let after = fs.readFileSync(notePath, "utf8");
+	assert.match(after, /^- \[x\] ✅ 已匯入 \*\*Exercise/m);
+	assert.match(after, /^- \[x\] ✅ 已匯入 \*\*Nurse-led/m);
+	assert.equal(after.replace(/✅ 已匯入 /g, "").replace(/%% zotmax-chase-rounds\n[^\n]*\n%%/, ""), note.replace(/- \[ \] \*\*(Exercise|Nurse-led)/g, "- [x] **$1").replace(/%% zotmax-chase-rounds\n[^\n]*\n%%/, ""),
+		"only the ticks, the 已匯入 marks and the rounds block changed");
+	assert.equal(prompts.length, 1);
+	assert.equal(env.dialogs.length, 1);
+	assert.deepEqual(env.errors, []);
 });

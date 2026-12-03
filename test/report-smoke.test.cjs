@@ -346,7 +346,7 @@ test("settings pane: 回報問題… and 試用回饋… at the foot of 功能 r
 test("回報問題: the dialog shows the exact environment text; 複製 copies it and shows the dialog again; then GitHub opens with it", async () => {
 	let env = await setup(configured({ answers: [2, 0] }));
 	// A configured profile from before the switches is on 進階, so ⚙️ 完整 (features.js migrate)
-	assert.equal(env.ZB.features.currentPreset(), "advanced");
+	assert.ok(env.ZB.features.matchesIdentity("complete"));
 	assert.equal(env.ZB.features.identity(), "complete");
 	let result = await env.ZB.commands.execute("report-issue", env.ZB.commands.fromWindow(env.win, "toolbar"));
 	assert.equal(result.action, "open");
@@ -406,12 +406,19 @@ test("回報問題: 取消 (or closing the dialog) opens and copies nothing; a f
 	let custom = await env.ZB.report.reportIssue(env.win);
 	assert.ok(custom.env.split("\n").includes("身分：🎓 研究生論文（另外打開 1 項、關掉 1 項）"), custom.env);
 	assert.ok(custom.env.split("\n").includes("和身分不同的開關：多開 reviewDraft；關掉 synthesis"), custom.env);
+	// A plain notes folder (1.0.0): named next to Obsidian, the path never
+	env.answers.push(1);
+	env.Zotero.Prefs.set("extensions.zotero-bridge.obsidian.vaultPath", "/home/alice/ZotMax 筆記", true);
+	env.Zotero.Prefs.set("extensions.zotero-bridge.notes.app", "folder", true);
+	let folder = await env.ZB.report.reportIssue(env.win);
+	assert.ok(folder.env.split("\n").includes("筆記：Obsidian 沒有／一般資料夾 有設定，Notion 沒有"), folder.env);
+	assert.ok(!folder.env.includes("alice") && !folder.env.includes("ZotMax 筆記"), folder.env);
 	assert.deepEqual(env.errors, []);
 });
 
 test("試用回饋: the dialog says what it is and what is filled in; GitHub opens with the version and the identity", async () => {
 	let env = await setup(configured({ answers: [0] }));
-	env.ZB.features.applyPreset("advanced");
+	env.ZB.features.applyIdentity("complete");
 	let result = await env.ZB.commands.execute("trial-feedback", env.ZB.commands.fromWindow(env.win, "toolbar"));
 	assert.equal(result.action, "open");
 	let [prompt] = env.prompts;

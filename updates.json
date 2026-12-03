@@ -540,6 +540,17 @@
               "strict_max_version": "10.*"
             }
           }
+        },
+        {
+          "version": "1.0.0",
+          "update_link": "https://github.com/bobyu89/ZotMax/releases/download/v1.0.0/zotero-bridge-1.0.0.xpi",
+          "update_hash": "sha256:a9e28b322a92345cea4c53380f64904c27b5a63f5aa548c0ca6850e2ce3dd03b",
+          "applications": {
+            "zotero": {
+              "strict_min_version": "10.0",
+              "strict_max_version": "10.*"
+            }
+          }
         }
       ]
     }

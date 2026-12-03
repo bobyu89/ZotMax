@@ -606,16 +606,14 @@
 		return ZB.main.enqueue(async () => {
 			let settings;
 			try {
-				settings = await ZB.main.readSettings();
+				// Without a notes folder: asks once for a plain folder (design 1.0.0 §2.2); a plain folder is tidied the same way
+				settings = await ZB.main.notesPlace(TITLE, { purpose: "筆記資料夾的整理" });
 			}
 			catch (e) {
 				ZB.main.notify("ZotMax 設定有誤", String(e.message || e));
 				return null;
 			}
-			if (!settings.vaultPath) {
-				ZB.main.notify(TITLE, "請先到 設定 → ZotMax 填入 Obsidian vault 路徑。");
-				return null;
-			}
+			if (!settings) return null;
 			let thePlan = await plan(settings);
 			if (!thePlan.moves.length) {
 				setPref("obsidian.structure", "organized");
@@ -646,7 +644,7 @@
 			}
 			ZB.main.notify(TITLE, `已搬動 ${result.moved} 個檔案，更新 ${result.links} 個連結。`
 				+ (result.failed.length ? `${result.failed.length} 個沒搬成功（見整理紀錄）。` : "")
-				+ `紀錄：${logParts.join("/")}。打開 Obsidian 從「${core.vaultPage(settings, "home")}」開始。`);
+				+ `紀錄：${logParts.join("/")}。${settings.app === "folder" ? "打開筆記資料夾，" : "打開 Obsidian "}從「${core.vaultPage(settings, "home")}」開始。`);
 			return Object.assign(result, { log: key(logParts) });
 		});
 	}

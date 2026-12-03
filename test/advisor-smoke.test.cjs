@@ -1,6 +1,6 @@
 // 指導教授會議 (content/advisor.js) through the real plugin in a mocked Zotero: 決策紀錄：新增一筆… writes 40 寫作/決策紀錄.md
 // (寫作/ in the flat layout) and appends; 口試問題庫 writes 口試準備.md from the project and keeps the user's answers on a
-// rerun; the switch, the options and a missing vault stop both commands before anything is written.
+// rerun; the switch and the options stop both commands before anything is written; without a notes folder both ask for one.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -301,13 +301,44 @@ test("switched off, an option off or no vault: a message and nothing written", a
 	assert.equal(env.descriptions.at(-1), "口試問題庫已在設定關閉：設定 → AI → 指導教授會議。");
 	assert.deepEqual(fs.readdirSync(path.join(env.vault)).filter(n => n !== "Zotero" && !n.startsWith(".")), []);
 
-	let none = await setup({ vault: null });
-	none.ZB.advisor.runtime.dialog = async () => { throw new Error("the dialog must not open"); };
-	assert.equal(await none.ZB.advisor.addDecision(), null);
-	assert.equal(none.descriptions.at(-1), "決策紀錄寫在 Obsidian：請先到 設定 → ZotMax 填入 Obsidian vault 路徑。");
-	assert.equal(await none.ZB.advisor.updateDefense(), null);
-	assert.equal(none.descriptions.at(-1), "口試問題庫寫在 Obsidian：請先到 設定 → ZotMax 填入 Obsidian vault 路徑。");
 	assert.deepEqual(env.errors, []);
+});
+
+test("no notes folder: both commands ask for a plain folder (main.notesPlace); 取消 writes nothing, a picked folder is used", async () => {
+	let none = await setup({ vault: null });
+	let A = none.ZB.advisor;
+	let asked = [];
+	let answers = ["cancel", "cancel"];
+	none.ZB.main.runtime.prompt = (win, title, text) => {
+		asked.push({ title, text });
+		return answers.shift() || "cancel";
+	};
+	let folder = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-advisor-folder-"));
+	none.ZB.main.runtime.pickFolder = async () => folder;
+	A.runtime.dialog = async () => { throw new Error("the dialog must not open"); };
+	let before = none.descriptions.length;
+	assert.equal(await A.addDecision(), null);
+	assert.equal(await A.updateDefense(), null);
+	assert.deepEqual(asked.map(a => a.title), ["ZotMax：決策紀錄", "ZotMax：口試問題庫"]);
+	assert.match(asked[0].text, /^決策紀錄要存成 Markdown 檔，放在電腦裡的一個資料夾。你還沒有設定筆記位置/);
+	assert.match(asked[1].text, /^口試問題庫要存成 Markdown 檔/);
+	assert.equal(none.descriptions.length, before, "cancelled quietly");
+	assert.equal(none.prefStore[P + "obsidian.vaultPath"], "");
+	assert.equal(none.prefStore[P + "notes.app"], undefined);
+
+	// 選別的資料夾…: the folder is set (plain folder) and the entry lands there
+	answers.push("pick");
+	A.runtime.now = () => new Date(2026, 9, 3, 12);
+	A.runtime.dialog = async info => ({ date: info.date, decision: "只納入 2015 年以後的研究", reason: "", by: "我", category: "其他" });
+	let rel = await A.addDecision();
+	assert.equal(asked.length, 3);
+	assert.equal(none.prefStore[P + "obsidian.vaultPath"], folder);
+	assert.equal(none.prefStore[P + "notes.app"], "folder");
+	assert.equal(rel, "Zotero/寫作/決策紀錄.md");
+	assert.match(read(folder, "Zotero", "寫作", "決策紀錄.md"), /只納入 2015 年以後的研究/);
+	// Set now: never asks again
+	assert.ok(await A.updateDefense());
+	assert.equal(asked.length, 3);
 	assert.deepEqual(none.errors, []);
 });
 

@@ -288,6 +288,9 @@ test("literature review draft: menu → dialog → Claude → Obsidian (Pandoc) 
 	let drafts = path.join(vault, "Zotero", "Drafts");
 	let notePath = path.join(drafts, "文獻探討-碩論.md");
 	let note = fs.readFileSync(notePath, "utf8");
+	// The Pandoc note points to the guide (README is one page since 1.0.0)
+	assert.match(note, /\n- `[^`]*apa\.csl`：APA 7 樣式檔，放在 vault 根目錄（見使用說明「6 寫作」的 Pandoc 一節）。\n/);
+	assert.doesNotMatch(note, /README/);
 	let refs = JSON.parse(fs.readFileSync(path.join(vault, "Zotero", "references.json"), "utf8"));
 	let ids = refs.map(r => r.id).sort();
 	assert.deepEqual(ids, ["chen2024", "lee2021exercise"]);
@@ -365,5 +368,49 @@ test("literature review draft: menu → dialog → Claude → Obsidian (Pandoc) 
 	ZB.reviewDraft.runtime.ask = async () => { throw new Error("should not ask"); };
 	await ZB.reviewDraft.run([a], { label: "x", collection: null }, {});
 	assert.ok(env.descriptions.includes("文獻探討草稿至少需要 2 篇文獻。"));
+	await vm.runInContext("shutdown()", env.context);
+});
+
+test("literature review draft with neither a notes folder nor a Notion parent: asks for a plain folder; 取消 stops before the dialog", async () => {
+	let env = makeEnv({
+		fetch: async (url) => { throw new Error(`unexpected request ${url}`); },
+		prefs: {
+			"extensions.zotero-bridge.feature.reviewDraft": true,
+			"extensions.zotero-bridge.llm.enabled": true,
+			"extensions.zotero-bridge.llm.provider": "anthropic",
+			"extensions.zotero-bridge.llm.anthropicKey": "sk-ant-test",
+		},
+	});
+	await vm.runInContext(`startup({ id: "zb", version: "0", rootURI: ${JSON.stringify(ROOT_URI)} })`, env.context);
+	let ZB = env.context.ZB;
+	let asked = [];
+	let answers = ["cancel", "pick"];
+	ZB.main.runtime.prompt = (win, title, text) => {
+		asked.push({ title, text });
+		return answers.shift() || "cancel";
+	};
+	let folder = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-draft-folder-"));
+	ZB.main.runtime.pickFolder = async () => folder;
+	let a = new env.MockItem("journalArticle", { title: "A", year: "2024", creators: [{ lastName: "Chen", creatorType: "author" }] });
+	let b = new env.MockItem("journalArticle", { title: "B", year: "2021", creators: [{ lastName: "Lee", creatorType: "author" }] });
+	let dialogs = [];
+	ZB.reviewDraft.runtime.ask = async (win, init) => {
+		dialogs.push(init.name);
+		return null;
+	};
+	let before = env.descriptions.length;
+	await ZB.reviewDraft.run([a, b], { label: "選取的 2 篇", collection: null }, {});
+	assert.equal(asked.length, 1);
+	assert.equal(asked[0].title, "ZotMax：文獻探討草稿");
+	assert.match(asked[0].text, /^文獻探討草稿要存成 Markdown 檔，放在電腦裡的一個資料夾。/);
+	assert.deepEqual(dialogs, [], "cancelled before the dialog");
+	assert.equal(env.descriptions.length, before, "cancelled quietly");
+	// 選別的資料夾…: the folder is set and the dialog opens
+	await ZB.reviewDraft.run([a, b], { label: "選取的 2 篇", collection: null }, {});
+	assert.equal(asked.length, 2);
+	assert.equal(dialogs.length, 1);
+	assert.equal(env.prefStore["extensions.zotero-bridge.obsidian.vaultPath"], folder);
+	assert.equal(env.prefStore["extensions.zotero-bridge.notes.app"], "folder");
+	assert.deepEqual(env.errors, []);
 	await vm.runInContext("shutdown()", env.context);
 });

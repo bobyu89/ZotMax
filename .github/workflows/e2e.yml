@@ -1,7 +1,7 @@
 name: e2e
 
 # Runs the built plugin inside a real Zotero 10 (Linux, under Xvfb) with the test harness in
-# test/e2e/harness. See test/e2e/run.sh and README「真實 Zotero 測試（e2e）」.
+# test/e2e/harness. See test/e2e/run.sh and docs/developer.md「真實 Zotero 測試（e2e）」.
 on:
   push:
   pull_request:

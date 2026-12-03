@@ -408,16 +408,17 @@ const TESTS = [
 				draftCheck: ["draftParagraphs", "extractCitations", "checkDraft", "healthNote", "open", "run"],
 				gapCards: ["arguableGaps", "gapQuery", "buildCard", "cardStatus", "thinRationale", "cardIndex", "refreshAll", "open"],
 				topicWizard: ["promptText", "parseAnswer", "mergeTerms", "classifyMesh", "buildVocab", "buildQuery", "botFields", "open"],
-				features: ["isEnabled", "rawValue", "applyPreset", "currentPreset", "snapshot", "restore", "migrate", "gateMenus"],
+				features: ["isEnabled", "rawValue", "identity", "applyIdentity", "matchesIdentity", "closestIdentity", "snapshot", "restore", "migrate", "gateMenus"],
 				commands: ["get", "execute", "fromWindow", "fromContext", "isVisible", "availability", "paletteEntries", "search", "normalize", "openSettings"],
 				menus: ["register", "buildEntries", "toolsEntries"],
 				palette: ["open", "close", "render", "localize", "localizeStrings", "waitForDialog", "attach", "detach", "shutdown", "shortcutLabel"],
 				setup: ["init", "shutdown", "open", "close", "render", "decide", "evidence", "checkVault", "checkNotion", "checkKey", "findItem"],
 				toolbar: ["init", "add", "remove", "shutdown", "update"],
+				project: ["model", "markdownBlock", "plainText", "gather", "blockFor", "collectionForPath", "open", "close", "shutdown"],
 				sidepanel: ["init", "register", "render", "refreshAll", "addStylesheet", "removeStylesheet", "shutdown", "targetItem"],
 				statsExplainer: ["init", "register", "shutdown", "explain", "explainCurrentSelection", "simplify", "saveToNote", "paneView", "renderPane", "onSelectionPopup", "methodsExcerpt", "checkExplanation", "appendStatsNote"],
 				main: ["init", "shutdown", "run", "readSettings", "renderPane", "noteLinks", "saveQuietly", "renameNotionColumns", "notionClient", "prepareFullText", "batchStatus", "listNotionPages", "createNotionDatabase", "createNotionDatabaseFromSettings",
-					"refreshNotes"],
+					"refreshNotes", "notesPlace", "openNote", "defaultNotesFolder"],
 			};
 			let missing = [];
 			for (let [mod, fns] of Object.entries(MODULES)) {
@@ -722,6 +723,7 @@ const TESTS = [
 			check(!menu.untranslated.length, `toolbar menu entries without a label: ${menu.untranslated.join(", ")}`);
 			eq(menu.entries[menu.entries.length - 1], "settings", "last entry of the toolbar menu");
 			eq(menu.entries[0], "palette", "first entry of the toolbar menu (快速指令…)");
+			eq(menu.entries[1], "project", "second entry of the toolbar menu (研究專案頁…)");
 			// Keyboard: Zotero's arrow-key row continues from 新增筆記 to the button and back
 			note.focus();
 			note.dispatchEvent(new win.KeyboardEvent("keydown", { key: Zotero.arrowNextKey, bubbles: true, cancelable: true }));
@@ -2711,16 +2713,16 @@ const TESTS = [
 		},
 	},
 	{
-		name: "feature presets gate menus and the item pane live (🎓 研究生論文 hides the optional ones, ⚙️ 完整 shows them)",
+		name: "identities gate menus and the item pane live (🎓 研究生論文 hides the optional ones, ⚙️ 完整 shows them)",
 		needs: ["menus are registered with Zotero.MenuManager"],
 		async fn(d) {
 			let ZB = zb();
 			let F = ZB.features;
-			// The one-time migration ran at startup; this profile had no earlier use, so 🎓 研究生論文 (the deprecated preset name: guided)
+			// The one-time migration ran at startup; this profile had no earlier use, so 🎓 研究生論文
 			d.migration = Zotero.Prefs.get(ZB_PREF + "features.version", true);
 			eq(d.migration, F.MIGRATION_VERSION, "features.version after startup (ZB.features.migrate())");
-			d.startPreset = F.currentPreset();
-			eq(d.startPreset, "guided", "preset of a fresh profile");
+			d.startMatches = F.matchesIdentity("graduate");
+			eq(d.startMatches, true, "a fresh profile's switches are 🎓's");
 			d.identity = F.identity();
 			eq(d.identity, "graduate", "identity of a fresh profile");
 			let mine = Zotero.MenuManager._menuManager.options.filter(o => o.pluginID === PLUGIN_ID);
@@ -2757,9 +2759,10 @@ const TESTS = [
 				return visible;
 			};
 			// The toolbar menu's entries (content/toolbar.js), off in 🎓 / on in both. 快速搜尋（所選文獻）
-			// is a variant submenu the 🎓 layout leaves out (palette and right-click keep it), so it counts as gated
-			const TOOLBAR_GATED = ["pubmed-watch", "classify", "review-draft", "explain-stats", "planet-map", "search-item"];
-			const TOOLBAR_ALWAYS = ["palette", "sync", "sync-no-ai", "sync-obsidian", "sync-notion", "status", "dashboard", "concepts",
+			// is a variant submenu the 🎓 layout leaves out (palette and right-click keep it), so it counts as gated;
+			// 更新研究儀表板 is on in 🎓 but a button of the 研究專案頁 window there (stages.js VIA_PROJECT), so only ⚙️ lists it
+			const TOOLBAR_GATED = ["pubmed-watch", "classify", "review-draft", "explain-stats", "planet-map", "search-item", "dashboard"];
+			const TOOLBAR_ALWAYS = ["palette", "project", "sync", "sync-no-ai", "sync-obsidian", "sync-notion", "status", "concepts",
 				"bibliography", "export-collection", "quick-search", "screen", "dedup", "prisma", "appraisal-summary", "regenerate", "settings",
 				"chase-items", "chase-included", "chase-import", "topic-bot-setup", "topic-bot-run", "topic-bot-import", "synthesis", "progress-report", "appraisal-coach"];
 			let button = mainWindow().document.getElementById(ZB.toolbar.BUTTON_ID);
@@ -2769,9 +2772,10 @@ const TESTS = [
 			d.visible = {};
 			d.toolbar = {};
 			try {
-				for (let [preset, gatedVisible] of [["guided", false], ["advanced", true], ["guided", false]]) {
-					F.applyPreset(preset);
-					eq(F.currentPreset(), preset, `currentPreset() after applyPreset("${preset}")`);
+				for (let [preset, gatedVisible] of [["graduate", false], ["complete", true], ["graduate", false]]) {
+					F.applyIdentity(preset);
+					eq(F.identity(), preset, `identity() after applyIdentity("${preset}")`);
+					eq(F.matchesIdentity(preset), true, `matchesIdentity("${preset}") after applyIdentity("${preset}")`);
 					let seen = {};
 					for (let id of [...GATED, ...ALWAYS]) {
 						let m = find(id);
@@ -2804,9 +2808,10 @@ const TESTS = [
 						}
 					}
 				}
-				// One switch away from a preset is 自訂
+				// One switch away from the identity: it no longer matches, the identity stays
 				F.setEnabled("reviewDraft", true);
-				eq(F.currentPreset(), "custom", "currentPreset() with one switch changed");
+				eq(F.matchesIdentity("graduate"), false, "matchesIdentity() with one switch changed");
+				eq(F.identity(), "graduate", "identity() with one switch changed");
 				// The item pane drops the rows of features that are off, without a restart
 				if (ctx.english) {
 					let doc = mainWindow().document;
@@ -2833,9 +2838,9 @@ const TESTS = [
 				}
 				// The PubMed watch timer only runs while the feature is on (no watches are saved: nothing is fetched)
 				setPref("pubmedWatch.autoCheck", true);
-				F.applyPreset("advanced");
+				F.applyIdentity("complete");
 				await waitFor(() => ZB.pubmedWatch.timerActive, "the PubMed timer to start when the feature is turned on", 5000);
-				F.applyPreset("guided");
+				F.applyIdentity("graduate");
 				await waitFor(() => !ZB.pubmedWatch.timerActive, "the PubMed timer to stop when the feature is turned off", 5000);
 			}
 			finally {
@@ -2861,6 +2866,9 @@ const TESTS = [
 			check(palette, "the palette did not open before the cycle");
 			let wizard = await before.setup.open(mainWindow());
 			check(wizard, "the setup wizard did not open before the cycle");
+			// And an open 研究專案頁 window (no collection: the picker)
+			let project = await before.project.open(null, mainWindow());
+			check(project, "the 研究專案頁 window did not open before the cycle");
 			await addon.disable();
 			await waitFor(() => !Zotero.ZoteroBridge, "Zotero.ZoteroBridge to be deleted by shutdown()", 20000);
 			await waitFor(() => count() === 0, "the plugin's menus to be unregistered", 10000);
@@ -2872,6 +2880,7 @@ const TESTS = [
 			check(!mainWindow().document.getElementById("zotero-bridge-sidepanel-css"), "ZotMax panel stylesheet still in the main window after shutdown");
 			await waitFor(() => palette.closed, "the 快速指令 window to close at shutdown", 10000);
 			await waitFor(() => wizard.closed, "the 設定精靈 window to close at shutdown", 10000);
+			await waitFor(() => project.closed, "the 研究專案頁 window to close at shutdown", 10000);
 			eq(Zotero.Prefs.get(ZB_PREF + "setup.done", true), true, "setup.done after the cycle");
 			// The shortcut went with it: Ctrl/Cmd+Shift+P opens nothing
 			let win = mainWindow();

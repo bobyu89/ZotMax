@@ -247,7 +247,6 @@ test("a fresh profile starts as 🎓 研究生論文: the optional commands hide
 	let env = await setup();
 	let F = env.ZB.features;
 	assert.equal(env.prefStore[P + "features.version"], F.MIGRATION_VERSION, "the migrations ran once at startup");
-	assert.equal(F.currentPreset(), "guided");
 	assert.equal(F.identity(), "graduate");
 	assert.ok(F.matchesIdentity("graduate"));
 	// Nothing written but the marker: the first-run wizard asks; no upgrade notice
@@ -267,12 +266,12 @@ test("a fresh profile starts as 🎓 研究生論文: the optional commands hide
 	assert.equal(visible(collMenu), false);
 	assert.equal(visible(collMenu, ctx), true);
 
-	F.applyPreset("advanced");
+	F.applyIdentity("complete");
 	for (let id of Object.keys(GATED_IN_GUIDED)) assert.ok(allShown(env, id, ctx), `${id} in advanced`);
 	for (let id of ON_IN_GUIDED) assert.ok(allShown(env, id, ctx), `${id} in advanced`);
 
 	// Everything the item submenu offers switched off: the submenu itself hides
-	F.applyPreset("guided");
+	F.applyIdentity("graduate");
 	for (let id of ["sync", "zhMeta", "searchLinks", "citationChase", "screening", "pico", "synthesis"]) F.setEnabled(id, false);
 	assert.equal(visible(itemMenu, ctx), false);
 	assert.ok(noneShown(env, "regenerate", ctx), "AI notes need the sync");
@@ -298,12 +297,13 @@ test("an install used before the switches keeps everything: migrated to 進階 f
 	let vault = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-features-"));
 	let env = await setup({ [P + "obsidian.vaultPath"]: vault, [P + "llm.batchAPI"]: true });
 	let F = env.ZB.features;
-	assert.equal(F.currentPreset(), "advanced");
+	assert.ok(F.matchesIdentity("complete"), "every switch as in ⚙️");
 	for (let id of Object.keys(GATED_IN_GUIDED)) assert.ok(allShown(env, id, { items: [new env.MockItem("journalArticle")], collectionTreeRows: [{ isCollection: () => true, ref: {} }] }), id);
 	// The user goes back to 研究生引導; the next start keeps it
-	F.applyPreset("guided");
+	F.applyIdentity("graduate");
 	let next = await setup(env.prefStore);
-	assert.equal(next.ZB.features.currentPreset(), "guided");
+	assert.equal(next.ZB.features.identity(), "graduate");
+	assert.ok(next.ZB.features.matchesIdentity("graduate"));
 });
 
 test("switched-off features do no background work and make no network calls", async () => {
@@ -519,7 +519,7 @@ test("settings pane: identity cards, the diff line, 復原, and every switch und
 	assert.deepEqual(stageLines()[0], ["1 研究問題", "研究主題精靈、PICO 問題卡與 PICO 表"]);
 	assert.doesNotMatch($(".zb-identity-stages").textContent, /檢索日誌|群島地圖|文獻自動分類/, "folded and switched-off features are not listed");
 
-	// 進階：逐項開關 (37 項): closed for 🎓, a <summary> first, every switch inside
+	// 進階：逐項開關 (38 項): closed for 🎓, a <summary> first, every switch inside
 	assert.equal(advanced.localName, "details");
 	assert.ok(advanced.classList.contains("zb-more"));
 	assert.equal(advanced.open, false);
@@ -527,9 +527,9 @@ test("settings pane: identity cards, the diff line, 復原, and every switch und
 	assert.equal(summary.localName, "summary");
 	assert.equal(summary.textContent, `進階：逐項開關（${F.FEATURES.length} 項）`);
 	assert.equal(summary.getAttribute("data-l10n-id"), "zotero-bridge-features-advanced");
-	assert.deepEqual(JSON.parse(summary.getAttribute("data-l10n-args")), { count: 37 });
+	assert.deepEqual(JSON.parse(summary.getAttribute("data-l10n-args")), { count: 38 });
 	let switches = [...doc.querySelectorAll("#zb-features input[type=checkbox]")];
-	assert.equal(switches.length, 37);
+	assert.equal(switches.length, 38);
 	assert.ok(switches.every(s => advanced.contains(s)));
 	// By stage (six, then 介面)
 	assert.deepEqual([...advanced.querySelectorAll(".zb-feature-group h3")].map(h => h.textContent), [...F.GROUPS.map(g => g.label)]);
@@ -558,7 +558,7 @@ test("settings pane: identity cards, the diff line, 復原, and every switch und
 			assert.equal(box.previousElementSibling, $(`.zb-feature[data-feature="${f.folded}"]`), f.id);
 		}
 	}
-	assert.equal(advanced.querySelectorAll(".zb-feature:not(.zb-feature-sub)").length, 24, "24 rows, 13 options under them");
+	assert.equal(advanced.querySelectorAll(".zb-feature:not(.zb-feature-sub)").length, 25, "25 rows, 13 options under them");
 	assert.deepEqual([...advanced.querySelectorAll(".zb-feature-sub")].map(r => r.getAttribute("data-feature")),
 		[...F.FEATURES.filter(f => !f.folded).flatMap(f => [...F.foldedUnder(f.id).map(s => s.id)])]);
 	assert.deepEqual([...advanced.querySelectorAll('.zb-feature[data-feature="sync"] + .zb-feature-subs .zb-feature')].map(r => r.getAttribute("data-feature")),
@@ -722,9 +722,9 @@ test("settings pane: identity cards, the diff line, 復原, and every switch und
 	// No Gemini Notebook folder picker left
 	assert.equal(window.ZoteroBridgePrefs.pickGeminiFolder, undefined);
 
-	// Observers: the pane's own (provider, usage, search sources, one per switch, the identity, the pending
-	// section) go with the pane root's unload
-	assert.equal(env.observerCount() - pluginObservers, 9 + F.FEATURES.length);
+	// Observers: the pane's own (provider, usage, search sources, the notes place, one per switch, the identity,
+	// the pending section) go with the pane root's unload
+	assert.equal(env.observerCount() - pluginObservers, 11 + F.FEATURES.length);
 	doc.getElementById("zotero-bridge-prefs").dispatchEvent(new window.Event("unload"));
 	assert.equal(env.observerCount(), pluginObservers);
 	env.Zotero.Prefs.set(P + "feature.synthesis", true);
@@ -1275,6 +1275,55 @@ test("settings pane: search filters every tab in Chinese and English, highlights
 	assert.ok(p.found().includes("classify"));
 	p.window.ZoteroBridgePrefs.search("");
 	assert.equal(doc.querySelectorAll(".zb-search-miss").length, 0);
+	window_unload(p);
+	assert.deepEqual(env.errors, []);
+});
+
+test("settings pane: 筆記資料夾 — the Obsidian / 一般資料夾 radio hides the Obsidian-only rows live; the search finds the section by its new words, not the preset ones", async () => {
+	let env = await setup();
+	let p = openNavPane(env);
+	let { doc, $ } = p;
+	let group = $("#zb-notes-app");
+	let radios = [...group.getElementsByTagNameNS(XUL_NS, "radio")];
+	let obsidianOnly = () => [...doc.querySelectorAll("[data-zb-notes-app]")];
+	let shown = () => obsidianOnly().filter(n => !n.hasAttribute("hidden")).length;
+	assert.equal(group.getAttribute("preference"), P + "notes.app");
+	assert.deepEqual(radios.map(r => r.getAttribute("value")), ["obsidian", "folder"]);
+	assert.ok(obsidianOnly().length >= 6, "vault name, the board rows, the .base and Canvas options");
+	assert.ok(obsidianOnly().every(n => n.getAttribute("data-zb-notes-app") === "obsidian" && p.section("obsidian").contains(n)));
+	assert.equal(p.section("obsidian").getElementsByTagNameNS(HTML_NS, "h2")[0].textContent, "筆記資料夾（Obsidian 或一般資料夾）");
+	// A fresh profile: Obsidian (the default), no path yet, so the hint about Zotero-only notes shows
+	assert.equal(radios[0].getAttribute("selected"), "true");
+	assert.equal(shown(), obsidianOnly().length);
+	assert.equal($("#zb-vault-empty").hasAttribute("hidden"), false);
+	assert.equal($("#zb-vault-path").getAttribute("preference"), P + "obsidian.vaultPath", "the same path pref either way");
+
+	// 一般資料夾 chosen: stored at once, the Obsidian-only rows go
+	radios[1].dispatchEvent(new p.window.Event("command", { bubbles: true }));
+	assert.equal(env.prefStore[P + "notes.app"], "folder");
+	assert.equal(radios[1].getAttribute("selected"), "true");
+	assert.equal(radios[0].hasAttribute("selected"), false);
+	assert.equal(shown(), 0);
+	// A path set elsewhere (the first-use question): the hint goes
+	env.Zotero.Prefs.set(P + "obsidian.vaultPath", "/tmp/ZotMax 筆記");
+	assert.equal($("#zb-vault-empty").hasAttribute("hidden"), true);
+	// Back to Obsidian from elsewhere (the setup wizard): the pane follows
+	env.Zotero.Prefs.set(P + "notes.app", "obsidian");
+	assert.equal(radios[0].getAttribute("selected"), "true");
+	assert.equal(shown(), obsidianOnly().length);
+
+	// The search: 一般資料夾 and "notes folder" find the section; the preset words of 0.44.0 find nothing in 功能
+	p.type("一般資料夾");
+	assert.ok(p.found().includes("obsidian"), p.found().join(", "));
+	p.type("notes folder");
+	assert.ok(p.found().includes("obsidian"), p.found().join(", "));
+	p.type("研究專案頁");
+	assert.ok(p.found().includes("features"), p.found().join(", "));
+	for (let gone of ["研究生引導", "preset", "自訂模式"]) {
+		p.type(gone);
+		assert.ok(!p.found().includes("features"), `${gone}: ${p.found().join(", ")}`);
+	}
+	p.type("");
 	window_unload(p);
 	assert.deepEqual(env.errors, []);
 });

@@ -326,8 +326,9 @@ function splitRecords() {
  * Run writeAll twice (a day apart) over a fresh vault with these prefs and switches; every file written (vault path
  * replaced) and the planet prefs. switches: feature id → on; an id not listed throws like an unknown feature.
  */
-async function runSplit({ prefs = {}, switches = {}, structure = "organized", layout = "board" } = {}) {
+async function runSplit({ prefs = {}, switches = {}, structure = "organized", layout = "board", zb = {}, app, seed } = {}) {
 	let vault = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-split-"));
+	if (seed) seed(vault);
 	// The fixture was written in UTC (the pages show local times)
 	let tz = process.env.TZ;
 	process.env.TZ = "UTC";
@@ -347,7 +348,7 @@ async function runSplit({ prefs = {}, switches = {}, structure = "organized", la
 		stat: async p => ({ type: (await fsp.stat(p)).isDirectory() ? "directory" : "regular" }),
 	};
 	globalThis.PathUtils = { join: (...p) => path.join(...p), filename: p => path.basename(p), parent: p => path.dirname(p) };
-	globalThis.ZB = {
+	globalThis.ZB = Object.assign({
 		planet: P,
 		features: {
 			isEnabled: (id) => {
@@ -355,9 +356,9 @@ async function runSplit({ prefs = {}, switches = {}, structure = "organized", la
 				return switches[id];
 			},
 		},
-	};
+	}, zb);
 	P.runtime.template = () => PLANET_TEMPLATE;
-	let settings = { vaultPath: vault, structure, defaults: { obsidianFolder: "Zotero" } };
+	let settings = Object.assign({ vaultPath: vault, structure, defaults: { obsidianFolder: "Zotero" } }, app ? { app } : {});
 	let results = [];
 	try {
 		for (let day of ["2026-10-21T09:00:00Z", "2026-10-22T09:00:00Z"]) {
@@ -485,5 +486,134 @@ test("planet.outline off: no 「📝 文獻探討大綱（依島）」 — with 
 		let bare = await runSplit({ prefs: { "planet.outline": false }, switches: Object.assign({}, on, { planetMap: false }), structure: c.structure, layout: c.layout });
 		assert.deepEqual(bare.errors, []);
 		assert.equal(bare.files[c.planet], without(old[c.planet], c.cards, c.afterOutline), `${c.name}: neither cards nor outline`);
+	}
+});
+
+// ---------- 1.0.0: 研究專案頁 (project.js, feature projectPage) on the topic pages and 首頁 ----------
+// test/fixtures/topics-0.44.0.json is what 0.44.0 wrote for the two layouts planet-0.43.0.json lacks (made with this
+// harness from the 0.44.0 sources); with the two, every structure × layout.
+
+const Pj = require("../content/project.js");
+const FIXTURE_044 = require("./fixtures/topics-0.44.0.json");
+const ALL_CASES = [
+	{ name: "organized-board", structure: "organized", layout: "board", fixture: FIXTURE },
+	{ name: "flat-classic", structure: "flat", layout: "classic", fixture: FIXTURE },
+	{ name: "organized-classic", structure: "organized", layout: "classic", fixture: FIXTURE_044 },
+	{ name: "flat-board", structure: "flat", layout: "board", fixture: FIXTURE_044 },
+];
+const ON = Object.assign({ planetMap: true, weeklyQuests: true }, BASE);
+
+/** The facts a project page gets from gather() in Zotero (project.test covers gather): 跌倒 is screening, the rest writing. */
+function stubFacts(path) {
+	return {
+		name: path.split("/").pop(), path, now: "2026-10-22T09:00:00.000Z",
+		question: { card: true, question: true, pico: true, terms: 2 },
+		search: { formal: 1, exploratory: 0, databases: ["PubMed", "CINAHL"], link: "", chase: null, validation: true },
+		inbox: { bot: false },
+		screen: path === "碩論/跌倒" ? { total: 3, decided: 1, waitingTA: [2, 3], waitingFT: [], included: 1, excluded: 0, prismaLink: "" } : { total: 1, decided: 1, waitingTA: [], included: 1 },
+		read: { total: 1, aiMissing: [], read: 1, status: 1, appraised: 1, verified: 1, grade: 1 },
+		write: { report: null, topicLink: "" },
+	};
+}
+
+/** project.js with stubFacts for every collection path but 碩論/衛教 (no Zotero collection there: no block). */
+function projectStub(calls) {
+	return Object.assign({}, Pj, {
+		enabled: () => true,
+		collectionForPath: path => (path === "碩論/衛教" ? null : { path }),
+		modelFor: async (c, ctx) => {
+			calls.push([c.path, Object.keys(ctx).sort().join(",")]);
+			return Pj.model(stubFacts(c.path), { isOn: () => true });
+		},
+	});
+}
+
+test("研究專案頁 off (or project.js loaded with the switch off or unknown): every page, map, Canvas and pref byte-identical to 0.44.0", async () => {
+	for (let c of ALL_CASES) {
+		let old = c.fixture[c.name];
+		for (let switches of [Object.assign({ projectPage: false }, ON), ON]) {
+			let r = await runSplit({ switches, structure: c.structure, layout: c.layout, zb: { project: Pj } });
+			assert.deepEqual(r.errors, []);
+			assert.deepEqual(Object.keys(r.files), Object.keys(old.files), c.name);
+			for (let f of Object.keys(old.files)) assert.equal(r.files[f], old.files[f], `${c.name}: ${f}`);
+		}
+	}
+	// A project.js that would give a block is never asked while the switch is off
+	let calls = [];
+	let r = await runSplit({ switches: Object.assign({ projectPage: false }, ON), zb: { project: Object.assign(projectStub(calls), { enabled: () => false }) } });
+	assert.deepEqual(calls, []);
+	assert.equal(r.files["Zotero/00 首頁.md"], FIXTURE["organized-board"].files["Zotero/00 首頁.md"]);
+});
+
+/** 首頁 without the 研究專案頁 parts: the 「🧭 目前：」 card lines (看板) or the 階段 column (classic). */
+function homeWithoutProject(home, layout) {
+	if (layout === "board") return home.replace(/ {2}\n> > 🧭 目前：[^\n]*?( {2})?\n/g, (m, br) => (br ? "  \n" : "\n"));
+	let lines = home.split("\n");
+	let at = lines.findIndex(l => l.startsWith("| 主題 | 篇數 |"));
+	for (let k = at; k < lines.length && lines[k].startsWith("|"); k++) lines[k] = lines[k].replace(/\| [^|]*\|$|---\|$/, m => (m === "---|" ? "" : "|"));
+	return lines.join("\n");
+}
+
+test("研究專案頁 on: 「🧭 研究專案：六個階段」 right after a topic page's links (classic: after the info) and before 主題總覽; 首頁 cards say 「🧭 目前：」 (classic: a 階段 column); nothing else changes", async () => {
+	for (let c of ALL_CASES) {
+		let old = c.fixture[c.name].files;
+		let calls = [];
+		let r = await runSplit({ switches: Object.assign({ projectPage: true }, ON), structure: c.structure, layout: c.layout, zb: { project: projectStub(calls) } });
+		assert.deepEqual(r.errors, []);
+		assert.deepEqual(Object.keys(r.files), Object.keys(old), c.name);
+		assert.ok(calls.length && calls.every(([, keys]) => keys === "settings"), "gather gets the settings");
+		for (let f of Object.keys(old).filter(f => f.endsWith(".md") && !/首頁\.md$/.test(f))) {
+			let page = r.files[f];
+			let topic = /^zotero_collection: "([^"]+)"$/m.exec(page)[1];
+			if (topic === "碩論/衛教") {
+				assert.equal(page, old[f], "no Zotero collection: no block");
+				continue;
+			}
+			let block = Pj.markdownBlock(Pj.model(stubFacts(topic), { isOn: () => true }), { layout: c.layout });
+			let at = page.indexOf(block);
+			assert.ok(at > 0, `${c.name}: ${f}`);
+			if (c.layout === "board") {
+				assert.ok(block.startsWith("> [!zm-project] 🧭 研究專案：六個階段\n> 你現在在："), block);
+				assert.ok(at > page.indexOf("> [!zm-links] 前往") && at < page.indexOf("> [!zm-board] 主題總覽"), f);
+				assert.ok(page.slice(0, at).endsWith("\n\n") && page.slice(0, at - 2).split("\n").pop().startsWith("> [["), "right after the links");
+			}
+			else {
+				assert.ok(block.startsWith("## 🧭 研究專案：六個階段\n\n你現在在："), block);
+				assert.ok(at > page.indexOf("> [!info]") && at < page.indexOf("## 🧭 證據說什麼"), f);
+				assert.ok(page.slice(at + block.length).startsWith("\n\n**"), "then the summary line");
+			}
+			assert.equal(page.replace(block + "\n\n", ""), old[f], `${c.name}: ${f} is the 0.44.0 page with the block`);
+		}
+		let homeFile = Object.keys(old).find(f => /首頁\.md$/.test(f));
+		let home = r.files[homeFile];
+		if (c.layout === "board") {
+			assert.match(home, /> > \[!zm-topic\] \[\[[^\]]*\|跌倒\]\]\n(?:> > [^\n]*\n)*> > ➡️ [^\n]* {2}\n> > 🧭 目前：4 篩選 {2}\n> > 📁 碩論\n/);
+			assert.match(home, /> > \[!zm-topic\] \[\[[^\]]*\|EBP 報告\]\]\n(?:> > [^\n]*\n)*> > ➡️ [^\n]* {2}\n> > 🧭 目前：6 寫作\n/);
+			assert.doesNotMatch(home, /\|衛教\]\]\n(?:> > [^\n]*\n)*> > 🧭 目前/, "衛教 has no project");
+		}
+		else {
+			assert.match(home, /\| 主題 \| 篇數 \| 已讀 \| 最強證據 \| 證據說什麼（AI 初判） \| 趨勢 \| 下一步 \| 階段 \|\n\|---\|:---:\|---\|:---:\|---\|---\|---\|---\|\n/);
+			assert.match(home, /碩論／跌倒\]\] \| 2 \|[^\n]* \| 4 篩選 \|\n/);
+			assert.match(home, /碩論／衛教\]\] \| 3 \|[^\n]* \| {2}\|\n/, "no project: an empty cell");
+		}
+		assert.equal(homeWithoutProject(home, c.layout), old[homeFile], `${c.name}: only the 研究專案頁 parts are new on 首頁`);
+	}
+});
+
+test("a plain notes folder (settings.app \"folder\"): no 證據地圖 or 星球 Canvas written, one already there left alone; the pages without their Canvas links", async () => {
+	for (let c of ALL_CASES) {
+		let old = c.fixture[c.name].files;
+		let canvases = Object.keys(old).filter(f => f.endsWith(".canvas"));
+		let mine = canvases[0];
+		let r = await runSplit({ switches: ON, structure: c.structure, layout: c.layout, app: "folder",
+			seed: (vault) => {
+				fs.mkdirSync(path.dirname(path.join(vault, mine)), { recursive: true });
+				fs.writeFileSync(path.join(vault, mine), "{\"nodes\":[{\"id\":\"zm-info\"}]}");
+			} });
+		assert.deepEqual(r.errors, []);
+		assert.deepEqual(Object.keys(r.files).filter(f => f.endsWith(".canvas")), [mine], `${c.name}: only the one that was there`);
+		assert.equal(r.files[mine], "{\"nodes\":[{\"id\":\"zm-info\"}]}", "left alone (even one of ours)");
+		assert.deepEqual(Object.keys(r.files).filter(f => !f.endsWith(".canvas")), Object.keys(old).filter(f => !f.endsWith(".canvas")), "the pages and the map");
+		for (let f of Object.keys(r.files).filter(f => f.endsWith(".md"))) assert.doesNotMatch(r.files[f], /\.canvas[|\]]/, `${c.name}: ${f} links no Canvas`);
 	}
 });

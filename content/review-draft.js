@@ -385,7 +385,7 @@
 		let base = `文獻探討-${core.sanitizeFilename(name)}`;
 		let dirParts = layout.dirParts || [...folderParts, DRAFTS_FOLDER];
 		let referencesRel = relativePath(dirParts, [...(layout.referencesParts || folderParts), REFERENCES_FILE]);
-		// apa.csl in the vault root, as the README's Pandoc section says
+		// apa.csl in the vault root, as the guide's Pandoc section says (docs/guide/6-write.md)
 		let cslRel = relativePath(dirParts, ["apa.csl"]);
 		let fileName = base + ".md";
 		return {
@@ -443,7 +443,7 @@ end
 			"```",
 			"",
 			`- \`${paths.referencesRel}\`：ZotMax 按鈕或快速指令 → 匯出參考文獻到 Obsidian 產生；產生草稿時插件已檢查過，缺少引用的文獻會自動重新匯出。`,
-			`- \`${paths.cslRel}\`：APA 7 樣式檔，放在 vault 根目錄（見 README「在 Obsidian 寫論文並用 Pandoc 產生 APA Word」）。`,
+			`- \`${paths.cslRel}\`：APA 7 樣式檔，放在 vault 根目錄（見使用說明「6 寫作」的 Pandoc 一節）。`,
 			`- \`${FILTER_FILE}\`：插件放在同一資料夾，轉檔時略過 %% 標記、提示框、查核清單、本節與「我的筆記」；不加 \`--lua-filter\` 也能轉，只是 Word 會多出這些內容。`,
 		].join("\n");
 	}
@@ -770,7 +770,7 @@ end
 	 */
 	async function run(items, scope, context) {
 		let ZB = root.ZB;
-		// 「文獻探討草稿」 off (the 研究生引導 preset): no AI call
+		// 「文獻探討草稿」 switched off: no AI call
 		if (ZB.features && !ZB.features.isEnabled("reviewDraft")) {
 			ZB.main.notifyFeatureOff("reviewDraft");
 			return;
@@ -792,9 +792,16 @@ end
 			notify("文獻探討草稿需要 LLM API key：請到 設定 → ZotMax 填入。");
 			return;
 		}
+		// Neither a notes folder nor a Notion parent: asks once for a plain folder (design 1.0.0 §2.2); cancelled → quietly
 		if (!settings.vaultPath && !(settings.notionToken && settings.notionSynthesisParent)) {
-			notify("請先在設定填入 Obsidian vault 路徑（Pandoc 版草稿），或 Notion token 與「文獻比較表的 Notion 父頁面」。");
-			return;
+			try {
+				settings = await ZB.main.notesPlace("ZotMax：文獻探討草稿", { purpose: "文獻探討草稿" });
+			}
+			catch (e) {
+				notify(`設定有誤：${e.message || e}`);
+				return;
+			}
+			if (!settings) return;
 		}
 		let extra = items.length > MAX_ITEMS ? `（超過 ${MAX_ITEMS} 篇，只使用前 ${MAX_ITEMS} 篇）` : "";
 		items = items.slice(0, MAX_ITEMS);
@@ -908,7 +915,7 @@ end
 			}
 
 			if (settings.vaultPath) {
-				line.setText("寫入 Obsidian…");
+				line.setText(settings.app === "folder" ? "寫入筆記資料夾…" : "寫入 Obsidian…");
 				try {
 					let folderParts = core.splitFolder(settings.defaults.obsidianFolder);
 					meta.paths = draftPaths(folderParts, where.name,
@@ -919,7 +926,7 @@ end
 					let existing = (await IOUtils.exists(path)) ? await IOUtils.readUTF8(path) : null;
 					await IOUtils.writeUTF8(path, buildDraftNote(existing, draft, entries, Object.assign({}, meta, { layout: core.layoutPref() })));
 					await writeIfChanged(PathUtils.join(dir, FILTER_FILE), PANDOC_FILTER);
-					outputs.push(`Obsidian（${meta.paths.relPath}）`);
+					outputs.push(`${settings.app === "folder" ? "筆記資料夾" : "Obsidian"}（${meta.paths.relPath}）`);
 					let missingKeys = entries.filter(e => !e.citekey).map(e => e.citation);
 					if (missingKeys.length) notes.push(`⚠️ 沒有 citekey 的文獻（Pandoc 無法引用）：${missingKeys.join("; ")}`);
 					try {
@@ -938,7 +945,7 @@ end
 				notes.push("沒有設定 Obsidian vault：只寫入 Notion（Pandoc 版草稿需要 vault）。");
 			}
 
-			line.setText(`${title} — 已寫入 ${outputs.join("、") || "（無）"}`);
+			line.setText(`${title} — 已寫入${/^[A-Za-z]/.test(outputs[0] || "") ? " " : ""}${outputs.join("、") || "（無）"}`);
 			if (errors.length) {
 				line.setError();
 				errors.forEach(e => Zotero.logError(new Error(e)));

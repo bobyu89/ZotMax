@@ -1123,6 +1123,7 @@
 					name: collection.name, query: s.query, exists: !!bot, current: bot ? bot.query : "", pubmedOff: !!bot && !bot.sources.pubmed,
 					cardLeft: cardLeftLine(left, ctx.labels),
 					botOn: featureOn("topicBot"), aiNotes: pref("topicWizard.aiNotes") !== false, aiHint, logOn: featureOn("searchLog"),
+					needsFolder: !(settings && settings.vaultPath),
 				};
 			},
 		};
@@ -1302,6 +1303,12 @@
 						continue;
 					}
 					if (a.action !== "create" && a.action !== "skip") continue;
+					// The bot's list needs a notes folder: ask for one before the bot is saved (cancelled: stay on this step)
+					if (a.action === "create" && !(await placeForBot(win))) {
+						state.error = "機器人的待看清單要存在筆記資料夾，沒有資料夾就沒辦法建立。可以先按「先不建立機器人，只記錄」。";
+						continue;
+					}
+					state.error = "";
 					await busy("寫入中…");
 					let aiNotes = typeof a.aiNotes === "boolean" ? a.aiNotes : pref("topicWizard.aiNotes") !== false;
 					out = await finish(collection, state, { createBot: a.action === "create", aiNotes, provider });
@@ -1330,6 +1337,20 @@
 			ui.close();
 		}
 		return out;
+	}
+
+	/**
+	 * The notes folder for the bot's 待看 list (main.notesPlace: asks once for a plain folder when none is set), so the
+	 * wizard never saves a bot that could not run. null when the user cancels.
+	 */
+	async function placeForBot(win) {
+		try {
+			return await ZB().main.notesPlace(`ZotMax：${TITLE}`, { purpose: "主題搜尋機器人的待看清單", win: win || null });
+		}
+		catch (e) {
+			Zotero.logError(e);
+			return null;
+		}
 	}
 
 	/** 建立 / 只記錄: the bot, the PICO card, the 檢索日誌; each part on its own. → { bot, lines }. */
@@ -1735,10 +1756,11 @@
 			if (view === "bot") {
 				dialog.append(el("p", {}, m.exists
 					? "這個分類已經有機器人：只換檢索式，核心文獻、排除詞、引文來源和看過的文獻都保留。"
-					: `會替「${m.name}」建立主題搜尋機器人：每天查一次 PubMed 新收錄的文獻，依你的 PICO 排序列成 Obsidian 清單；你勾選的才匯入。`));
+					: `會替「${m.name}」建立主題搜尋機器人：每天查一次 PubMed 新收錄的文獻，依你的 PICO 排序列成勾選清單；你勾選的才匯入。`));
 				if (m.exists) dialog.append(el("p", { style: MUTED }, `目前的檢索式：${m.current || "（沒有）"}`));
 				if (m.pubmedOff) dialog.append(el("p", { style: MUTED }, "PubMed 每日搜尋會打開。"));
-				if (!m.botOn) dialog.append(el("p", {}, "「主題搜尋機器人」目前關閉（研究生引導模式預設關閉）。按下面的建立按鈕會把它打開。"));
+				if (!m.botOn) dialog.append(el("p", {}, "「主題搜尋機器人」目前關閉。按下面的建立按鈕會把它打開。"));
+				if (m.needsFolder) dialog.append(el("p", { style: MUTED }, "機器人的待看清單要存成 Markdown 檔：按建立時會問你放在哪個資料夾（沒有 Obsidian 也可以）。"));
 				dialog.append(el("p", { style: MUTED }, `新的檢索式：${m.query}`));
 				let ai = checkbox("勾選匯入後，排進 AI 筆記（照 設定 → AI 的服務商；文獻一律來自 PubMed）", m.aiNotes);
 				let row = el("div", { style: ROW });

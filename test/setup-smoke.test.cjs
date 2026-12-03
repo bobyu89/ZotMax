@@ -3,9 +3,10 @@
 // done), the one identity question (開始使用 straight to 完成, or 套用，再接上… into the other steps), each
 // step writing its settings only when confirmed (identity, Obsidian vault, Notion token in the login
 // manager, AI key in the login manager), the skip paths writing nothing, setup.done on finish and on
-// close, 試一次 through the catalog's sync-no-ai command, the command in the catalog, the toolbar menu,
-// 快速指令 and the settings pane, the one-time 0.44.0 upgrade window (features.identityNotice), and a
-// shutdown that closes the window and leaves nothing behind.
+// close, 試一次 through the catalog's sync-no-ai command, 沒有 Obsidian：一般資料夾 (notes.app "folder": the folder
+// created on 下一步, 試一次's 「開啟筆記檔」, 完成's summary), the command in the catalog, the toolbar menu,
+// 快速指令 and the settings pane, the one-time upgrade window (features.identityNotice), and a shutdown
+// that closes the window and leaves nothing behind.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -23,6 +24,9 @@ const NOTICE = P + "features.identityNotice";
 const CLAUDE_KEY = "sk-ant-api03-e2eTESTkey_0123456789abcdef";
 const NOTION_TOKEN = "ntn_smoke_token_0123456789";
 const NOTION_DB = "https://www.notion.so/me/Literature-0123456789abcdef0123456789abcdef?v=1";
+// Services.dirsvc "Docs" in these tests: main.defaultNotesFolder() is 文件／ZotMax 筆記 under it
+const DOCS = "/home/me/Documents";
+const NOTES_FOLDER = DOCS + "/ZotMax 筆記";
 
 const MAIN_WINDOW = `<!DOCTYPE html><html><body>
 <toolbar id="zotero-toolbar-item-tree">
@@ -51,6 +55,8 @@ function makeEnv({ prefs = {}, files = {}, logins = [] } = {}) {
 	let prefsOpened = [];
 	let dialogs = [];
 	let launched = [];
+	let launchedFiles = [];
+	let made = [];
 	let selection = { items: [], sorted: [] };
 
 	class MockItem {
@@ -150,6 +156,7 @@ function makeEnv({ prefs = {}, files = {}, logins = [] } = {}) {
 			startCloseTimer() {}
 		},
 		launchURL: (url) => { launched.push(url); },
+		launchFile: (file) => { launchedFiles.push(file); },
 		logError: (e) => { errors.push(e); },
 		debug: (t) => { debug.push(String(t)); },
 	};
@@ -162,6 +169,10 @@ function makeEnv({ prefs = {}, files = {}, logins = [] } = {}) {
 			stat: async (p) => {
 				if (!(p in files)) throw new Error(`NotFoundError: ${p}`);
 				return { type: files[p], path: p };
+			},
+			makeDirectory: async (p, opts) => {
+				made.push([p, Object.assign({}, opts)]);
+				files[p] = "directory";
 			},
 		},
 		PathUtils: { join: (...parts) => path.posix.join(...parts), filename: p => path.basename(p) },
@@ -183,6 +194,12 @@ function makeEnv({ prefs = {}, files = {}, logins = [] } = {}) {
 				},
 			},
 			prompt: { confirm: () => true },
+			dirsvc: {
+				get: (key) => {
+					if (key === "Docs") return { path: DOCS };
+					throw new Error(`no ${key}`);
+				},
+			},
 			prefs: { prefHasUserValue: k => k in prefStore },
 			// An in-memory login manager, so secrets.js stores and finds what the wizard saves
 			logins: {
@@ -201,7 +218,7 @@ function makeEnv({ prefs = {}, files = {}, logins = [] } = {}) {
 		},
 	});
 	vm.runInContext(fs.readFileSync(path.join(ROOT, "bootstrap.js"), "utf8"), context, { filename: "bootstrap.js" });
-	return { context, Zotero, MockItem, prefStore, descriptions, errors, debug, prefsOpened, dialogs, launched, selection, win, logins, files };
+	return { context, Zotero, MockItem, prefStore, descriptions, errors, debug, prefsOpened, dialogs, launched, launchedFiles, made, selection, win, logins, files };
 }
 
 async function setup(opts = {}) {
@@ -365,7 +382,7 @@ test("the whole way: ⚙️ 完整 with 「套用，再接上…」, Obsidian va
 	assert.equal(doc.querySelector('[aria-current="step"]').getAttribute("data-zb-step"), "identity");
 	assert.equal($("zb-su-h-identity").textContent, "歡迎使用 ZotMax：你主要用它做什麼？");
 	let stepText = doc.querySelector(".zb-su-step").textContent;
-	assert.match(stepText, /整理進你的 Obsidian 或 Notion/);
+	assert.match(stepText, /陪你從研究問題走到寫作；沒有 Obsidian 也可以。/);
 	assert.match(stepText, /AI 只在你自己設定之後才會用；每個功能都能關。/);
 	assert.deepEqual([...doc.querySelectorAll('input[name="zb-su-identity"]')].map(r => r.value), ["graduate", "clinical", "complete"]);
 	assert.equal($("zb-su-identity-graduate").checked, true);
@@ -398,13 +415,20 @@ test("the whole way: ⚙️ 完整 with 「套用，再接上…」, Obsidian va
 	assert.equal($("zb-su-alt").hidden, true, "only the identity step has a second button");
 	assert.equal($("zb-su-back").hidden, false);
 
-	// 3 筆記放哪裡: Obsidian; the folder picker; the vault check; 下一步 stores the path
+	// 3 筆記放哪裡: five options in order; Obsidian; the folder picker; the vault check; 下一步 stores the path
 	assert.equal(view.step(), "notes");
+	assert.deepEqual([...doc.querySelectorAll('input[name="zb-su-notes"]')].map(r => r.value), ["obsidian", "folder", "notion", "both", "none"]);
+	assert.deepEqual([...doc.querySelectorAll('input[name="zb-su-notes"]')].map(r => doc.querySelector(`label[for="${r.id}"] .zb-su-option-name`).textContent),
+		["Obsidian", "沒有 Obsidian：一般資料夾", "Notion", "兩個都要", "先不用"]);
+	assert.equal($("zb-su-notes-none-desc").textContent, "AI 筆記先存在 Zotero 條目底下；PRISMA、進度報告這類要存成檔案的，第一次用時會問你放在哪個資料夾。");
+	assert.ok(![...doc.querySelectorAll('input[name="zb-su-notes"]')].some(r => r.checked), "nothing preselected on a fresh profile");
 	assert.equal(doc.querySelector('[data-zb-box="obsidian"]').hidden, true, "no fields before a choice");
+	assert.equal(doc.querySelector('[data-zb-box="folder"]').hidden, true);
 	assert.equal(await view.next(), false, "a choice is needed");
 	assert.equal(view.status(), "先選一個，或按「略過」。");
 	choose(doc, "zb-su-notes-obsidian");
 	assert.equal(doc.querySelector('[data-zb-box="obsidian"]').hidden, false);
+	assert.equal(doc.querySelector('[data-zb-box="folder"]').hidden, true);
 	assert.equal(doc.querySelector('[data-zb-box="notion"]').hidden, true);
 	// A folder that doesn't exist: said, and 下一步 stays
 	type(doc, "zb-su-vault", "/nope");
@@ -421,7 +445,9 @@ test("the whole way: ⚙️ 完整 with 「套用，再接上…」, Obsidian va
 	assert.equal($("zb-su-vault").hasAttribute("aria-invalid"), false);
 	assert.equal(await view.next(), true);
 	assert.equal(env.prefStore[P + "obsidian.vaultPath"], "/home/me/Vault");
+	assert.equal(env.prefStore[P + "notes.app"], "obsidian");
 	assert.equal(env.prefStore[P + "notion.database"], undefined, "Notion untouched");
+	assert.deepEqual(env.made, [], "a vault is never created");
 
 	// 3 AI: 略過 is the prominent way; 儲存並繼續 waits for a key; a malformed key is refused
 	assert.equal(view.step(), "ai");
@@ -475,6 +501,7 @@ test("the whole way: ⚙️ 完整 with 「套用，再接上…」, Obsidian va
 	let text = doc.querySelector(".zb-su-step").textContent;
 	assert.match(text, /工具列的 ZotMax 按鈕（文獻清單上方，「新增筆記」右邊）：指令依研究的六個階段排好，不常用的在「更多…」。/);
 	assert.match(text, /ZotMax 面板（橋形圖示）/);
+	assert.equal($("zb-su-done-project").textContent, "研究專案頁：在左側分類上按右鍵 → ZotMax →「研究專案頁…」（或工具列 ZotMax 按鈕的「研究專案頁…」），看六個階段走到哪裡、下一步做什麼。");
 	assert.match(text, /快速指令 Ctrl\+Shift\+P/);
 	assert.match(text, /設定 → ZotMax/);
 	assert.match(text, /搜「設定精靈」/);
@@ -492,7 +519,7 @@ test("the whole way: ⚙️ 完整 with 「套用，再接上…」, Obsidian va
 	assert.deepEqual(env.errors, []);
 });
 
-test("the short way: 開始使用 applies the identity and lands on 完成 (one question, one click); no notes yet offers 「接上筆記工具…」", async () => {
+test("the short way: 開始使用 applies the identity and lands on 完成 (one question, one click); no notes yet: AI notes in Zotero, 「選筆記位置…」", async () => {
 	let env = await setup();
 	let F = env.ZB.features;
 	let before = F.snapshot();
@@ -506,12 +533,17 @@ test("the short way: 開始使用 applies the identity and lands on 完成 (one 
 	assert.equal(view.status(), "已選「🎓 研究生論文」。");
 	assert.equal(doc.querySelector(".zb-su-count").textContent, "第 5 步，共 5 步");
 	await waitFor(() => doc.querySelectorAll("#zb-su-summary li").length === 3, "the summary");
-	assert.deepEqual([...doc.querySelectorAll("#zb-su-summary li")].map(li => li.textContent), ["身分：🎓 研究生論文", "筆記：還沒設定", "AI：不使用（不花錢）"]);
-	// Nowhere for notes yet: said, with a way back to 筆記放哪裡
+	assert.deepEqual([...doc.querySelectorAll("#zb-su-summary li")].map(li => li.textContent), ["身分：🎓 研究生論文", "筆記：只在 Zotero（AI 筆記是條目底下的子筆記）", "AI：不使用（不花錢）"]);
+	// Nowhere for notes yet: where AI notes go meanwhile (not an error), with a way back to 筆記放哪裡
 	assert.equal($("zb-su-done-no-notes").hidden, false);
-	assert.equal($("zb-su-done-no-notes").textContent, "還沒接上 Obsidian 或 Notion：同步和 AI 筆記需要一個放筆記的地方。");
+	assert.equal($("zb-su-done-no-notes").textContent,
+		"還沒設定筆記位置：AI 筆記會存在 Zotero 條目底下（右側 ZotMax 面板看得到）；PRISMA、進度報告這類要存成檔案的，第一次用時會問你放在哪個資料夾。");
+	assert.ok($("zb-su-done-no-notes").classList.contains("zb-su-check"));
+	assert.equal($("zb-su-done-no-notes").classList.contains("is-error"), false, "not styled as an error");
 	assert.equal($("zb-su-done-connect").hidden, false);
-	assert.equal($("zb-su-done-connect").textContent, "接上筆記工具…");
+	assert.equal($("zb-su-done-connect").textContent, "選筆記位置…");
+	// The project page point (projectPage is on in every identity)
+	assert.equal($("zb-su-done-project").hidden, false);
 	$("zb-su-done-connect").click();
 	await waitFor(() => view.step() === "notes", "筆記放哪裡 from 完成");
 	assert.equal(env.prefStore[DONE], undefined);
@@ -536,7 +568,7 @@ test("the short way: 開始使用 applies the identity and lands on 完成 (one 
 	assert.deepEqual([...env.errors, ...clinical.errors], []);
 });
 
-test("上一步 goes back the way the user came: from 完成 after 開始使用 to 身分, from 筆記放哪裡 (via 接上筆記工具…) to 完成", async () => {
+test("上一步 goes back the way the user came: from 完成 after 開始使用 to 身分, from 筆記放哪裡 (via 選筆記位置…) to 完成", async () => {
 	let env = await setup();
 	let { view, doc } = await openWizard(env);
 	let $ = id => doc.getElementById(id);
@@ -547,7 +579,7 @@ test("上一步 goes back the way the user came: from 完成 after 開始使用 
 	assert.equal(await view.back(), true);
 	assert.equal(view.step(), "identity");
 	assert.equal($("zb-su-back").hidden, true);
-	// 開始使用 again, then 接上筆記工具… from 完成: 上一步 returns to 完成, then to 身分
+	// 開始使用 again, then 選筆記位置… from 完成: 上一步 returns to 完成, then to 身分
 	assert.equal(await view.next(), true);
 	await waitFor(() => !$("zb-su-done-connect").hidden, "the connect button");
 	$("zb-su-done-connect").click();
@@ -628,6 +660,147 @@ test("Obsidian: 選擇資料夾… uses the native picker; a plain folder is acc
 	assert.equal(env.prefStore[P + "obsidian.vaultPath"], "/notes");
 	env.ZB.setup.close();
 	assert.deepEqual(env.errors, []);
+});
+
+test("沒有 Obsidian：一般資料夾: prefilled with 文件／ZotMax 筆記, 下一步 creates it and sets notes.app; 試一次 writes there and 「開啟筆記檔」 opens the file; 完成 names the folder", async () => {
+	let env = await setup();
+	let paper = new env.MockItem("journalArticle", { title: "Exercise and falls" });
+	env.selection.items = [paper];
+	let runs = [];
+	env.ZB.main.run = (items, action) => {
+		runs.push([items.map(i => i.id), action]);
+		return Promise.resolve();
+	};
+	let notePath = `${NOTES_FOLDER}/10 文獻/lee2021exercise.md`;
+	env.ZB.main.literatureNote = async item => (item === paper ? { path: notePath, relPath: "10 文獻/lee2021exercise.md" } : null);
+	env.ZB.main.noteLinks = async () => ({ obsidian: "", file: notePath, notion: "", found: true, vault: true, app: "folder" });
+	let { dialog, view, doc } = await openWizard(env);
+	let $ = id => doc.getElementById(id);
+	assert.equal(await view.alt(), true);
+	assert.equal(view.step(), "notes");
+	// The box: label, the default path, 選擇…, the hint
+	choose(doc, "zb-su-notes-folder");
+	let box = doc.querySelector('[data-zb-box="folder"]');
+	assert.equal(box.hidden, false);
+	assert.equal(doc.querySelector('[data-zb-box="obsidian"]').hidden, true);
+	assert.equal(doc.querySelector('[data-zb-box="notion"]').hidden, true);
+	assert.equal($("zb-su-notes-folder-desc").textContent, "筆記存成 Markdown 檔，放在電腦裡的一個資料夾。之後裝了 Obsidian，把這個資料夾當 vault 開啟就好。");
+	assert.equal(box.querySelector("legend").textContent, "沒有 Obsidian：一般資料夾");
+	assert.equal(doc.querySelector('label[for="zb-su-folder"]').textContent, "資料夾");
+	assert.equal($("zb-su-folder").value, NOTES_FOLDER, "main.defaultNotesFolder()");
+	assert.equal($("zb-su-folder").value, env.ZB.main.defaultNotesFolder());
+	assert.equal($("zb-su-folder-pick").textContent, "選擇…");
+	assert.equal($("zb-su-folder-hint").textContent, "預設放在「文件」裡的「ZotMax 筆記」；資料夾不存在會自動建立。");
+	assert.equal(env.prefStore[P + "obsidian.vaultPath"], undefined, "nothing written before 下一步");
+	assert.deepEqual(env.made, []);
+	// Empty: refused; a file: refused; nothing created or written
+	type(doc, "zb-su-folder", "  ");
+	assert.equal(await view.next(), false);
+	assert.equal(view.status(), "還沒選資料夾。");
+	assert.equal($("zb-su-folder").getAttribute("aria-invalid"), "true");
+	env.files["/home/me/notes.txt"] = "regular";
+	type(doc, "zb-su-folder", "/home/me/notes.txt");
+	assert.equal($("zb-su-folder").hasAttribute("aria-invalid"), false, "typing clears the mark");
+	assert.equal(await view.next(), false);
+	assert.equal(view.status(), "這是檔案，不是資料夾。請選一個資料夾。", "no vault wording for a plain folder");
+	assert.deepEqual(env.made, []);
+	assert.equal(env.prefStore[P + "obsidian.vaultPath"], undefined);
+	assert.equal(env.prefStore[P + "notes.app"], undefined);
+	// Back to the default (it does not exist yet): 下一步 creates it, then the two prefs
+	type(doc, "zb-su-folder", NOTES_FOLDER);
+	assert.equal(await view.next(), true);
+	assert.deepEqual(env.made, [[NOTES_FOLDER, { createAncestors: true, ignoreExisting: true }]]);
+	assert.equal(env.prefStore[P + "obsidian.vaultPath"], NOTES_FOLDER);
+	assert.equal(env.prefStore[P + "notes.app"], "folder");
+	assert.equal(env.ZB.main.vaultSettings().app, "folder", "main reads it as a plain folder");
+	assert.equal(env.prefStore[P + "notion.database"], undefined, "Notion untouched");
+	assert.equal(view.status(), "筆記位置已儲存。");
+	assert.equal(view.step(), "ai");
+	assert.equal(await view.skip(), true);
+
+	// 試一次: the folder counts as a target; the note's folder-relative path; 「開啟筆記檔」 (main.openNote)
+	assert.equal(view.step(), "try");
+	assert.equal($("zb-su-try-no-target").hidden, true);
+	assert.equal($("zb-su-try-run").disabled, false);
+	$("zb-su-try-run").click();
+	await waitFor(() => $("zb-su-try-result").getAttribute("data-zb-result"), "the sync result");
+	assert.deepEqual(JSON.parse(JSON.stringify(runs)), [[[paper.id], { targets: ["notion", "obsidian"], ai: "reuse" }]]);
+	assert.equal($("zb-su-try-result").textContent, "已寫入：10 文獻/lee2021exercise.md");
+	assert.equal($("zb-su-try-open-obsidian"), null, "no obsidian:// link for a plain folder");
+	assert.equal($("zb-su-try-open-file").textContent, "開啟筆記檔");
+	$("zb-su-try-open-file").click();
+	assert.deepEqual(env.launchedFiles, [notePath]);
+	assert.deepEqual(env.launched, [], "no URL opened");
+	assert.equal(await view.next(), true);
+
+	// 完成: 「筆記：一般資料夾（…）」, no 「還沒設定筆記位置」, the project page point
+	assert.equal(view.step(), "done");
+	await waitFor(() => doc.querySelectorAll("#zb-su-summary li").length === 3, "the summary");
+	assert.deepEqual([...doc.querySelectorAll("#zb-su-summary li")].map(li => li.textContent),
+		["身分：🎓 研究生論文", `筆記：一般資料夾（${NOTES_FOLDER}）`, "AI：不使用（不花錢）"]);
+	assert.equal($("zb-su-done-no-notes").hidden, true);
+	assert.equal($("zb-su-done-connect").hidden, true);
+	assert.ok($("zb-su-done-project"));
+	$("zb-su-next").click();
+	await waitFor(() => dialog.closed, "the window to close");
+	assert.equal(env.prefStore[DONE], true);
+
+	// Reopened: 一般資料夾 preselected with its path; switching to Obsidian keeps the path and sets notes.app back
+	let again = await openWizard(env);
+	await again.view.go("notes");
+	assert.equal(again.doc.getElementById("zb-su-notes-folder").checked, true);
+	assert.equal(again.doc.querySelector('[data-zb-box="folder"]').hidden, false);
+	assert.equal(again.doc.getElementById("zb-su-folder").value, NOTES_FOLDER);
+	choose(again.doc, "zb-su-notes-obsidian");
+	assert.equal(again.doc.getElementById("zb-su-vault").value, NOTES_FOLDER, "open the folder as a vault: nothing moves");
+	assert.equal(await again.view.next(), true);
+	assert.equal(env.prefStore[P + "obsidian.vaultPath"], NOTES_FOLDER);
+	assert.equal(env.prefStore[P + "notes.app"], "obsidian");
+	env.ZB.setup.close();
+	assert.deepEqual(env.errors, []);
+});
+
+test("一般資料夾: 選擇… uses the native picker; a folder set in the settings pane is preselected; with Notion too the summary says both", async () => {
+	let env = await setup({
+		prefs: { [P + "obsidian.vaultPath"]: "/data/notes", [P + "notes.app"]: "folder", [P + "notion.database"]: NOTION_DB },
+		logins: [{ origin: "chrome://zotero-bridge", httpRealm: "Zotero Bridge", username: "notionToken", password: NOTION_TOKEN }],
+	});
+	let titles = [];
+	let view = null;
+	let dialog = await env.ZB.setup.open(env.win, {
+		deps: { pickFolder: async (w, title) => { titles.push(title); return "/picked"; } },
+		onOpen: (w, v) => { view = v; },
+	});
+	let doc = dialog.document;
+	await view.go("notes");
+	assert.equal(doc.getElementById("zb-su-notes-folder").checked, true, "a plain folder wins over 兩個都要");
+	assert.equal(doc.getElementById("zb-su-folder").value, "/data/notes");
+	doc.getElementById("zb-su-folder-pick").click();
+	await waitFor(() => doc.getElementById("zb-su-folder").value === "/picked", "the picked folder");
+	assert.deepEqual(titles, ["沒有 Obsidian：一般資料夾"]);
+	assert.equal(await view.next(), true);
+	assert.deepEqual(env.made.map(m => m[0]), ["/picked"]);
+	assert.equal(env.prefStore[P + "obsidian.vaultPath"], "/picked");
+	assert.equal(env.prefStore[P + "notion.database"], NOTION_DB, "Notion kept");
+	await view.go("done");
+	await waitFor(() => doc.querySelectorAll("#zb-su-summary li").length === 3, "the summary");
+	assert.equal(doc.getElementById("zb-su-summary-notes").textContent, "筆記：一般資料夾（/picked） + Notion");
+	env.ZB.setup.close();
+	// Obsidian + Notion as before; projectPage off: no project point
+	let both = await setup({
+		prefs: { [P + "obsidian.vaultPath"]: "/vault", [P + "notion.database"]: NOTION_DB, [P + "feature.projectPage"]: false },
+		logins: [{ origin: "chrome://zotero-bridge", httpRealm: "Zotero Bridge", username: "notionToken", password: NOTION_TOKEN }],
+	});
+	let w = await openWizard(both);
+	await w.view.go("notes");
+	assert.equal(w.doc.getElementById("zb-su-notes-both").checked, true);
+	assert.equal(w.doc.getElementById("zb-su-folder").value, NOTES_FOLDER, "the default, not the vault");
+	await w.view.go("done");
+	await waitFor(() => w.doc.querySelectorAll("#zb-su-summary li").length === 3, "the summary");
+	assert.equal(w.doc.getElementById("zb-su-summary-notes").textContent, "筆記：Obsidian + Notion");
+	assert.equal(w.doc.getElementById("zb-su-done-project"), null);
+	both.ZB.setup.close();
+	assert.deepEqual([...env.errors, ...both.errors], []);
 });
 
 test("Notion: the token goes to the login manager, never to prefs; the link is checked; 測試連線 reuses main.testNotion", async () => {
@@ -965,7 +1138,8 @@ test("略過 everywhere writes nothing but setup.done at the end; a reopened wiz
 	assert.ok(env.ZB.features.matchesIdentity("graduate"), "the switches untouched");
 	assert.equal(env.ZB.features.identity(), "graduate");
 	await waitFor(() => doc.querySelectorAll("#zb-su-summary li").length === 3, "the summary");
-	assert.deepEqual([...doc.querySelectorAll("#zb-su-summary li")].map(li => li.textContent), ["身分：🎓 研究生論文", "筆記：還沒設定", "AI：不使用（不花錢）"]);
+	assert.deepEqual([...doc.querySelectorAll("#zb-su-summary li")].map(li => li.textContent), ["身分：🎓 研究生論文", "筆記：只在 Zotero（AI 筆記是條目底下的子筆記）", "AI：不使用（不花錢）"]);
+	assert.deepEqual(env.made, [], "no folder created by skipping");
 	// 上一步 goes back without writing either
 	await view.back();
 	assert.equal(view.step(), "try");
@@ -1129,7 +1303,7 @@ test("checks: vault, Notion link, key format (no network)", async () => {
 	assert.deepEqual(env.errors, []);
 });
 
-// ---------- the 0.44.0 upgrade window ----------
+// ---------- the upgrade window (0.44.0's six stages) ----------
 
 /**
  * An existing profile as 0.44.0 starts it: migration step 13 maps it to the closest identity and leaves
@@ -1158,8 +1332,10 @@ test("upgrade: a configured profile with the notice pending gets the one-screen 
 	assert.equal(env.ZB.setup.openMode, "upgrade");
 	assert.equal(dialog.zbURL, "chrome://zotero-bridge/content/setup.xhtml");
 	assert.equal(doc.querySelector(".zb-su-step").getAttribute("data-zb-step"), "upgrade");
-	assert.equal(doc.documentElement.getAttribute("title"), "ZotMax 0.44.0：選單改成研究的六個階段");
-	assert.equal($("zb-su-h-upgrade").textContent, "ZotMax 0.44.0：選單改成研究的六個階段");
+	// Version-free: the window title and the heading
+	assert.equal(doc.documentElement.getAttribute("title"), "ZotMax：選單改成研究的六個階段");
+	assert.equal($("zb-su-h-upgrade").textContent, "ZotMax：選單改成研究的六個階段");
+	assert.doesNotMatch(env.ZB.setup.STRINGS.upgradeTitle[1], /\d+\.\d+/);
 	assert.equal(doc.querySelector(".zb-su-lead").textContent,
 		"你的功能開關一個都沒有改。依你現在打開的功能，最接近的是「⚙️ 完整」。選一個身分，工具列選單只排出這個身分常用的指令，其他放在「更多…」；快速指令照樣找得到全部。");
 	// One screen: no step list, no 上一步, no second button

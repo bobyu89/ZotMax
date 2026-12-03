@@ -15,7 +15,7 @@ body:
       description: 一步一步寫，例如在哪個選單按了什麼。
       placeholder: |
         1. 選了一篇文獻
-        2. 按工具列的 ZotMax → 同步到 Notion + Obsidian
+        2. 按工具列的 ZotMax →「5 閱讀與評讀」→ 同步（沒有 AI 筆記才產生）
   - type: textarea
     id: actual
     attributes:
@@ -37,5 +37,5 @@ body:
     attributes:
       label: 環境
       description: 從 Zotero 的「回報問題…」打開時會自動填好，請保留。從網站來的話，寫 ZotMax 與 Zotero 的版本和作業系統就好。
-      placeholder: ZotMax 0.14、Zotero 10、Windows 11
+      placeholder: ZotMax 1.0.0、Zotero 10、Windows 11
       render: text

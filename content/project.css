@@ -1,0 +1,178 @@
+@namespace html url("http://www.w3.org/1999/xhtml");
+
+/*
+ * 研究專案頁: the banner and the six stage cards. Tokens, head, scrolling body, foot and focus come from
+ * classify-review.css (the root carries .zb-classify .zb-project); DESIGN.md (研究專案頁). Same borrowed palette:
+ * Zotero's theme variables with fallbacks, sizes in em, flat (hairlines and the wash tint, no shadows). The state
+ * chips carry their state in words, never in color alone.
+ */
+#zotero-bridge-project-window {
+	background: var(--material-background, Canvas);
+	color: var(--fill-primary, CanvasText);
+}
+
+/* ---------- head: title, the project picker, 重新整理 ---------- */
+
+.zb-pj-pick {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--zb-space-2);
+}
+.zb-pj-pick-label {
+	color: var(--zb-text-muted);
+	font-size: 0.92em;
+}
+.zb-pj-select {
+	flex: 1 1 16em;
+	min-width: 0;
+	max-width: 32em;
+	font: inherit;
+}
+.zb-project html|button {
+	font: inherit;
+}
+
+/* ---------- banner: where you are and the next step ---------- */
+
+.zb-pj-banner {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--zb-space-2) var(--zb-space-3);
+	margin: var(--zb-space-4) 0 var(--zb-space-3);
+	padding: var(--zb-space-3) var(--zb-space-4);
+	border-radius: var(--zb-radius);
+	background: var(--zb-tint);
+}
+.zb-pj-where {
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+.zb-pj-primary {
+	font-weight: 600;
+}
+
+/* ---------- the stages: a hairline card each, the current one marked by its accent edge ---------- */
+
+.zb-pj-stages {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	max-width: 52em;
+}
+.zb-pj-item + .zb-pj-item {
+	margin-top: var(--zb-space-2);
+}
+.zb-pj-stage {
+	padding: var(--zb-space-3) var(--zb-space-4);
+	border: 1px solid var(--zb-line);
+	border-radius: var(--zb-radius-sm);
+}
+.zb-pj-stage.is-current {
+	border-inline-start: 3px solid var(--zb-accent);
+}
+.zb-pj-stage.is-off {
+	padding-block: var(--zb-space-2);
+	color: var(--zb-text-muted);
+}
+.zb-pj-stage-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--zb-space-1) var(--zb-space-3);
+}
+.zb-pj-stage-title {
+	margin: 0;
+	font-size: 1em;
+	font-weight: 600;
+}
+.zb-pj-chip {
+	padding: 0 var(--zb-space-2);
+	border: 1px solid var(--zb-line);
+	border-radius: 999px;
+	color: var(--zb-text-muted);
+	font-size: 0.85em;
+	white-space: nowrap;
+}
+.zb-pj-chip.is-doing,
+.zb-pj-chip.is-ongoing {
+	color: var(--zb-text);
+	background: var(--zb-tint);
+}
+.zb-pj-chip.is-done {
+	color: var(--zb-text);
+	border-color: var(--zb-accent);
+}
+.zb-pj-off {
+	font-size: 0.92em;
+	overflow-wrap: anywhere;
+}
+.zb-pj-lines {
+	margin: var(--zb-space-2) 0 0;
+	padding-inline-start: 1.2em;
+	font-size: 0.92em;
+}
+.zb-pj-lines > html|li {
+	overflow-wrap: anywhere;
+}
+.zb-pj-lines > html|li + html|li {
+	margin-top: 2px;
+}
+.zb-pj-next,
+.zb-pj-links {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--zb-space-1) var(--zb-space-2);
+	margin-top: var(--zb-space-2);
+}
+.zb-pj-label {
+	color: var(--zb-text-muted);
+	font-size: 0.92em;
+}
+
+/* 做好的東西: link-like buttons (they open a note, a file, items or a window) */
+.zb-pj-link {
+	margin: 0;
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--zb-accent);
+	text-decoration: underline;
+	cursor: pointer;
+	font-size: 0.92em;
+}
+.zb-pj-link:hover {
+	color: var(--zb-text);
+}
+
+.zb-pj-fine {
+	margin: var(--zb-space-4) 0 var(--zb-space-5);
+	max-width: var(--zb-measure);
+	color: var(--zb-text-muted);
+	font-size: 0.85em;
+}
+
+/* ---------- foot: the status line, then the buttons ---------- */
+
+.zb-pj-buttons {
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	margin-inline-start: auto;
+}
+.zb-pj-message:empty {
+	display: none;
+}
+
+/* ---------- focus and reading ---------- */
+
+.zb-project html|select:focus-visible,
+.zb-pj-link:focus-visible {
+	outline: 2px solid var(--zb-accent);
+	outline-offset: 2px;
+	border-radius: var(--zb-radius-sm);
+}
+.zb-project[aria-busy="true"] .zb-pj-stages {
+	opacity: 0.7;
+}

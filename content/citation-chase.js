@@ -61,6 +61,8 @@
 	const ROUND_MODES = ["all", "new", "items"];
 	const ROUND_DIRECTION_LABELS = { both: "雙向", backward: "← 參考文獻", forward: "→ 被引用" };
 	const ROUND_MODE_NOTES = { all: "", new: "（只用新納入）", items: "（所選文獻）" };
+	// main.notesPlace's purpose (「…要存成 Markdown 檔…」) when no notes folder is set
+	const PLACE_PURPOSE = "引文追蹤的候選清單";
 
 	// ---------- identifiers (pure) ----------
 
@@ -731,6 +733,12 @@
 		return pmid ? { pmid: pmid[1], key: "pmid:" + pmid[1] } : null;
 	}
 
+	/** A checklist line's key ("doi:…" or "pmid:…", "" without a link): the 勾選清單 window's (checklist.js) key. */
+	function lineKey(line) {
+		let ids = identifiersIn(String(line || ""));
+		return ids ? ids.key : "";
+	}
+
 	/**
 	 * Checked task-list items in the managed region: [{ doi | pmid, key, title, imported }].
 	 * Lines outside the region, unchecked ones and lines without a DOI/PMID link are ignored.
@@ -903,24 +911,22 @@
 		].filter(Boolean).join("\n\n");
 	}
 
+	/**
+	 * The notes folder (an Obsidian vault or a plain folder) the candidate note goes to; without one, main.notesPlace asks
+	 * once whether to use a plain folder (design 1.0.0 §2.2). null when the user cancels (nothing more is said).
+	 */
 	async function readVaultSettings(headline) {
 		let ZB = scope.ZB;
-		let settings;
 		try {
-			settings = await ZB.main.readSettings();
+			return await ZB.main.notesPlace(headline, { purpose: PLACE_PURPOSE });
 		}
 		catch (e) {
 			ZB.main.notify("ZotMax 設定有誤", String(e.message || e));
 			return null;
 		}
-		if (!settings.vaultPath) {
-			ZB.main.notify(headline, "引文追蹤的候選清單存成 Obsidian 筆記：請先到 設定 → ZotMax 填入 Obsidian vault 路徑。");
-			return null;
-		}
-		return settings;
 	}
 
-	/** 「引文追蹤」 off (the 研究生引導 preset): say so instead of contacting OpenAlex. */
+	/** 「引文追蹤」 switched off: say so instead of contacting OpenAlex. */
 	function featureOff() {
 		scope.ZB.main.notifyFeatureOff("citationChase");
 		return null;
@@ -1050,7 +1056,9 @@
 			let fresh = run.candidates.filter(c => !c.inLibrary).length;
 			let problems = run.reports.filter(r => r.status !== "完成");
 			line.setText(`找到 ${run.candidates.length} 篇，其中 ${fresh} 篇不在文獻庫（${run.requests} 次請求）`);
-			pw.addDescription(`候選清單：${[...target.dirParts, target.name + ".md"].join("/")}，勾選後用「匯入引文追蹤勾選的文獻」加入 Zotero。`);
+			pw.addDescription(settings.app === "folder"
+				? `候選清單：${[...target.dirParts, target.name + ".md"].join("/")}。用「匯入引文追蹤勾選的文獻」打開勾選清單，勾選的才加入 Zotero。`
+				: `候選清單：${[...target.dirParts, target.name + ".md"].join("/")}，勾選後用「匯入引文追蹤勾選的文獻」加入 Zotero。`);
 			if (problems.length) pw.addDescription(`${problems.length} 篇沒有完整查詢：${problems.slice(0, 3).map(r => `${r.seed.label}（${r.status}）`).join("；")}`);
 			if (run.stopped) pw.addDescription(`⚠️ ${run.stopped}`);
 			if (problems.length && problems.length === run.reports.length) {
@@ -1085,8 +1093,12 @@
 		return translate.translate({ libraryID, collections, saveAttachments: false });
 	}
 
-	/** Import the checked candidates of the note into the review collection, tagged 來源/引文追蹤. */
-	async function importChecked(collection) {
+	/**
+	 * Import the checked candidates of the note into the review collection, tagged 來源/引文追蹤.
+	 * The 勾選清單 window (checklist.js) comes first when opts.review (the project page), in a plain notes folder, or when
+	 * nothing new is ticked; an Obsidian user who ticked in Obsidian imports directly (with the confirmation).
+	 */
+	async function importChecked(collection, opts = {}) {
 		let ZB = scope.ZB;
 		if (!featureOn("citationChase")) return featureOff();
 		let headline = "ZotMax：匯入引文追蹤";
@@ -1102,6 +1114,42 @@
 			ZB.main.notify(headline, `找不到 ${notePathText}：請先執行「引文追蹤」產生候選清單。`);
 			return null;
 		}
+		let ticked = parseChecked(target.existing).filter(c => !c.imported);
+		let list = ZB.checklist;
+		let rows = list ? list.openRows(target.existing, lineKey) : [];
+		if (rows.length && (opts.review || settings.app === "folder" || !ticked.length)) {
+			let name = collection ? collection.name : SELECTION_NAME;
+			try {
+				return await list.open({
+					title: `勾選清單：${name} 引文追蹤`,
+					path: notePathText,
+					rows,
+					onOpenNote: () => ZB.main.openNote(settings, notePathText),
+					onSave: async (ticks) => {
+						await list.saveTicks(target.path, ticks, lineKey);
+						let n = list.countTicked(ticks);
+						ZB.main.notify(headline, n ? `已儲存勾選（${n} 篇）：${notePathText}` : `已儲存：${notePathText} 沒有勾選的文獻。`);
+						return { imported: 0, skipped: 0, failed: [], saved: n };
+					},
+					onImport: async (ticks) => {
+						let saved = await list.saveTicks(target.path, ticks, lineKey);
+						return importTicked(collection, Object.assign({}, target, { existing: saved.text }), headline, { confirmed: true });
+					},
+				}) || { imported: 0, skipped: 0, failed: [], cancelled: true };
+			}
+			catch (e) {
+				Zotero.logError(e);
+				ZB.main.notify(headline, `勾選清單沒有開啟（${e.message || e}）：可以直接在 ${notePathText} 勾選（- [x]）後再匯入。`);
+				return null;
+			}
+		}
+		return importTicked(collection, target, headline, {});
+	}
+
+	/** The import itself: the note's ticked, not yet imported candidates (target.existing). opts.confirmed: no question. */
+	async function importTicked(collection, target, headline, opts = {}) {
+		let ZB = scope.ZB;
+		let notePathText = [...target.dirParts, target.name + ".md"].join("/");
 		let checked = parseChecked(target.existing).filter(c => !c.imported);
 		let libraryID = collection ? collection.libraryID : Zotero.Libraries.userLibraryID;
 		let reviewIDs = new Set(collection ? ZB.adapter.itemsInCollection(collection, true).map(i => i.id) : []);
@@ -1115,7 +1163,7 @@
 			return { imported: 0, skipped, failed: [] };
 		}
 		let where = collection ? `分類「${collection.name}」` : "文獻庫";
-		let ok = Services.prompt.confirm(Zotero.getMainWindow(), headline,
+		let ok = opts.confirmed || Services.prompt.confirm(Zotero.getMainWindow(), headline,
 			`要用 DOI／PMID 查詢並匯入 ${todo.length} 篇勾選的文獻到${where}嗎？\n`
 			+ (skipped ? `（另有 ${skipped} 篇已在文獻庫中，略過）\n` : "")
 			+ `匯入的文獻會加上標籤「${screening.config().sourcePrefix}${SOURCE_NAME}」，篩選標籤不會變動；不會下載 PDF。`);
@@ -1199,7 +1247,7 @@
 		pmidOf, pmidFromExtra, openAlexKey, seedURL, listURL, workToCandidate,
 		RequestCapError, makeThrottle, OpenAlexClient, listWorks, chase,
 		libraryIndex, buildCandidates, candidateKey, doiURL, candidateLine, candidateTable, buildChaseSection, buildChaseCSV, frontmatterFor,
-		parseChecked, markImported,
+		parseChecked, markImported, lineKey,
 		// 引文追蹤輪次
 		normalizeRound, encodeRounds, decodeRounds, nextSeeds, decisionOf, roundStats, saturationSignal, roundsSection, replaceRounds,
 		runtime, config, apiKey, chaseCollection, chaseItems, importChecked,

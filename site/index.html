@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ZotMax｜整理、追蹤、評讀文獻的 Zotero 外掛</title>
-<meta name="description" content="ZotMax 是 Zotero 10 的外掛：把文獻、劃線與評讀整理進你的 Obsidian 或 Notion，記下讀到哪、評到哪。找文獻和寫作留給你。附一步一步的安裝精靈。">
+<meta name="description" content="ZotMax 是 Zotero 10 的外掛：把文獻、劃線與評讀整理進你的 Obsidian、Notion 或電腦裡的一般資料夾，記下讀到哪、評到哪。找文獻和寫作留給你。附一步一步的安裝精靈。">
 <meta name="theme-color" content="#16233F">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -240,6 +240,10 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
 #app[data-dest="notion"] .only-obsidian,
 #app[data-dest="obsidian"] .only-both,
 #app[data-dest="notion"] .only-both,
+#app[data-dest="folder"] .only-notion,
+#app[data-dest="folder"] .only-obsidian,
+#app[data-dest="folder"] .only-both,
+#app:not([data-dest="folder"]) .only-folder,
 #app:not([data-ai="anthropic"]) .only-anthropic,
 #app:not([data-ai="openai"]) .only-openai,
 #app:not([data-ai="openrouter"]) .only-openrouter,
@@ -310,10 +314,10 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
 
   <!-- 交班單：這個工具接手什麼、留給你什麼 -->
   <article class="sheet" aria-labelledby="h-hero">
-    <div class="sheet-bar"><b>交班單</b><span>Zotero 10 外掛 · 筆記到 Obsidian／Notion</span></div>
+    <div class="sheet-bar"><b>交班單</b><span>Zotero 10 外掛 · 筆記到 Obsidian／Notion／一般資料夾</span></div>
     <div class="sheet-head">
       <h1 id="h-hero">雜事交班給它，<br><span class="keep">找文獻和寫作留給你。</span></h1>
-      <p class="lede">ZotMax 把你在 Zotero 收的文獻、劃線和評讀，整理進你自己的 Obsidian 或 Notion，順手記下讀到哪、評到哪。要讀哪幾篇、每一題怎麼評、論文怎麼寫，還是你決定。</p>
+      <p class="lede">ZotMax 把你在 Zotero 收的文獻、劃線和評讀，整理進你自己的 Obsidian、Notion 或電腦裡的一般資料夾（沒有 Obsidian 也能用），順手記下讀到哪、評到哪，研究專案頁告訴你六個階段走到哪裡。要讀哪幾篇、每一題怎麼評、論文怎麼寫，還是你決定。</p>
     </div>
     <div class="cols">
       <section class="col tool" aria-labelledby="h-tool">
@@ -343,7 +347,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
     <div class="sheet-foot">
       <a class="btn" href="#install" id="heroCta">開始安裝（約 15 分鐘）<svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
       <a class="btn ghost" href="https://github.com/bobyu89/ZotMax/releases/latest" target="_blank" rel="noopener">下載最新版 .xpi</a>
-      <p class="spec">Zotero 10（Windows／macOS）· Obsidian 1.14 以上或 Notion 免費版 · AI 功能要自備 API 金鑰，依用量付費</p>
+      <p class="spec">Zotero 10（Windows／macOS）· Obsidian 1.14 以上、Notion 免費版，或都不用（一般資料夾）· AI 功能要自備 API 金鑰，依用量付費</p>
     </div>
   </article>
 
@@ -361,7 +365,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
             <tr><th scope="row">主題搜尋機器人<span class="tags"><span class="tagx net">連網</span></span><span class="what">定期查 PubMed 和引用核心文獻的新研究，依你的 PICO 排序並寫出理由；你勾選的才匯入，不用 AI。</span></th><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
             <tr><th scope="row">文獻比較表<span class="tags"><span class="tagx cost">AI・花費</span></span><span class="what">選幾篇文獻，AI 寫比較表、主題整理與研究缺口。</span></th><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
             <tr><th scope="row">進度報告與指導教授會議<span class="tags"><span class="tagx">AI 摘要選用</span></span><span class="what">整理兩次會議之間的進度給指導教授看，附想問老師的問題、決策紀錄和口試問題庫。報告本身不用 AI；AI 摘要另外勾選，產生前先確認費用。</span></th><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
-            <tr><th scope="row">其他寫論文的工具<span class="tags"><span class="tagx net">連網</span></span><span class="what">GRADE 證據確定性、檢索驗證、草稿綜整健檢、研究儀表板（主題頁、依島文獻探討大綱、概念卡片）、缺口論證卡（查 PubMed 筆數會連網）。都不呼叫 AI。</span></th><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
+            <tr><th scope="row">其他寫論文的工具<span class="tags"><span class="tagx net">連網</span></span><span class="what">GRADE 證據確定性、檢索驗證、草稿綜整健檢、主題頁與研究儀表板（依島文獻探討大綱、概念卡片）、缺口論證卡（查 PubMed 筆數會連網）。都不呼叫 AI。</span></th><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
             <tr><th scope="row">PubMed 新文獻追蹤<span class="tags"><span class="tagx net">連網</span></span><span class="what">定期把符合你檢索式的新文獻匯入 Zotero。前兩個身分改用主題搜尋機器人（你勾選的才匯入）。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
             <tr><th scope="row">文獻自動分類、AI 主題分類<span class="tags"><span class="tagx opt">選用</span><span class="tagx cost">AI・花費</span></span><span class="what">依研究設計、規則、PICO 把新文獻分進子分類；AI 主題分類由 AI 判斷主題，結果仍由你勾選。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
             <tr><th scope="row">AI 標重點<span class="tags"><span class="tagx opt">選用</span><span class="tagx cost">AI・花費</span></span><span class="what">寫 AI 筆記時順便挑幾句關鍵原句，核對後標在全文筆記裡，僅供參考。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
@@ -369,7 +373,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
             <tr><th scope="row">文獻探討草稿<span class="tags"><span class="tagx opt">選用</span><span class="tagx cost">AI・花費</span></span><span class="what">AI 依你的文獻寫第二章初稿。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
             <tr><th scope="row">群島地圖、每週任務<span class="tags"><span class="tagx opt">選用</span></span><span class="what">把有子分類的分類畫成星球與島嶼，每週替最需要開墾的島挑幾件事。關著時，依島文獻探討大綱照樣寫在主題頁。</span></th><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw"><i></i><b>關</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
             <tr><th scope="row">AI 文獻筆記、評讀陪練、批次 API<span class="tags"><span class="tagx cost">AI・花費</span></span><span class="what">要你自己接上 AI 才會用（自備 API 金鑰，或網頁版 AI 複製貼上免金鑰）。評讀陪練在你自己答完評讀表之後才對照；評讀陪練和批次 API 執行前都先告訴你費用。</span></th><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
-            <tr class="rest"><th scope="row">其他功能<span class="what">同步、閱讀狀態、圖片劃線、全文筆記、文獻評讀表、PICO 問題卡與 PICO 表、醫學資料庫搜尋連結、檢索日誌與 PRISMA-S、中文文獻補強、篩選與 PRISMA、撤稿提醒、參考文獻檔、中文 APA、工具列按鈕，三個身分都打開。</span></th><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
+            <tr class="rest"><th scope="row">其他功能<span class="what">同步、閱讀狀態、圖片劃線、全文筆記、文獻評讀表、PICO 問題卡與 PICO 表、醫學資料庫搜尋連結、檢索日誌與 PRISMA-S、中文文獻補強、篩選與 PRISMA、撤稿提醒、參考文獻檔、中文 APA、研究專案頁、工具列按鈕，三個身分都打開。</span></th><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td><td class="st"><span class="sw on"><i></i><b>開</b></span></td></tr>
           </tbody>
         </table>
       </div>
@@ -436,6 +440,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
             <div class="choice"><input type="radio" name="dest" id="dest-both" value="both"><label for="dest-both"><span class="tag">推薦</span><b>Notion + Obsidian</b><span>Notion 當文獻總表，Obsidian 建立知識連結</span></label></div>
             <div class="choice"><input type="radio" name="dest" id="dest-obsidian" value="obsidian"><label for="dest-obsidian"><b>只用 Obsidian</b><span>Markdown 筆記存在自己的電腦</span></label></div>
             <div class="choice"><input type="radio" name="dest" id="dest-notion" value="notion"><label for="dest-notion"><b>只用 Notion</b><span>一篇一頁，欄位可排序、篩選</span></label></div>
+            <div class="choice"><input type="radio" name="dest" id="dest-folder" value="folder"><label for="dest-folder"><b>沒有 Obsidian 也沒有 Notion</b><span>筆記存成一般資料夾的 Markdown 檔，或先只存在 Zotero；之後隨時能接 Obsidian</span></label></div>
           </div>
         </fieldset>
 
@@ -476,9 +481,9 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
       <!-- 3 Obsidian -->
       <section class="step only-obsidian" data-id="obsidian" data-title="準備 Obsidian vault" data-phase="out" data-needs="obsidian" hidden>
         <h2>準備一個 Obsidian vault</h2>
-        <p class="lead">Vault 就是 Obsidian 存筆記的資料夾。ZotMax 會把文獻筆記寫進 vault 裡的 <code>Zotero</code> 子資料夾，你自己的筆記不會被動到。</p>
+        <p class="lead">Obsidian 是選用的，沒有它 ZotMax 也能用。Vault 就是 Obsidian 存筆記的資料夾。ZotMax 會把文獻筆記寫進 vault 裡的 <code>Zotero</code> 子資料夾，你自己的筆記不會被動到。</p>
         <ol class="how">
-          <li><span>還沒有 Obsidian：到官網下載安裝（免費）。版本要 <b>1.14 以上</b>才有彩色劃線與閱讀進度看板，可在 <span class="menu"><kbd>設定</kbd><span class="gt">›</span><kbd>關於</kbd></span> 查版本。
+          <li><span>還沒有 Obsidian：不一定要裝，回「選擇你的環境」改選「沒有 Obsidian 也沒有 Notion」就好，筆記會存成一般資料夾的 Markdown 檔，之後隨時能接 Obsidian。想用的話到官網下載安裝（免費）。版本要 <b>1.14 以上</b>才有彩色劃線與閱讀進度看板，可在 <span class="menu"><kbd>設定</kbd><span class="gt">›</span><kbd>關於</kbd></span> 查版本。
             <span class="copyline"><a href="https://obsidian.md/download" target="_blank" rel="noopener">https://obsidian.md/download</a><button type="button" class="btn small ghost" data-copy="https://obsidian.md/download" data-what="Obsidian 下載網址">複製</button></span></span></li>
           <li><span>打開 Obsidian，按 <kbd>建立新的 vault</kbd>（Create new vault），取個名字，例如 <span class="copy-inline"><code>研究筆記</code><button type="button" class="btn small ghost" data-copy="研究筆記" data-what="vault 名稱">複製</button></span>，選好要放在哪裡，按建立。已經有 vault 就直接用。</span></li>
           <li><span>記下 vault 資料夾的位置，等一下 Zotero 裡的精靈會請你選它。要選的是 vault 的<b>根目錄</b>（裡面有 <code>.obsidian</code> 隱藏資料夾的那一層），例如 <span class="only-win"><code>C:\Users\你的名字\Documents\研究筆記</code></span><span class="only-mac"><code>~/Documents/研究筆記</code></span>。
@@ -557,7 +562,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
           <li><span>點右上角的 <b>齒輪</b> › <kbd class="long">Install Plugin From File…</kbd>，選剛剛下載的 <code>.xpi</code>。也可以直接把 <code>.xpi</code> 拖進這個視窗。</span></li>
           <li><span>清單裡出現 <b>ZotMax</b> 就裝好了。之後有新版本，Zotero 會自動更新。</span></li>
         </ol>
-        <div class="note next"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-bridge"/></svg><p><strong>裝好後 Zotero 會自動打開 ZotMax 的首次設定精靈，接下來在那裡選模式、指定筆記位置、試同步一篇。</strong>第一題問你的身分（🎓 研究生論文、🩺 臨床 EBP 報告或 ⚙️ 完整）。</p></div>
+        <div class="note next"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-bridge"/></svg><p><strong>裝好後 Zotero 會自動打開 ZotMax 的首次設定精靈，接下來在那裡選身分、指定筆記位置、試同步一篇。</strong>第一題問你的身分（🎓 研究生論文、🩺 臨床 EBP 報告或 ⚙️ 完整）。</p></div>
         <fieldset class="check">
           <legend>打勾確認</legend>
           <label><input type="checkbox" id="k-installed"><span class="box"></span><span>外掛清單裡看得到 <b>ZotMax</b>，而且是啟用狀態。</span></label>
@@ -569,8 +574,8 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
         <h2>跟著 Zotero 裡的首次設定精靈走</h2>
         <p class="lead">剛剛準備的東西，在這裡用上。精靈裡有四件事，每一步都可以略過：</p>
         <ol class="how">
-          <li><span><b>選身分：</b>你主要用 ZotMax 做什麼：寫論文選「🎓 研究生論文」（預設），寫一份實證報告選「🩺 臨床 EBP 報告」，想全部打開選「⚙️ 完整」。剛剛準備好的筆記位置和金鑰要接上，請按 <b>套用，再接上筆記工具和 AI（約 3 分鐘）</b>；按「開始使用」會直接到完成，之後再按那裡的「接上筆記工具…」也可以。身分之後在 設定 › ZotMax ›「功能」隨時換。</span></li>
-          <li><span><b>指定筆記位置：</b><span class="only-obsidian">選剛剛那個 Obsidian vault 的資料夾</span><span class="only-both">；</span><span class="only-notion">貼上 Notion 的 token 和資料庫連結</span>。</span></li>
+          <li><span><b>選身分：</b>你主要用 ZotMax 做什麼：寫論文選「🎓 研究生論文」（預設），寫一份實證報告選「🩺 臨床 EBP 報告」，想全部打開選「⚙️ 完整」。剛剛準備好的筆記位置和金鑰要接上，請按 <b>套用，再接上筆記工具和 AI（約 3 分鐘）</b>；按「開始使用」會直接到完成，之後再按那裡的「選筆記位置…」也可以。身分之後在 設定 › ZotMax ›「功能」隨時換。</span></li>
+          <li><span><b>指定筆記位置：</b><span class="only-obsidian">選剛剛那個 Obsidian vault 的資料夾</span><span class="only-both">；</span><span class="only-notion">貼上 Notion 的 token 和資料庫連結</span><span class="only-folder">選「沒有 Obsidian：一般資料夾」（預設是「文件」裡的「ZotMax 筆記」，資料夾不存在會自動建立），或選「先不用」：AI 筆記先存在 Zotero 條目底下，要存成檔案的功能第一次用時會問你放在哪個資料夾</span>。</span></li>
           <li><span><b>AI（選填）：</b><span class="only-ai">貼上剛剛申請的 API 金鑰，<span class="only-anthropic">服務商選 <b>Claude</b></span><span class="only-openai">服務商選 <b>OpenAI</b></span><span class="only-openrouter">服務商選 <b>OpenRouter</b></span>；金鑰存進 Zotero 的密碼管理。</span><span class="only-manual">選「不用 key：網頁版 AI（複製貼上）」，不用填金鑰。</span><span class="only-noai">選「先不用 AI」，之後想用再回來。</span></span></li>
           <li><span><b>試同步一篇：</b>挑一篇有 PDF、最好有劃線的文獻，先試一篇確認都接上了。</span></li>
         </ol>
@@ -584,13 +589,19 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
           <div class="body">
             <p>打開設定：<span class="only-win"><span class="menu"><kbd>Edit</kbd><span class="gt">›</span><kbd>Settings</kbd></span></span><span class="only-mac"><span class="menu"><kbd>Zotero</kbd><span class="gt">›</span><kbd>Settings…</kbd></span></span>，左側最下面的 <b>ZotMax</b>；也可以從 <span class="menu"><kbd>Tools</kbd><span class="gt">›</span><kbd>ZotMax 設定…</kbd></span> 直接打開。設定分成六個分頁：功能 · 同步 · 整理 · 找文獻 · 篩選與評讀 · AI；不知道在哪一頁，就在最上面的「找設定」打關鍵字。</p>
 
-            <h4 class="only-obsidian">Obsidian（「同步」分頁 › Obsidian）</h4>
+            <h4 class="only-obsidian">Obsidian（「同步」分頁 › 筆記資料夾）</h4>
             <ol class="how only-obsidian">
-              <li><span>「Vault 資料夾路徑」按 <kbd>選擇資料夾…</kbd>，選 vault 的根目錄。</span></li>
+              <li><span>選「Obsidian vault」，「資料夾位置」按 <kbd>選擇資料夾…</kbd>，選 vault 的根目錄。</span></li>
               <li><span>「預設子資料夾」保持 <code>Zotero</code>；「檔名格式」建議用 <b>Citation key</b>，沒有 citation key 的文獻會改用「作者 年份 - 標題」。</span></li>
               <li><span>保持勾選「建立『Zotero 文獻庫.base』總表」：第一次同步後，vault 裡會出現文獻總表與閱讀進度看板。</span></li>
             </ol>
             <p class="only-obsidian zh">重新同步不會蓋掉你的筆記：外掛只更新 <code>%% zotero-bridge:start %%</code> 到 <code>%% zotero-bridge:end %%</code> 之間的內容，你的心得寫在最下面的「✍️ 我的筆記」。</p>
+
+            <h4 class="only-folder">一般資料夾（「同步」分頁 › 筆記資料夾）</h4>
+            <ol class="how only-folder">
+              <li><span>選「一般資料夾（沒有 Obsidian）」，「資料夾位置」按 <kbd>選擇資料夾…</kbd>，選一個資料夾（例如在「文件」裡新建的「ZotMax 筆記」）。</span></li>
+              <li><span>筆記用電腦的文字或 Markdown 程式打開。之後裝了 Obsidian，把同一個資料夾當 vault 開啟，再改選「Obsidian vault」，什麼都不用搬。</span></li>
+            </ol>
 
             <h4 class="only-notion">Notion（「同步」分頁 › Notion）</h4>
             <ol class="how only-notion">
@@ -624,6 +635,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
                 <ul>
                   <li class="only-notion">Notion 資料庫多了一頁，書目欄位都有值。</li>
                   <li class="only-obsidian">Obsidian 的 <code>Zotero/</code> 資料夾多了一篇筆記，劃線以彩色 highlight 呈現。</li>
+                  <li class="only-folder">筆記資料夾的 <code>Zotero/</code> 裡多了一篇 Markdown 筆記。</li>
                 </ul></span></li>
               <li class="only-ai"><span>再選 <kbd class="long">同步（沒有 AI 筆記才產生）</kbd>，等 AI 寫好筆記（約半分鐘到兩分鐘）。</span></li>
             </ol>
@@ -637,13 +649,15 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
               <dt>精靈、選單或面板裡都沒有 ZotMax</dt>
               <dd>確認 Zotero 是 10 版，外掛清單裡 ZotMax 是啟用的；重新啟動 Zotero 再試。</dd>
               <dt>選單裡找不到某個功能</dt>
-              <dd>先看工具列選單最下面的「更多…」：不常用的指令放在那裡。還是沒有，就是功能關著（每個身分打開的不一樣）：按快速指令打功能名稱，按「打開設定」會直接帶你到 設定 › ZotMax ›「功能」›「進階：逐項開關」裡那個開關。</dd>
+              <dd>先看工具列選單最下面的「更多…」：不常用的指令放在那裡；不知道下一步用什麼，選好分類打開「研究專案頁…」。還是沒有，就是功能關著（每個身分打開的不一樣）：按快速指令打功能名稱，按「打開設定」會直接帶你到 設定 › ZotMax ›「功能」›「進階：逐項開關」裡那個開關。</dd>
               <dt class="only-notion">Notion：401 或 unauthorized</dt>
               <dd class="only-notion">Token 貼錯或多了空白，請重新複製。</dd>
               <dt class="only-notion">Notion：404 或 object_not_found</dt>
               <dd class="only-notion">資料庫還沒用 <kbd>Connections</kbd> 加入 integration，或貼的不是資料庫連結。</dd>
               <dt class="only-obsidian">Obsidian：寫入失敗</dt>
               <dd class="only-obsidian">確認 vault 路徑存在，而且選的是 vault 根目錄。</dd>
+              <dt class="only-folder">一般資料夾：寫入失敗</dt>
+              <dd class="only-folder">確認資料夾存在、可以寫入；設定 › ZotMax ›「同步」› 筆記資料夾 可以改位置。</dd>
               <dt class="only-ai">AI：401、402 或 insufficient credit</dt>
               <dd class="only-ai">金鑰錯誤或 API 帳戶餘額不足，請到 API 平台確認。</dd>
               <dt>想看詳細錯誤</dt>
@@ -656,6 +670,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
           <legend>打勾確認</legend>
           <label><input type="checkbox" id="k-setup"><span class="box"></span><span>選好身分，也指定好筆記位置（精靈或手動都可以）。</span></label>
           <label class="only-obsidian"><input type="checkbox" id="k-sync-obsidian"><span class="box"></span><span>試同步的那篇出現在 Obsidian 的 <code>Zotero/</code> 資料夾。</span></label>
+          <label class="only-folder"><input type="checkbox" id="k-sync-folder"><span class="box"></span><span>試同步的那篇出現在筆記資料夾的 <code>Zotero/</code> 裡（選了「先不用」的話：AI 筆記在條目底下，右側 ZotMax 面板的「重點」看得到）。</span></label>
           <label class="only-notion"><input type="checkbox" id="k-sync-notion"><span class="box"></span><span>試同步的那篇出現在 Notion 資料庫。</span></label>
           <label class="only-ai"><input type="checkbox" id="k-keyset"><span class="box"></span><span>API 金鑰已貼進 設定 › ZotMax ›「AI」分頁，服務商選對了。</span></label>
         </fieldset>
@@ -669,8 +684,9 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
           <p class="lead">讀完一篇、劃完線，同步一次，整理好的筆記就送到你的筆記空間。要怎麼讀、怎麼寫，還是你的。</p>
         </div>
 
-        <h3>先認識這三個入口</h3>
+        <h3>先認識這四個入口</h3>
         <ol class="how">
+          <li><span><b>研究專案頁：</b>在左側選你的研究分類，按 ZotMax 按鈕 › <kbd>研究專案頁…</kbd>（分類右鍵 › <kbd>ZotMax</kbd> 的第一項也是），看六個階段各走到哪裡、每一階段的下一步，按了直接執行。只讀 Zotero 和你的筆記，不連網、不呼叫 AI，沒有 Obsidian 也能用。</span></li>
           <li><span><b>側邊面板：</b>選一篇文獻（或在 PDF 閱讀器裡），按右側面板右緣的<b>橋形圖示</b>，就是這一篇的 ZotMax 面板：重點、你的劃線、閱讀狀態與評讀，下面的「動作」直接同步這一篇。</span></li>
           <li><span><b>快速指令：</b>按 <span class="only-win"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></span><span class="only-mac"><kbd>⇧⌘P</kbd></span>，打字找功能，中英文都可以（例如「評讀」、「PRISMA」、「sync」）。關著的功能也找得到，會告訴你去哪裡打開。</span></li>
           <li><span><b>工具列按鈕：</b>文獻清單上方、<kbd>新增筆記</kbd> 右邊的 <b>ZotMax</b> 按鈕（右鍵 › <kbd>ZotMax</kbd> 也一樣），依研究的六個階段排（1 研究問題、2 檢索、3 每日新文獻、4 篩選、5 閱讀與評讀、6 寫作），只排出你的身分常用的指令，其他在「更多…」；最下面是設定。右鍵選單也依同樣的六個階段分組。</span></li>
@@ -698,6 +714,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
         <ul>
           <li><b>自動同步：</b>設定 ›「同步」分頁 › 自動同步，條目、劃線或筆記一變更就同步（不會自動呼叫 AI）。</li>
           <li class="only-obsidian"><b>閱讀進度看板：</b>打開 <code>Zotero/Zotero 文獻庫.base</code>，在「閱讀進度」拖曳卡片，就能更新待讀／閱讀中／已讀／已引用。</li>
+          <li class="only-folder"><b>之後想用 Obsidian：</b>把筆記資料夾當 vault 開啟，再到 設定 › ZotMax ›「同步」› 筆記資料夾 改選「Obsidian vault」，什麼都不用搬。</li>
           <li><b>分流規則：</b>不同文獻庫或分類放到不同地方，見上一步的「手動設定」。</li>
           <li><b>研究大腦（選用）：</b>用 Claude Code 或 Codex 讀你的文獻筆記，比對文獻、找研究缺口：<a href="https://github.com/bobyu89/ZotMax/tree/main/research-brain" target="_blank" rel="noopener">研究大腦說明</a>。</li>
         </ul>
@@ -706,7 +723,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
 
         <h3>延伸閱讀</h3>
         <p class="zh">
-          <a href="https://github.com/bobyu89/ZotMax#readme" target="_blank" rel="noopener">ZotMax 完整說明</a> ·
+          <a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/README.md" target="_blank" rel="noopener">ZotMax 使用說明（依研究的六個階段）</a> ·
           <a href="https://github.com/bobyu89/ZotMax/releases" target="_blank" rel="noopener">版本紀錄與下載</a>
         </p>
 
@@ -738,7 +755,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
   // 進度存在這台裝置的瀏覽器。v2 依步驟 id 記錄目前在哪一步；v1（舊版精靈）只沿用三個選擇，
   // 舊的打勾對不上新的步驟，所以不搬，讀完就刪掉。無痕視窗等不能存的情況照常可用，只是不記住。
   var KEY = 'zotero-bridge-wizard-v2', OLD_KEY = 'zotero-bridge-wizard-v1';
-  var OPTS = { os: ['win', 'mac'], dest: ['both', 'notion', 'obsidian'], ai: ['anthropic', 'openai', 'openrouter', 'manual', 'none'] };
+  var OPTS = { os: ['win', 'mac'], dest: ['both', 'notion', 'obsidian', 'folder'], ai: ['anthropic', 'openai', 'openrouter', 'manual', 'none'] };
   var store = (function () {
     try { var s = window.localStorage, t = '__zb_test'; s.setItem(t, t); s.removeItem(t); return s; } catch (e) { return null; }
   })();

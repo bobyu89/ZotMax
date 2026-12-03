@@ -426,6 +426,21 @@ test("存到筆記 appends to the 「統計筆記」 callout outside the managed
 	let id = ZB.statsExplainer.loadRecord(other.item).entries[0].id;
 	assert.equal(await ZB.statsExplainer.saveToNote(other.item, id), undefined);
 	assert.equal(panel(env, other.item).part.querySelector("[data-zb-status]").textContent, "這篇還沒同步到 Obsidian。先同步一次，再按「存到筆記」。");
+	// A plain notes folder: the same, without the word Obsidian
+	let prefs = env.context.Zotero.Prefs;
+	prefs.set(P + "notes.app", "folder");
+	assert.equal(await ZB.statsExplainer.saveToNote(other.item, id), undefined);
+	let status = panel(env, other.item).part.querySelector("[data-zb-status]");
+	assert.equal(status.textContent, "這篇還沒同步到筆記資料夾。先同步一次，再按「存到筆記」。");
+	assert.equal(status.getAttribute("data-l10n-id"), "zotero-bridge-stats-not-synced-folder");
+	// No notes folder at all: never asks; the explanation is already in the Zotero child note
+	prefs.set(P + "obsidian.vaultPath", "");
+	ZB.main.runtime.prompt = () => { throw new Error("存到筆記 never asks for a folder"); };
+	assert.equal(await ZB.statsExplainer.saveToNote(other.item, id), undefined);
+	status = panel(env, other.item).part.querySelector("[data-zb-status]");
+	assert.equal(status.textContent, "沒有筆記資料夾：解釋已存在 Zotero 的子筆記。");
+	assert.equal(status.getAttribute("data-l10n-id"), "zotero-bridge-stats-no-folder");
+	assert.ok(ZB.statsExplainer.loadRecord(other.item).entries[0].explanation, "the explanation is kept in Zotero");
 	assert.deepEqual(env.errors, []);
 });
 

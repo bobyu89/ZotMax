@@ -911,8 +911,11 @@
 		return done;
 	}
 
-	/** Settings for a command, or null after telling the user why not (feature, option or vault). */
-	async function gate(option, label) {
+	/**
+	 * Settings for a command, or null after telling the user why not (feature or option). Without a notes folder
+	 * it asks once for a plain folder (main.notesPlace, design 1.0.0 §2.2); cancelled, null without a message.
+	 */
+	async function gate(option, label, win) {
 		let z = ZB();
 		if (!featureOn()) {
 			z.main.notifyFeatureOff(FEATURE);
@@ -922,19 +925,13 @@
 			notify(`${label}已在設定關閉：設定 → AI → 指導教授會議。`);
 			return null;
 		}
-		let settings;
 		try {
-			settings = await z.main.readSettings();
+			return await z.main.notesPlace(`ZotMax：${label}`, { purpose: label, win });
 		}
 		catch (e) {
 			notify(`設定有誤：${e.message || e}`);
 			return null;
 		}
-		if (!settings.vaultPath) {
-			notify(`${label}寫在 Obsidian：請先到 設定 → ZotMax 填入 Obsidian vault 路徑。`);
-			return null;
-		}
-		return settings;
 	}
 
 	/** The 新增一筆決策紀錄 dialog: resolves { date, decision, reason, by, category } or null. */
@@ -1032,7 +1029,7 @@
 
 	/** Command 決策紀錄：新增一筆…: the dialog, then one block at the end of 決策紀錄.md. */
 	async function addDecision(win) {
-		let settings = await gate("advisor.decisionLog", "決策紀錄");
+		let settings = await gate("advisor.decisionLog", "決策紀錄", win);
 		if (!settings) return null;
 		let w = win || Zotero.getMainWindow();
 		let info = { date: localDate(now()) };

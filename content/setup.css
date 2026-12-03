@@ -1,7 +1,7 @@
 @namespace html url("http://www.w3.org/1999/xhtml");
 
 /*
- * 設定精靈, the first-run setup wizard window, and the one-screen 0.44.0 upgrade window drawn in the
+ * 設定精靈, the first-run setup wizard window, and the one-screen upgrade window drawn in the
  * same frame (no step list). Tokens and components: DESIGN.md (Setup wizard).
  * Same borrowed palette as 快速指令 and the review window: every color is one of Zotero's theme
  * variables with a fallback, sizes in em, flat (hairlines and the wash tint, no shadows).
@@ -263,7 +263,7 @@
 	margin: var(--zb-space-3) 0 0;
 }
 
-/* ---------- the fields of a choice (Obsidian, Notion, AI) ---------- */
+/* ---------- the fields of a choice (Obsidian, 一般資料夾, Notion, AI) ---------- */
 
 .zb-su-box {
 	margin: 0 0 var(--zb-space-3);

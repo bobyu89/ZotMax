@@ -39,6 +39,7 @@ zotero-bridge-pane-generate = Generate AI note
 zotero-bridge-pane-ai-off = AI literature notes are off; syncing organises the bibliography, highlights and your notes only. To turn them on: Settings → Features.
 zotero-bridge-pane-open-features = Open Settings
 zotero-bridge-pane-link-obsidian = Open note in Obsidian
+zotero-bridge-pane-link-file = Open the note file
 zotero-bridge-pane-link-fulltext = Open full-text note
 zotero-bridge-pane-link-notion = Open in Notion
 zotero-bridge-pane-no-highlights = No highlights yet. Highlight in the PDF and they are grouped here by what each colour means.
@@ -57,6 +58,7 @@ zotero-bridge-pane-ann-highlight = Highlight
 zotero-bridge-pane-classified = Auto-classified
 zotero-bridge-pane-last-synced = Last synced: { $name }
 zotero-bridge-pane-not-synced = Not synced to Obsidian yet.
+zotero-bridge-pane-not-synced-folder = Not synced to the notes folder yet.
 zotero-bridge-pane-summary-none = Not generated yet
 zotero-bridge-pane-summary-off = AI notes are off
 zotero-bridge-pane-cmd-sync = Sync
@@ -205,6 +207,8 @@ zotero-bridge-toolbar-settings =
 ## Command catalog and 快速指令, the command palette (content/commands.js, menus.js, palette.js)
 zotero-bridge-cmd-palette =
     .label = Quick Commands…
+zotero-bridge-cmd-project =
+    .label = Project page…
 zotero-bridge-menu-palette =
     .label = ZotMax Quick Commands…
 zotero-bridge-cmd-export-collection =
@@ -227,13 +231,14 @@ zotero-bridge-palette-needs-items = Select items first
 zotero-bridge-palette-needs-collection = Select a collection first
 zotero-bridge-palette-needs-either = Select items or a collection first
 zotero-bridge-palette-group-settings = Settings
+zotero-bridge-palette-group-project = Research project
 zotero-bridge-palette-settings-entry = Settings: { $name }
 zotero-bridge-palette-error = Quick Commands could not open ({ $error }). Use the ZotMax toolbar button or the right-click menus instead.
 zotero-bridge-cmd-setup-wizard =
     .label = Setup Wizard…
 zotero-bridge-section-features = Features
 zotero-bridge-section-sync = Sync
-zotero-bridge-section-obsidian = Obsidian
+zotero-bridge-section-obsidian = Notes folder
 zotero-bridge-section-notion = Notion
 zotero-bridge-section-routing = Routing rules
 zotero-bridge-section-autosync = Automatic sync
@@ -283,8 +288,14 @@ zotero-bridge-setup-notes-notion = Notion
 zotero-bridge-setup-notes-notion-desc = Every paper is a page in a Notion database; syncing goes online.
 zotero-bridge-setup-notes-both = Both
 zotero-bridge-setup-notes-both-desc = Obsidian and Notion are updated together.
+zotero-bridge-setup-notes-folder = No Obsidian: a plain folder
+zotero-bridge-setup-notes-folder-desc = Notes are Markdown files in a folder on your computer. Install Obsidian later and open the folder as a vault.
+zotero-bridge-setup-folder-label = Folder
+zotero-bridge-setup-folder-choose = Choose…
+zotero-bridge-setup-folder-hint = By default “ZotMax 筆記” in Documents; created if missing.
+zotero-bridge-setup-folder-file = This is a file, not a folder. Please choose a folder.
 zotero-bridge-setup-notes-none = Not now
-zotero-bridge-setup-notes-none-desc = Connect them later in Settings → Sync.
+zotero-bridge-setup-notes-none-desc = AI notes stay under the Zotero items for now; things saved as files (PRISMA, progress reports…) ask for a folder the first time.
 zotero-bridge-setup-notes-choose = Choose one first, or press “Skip”.
 zotero-bridge-setup-notes-saved = Saved where your notes go.
 zotero-bridge-setup-vault-label = Obsidian vault folder
@@ -359,11 +370,13 @@ zotero-bridge-setup-try-refresh = Use the Item Selected Now
 zotero-bridge-setup-try-run = Sync This Paper
 zotero-bridge-setup-try-running = Syncing…
 zotero-bridge-setup-try-no-items = Your library has no papers yet. Add one in Zotero first (for example with the Zotero Connector in your browser), then press “Use the Item Selected Now”.
-zotero-bridge-setup-try-no-target = Your notes have nowhere to go yet. Press “Back” to connect Obsidian or Notion, or skip this.
+zotero-bridge-setup-try-no-target = Your notes have nowhere to go yet. Press “Back” to choose Obsidian, a plain folder or Notion, or skip this.
 zotero-bridge-setup-try-wrote-obsidian = Written to Obsidian: { $name }
 zotero-bridge-setup-try-open-obsidian = Open in Obsidian
 zotero-bridge-setup-try-wrote-notion = Synced to Notion.
 zotero-bridge-setup-try-open-notion = Open in Notion
+zotero-bridge-setup-try-open-file = Open the note file
+zotero-bridge-setup-try-wrote-folder = Written: { $name }
 zotero-bridge-setup-try-nothing = No note was written. See what the sync window in the corner of Zotero says, or check Settings → Sync.
 zotero-bridge-setup-try-failed = Sync failed: { $error }
 zotero-bridge-setup-done-title = All set
@@ -376,7 +389,8 @@ zotero-bridge-setup-done-settings = Settings → ZotMax: the detailed settings o
 zotero-bridge-setup-done-reopen = To run the setup wizard again: search Quick Commands for “setup”, or choose “Setup Wizard…” in the toolbar button’s menu.
 zotero-bridge-setup-done-summary = Current setup
 zotero-bridge-setup-summary-notes = Notes: { $name }
-zotero-bridge-setup-summary-notes-none = Notes: not set up yet
+zotero-bridge-setup-summary-notes-folder = Notes: plain folder ({ $path })
+zotero-bridge-setup-summary-notes-zotero = Notes: Zotero only (AI notes are child notes)
 zotero-bridge-setup-summary-ai = AI: { $name }
 zotero-bridge-setup-summary-ai-none = AI: not used (costs nothing)
 zotero-bridge-setup-open-settings = Open ZotMax Settings
@@ -384,7 +398,7 @@ zotero-bridge-setup-open-settings = Open ZotMax Settings
 ## Settings → 功能: presets and feature switches (content/features.js, preferences.js)
 zotero-bridge-features-heading = Features
 zotero-bridge-prefs-open-setup = Open the Setup Wizard
-zotero-bridge-prefs-open-setup-hint = New here? The wizard connects Obsidian or Notion with you, then syncs one paper.
+zotero-bridge-prefs-open-setup-hint = New here? The wizard helps you pick where notes go (Obsidian, a plain folder or Notion), then syncs one paper.
 ## 回報問題 and 試用回饋 (content/report.js; the GitHub issue forms in .github/ISSUE_TEMPLATE)
 zotero-bridge-cmd-report-issue =
     .label = Report a Problem…
@@ -405,18 +419,6 @@ zotero-bridge-feedback-lead = Opens ZotMax's trial questionnaire on GitHub in yo
 zotero-bridge-feedback-privacy = Needs a (free) GitHub account. Answers are public: please don't include unpublished research data or patient information.
 zotero-bridge-feedback-fill = Filled in for you:
 zotero-bridge-report-failed = GitHub did not open ({ $error }). You can also report at github.com/bobyu89/ZotMax/issues.
-zotero-bridge-preset-guided = Guided (for graduate students)
-zotero-bridge-preset-guided-desc = Finding literature and writing stay with you: automatic new-literature checks, citation chasing and AI-written drafts start off; organizing, appraisal and search links keep helping.
-zotero-bridge-preset-advanced = Advanced
-zotero-bridge-preset-advanced-desc = Everything on, including AI drafts, the Batch API and automatic literature checks.
-zotero-bridge-preset-custom = Custom
-zotero-bridge-preset-custom-desc = The switches match neither mode exactly.
-zotero-bridge-preset-current =
-    { $preset ->
-        [guided] Current: Guided
-        [advanced] Current: Advanced
-       *[custom] Current: Custom (the switches match neither mode exactly)
-    }
 zotero-bridge-identity-undo = Undo
 zotero-bridge-feature-tag-ai = AI · paid
 zotero-bridge-feature-tag-network = Online
@@ -426,7 +428,7 @@ zotero-bridge-feature-requires =
         [aiNotes] Turn on “AI literature notes” first.
         [autoClassify] Turn on “Auto-classification” first.
         [appraisalForm] Turn on “Appraisal form” first.
-        [dashboard] Turn on “Research dashboard” first.
+        [dashboard] Turn on “Topic pages and dashboard” first.
         [pico] Turn on “PICO question card and PICO table” first.
         [planetMap] Turn on “Planet map” first.
        *[concepts] Turn on “Concept cards” first.
@@ -441,14 +443,16 @@ zotero-bridge-feature-annotation-images = Image annotations
 zotero-bridge-feature-annotation-images-desc = Screenshots of the figures and tables you marked in the PDF go into the note: attachments in Obsidian, uploaded images in Notion.
 zotero-bridge-feature-bibliography = Bibliography file
 zotero-bridge-feature-bibliography-desc = Exports references.json (optionally BibTeX) for citing with Pandoc or Obsidian plugins while you write.
-zotero-bridge-feature-dashboard = Research dashboard
-zotero-bridge-feature-dashboard-desc = Reading progress, the to-read list and data gaps in Obsidian, with a topic page per collection and, with sub-collections, a literature-review outline by island. Below it you can turn on the planet map, weekly quests and concept cards; the synonym list can be edited in the settings whatever the switches say. Reads only the vault; works offline.
+zotero-bridge-feature-dashboard = Topic pages and dashboard
+zotero-bridge-feature-dashboard-desc = Writes into your notes folder (Obsidian vault or plain folder): a home page, one topic page per collection (topped by the project page's six stages, with the island-by-island review outline when it has sub-collections) and the research dashboard. Island map, weekly quests and concept cards can be turned on under it; the synonym list is always editable. Reads notes only, no network.
 zotero-bridge-feature-concepts = Concept cards
 zotero-bridge-feature-concepts-desc = Turns the [[concepts]] in your notes into cards and an index, so you can see which papers talk about the same thing. No AI.
 zotero-bridge-feature-full-text-markdown = Full-text notes
 zotero-bridge-feature-full-text-markdown-desc = Saves each PDF's full text as a Markdown note with your highlights coloured in place; the AI also gets this text, without the reference list, which saves tokens. No AI.
 zotero-bridge-feature-auto-classify = Auto-classification
 zotero-bridge-feature-auto-classify-desc = Suggests Zotero sub-collections by study design, PICO and your own rules; only what you tick is added, and a whole run can be undone.
+zotero-bridge-feature-project-page = Project page
+zotero-bridge-feature-project-page-desc = One page per research project (a Zotero collection): where you are in each of the six stages, the next step, and links to what you have made (PICO card, search log, PRISMA, appraisal summary, GRADE, gap cards, progress reports…). Reads Zotero and your notes only; no network, no AI; works without Obsidian.
 zotero-bridge-feature-toolbar-button = Toolbar button
 zotero-bridge-feature-toolbar-button-desc = A ZotMax button in the toolbar above the item list, with the main commands grouped by research workflow instead of spread over the context and Tools menus.
 zotero-bridge-feature-search-links = Medical database search links
@@ -584,7 +588,8 @@ zotero-bridge-stats-failed = Could not explain: { $error }
 zotero-bridge-stats-bad-format = The AI did not answer in the expected format; this is what it said (its numbers were checked too).
 zotero-bridge-stats-dismiss = Dismiss
 zotero-bridge-stats-saved-to = Saved to 「統計筆記」 in the literature note.
-zotero-bridge-stats-no-vault = No Obsidian vault set, so there is nowhere to save: Settings → Sync → Obsidian.
+zotero-bridge-stats-no-folder = No notes folder: the explanation is saved in the Zotero child note.
+zotero-bridge-stats-not-synced-folder = This item has not been synced to the notes folder yet. Sync it once, then Save to note.
 zotero-bridge-stats-not-synced = This item has not been synced to Obsidian yet. Sync it once, then Save to note.
 zotero-bridge-stats-save-failed = Could not save to the note: { $error }
 
@@ -696,7 +701,7 @@ zotero-bridge-synonyms-intro = One group of synonyms per line, the name first, s
 zotero-bridge-setup-step-identity = Identity
 zotero-bridge-setup-step-count-of = Step { $count } of { $total }
 zotero-bridge-setup-identity-title = Welcome to ZotMax: what will you mainly use it for?
-zotero-bridge-setup-identity-lead = ZotMax puts your papers, PDF highlights and AI notes into your Obsidian or Notion and goes with you from the research question to writing. Pick the closest one to turn on only what you will use; change it any time in Settings → ZotMax → Features.
+zotero-bridge-setup-identity-lead = ZotMax organises your papers, PDF highlights and AI notes and coaches you from research question to writing — Obsidian optional. Pick the closest; only what you need is switched on. Change it any time in Settings → ZotMax → Features.
 zotero-bridge-setup-identity-hint = AI is used only after you set it up yourself; every feature can be turned off.
 zotero-bridge-setup-identity-saved = Chose “{ $name }”.
 zotero-bridge-setup-identity-will-on = Turns on: { $list }
@@ -705,9 +710,10 @@ zotero-bridge-setup-start-now = Start using ZotMax
 zotero-bridge-setup-continue = Apply, then connect a note app and AI (about 3 minutes)
 zotero-bridge-setup-summary-identity = Identity: { $name }
 zotero-bridge-setup-done-toolbar-stages = The ZotMax button in the toolbar (above the item list, right of “New Note”): commands follow the six stages of a research project; less common ones are under “More…”.
-zotero-bridge-setup-done-no-notes = Obsidian or Notion is not connected yet: sync and AI notes need a place for the notes.
-zotero-bridge-setup-done-connect = Connect a note app…
-zotero-bridge-setup-upgrade-title = ZotMax 0.44.0: the menu now follows the six stages of research
+zotero-bridge-setup-done-no-notes = No notes place yet: AI notes are saved under the Zotero items (see the ZotMax panel); PRISMA, progress reports and other files ask for a folder the first time.
+zotero-bridge-setup-done-connect = Choose where notes go…
+zotero-bridge-setup-done-project = Project page: right-click a collection → ZotMax → “Project page…” (or the ZotMax toolbar menu) to see where you are in the six stages and what to do next.
+zotero-bridge-setup-upgrade-title = ZotMax: the menu now follows the six research stages
 zotero-bridge-setup-upgrade-lead = None of your feature switches changed. From the features you have on, the closest identity is “{ $name }”. Choose one: the toolbar menu then shows the commands that identity uses most, the rest under “More…”; the command palette still finds everything.
 zotero-bridge-setup-upgrade-switches = Also set the feature switches to this identity’s defaults
 zotero-bridge-setup-upgrade-same = The switches already match this identity.

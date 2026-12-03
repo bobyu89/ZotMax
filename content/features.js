@@ -23,7 +23,8 @@
  * replay what 0.43.0 did, on the switch table as 0.43.0 shipped it (V12_SWITCHES), so a profile that
  * skipped versions ends where 0.43.0 would have left it. Step 13 (0.44.0) pins every pref whose default
  * changed to its old default, so no switch changes its effective value, maps the profile to the closest
- * identity and asks for the one-time notice; a fresh profile gets nothing written.
+ * identity and asks for the one-time notice. Step 14 (1.0.0) writes the new 研究專案頁 switch on and pins
+ * the notes place to Obsidian where a vault is set. A fresh profile gets nothing written.
  *
  * Pure catalog + functions over a prefs accessor, so Node tests can require this file.
  */
@@ -39,11 +40,14 @@
 	const PREF = "extensions.zotero-bridge.";
 	// Bumped when a later version needs another one-time migration (see MIGRATIONS)
 	const MIGRATION_PREF = "features.version";
-	const MIGRATION_VERSION = 13;
+	const MIGRATION_VERSION = 14;
 	// The identity the user chose (a string; invalid or empty = graduate) and the one-time upgrade
 	// notice of 0.44.0 ("" nothing to show, "pending" show it once, "done" shown or answered)
 	const IDENTITY_PREF = "features.identity";
 	const NOTICE_PREF = "features.identityNotice";
+	// Where Markdown goes (main.js vaultSettings): "obsidian" (a vault) or "folder" (a plain folder); the
+	// path is obsidian.vaultPath either way. Step 14 pins it for existing profiles with a vault
+	const NOTES_APP_PREF = "notes.app";
 
 	/** The six research stages (commands.js has the same six), then 介面 for the switches only. */
 	const GROUPS = [
@@ -77,26 +81,6 @@
 		},
 	};
 	const IDENTITY_ORDER = ["graduate", "clinical", "complete"];
-
-	// Deprecated (0.44.0 keeps them for callers not yet moved to identities; removed in 0.45.0)
-	const PRESETS = {
-		guided: {
-			label: "研究生引導",
-			desc: "找文獻與寫作留給你自己：自動找新文獻、引文追蹤和 AI 寫的草稿先關著，整理、評讀和搜尋連結照常幫你。",
-			l10n: "zotero-bridge-preset-guided",
-		},
-		advanced: {
-			label: "進階",
-			desc: "全部打開，包括 AI 草稿、批次 API 和自動追蹤新文獻。",
-			l10n: "zotero-bridge-preset-advanced",
-		},
-		custom: {
-			label: "自訂",
-			desc: "開關跟兩種模式都不完全一樣。",
-			l10n: "zotero-bridge-preset-custom",
-		},
-	};
-	const PRESET_IDENTITY = { guided: "graduate", advanced: "complete" };
 
 	// identities: [graduate, clinical, complete]
 	const G = [true, false, true];
@@ -222,8 +206,8 @@
 			label: "中文 APA",
 			desc: "中文文獻改用中文 APA 7：作者全名、「等」、全形括號。不會改動 Zotero 條目。" },
 		{ id: "dashboard", group: "write", pref: "feature.dashboard", identities: G,
-			label: "研究儀表板",
-			desc: "在 Obsidian 整理閱讀進度、待讀清單和資料缺漏，替每個分類寫一頁主題頁，有子分類時加上「依島文獻探討大綱」。底下可再打開群島地圖、每週任務和概念卡片；同義詞表不論開關都能在設定裡編輯。只讀 vault，不連網。" },
+			label: "主題頁與研究儀表板",
+			desc: "在筆記資料夾（Obsidian vault 或一般資料夾）寫首頁、每個分類一頁主題頁（最上面是研究專案頁的六階段進度，有子分類時加上「依島文獻探討大綱」）和研究儀表板（閱讀進度、待讀清單、資料缺漏）。底下可再打開群島地圖、每週任務和概念卡片；同義詞表不論開關都能在設定裡編輯。只讀筆記，不連網。" },
 		// 星球與島嶼 (planet.js, topics.js): the pref existed before as a dashboard option
 		{ id: "planetMap", group: "write", pref: "dashboard.planet", reused: true, identities: X, folded: "dashboard", optional: true,
 			requires: ["dashboard"], since: 13,
@@ -237,6 +221,10 @@
 			label: "概念卡片",
 			desc: "把筆記裡的 [[概念]] 整理成卡片和索引，看得出哪些文獻談同一件事。不呼叫 AI。" },
 		// 介面
+		// 研究專案頁 (project.js): one page per collection, the six stages, read-only; needs no vault and no dashboard
+		{ id: "projectPage", group: "base", pref: "feature.projectPage", identities: GC, since: 14,
+			label: "研究專案頁",
+			desc: "每個研究專案（Zotero 分類）一頁：依六個階段列出你走到哪裡、每一階段的下一步，並連到已經做好的東西（PICO 問題卡、檢索日誌、PRISMA、評讀總表、GRADE、缺口論證卡、進度報告…）。只讀 Zotero 和你的筆記，不連網、不呼叫 AI；沒有 Obsidian 也能用。" },
 		{ id: "toolbarButton", group: "base", pref: "feature.toolbarButton", identities: GC, since: 2,
 			label: "工具列按鈕",
 			desc: "在文獻清單上方的工具列放一個 ZotMax 按鈕，常用功能依研究流程分組，不必再從右鍵或工具選單找。" },
@@ -249,11 +237,6 @@
 		f.since = f.since || 1;
 		f.folded = f.folded || null;
 		f.optional = !!f.optional;
-		// Deprecated: the two presets as they map onto identities
-		Object.defineProperty(f, "presets", {
-			get: () => ({ guided: f.identities.graduate, advanced: f.identities.complete }),
-			enumerable: false,
-		});
 		// planetMap → planet-map, aiNotes → ai-notes
 		let kebab = f.id.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 		f.l10n = { name: `zotero-bridge-feature-${kebab}`, desc: `zotero-bridge-feature-${kebab}-desc` };
@@ -484,26 +467,6 @@
 		return FEATURES.filter(f => f.folded === hostId);
 	}
 
-	// ---------- deprecated preset aliases (removed in 0.45.0) ----------
-
-	/** applyIdentity("graduate" | "complete"); returns the switch values before, for restore(). */
-	function applyPreset(name) {
-		if (!PRESET_IDENTITY[name]) throw new Error(`Unknown preset: ${name}`);
-		return applyIdentity(PRESET_IDENTITY[name]).values;
-	}
-
-	/** "guided" when values match 🎓, "advanced" when they match ⚙️, else "custom". */
-	function presetOf(values) {
-		for (let name of ["guided", "advanced"]) {
-			if (matchesIdentity(PRESET_IDENTITY[name], values)) return name;
-		}
-		return "custom";
-	}
-
-	function currentPreset() {
-		return presetOf(snapshot());
-	}
-
 	// ---------- one-time migrations ----------
 
 	/** Which of PRIOR_USE the profile shows (empty: a fresh install). */
@@ -624,6 +587,35 @@
 		return { fresh: false, identity: identity(), pinned };
 	}
 
+	/**
+	 * Step 14 (1.0.0, 研究專案頁 and the plain notes folder). A new profile (as step 13 decides it) gets
+	 * nothing written: prefs.js has feature.projectPage on and notes.app "obsidian". An existing one gets
+	 * the switch written on (explicit, so a later default change can't switch it off; it is on in every
+	 * identity, so the identity, its diff and the notice are unaffected) and, with a vault, notes.app
+	 * pinned to "obsidian" (what the vault path meant before). Values the profile has are kept. Returns
+	 * { projectPage, notesApp }: whether each was written.
+	 */
+	function migrateProjectPage(s, ctx) {
+		let out = { projectPage: false, notesApp: false };
+		if (!ctx.done && !ctx.evidence.length) return out;
+		if (!ownValue(s, "feature.projectPage")) {
+			s.set("feature.projectPage", true);
+			out.projectPage = true;
+		}
+		let vault = "";
+		try {
+			vault = String(s.get("obsidian.vaultPath") || "").trim();
+		}
+		catch (e) {
+			vault = "";
+		}
+		if (vault && !ownValue(s, NOTES_APP_PREF, "string")) {
+			s.set(NOTES_APP_PREF, "obsidian");
+			out.notesApp = true;
+		}
+		return out;
+	}
+
 	// One-time steps, in order; MIGRATION_PREF records the last one done. Each step is its own entry,
 	// so steps from different branches merge as separate lines. run(s, ctx): ctx = { done (the version
 	// before this startup), evidence (set by step 1) }.
@@ -654,6 +646,8 @@
 		{ version: 12, run: newSwitchesStep(12) },
 		// v0.44.0: identities, 群島地圖 and 每週任務 as switches, the new defaults pinned for existing profiles
 		{ version: 13, run: (s, ctx) => migrateIdentity(s, ctx) },
+		// v1.0.0: 研究專案頁 (projectPage) written on, the notes place pinned to Obsidian where a vault is set
+		{ version: 14, run: (s, ctx) => migrateProjectPage(s, ctx) },
 	];
 
 	/**
@@ -678,8 +672,8 @@
 	/**
 	 * Once per profile and version, at startup: run the one-time steps this profile hasn't had yet.
 	 * Returns null when there was nothing to do, else { preset, evidence, steps, added, newSwitches,
-	 * fresh, identity, pinned } (preset/evidence from step 1 when it ran, else the preset the switches
-	 * match after the later steps; fresh/identity/pinned from step 13).
+	 * fresh, identity, pinned, projectPage, notesApp } (preset/evidence from step 1 when it ran, else
+	 * preset null; fresh/identity/pinned from step 13; projectPage/notesApp from step 14).
 	 */
 	function migrate() {
 		let s = recording(store());
@@ -693,7 +687,6 @@
 			result.steps.push(step.version);
 			s.set(MIGRATION_PREF, step.version);
 		}
-		if (!result.preset) result.preset = currentPreset();
 		return result;
 	}
 
@@ -727,11 +720,10 @@
 
 	return {
 		PREF, MIGRATION_PREF, MIGRATION_VERSION, MIGRATIONS, GROUPS, FEATURES, PRIOR_USE, V12_SWITCHES, PINS_V13,
-		IDENTITIES, IDENTITY_ORDER, IDENTITY_PREF, NOTICE_PREF,
+		IDENTITIES, IDENTITY_ORDER, IDENTITY_PREF, NOTICE_PREF, NOTES_APP_PREF,
 		setStore, get, rawValue, isEnabled, setEnabled, snapshot, restore,
 		identity, setIdentity, identityValues, identityDiff, matchesIdentity, applyIdentity, restoreIdentity, closestIdentity,
 		hostOf, foldedUnder,
-		PRESETS, applyPreset, presetOf, currentPreset,
 		priorUse, migrate, gateMenus, prefKeys,
 	};
 });

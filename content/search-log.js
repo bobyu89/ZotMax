@@ -1585,13 +1585,15 @@
 				button("匯出 PRISMA-S 草稿", () => exportPrismaS(collection)),
 				button("匯出 CSV", () => exportPrismaS(collection, { csvOnly: true })),
 			);
-			if (log.note && log.settings && log.settings.vaultName) {
-				tools.append(button("開啟 Obsidian 筆記", () => {
+			if (log.note && log.settings && log.settings.vaultPath) {
+				// A plain notes folder (settings.app "folder") opens the file itself; a vault, the obsidian:// link (main.openNote)
+				let folder = log.settings.app === "folder";
+				tools.append(button(folder ? "開啟日誌筆記" : "開啟 Obsidian 筆記", () => {
 					if (log.note.existing === null) {
-						notify("Obsidian 筆記在記下第一筆之後才會建立。");
+						notify(`${folder ? "日誌筆記" : "Obsidian 筆記"}在記下第一筆之後才會建立。`);
 						return;
 					}
-					Zotero.launchURL(core.obsidianURI(log.settings.vaultName, log.note.rel));
+					ZB().main.openNote(log.settings, log.note.rel);
 				}));
 			}
 			body.append(tools);

@@ -140,3 +140,45 @@ test("rewriteBibTeXKeys replaces translator keys in order and refuses on a count
 test("collection file name is filesystem-safe", () => {
 	assert.equal(bib.collectionFileName("碩論/文獻回顧"), "references-碩論 文獻回顧");
 });
+
+test("no notes folder: the exports ask for a plain folder (main.notesPlace); cancelled → nothing written, no message; citekeyFor stays \"\"", async () => {
+	let asked = [];
+	let shown = [];
+	let saved = { ZB: globalThis.ZB, Zotero: globalThis.Zotero };
+	globalThis.ZB = {
+		main: {
+			notesPlace: async (headline, opts) => {
+				asked.push({ headline, purpose: opts.purpose, ask: opts.ask });
+				return null;
+			},
+			readSettings: async () => ({ vaultPath: "" }),
+		},
+		adapter: { citationKey: () => "" },
+	};
+	globalThis.Zotero = {
+		ProgressWindow: class {
+			changeHeadline(t) { shown.push(t); }
+			addDescription(t) { shown.push(t); }
+			show() {}
+			startCloseTimer() {}
+		},
+		logError: (e) => { throw e; },
+		Prefs: { get: () => undefined },
+	};
+	try {
+		await bib.exportLibrary();
+		await bib.exportCollections([{ name: "跌倒" }]);
+		assert.deepEqual(asked, [
+			{ headline: "ZotMax：參考文獻", purpose: "參考文獻檔（references.json）", ask: undefined },
+			{ headline: "ZotMax：參考文獻", purpose: "參考文獻檔（references.json）", ask: undefined },
+		]);
+		assert.deepEqual(shown, [], "cancelled quietly");
+		// The note's citekey frontmatter never asks
+		assert.equal(await bib.citekeyFor({ id: 1 }), "");
+		assert.equal(asked.length, 2);
+	}
+	finally {
+		globalThis.ZB = saved.ZB;
+		globalThis.Zotero = saved.Zotero;
+	}
+});

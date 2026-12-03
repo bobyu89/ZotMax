@@ -1620,23 +1620,21 @@ end
 	/** Tools menu: the dialog, then the report after any sync in progress. */
 	async function run() {
 		let ZB = scope.ZB;
-		// 「進度報告」 off (the 研究生引導 preset)
+		// 「進度報告」 switched off
 		if (!featureOn("progressReport")) {
 			ZB.main.notifyFeatureOff("progressReport");
 			return null;
 		}
 		let settings;
 		try {
-			settings = await ZB.main.readSettings();
+			// Without a notes folder: asks once for a plain folder (design 1.0.0 §2.2); the report reads the notes
+			settings = await ZB.main.notesPlace("ZotMax：進度報告", { purpose: "進度報告", readsNotes: true });
 		}
 		catch (e) {
 			notify(`設定有誤：${e.message || e}`);
 			return null;
 		}
-		if (!settings.vaultPath) {
-			notify("進度報告寫在 Obsidian：請先到 設定 → ZotMax 填入 Obsidian vault 路徑。");
-			return null;
-		}
+		if (!settings) return null;
 		let at = now();
 		let today = localDate(at);
 		let files = await reportFiles(settings);
@@ -1834,7 +1832,8 @@ end
 				}
 			}
 
-			line.setText("寫入 Obsidian…");
+			let place = settings.app === "folder" ? "筆記資料夾" : "Obsidian";
+			line.setText(settings.app === "folder" ? "寫入筆記資料夾…" : "寫入 Obsidian…");
 			let dir = PathUtils.join(settings.vaultPath, ...paths.dirParts);
 			await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
 			let path = PathUtils.join(dir, paths.fileName);
@@ -1843,7 +1842,7 @@ end
 			let text = buildReportNote(existing, buildRegion(sectionsMd, summary, Object.assign({}, meta, { layout, facts, sections: answer.sections })), Object.assign({}, meta, { layout }));
 			await IOUtils.writeUTF8(path, text);
 			await writeIfChanged(PathUtils.join(dir, FILTER_FILE), PANDOC_FILTER);
-			outputs.unshift(`Obsidian（${paths.relPath}）`);
+			outputs.unshift(`${place}（${paths.relPath}）`);
 
 			// 上次已決定的事 the user ticked: appended to the decision log (advisor.js); a failure never fails the report
 			let decisions = Array.isArray(answer.decisions) ? answer.decisions : [];
@@ -1881,7 +1880,7 @@ end
 				}
 			}
 
-			line.setText(`${title} — 已寫入 ${outputs.join("、")}`);
+			line.setText(`${title} — 已寫入${/^[A-Za-z]/.test(outputs[0] || "") ? " " : ""}${outputs.join("、")}`);
 			if (errors.length) {
 				line.setError();
 				errors.forEach(e => Zotero.logError(new Error(e)));

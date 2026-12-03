@@ -12,7 +12,7 @@ body:
     attributes:
       label: 版本
       description: 從 Zotero 的「試用回饋…」打開時會自動填好。
-      placeholder: ZotMax 0.14 · Zotero 10
+      placeholder: ZotMax 1.0.0 · Zotero 10
   - type: input
     id: preset
     attributes:
@@ -35,19 +35,19 @@ body:
       description: 沒有卡住就選第一個。
       options:
         - 沒有卡住
-        - 1 歡迎
-        - 2 選模式
-        - 3 筆記放哪裡
-        - 4 AI（選填）
-        - 5 試一次
-        - 6 完成
+        - 1 身分
+        - 2 筆記放哪裡
+        - 3 AI
+        - 4 試一次
+        - 5 完成
         - 其他
   - type: checkboxes
     id: features
     attributes:
       label: 這週用過哪些功能？
       options:
-        - label: 同步到 Obsidian／Notion
+        - label: 研究專案頁
+        - label: 同步到 Obsidian／Notion／一般資料夾
         - label: 側邊面板（ZotMax 面板）
         - label: 快速指令
         - label: 閱讀狀態

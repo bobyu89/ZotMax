@@ -125,8 +125,10 @@ terms 依在原文出現的順序，只列原文真的有的統計量或術語�
 		badFormat: ["zotero-bridge-stats-bad-format", "AI 沒有照格式回答，下面是它的原話（數字一樣核對過）。"],
 		dismiss: ["zotero-bridge-stats-dismiss", "知道了"],
 		savedTo: ["zotero-bridge-stats-saved-to", "已存到文獻筆記的「統計筆記」。"],
-		noVault: ["zotero-bridge-stats-no-vault", "還沒設定 Obsidian vault，沒地方存：設定 → 同步 → Obsidian。"],
+		// No notes folder (design 1.0.0 §2.4): the explanation is already in the item's Zotero child note
+		noFolder: ["zotero-bridge-stats-no-folder", "沒有筆記資料夾：解釋已存在 Zotero 的子筆記。"],
 		notSynced: ["zotero-bridge-stats-not-synced", "這篇還沒同步到 Obsidian。先同步一次，再按「存到筆記」。"],
+		notSyncedFolder: ["zotero-bridge-stats-not-synced-folder", "這篇還沒同步到筆記資料夾。先同步一次，再按「存到筆記」。"],
 		saveFailed: ["zotero-bridge-stats-save-failed", "存到筆記失敗：{ $error }"],
 	};
 
@@ -1161,13 +1163,14 @@ terms 依在原文出現的順序，只列原文真的有的統計量或術語�
 			notes.set(item.id, { entryID, name, args: args || null });
 			refresh();
 		};
-		if (!ZB().main.vaultSettings().vaultPath) return say("noVault");
+		let place = ZB().main.vaultSettings();
+		if (!place.vaultPath) return say("noFolder");
 		busy.set(key, "save");
 		refresh();
 		try {
 			let target = await ZB().main.literatureNote(item);
 			if (!alive()) return null;
-			if (!target) return say("notSynced");
+			if (!target) return say(place.app === "folder" ? "notSyncedFolder" : "notSynced");
 			let md = entryMarkdown(entry, pdfLink(libraryPath(item), entry.selection));
 			// After any sync in progress, so the two never write the note at the same time
 			await ZB().main.enqueue(async () => {

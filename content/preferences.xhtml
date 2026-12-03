@@ -29,11 +29,11 @@
 	<vbox id="zb-panel-features" class="zb-panel" role="tabpanel" data-zb-tab="features" aria-labelledby="zb-tab-features">
 		<html:p class="zb-panel-title" no-highlight="true" data-l10n-id="zotero-bridge-prefs-tab-features">功能</html:p>
 		<groupbox data-zb-section="features" id="zb-features-box" class="zb-features-box">
-			<label data-search-strings-raw="features, feature switches, identity, presets, guided, advanced, custom, toolbar button, EBP, 開關, 身分, 研究生論文, 臨床, 完整, 進階, 模式, 研究生引導, 自訂, 工具列按鈕"><html:h2 data-l10n-id="zotero-bridge-features-heading">功能</html:h2></label>
+			<label data-search-strings-raw="features, feature switches, identity, advanced, toolbar button, project page, EBP, 開關, 身分, 研究生論文, 臨床, 完整, 進階, 工具列按鈕, 研究專案頁"><html:h2 data-l10n-id="zotero-bridge-features-heading">功能</html:h2></label>
 			<html:p class="zb-lead" data-l10n-id="zotero-bridge-identity-intro">選一個身分，ZotMax 只打開這個身分會用到的功能，工具列選單也依研究的六個階段排好。</html:p>
 			<html:p class="zb-setup-link">
 				<html:button type="button" id="zb-open-setup" data-l10n-id="zotero-bridge-prefs-open-setup" aria-describedby="zb-open-setup-hint" onclick="ZoteroBridgePrefs.openSetup()">開啟設定精靈</html:button>
-				<html:span id="zb-open-setup-hint" class="zb-hint" data-l10n-id="zotero-bridge-prefs-open-setup-hint">第一次用？精靈會帶你接上 Obsidian 或 Notion，再同步一篇看看。</html:span>
+				<html:span id="zb-open-setup-hint" class="zb-hint" data-l10n-id="zotero-bridge-prefs-open-setup-hint">第一次用？精靈會帶你選筆記位置（Obsidian、一般資料夾或 Notion），再同步一篇看看。</html:span>
 			</html:p>
 			<html:div id="zb-features" class="zb-features"/>
 			<html:p id="zb-report-links" class="zb-setup-link zb-report-links">
@@ -46,14 +46,25 @@
 
 	<vbox id="zb-panel-sync" class="zb-panel" role="tabpanel" data-zb-tab="sync" aria-labelledby="zb-tab-sync">
 		<html:p class="zb-panel-title" no-highlight="true" data-l10n-id="zotero-bridge-prefs-tab-sync">同步</html:p>
+		<!--
+			The notes folder (design 1.0.0 §2.8): an Obsidian vault or a plain folder (pref notes.app), the path in
+			obsidian.vaultPath either way. Rows marked data-zb-notes-app="obsidian" are Obsidian-only: preferences.js
+			hides them while 一般資料夾 is chosen.
+		-->
 		<groupbox data-zb-section="obsidian">
-			<label data-search-strings-raw="Obsidian, vault, folder, file name, citekey, Base, dashboard, child notes, sync, layout, board, CSS, snippet, 資料夾, 檔名, 研究儀表板, 子筆記, 同步, 看板, 版面, 樣式, 卡片"><html:h2>Obsidian</html:h2></label>
-			<label value="Vault 資料夾路徑："/>
+			<label data-search-strings-raw="Obsidian, vault, notes folder, plain folder, Markdown, folder, file name, citekey, Base, dashboard, child notes, sync, layout, board, CSS, snippet, 筆記資料夾, 一般資料夾, 沒有 Obsidian, 資料夾, 檔名, 研究儀表板, 子筆記, 同步, 看板, 版面, 樣式, 卡片"><html:h2>筆記資料夾（Obsidian 或一般資料夾）</html:h2></label>
+			<radiogroup id="zb-notes-app" preference="extensions.zotero-bridge.notes.app" orient="horizontal">
+				<radio value="obsidian" label="Obsidian vault"/>
+				<radio value="folder" label="一般資料夾（沒有 Obsidian）"/>
+			</radiogroup>
+			<html:p class="zb-hint">一般資料夾：筆記存成 Markdown 檔，用電腦的文字或 Markdown 程式打開。之後裝了 Obsidian，把這個資料夾當 vault 開啟，再改選「Obsidian vault」，什麼都不用搬。</html:p>
+			<label value="資料夾位置："/>
 			<hbox align="center">
 				<html:input id="zb-vault-path" type="text" preference="extensions.zotero-bridge.obsidian.vaultPath" style="flex: 1"/>
 				<button label="選擇資料夾…" oncommand="ZoteroBridgePrefs.pickVault()"/>
 			</hbox>
-			<hbox align="center">
+			<html:p id="zb-vault-empty" class="zb-hint">沒有設定：AI 筆記存在 Zotero 條目底下；要存成檔案的功能第一次用時會問你。</html:p>
+			<hbox align="center" data-zb-notes-app="obsidian">
 				<label value="Vault 名稱（選填，預設為資料夾名稱；用於 obsidian:// 連結）："/>
 				<html:input type="text" preference="extensions.zotero-bridge.obsidian.vaultName"/>
 			</hbox>
@@ -94,20 +105,20 @@
 					</menupopup>
 				</menulist>
 			</hbox>
-			<html:p class="zb-hint">下次同步時套用。看板搭配 ZotMax 的 CSS 片段，卡片會排成格狀、研究儀表板最上面多一排數字卡；沒有片段也能正常閱讀，只是卡片上下排。第一次同步時會自動安裝並啟用片段，之後在 Obsidian 關掉它就不會再被打開。</html:p>
-			<checkbox label="看板：文獻筆記最上面的屬性區只顯示閱讀狀態、標籤和你自己加的屬性（其他資料已在卡片上；需要 ZotMax 樣式）" preference="extensions.zotero-bridge.obsidian.compactProperties"/>
-			<hbox align="center">
+			<html:p class="zb-hint" data-zb-notes-app="obsidian">下次同步時套用。看板搭配 ZotMax 的 CSS 片段，卡片會排成格狀、研究儀表板最上面多一排數字卡；沒有片段也能正常閱讀，只是卡片上下排。第一次同步時會自動安裝並啟用片段，之後在 Obsidian 關掉它就不會再被打開。</html:p>
+			<checkbox data-zb-notes-app="obsidian" label="看板：文獻筆記最上面的屬性區只顯示閱讀狀態、標籤和你自己加的屬性（其他資料已在卡片上；需要 ZotMax 樣式）" preference="extensions.zotero-bridge.obsidian.compactProperties"/>
+			<hbox align="center" data-zb-notes-app="obsidian">
 				<button id="zb-style-install" label="安裝看板樣式到 Obsidian" oncommand="ZoteroBridgePrefs.installObsidianStyle()"/>
 			</hbox>
-			<html:p id="zb-style-status" class="zb-hint" role="status"></html:p>
+			<html:p id="zb-style-status" class="zb-hint" role="status" data-zb-notes-app="obsidian"></html:p>
 			<vbox data-zb-feature="sync">
 				<checkbox label="一併同步 Zotero 子筆記" preference="extensions.zotero-bridge.includeNotes"/>
-				<checkbox label="建立「Zotero 文獻庫.base」總表（表格 + 閱讀進度看板，需要 Obsidian 1.14 以上）" preference="extensions.zotero-bridge.obsidian.createBase"/>
+				<checkbox data-zb-notes-app="obsidian" label="建立「Zotero 文獻庫.base」總表（表格 + 閱讀進度看板，需要 Obsidian 1.14 以上）" preference="extensions.zotero-bridge.obsidian.createBase"/>
 			</vbox>
 			<vbox data-zb-feature="dashboard">
 				<checkbox label="手動同步後更新「研究儀表板」筆記（只讀 vault 裡的筆記，不連網、不呼叫 AI；也可從 工具 → 更新研究儀表板）" preference="extensions.zotero-bridge.dashboard.autoUpdate"/>
 				<checkbox label="一起產生「首頁」和每個 Zotero 分類的「主題頁」（證據說什麼、趨勢、研究缺口）" preference="extensions.zotero-bridge.dashboard.topicPages"/>
-				<checkbox label="每個主題頁旁邊產生「證據地圖」Canvas（依結論方向分組的文獻卡片）" preference="extensions.zotero-bridge.dashboard.canvas"/>
+				<checkbox data-zb-notes-app="obsidian" label="每個主題頁旁邊產生「證據地圖」Canvas（依結論方向分組的文獻卡片）" preference="extensions.zotero-bridge.dashboard.canvas"/>
 				<checkbox label="群島地圖：有子分類的分類畫成星球與島嶼（島嶼卡片、首頁「我的星球」、瀏覽器群島地圖與 Canvas）" preference="extensions.zotero-bridge.dashboard.planet"/>
 				<checkbox label="每週任務（需要群島地圖）" preference="extensions.zotero-bridge.feature.weeklyQuests"/>
 				<checkbox label="主題頁加上「依島文獻探討大綱」：每個子分類一段，列出要回答的問題和先引用的文獻" preference="extensions.zotero-bridge.planet.outline"/>

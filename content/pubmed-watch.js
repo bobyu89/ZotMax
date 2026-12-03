@@ -796,7 +796,7 @@
 	 * imported or failed, and never any AI), { only: [watch IDs] }.
 	 */
 	function runAll(opts = {}) {
-		// 「PubMed 新文獻追蹤」 off (the 研究生引導 preset): no request goes to NCBI
+		// 「PubMed 新文獻追蹤」 switched off: no request goes to NCBI
 		if (!featureOn("pubmedWatch")) {
 			if (!opts.auto) scope.ZB.main.notifyFeatureOff("pubmedWatch");
 			return Promise.resolve(null);

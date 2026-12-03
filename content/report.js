@@ -9,7 +9,7 @@
  *             version and the identity (研究生論文／臨床 EBP 報告／完整) filled in.
  *
  * The environment text says how ZotMax is set up, never what is in it: versions, OS, locale, the
- * identity and the switches that differ from it, whether Obsidian / Notion / an AI key are configured (yes or
+ * identity and the switches that differ from it, whether Obsidian (or a plain notes folder) / Notion / an AI key are configured (yes or
  * no: no paths, names, IDs or keys), setup.done, the library size as a bucket, and the last ZotMax
  * errors from the error console, each passed through scrub() (paths, URLs, emails, tokens, IDs,
  * quoted text and the profile's own names removed). Pure parts (scrub, buildEnv, reportURL,
@@ -278,7 +278,7 @@
 
 	/**
 	 * The environment text, line by line (fixed zh-TW labels: it is read by the maintainer). info:
-	 * { version, zotero, os, locale, identity, on, off, obsidian, notion, ai: { configured,
+	 * { version, zotero, os, locale, identity, on, off, obsidian, folder (the notes folder is a plain one), notion, ai: { configured,
 	 * provider }, setupDone, items, errors: [{ text, source, line }] (oldest first), dropped, known }.
 	 * Every value from outside the catalog goes through scrub().
 	 */
@@ -301,7 +301,10 @@
 		if (on.length) parts.push(`多開 ${on.join("、")}`);
 		if (off.length) parts.push(`關掉 ${off.join("、")}`);
 		lines.push(`和身分不同的開關：${parts.length ? parts.join("；") : "無"}`);
-		lines.push(`筆記：Obsidian ${yes(info.obsidian)}，Notion ${yes(info.notion)}`);
+		// A plain notes folder (notes.app "folder") is named next to Obsidian; otherwise the line of 0.44.0
+		lines.push(info.folder
+			? `筆記：Obsidian ${yes(false)}／一般資料夾 ${yes(true)}，Notion ${yes(info.notion)}`
+			: `筆記：Obsidian ${yes(info.obsidian)}，Notion ${yes(info.notion)}`);
 		let ai = info.ai || {};
 		lines.push(ai.configured ? `AI：有設定（${PROVIDER_NAMES[ai.provider] || "其他"}）` : "AI：沒有設定");
 		lines.push(`設定精靈：${info.setupDone ? "已完成" : "沒完成"}`);
@@ -505,7 +508,8 @@
 			zotero: Zotero.version || "",
 			os,
 			locale: Zotero.locale || "",
-			obsidian: !!String(pref("obsidian.vaultPath") || "").trim(),
+			obsidian: !!String(pref("obsidian.vaultPath") || "").trim() && pref("notes.app") !== "folder",
+			folder: !!String(pref("obsidian.vaultPath") || "").trim() && pref("notes.app") === "folder",
 			notion: notionDB && notionToken,
 			ai: { configured: aiKey, provider },
 			setupDone: pref("setup.done") === true,

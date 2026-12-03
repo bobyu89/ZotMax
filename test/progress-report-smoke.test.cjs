@@ -217,7 +217,7 @@ async function setup(opts = {}) {
 			"extensions.zotero-bridge.llm.anthropicModel": "test-model",
 			"extensions.zotero-bridge.notion.token": "ntn_test",
 			"extensions.zotero-bridge.notion.synthesisParent": PARENT,
-			// Off in the 研究生引導 preset (features.js); on here, also for a profile without a vault
+			// Off for 🩺 (features.js); on here, also for a profile without a vault
 			"extensions.zotero-bridge.feature.progressReport": true,
 		}, opts.prefs),
 	});
@@ -495,11 +495,33 @@ test("cancelling the cost confirm still writes the report; the prompt fallback; 
 	});
 	assert.deepEqual(env.prompts.map(p => p[1]), ["Q1；Q2", ""]);
 
+	// No notes folder: asks for a plain folder (the report reads the notes: 「先同步」); 取消 → nothing, no message
 	let noVault = await setup({ vault: null });
+	let asked = [];
+	let answers = ["cancel", "pick"];
+	noVault.ZB.main.runtime.prompt = (win, title, text) => {
+		asked.push({ title, text });
+		return answers.shift() || "cancel";
+	};
+	let folder = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-report-folder-"));
+	noVault.ZB.main.runtime.pickFolder = async () => folder;
 	let before = noVault.descriptions.length;
 	noVault.ZB.progressReport.runtime.ask = async () => { throw new Error("the dialog must not open"); };
 	assert.equal(await runMenu(noVault), null);
-	assert.match(noVault.descriptions[before], /請先到 設定 → ZotMax 填入 Obsidian vault 路徑/);
+	assert.equal(asked.length, 1);
+	assert.equal(asked[0].title, "ZotMax：進度報告");
+	assert.match(asked[0].text, /^進度報告要存成 Markdown 檔，放在電腦裡的一個資料夾。/);
+	assert.match(asked[0].text, /\n\n之後同步時，文獻筆記也會在這裡存一份 Markdown。/, "Notion is set");
+	assert.match(asked[0].text, /\n\n進度報告讀的是資料夾裡的文獻筆記：先同步這個分類（同步但不呼叫 AI）再回來。$/);
+	assert.equal(noVault.descriptions.length, before, "cancelled quietly");
+	assert.deepEqual(fs.readdirSync(folder), []);
+	// 選別的資料夾…: the report is written there
+	noVault.ZB.progressReport.runtime.ask = async (win, init) => Object.assign({}, init, { ai: false, copy: false, notion: false });
+	let written = await runMenu(noVault);
+	assert.ok(written, "written into the picked folder");
+	assert.equal(noVault.prefStore["extensions.zotero-bridge.notes.app"], "folder");
+	assert.ok(fs.existsSync(path.join(folder, written.relPath)));
+	assert.ok(noVault.progressLines.some(l => l.text.endsWith(`— 已寫入筆記資料夾（${written.relPath}）`)), noVault.progressLines.map(l => l.text).join("\n"));
 	assert.deepEqual(noVault.errors, []);
 });
 

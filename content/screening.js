@@ -1574,8 +1574,15 @@
 		}
 		let useNotion = !!(settings.notionToken && notionParent(settings));
 		if (!settings.vaultPath && !useNotion) {
-			ZB.main.notify(headline, "請先到 設定 → ZotMax 填入 Obsidian vault 路徑（或 Notion token 與「PRISMA 頁面的 Notion 父頁面」）。");
-			return null;
+			// Neither a notes folder nor a Notion parent page: main.notesPlace asks once for a plain folder (cancelled: quiet)
+			try {
+				settings = await ZB.main.notesPlace(headline, { purpose: "PRISMA 流程圖與證據表" });
+			}
+			catch (e) {
+				ZB.main.notify("ZotMax 設定有誤", String(e.message || e));
+				return null;
+			}
+			if (!settings) return null;
 		}
 		let cfg = config();
 		let items = ZB.adapter.itemsInCollection(collection, true);
@@ -1690,7 +1697,9 @@
 				}
 			}
 			if (target) {
-				line.setText("寫入 Obsidian…");
+				// A plain notes folder (settings.app "folder") is named as such
+				let place = settings.app === "folder" ? "筆記資料夾" : "Obsidian";
+				line.setText(`寫入 ${place}…`);
 				try {
 					await IOUtils.makeDirectory(target.dir, { createAncestors: true, ignoreExisting: true });
 					await IOUtils.writeUTF8(PathUtils.join(target.dir, `${target.name} 證據表.csv`), buildCSV(rows));
@@ -1699,10 +1708,10 @@
 					let placeholders = meta.health ? { [STOP_KEY]: "\"\"" } : null;
 					let text = buildReviewNote(target.existing, frontmatterFor(result, meta), meta.title, section, undefined, { layout, placeholders });
 					if (text !== target.existing) await IOUtils.writeUTF8(target.path, text);
-					outputs.push(`Obsidian（${[...target.dirParts, target.name + ".md"].join("/")}）`, "CSV");
+					outputs.push(`${place}（${[...target.dirParts, target.name + ".md"].join("/")}）`, "CSV");
 				}
 				catch (e) {
-					errors.push(`Obsidian：${e.message || e}`);
+					errors.push(`${place}：${e.message || e}`);
 				}
 			}
 			let c = result.counts;
