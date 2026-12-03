@@ -1,7 +1,8 @@
 // The ZotMax toolbar button (content/toolbar.js) through the real plugin in a mocked Zotero and a
 // jsdom main window: added on load and for windows open at startup, removed on unload and shutdown
 // (no element, stylesheet, key handler or pref observer left), the menu by research stage for each
-// identity (stages.js: the 🎓 and 🩺 layouts with bundles and 更多…, ⚙️ flat), rebuilt on each open so
+// identity (stages.js: the 🎓 and 🩺 layouts with bundles and 更多…, ⚙️ flat; 研究專案頁… right under 快速指令… with its
+// switch, 更新研究儀表板 and 開啟群島地圖 out of 更多… since they are in the project window), rebuilt on each open so
 // identity and switch changes show without a restart, the conditional entries, the commands (top-level,
 // in a bundle, in 更多…) calling the existing functions on the current selection, the messages when
 // nothing suitable is selected, and keyboard focus within Zotero's toolbar row.

@@ -201,7 +201,7 @@ test("boardInfo: the tool, one light per scored item in order, counts and state 
 test("CSS snippet: header with the version, a grid board, one look for every card, tiles, the PICO grid, the folded groups, compact properties, phones", () => {
 	let css = style.css();
 	assert.equal(style.versionOf(css), style.VERSION);
-	assert.equal(style.VERSION, 11);
+	assert.equal(style.VERSION, 12);
 	assert.match(css, /\.zm-review \.metadata-property:is\([^)]*\[data-property-key\^="prisma_"\][^)]*\[data-property-key\^="grade_"\]\n\) \{\n\tdisplay: none;/, "the review pages hide their own keys");
 	assert.doesNotMatch(css.slice(css.indexOf(".zm-review .metadata-property")).split("}")[0], /"tags"/);
 	assert.match(css, /\.zm-concept \.metadata-property:is\([^)]*\[data-property-key="concept_types"\][^)]*\) \{\n\tdisplay: none;/, "a concept card keeps only its aliases and the user's properties");
@@ -258,7 +258,7 @@ test("CSS snippet: header with the version, a grid board, one look for every car
 	assert.doesNotMatch(css, /#[0-9a-f]{3,6}\b/i, "only Obsidian's variables and rgb triplets");
 	// Every zm- callout the plugin writes has a rule
 	let used = new Set([...css.matchAll(/data-callout="(zm-[\w-]+)"/g)].map(m => m[1]));
-	for (let t of ["zm-stats", "zm-summary", "zm-pico", "zm-appraisal", "zm-findings", "zm-highlights", "zm-next", "zm-kpi", "zm-chart", "zm-topic", "zm-reading", "zm-inbox", "zm-issues", "zm-review", "zm-mine", "zm-form", "zm-ai", "zm-ref", "zm-meta", "zm-links", "zm-nav", "zm-board"]) {
+	for (let t of ["zm-stats", "zm-summary", "zm-pico", "zm-appraisal", "zm-findings", "zm-highlights", "zm-next", "zm-kpi", "zm-chart", "zm-topic", "zm-reading", "zm-inbox", "zm-issues", "zm-review", "zm-mine", "zm-form", "zm-ai", "zm-ref", "zm-meta", "zm-links", "zm-nav", "zm-board", "zm-project"]) {
 		assert.ok(used.has(t), `${t} is styled`);
 	}
 	assert.equal(style.versionOf("/* my own */\n.x{}"), null);

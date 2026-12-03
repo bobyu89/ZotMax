@@ -1,0 +1,125 @@
+# 給開發者
+
+[README](../README.md) › 給開發者。使用說明在 [docs/guide](guide/README.md)；1.0.0 的設計在 [docs/dev/1.0.0-design.md](dev/1.0.0-design.md)。
+
+```bash
+npm install
+npm test         # 單元測試 + 模擬 Zotero 環境的整合測試
+npm run build    # 產生 dist/zotero-bridge-<version>.xpi，並更新 updates.json
+```
+
+- **名稱**：ZotMax 舊名 Zotero Bridge（0.10 以前）。改的只是顯示名稱：外掛 ID `zotero-bridge@bobyu89.github.io`、偏好設定 `extensions.zotero-bridge.*`、儲存 API key 的登入資料、`chrome://zotero-bridge/`、Fluent 檔名與訊息 ID、repo 與網址、`.xpi` 檔名都沒變，所以舊版會自動更新並保留設定；舊版寫的筆記標記（例如 Notion 頁面上「Zotero Bridge｜…」的區塊）仍會被認得並就地更新。
+- **產品與設計**：[PRODUCT.md](../PRODUCT.md)（使用者、定位、原則）、[DESIGN.md](../DESIGN.md)（設定頁與網站的視覺規範）。功能開關的目錄在 `content/features.js`，字串在 `locale/*/zotero-bridge.ftl`，預設值在 `prefs.js`。
+- **發布新版本**：改 `manifest.json` 的 `version` → `npm run build`（`.xpi` 與 `updates.json` 都要提交；`test/release.test.cjs` 會檢查兩者一致）→ 推送到 `main`，GitHub Actions（`release.yml`）建立 Release，Zotero 自動更新。已發布版本在 `updates.json` 的項目不可更動。
+- **Zotero 出新的大版本**：在新版 beta 上安裝外掛，照[安裝精靈](https://bobyu89.github.io/ZotMax/)第 7 步試跑一篇文獻、一次文獻比較表；沒問題就執行 `npm run compat -- 11.*`，把 `manifest.json` 與 `updates.json` 推到 `main`，已安裝的使用者會自動恢復啟用，不用發新版。有問題就修正後發新版。依 Zotero 規定，相容版本只能宣告到目前已測試的大版本。
+
+## 檔案地圖
+
+| 檔案 | 用途 |
+|---|---|
+| `bootstrap.js` | 外掛生命週期、載入腳本、註冊設定頁 |
+| `content/main.js` | 同步流程、自動同步；筆記位置（`notes.app` = `obsidian`／`folder`，路徑在 `obsidian.vaultPath`）：`notesPlace` 沒有筆記資料夾時問一次、`openNote` 依模式開筆記、`defaultNotesFolder`（文件／ZotMax 筆記）；沒有筆記位置時的「只在 Zotero」同步 |
+| `content/sidepanel.js`、`sidepanel.css` | 右側 ZotMax 面板（項目窗格與 PDF 閱讀器的側欄） |
+| `content/commands.js` | 指令目錄（另有不屬於任何階段的 `PROJECT`「研究專案頁…」，在工具列、分類右鍵、快速指令的第一項）：每個指令的階段（六個研究階段）、開關、作用對象、搜尋關鍵字；工具列、右鍵選單、快速指令都由它產生 |
+| `content/menus.js` | 條目與分類右鍵的「ZotMax ▸」子選單、工具選單（設定、快速指令、批次項目） |
+| `content/palette.js`／`palette.xhtml`／`.css` | 快速指令視窗：搜尋、鍵盤操作、不能用的原因、快捷鍵 |
+| `content/setup.js`／`setup.xhtml`／`.css` | 首次設定精靈：第一次安裝時自動開啟一次、第一題選身分、每步確認才存、筆記放哪裡（Obsidian、一般資料夾、Notion、兩個都要、先不用）、試同步一篇、「完成」的筆記設定與研究專案頁；0.43 以前的使用者一次性的「選單改成研究的六個階段」視窗 |
+| `content/stages.js` | 工具列依身分的版面（純函式）：每個階段最上層的指令與小子選單（每階段 ≤ 3、整個選單 ≤ 18）、需要時才出現的項目、復原跟著原指令、「更多…」；`VIA_PROJECT`（更新研究儀表板、開啟群島地圖）不放進 🎓／🩺 的「更多…」，由研究專案頁的按鈕取代 |
+| `content/project.js`／`project.xhtml`／`.css` | 研究專案頁：一個分類（含子分類）的六階段模型（純函式 `model`：狀態、你現在在、下一步、做好的東西）、唯讀的資料收集（`gather`，不連網、不呼叫 AI、不寫檔）、視窗，以及主題頁的「🧭 研究專案：六個階段」區塊（`markdownBlock`／`blockFor`） |
+| `content/checklist.js`／`checklist.xhtml`／`.css` | 勾選清單視窗：主題搜尋機器人與引文追蹤的候選，勾選後只改清單筆記裡 `[ ]`／`[x]` 那一個字元（`setTicks`，純函式）、匯入勾選的文獻 |
+| `content/toolbar.js`／`.css` | 工具列的 ZotMax 按鈕：快速指令、研究專案頁、依 stages.js 排出六個階段與「更多…」、依開關與身分即時更新、方向鍵焦點 |
+| `content/features.js` | 功能開關目錄（六個階段、附屬與選用標記）、三種身分（開關值、差異、套用與復原、最接近的身分）、一次性升級遷移（`features.version` 14：既有設定檔寫入 `feature.projectPage`，有 vault 時寫入 `notes.app` = `obsidian`）、依開關隱藏選單 |
+| `content/preferences.xhtml`／`.js`／`.css` | 設定頁（「功能」的身分卡片與進階：逐項開關、依開關收合的區段；「同步」的筆記資料夾：Obsidian vault 或一般資料夾） |
+| `content/zotero-adapter.js` | 讀取條目、註記、全文、APA；存 AI 筆記 |
+| `content/llm.js` | 筆記模板、評讀與結構化資料的提示詞、JSON 解析、服務商表、Claude／OpenAI／OpenRouter API（重試、用量、OpenRouter 免費額度） |
+| `content/manual-ai.js`／`manual-ai.xhtml`／`.css` | 網頁版 AI（複製貼上）：提示詞、整理與檢查貼回的回答（純函式）、視窗、存成 AI 筆記 |
+| `content/verify.js` | 可引用句查證 |
+| `content/scanned.js` | 掃描版 PDF：全文狀態、傳 PDF 給 AI、沒有內容時略過 AI |
+| `content/secrets.js` | API key／token 存取（Gecko 密碼管理員） |
+| `content/usage.js` | AI 用量月報、價格表與費用估算 |
+| `content/ai-batch.js` | 批次 API：打包送出、輪詢、重新啟動後續查、結果套用、取消 |
+| `content/notion.js` | Notion API（2025-09-03，data sources）、中英文欄位與依 ID 對應、收合區塊 |
+| `content/status.js` | 閱讀狀態三邊合併與同步 |
+| `content/core.js` | Obsidian 筆記組裝（導覽列、「重點」看板卡片＋四組摺疊區塊、`cssclasses`、劃線顏色意義）、frontmatter 合併、分流規則、資料夾結構（依 Zotero 分類） |
+| `content/vault-layout.js` | 整理 Obsidian 資料夾結構：搬移計畫、連結改寫（筆記、Canvas、書籤）、換分類時搬筆記、整理紀錄 |
+| `content/fulltext-md.js`／`fulltext.js` | 全文轉 Markdown（純函式）；轉換快取、markitdown、全文筆記、Notion 子頁面、AI 標重點核對 |
+| `content/markdown.js` | Markdown ⇄ Notion blocks ⇄ HTML |
+| `content/apa-zh.js` | 中文 APA 7 |
+| `content/word-style.js`、`content/styles/*.csl` | Word 用的「APA 7 中英混排」引用樣式（CSL-M，由 `scripts/csl.mjs` 從官方 APA 樣式產生）與安裝 |
+| `content/export.js` | 參考文獻檔（CSL JSON／BibTeX）與 citekey |
+| `content/annotation-images.js` | 圖片劃線：截圖、複製到 vault、上傳 Notion、傳給 Claude |
+| `content/classify.js`／`classify-review.*` | 文獻自動分類與確認視窗 |
+| `content/zh-meta.js`／`zh-meta-review.*` | 中文文獻補強：檢查中文文獻資料（純函式）、確認視窗、套用與復原 |
+| `content/dashboard.js`、`concepts.js` | 研究儀表板（總覽數字卡、圖表看板、待處理卡片、證據缺口地圖、比例長條）、概念卡片 |
+| `content/topics.js` | 首頁與主題頁：依 Zotero 分類分組、證據方向、趨勢、研究缺口與下一步（含缺口論證卡）、主題頁最上面的研究專案區塊與首頁主題卡的「🧭 目前」；一般資料夾模式不寫 Canvas |
+| `content/planet.js`、`content/planet/planet.html` | 星球與島嶼（開關「群島地圖」「每週任務」；依島文獻探討大綱跟著主題頁）：星球與島的判定、開發度與升級提示、橋、未探索海域、島嶼日誌、文獻探討大綱與主張鷹架、今天先做這件、海域的論證卡狀態（純函式）、主題頁的星球看板、星球 Canvas、群島地圖（HTML 範本＋資料） |
+| `content/planet-build.js` | 建造星球：依 AI 筆記的介入與 Zotero 標籤建議子分類（純函式）、確認視窗、建立與加入、復原 |
+| `content/obsidian-style.js` | 看板的 CSS 片段（v4：統一卡片樣式、精簡屬性區、手機版面）：內容、版本、寫進 vault 並在 appearance.json 啟用 |
+| `content/search-links.js` | 醫學文獻快速搜尋：資料庫目錄、EZproxy、找這篇、PICO 與 MeSH 檢索式（含 Entry Terms）、開啟後的「📝 記一筆」 |
+| `content/topic-wizard.js` | 研究主題精靈：提示詞、讀出 AI 回答裡的關鍵字（固定格式與一般回答）、MeSH 查證分類、檢索詞表與檢索式、機器人欄位與紀錄（純函式）、六步對話框 |
+| `content/pubmed-watch.js` | PubMed 新文獻追蹤（E-utilities、去重、匯入、每日清單）、測試檢索式與檢索式體檢的畫面（主題搜尋機器人共用） |
+| `content/citation-chase.js` | 引文追蹤（OpenAlex 查詢、去重、勾選清單、匯入）與追蹤輪次（輪次資料區塊、下一輪的種子、「可能已飽和」訊號；純函式） |
+| `content/topic-bot.js` | 主題搜尋機器人（PubMed EFetch、OpenAlex 被引用、依 PICO 排序、臨床指引層級、「🔔 可能影響 GRADE」、已過期摺疊與放回、勾選清單、匯入、排程） |
+| `content/search-log.js` | 檢索日誌：紀錄、正式／探索、自動草稿、依 ID 合併 Zotero 資料夾與 vault 筆記的副本、PRISMA 對帳、PRISMA-S 草稿與 CSV（純函式）、記一筆表單、日誌視窗、來源標籤批次 |
+| `content/search-validation.js` | 檢索驗證：存下的檢索式、預設基準文獻、PubMed 基準文獻查詢與回收率、漏掉文獻的 MeSH、資料庫重疊、驗證筆記與資料區塊（純函式）、對話框 |
+| `content/retraction.js` | 撤稿提醒：讀 Zotero 的撤稿資料（`Zotero.Retractions`）、撤稿資訊整理（純函式）、撤稿狀態改變時重寫已存在的筆記（`retraction.seen`） |
+| `content/query-check.js` | 檢索式體檢：結構提醒、PubMed 解讀的中文說明、筆數說明、PICO 欄位提示（純函式，外掛、網頁、Node 共用） |
+| `content/screening.js` | 篩選標籤、找重複（含去重紀錄）、PRISMA 2020 計數與流程圖、證據表、檢索健康檢查 |
+| `content/appraisal-tools.js` | CASP／JBI 清單目錄與純函式（外掛、網頁、Node 共用） |
+| `content/appraisal-form.js` | 評讀表面板、子筆記、同步、評讀總表 |
+| `content/grade.js`／`grade.xhtml`／`grade.css` | GRADE 證據確定性（結果指標、起始、五個降級與三個升級面向、規則式提示、證據摘要表與證據剖面；純函式）、視窗、寫檔與剪貼簿 |
+| `content/pico.js`／`pico-card.xhtml`／`pico-table.xhtml`／`pico.css`／`export-window.css` | PICO 問題卡（類型與類型說明、聚焦檢查、組句、檢索式、6S 搜尋分層與兩種用途、自訂指引網址、從標籤反推檢索詞）與 PICO 表（列、Markdown／CSV／HTML、字詞對照、⛔ 撤稿；純函式）、兩個視窗（共用 `export-window.css` 的資料夾列與選項）、寫檔與剪貼簿 |
+| `content/vocab.js` | PICO 檢索詞表：詞表資料（中文詞、英文自由詞、MeSH 與 Entry Terms、CINAHL 主題詞）、PubMed／CINAHL／華藝檢索式、已在檢索式、方法章關鍵字表、寫回概念卡片同義詞（純函式）、問題卡視窗裡的區塊 |
+| `content/stats-explainer.js` | 讀懂統計：PDF 選取框的按鈕、方法／統計分析節錄、提示與 JSON 解析、數字核對、面板的「統計解釋」、存到筆記 |
+| `content/appraisal-coach.js` | 評讀陪練：只送原文與題目的提示、解析 AI 的 JSON、引文核對、差異比對與你的決定 |
+| `content/synthesis.js`、`review-draft.js`、`progress-report.js` | 文獻比較表、文獻探討草稿、進度報告（含【決定】問題的勾選框、帶到下一期） |
+| `content/advisor.js` | 指導教授會議：想問老師的候選問題（規則、各類上限、全部不勾）、⚠️ 句子的想問老師標記、只增不改的決策紀錄（純函式）、面板的「⚠️ 還沒查證的句子」、決策紀錄與口試準備的寫入 |
+| `content/defense-questions.js` | 口試問題庫：依專案狀態出題的規則與出處、口試準備筆記（回答的標題只加不改；純函式） |
+| `content/draft-check.js` | 草稿綜整健檢：段落、Pandoc 與 APA 引文、第一作者＋年份對照、五項檢查、健檢筆記與「忽略這一項」（純函式）、對話框 |
+| `content/gap-cards.js` | 缺口論證卡：可以論證的缺口、PubMed 檢索式、卡片的事實區塊與你的回答、狀態、主題頁的缺口行（純函式）、對話框、PubMed 筆數、儀表板更新時離線重算 |
+| `site/` | GitHub Pages：安裝精靈、快速搜尋、評讀表（部署時把 `content/appraisal-tools.js` 和 `content/query-check.js` 複製進去，複本不進版控） |
+| `research-brain/` | Claude Code／Codex CLI 研究大腦設定檔 |
+| `test/` | `*.test.cjs`（`npm test`）、`e2e/`（真實 Zotero）、`live/check-links.mjs`（外部連線檢查，不在 `npm test` 內） |
+
+## 真實 Zotero 測試（e2e）
+
+`npm test` 用模擬的 Zotero；`.github/workflows/e2e.yml` 則把建置好的 `.xpi` 裝進**真正的 Zotero 10**（Linux 版、當下最新的正式版）跑一次。每次 push、PR 自動執行，也可以在 GitHub → Actions → **e2e** → **Run workflow** 手動跑。不連 Notion 或任何 AI 服務。
+
+### e2e 怎麼跑、檢查哪些項目
+
+`test/e2e/run.sh` 建立全新的 Zotero 設定檔，把外掛和測試用的小外掛（`test/e2e/harness/`）放進去，在 Xvfb 下啟動（另開一個已解鎖的 gnome-keyring）。Zotero 啟動兩次：先**不裝外掛**記下 Zotero 本身的主控台錯誤（`baseline.json`），再裝外掛執行檢查，結果寫進 `results.json`。結果表格在該次 Actions 的摘要；失敗時另外上傳 `results.json`、`zotero.log` 和測試用的 vault。
+
+- 外掛已啟用、所有模組都載入；啟動時沒有外掛的錯誤，也沒有「不裝外掛時不會出現」的錯誤
+- 右鍵（各一個 ZotMax 子選單）／工具選單、設定頁、條目窗格區塊都有註冊；快速指令視窗打得開、找「分類」第一個是文獻自動分類、Esc 關閉、快捷鍵有效；所有 Fluent 字串在 en-US 與 zh-TW 都找得到
+- API key 經由真正的密碼管理員存取並有作業系統鑰匙圈加密；舊版設定的搬移
+- 在真的文獻庫建立條目（中文作者、子筆記、標籤、分類）與 PDF 附件（有文字層的與純圖片的），由 Zotero 的 PDF worker 判斷 `ok`／`none`／`no_pdf`
+- 同步到 Obsidian（不呼叫 AI）：筆記、frontmatter、`.base` 檔、中文 APA 與 Zotero citeproc 的英文 APA
+- 閱讀狀態寫回 Zotero 標籤；`references.json` 與 `references.bib`
+- 篩選決定寫到標籤，產生 PRISMA 筆記與證據表 CSV
+- 自動同步；AI 筆記（只把外掛內的 `fetch` 換成假的 Claude 回應）
+- 文獻自動分類（只用規則與研究設計推測）：建立子分類、不重複建立、復原後清乾淨、原本的分類不變；確認視窗按「取消」不寫入
+- 中文文獻補強：一筆資料凌亂的中文條目（民國年、全形頁碼、兩位作者擠一格、DOI 在「其他」欄、語言空白）在確認視窗套用後欄位正確、存進資料庫，復原後回到原樣，測完刪除
+- 條目窗格顯示 AI 筆記；設定頁能開啟、值與已存的 token 正確，關閉後新輸入的 key 有存下
+- 工具列按鈕的位置、名稱、圖示、方向鍵；選單依六個階段、小子選單和「更多…」排，依開關顯示；關掉「工具列按鈕」即時隱藏
+- 首次設定精靈從「身分」開始；設定頁「功能」的身分卡片；PICO 兩個視窗的樣式（`export-window.css`）有載入
+- 網頁版 AI：視窗從 `chrome://zotero-bridge/` 打開、樣式有載入，「複製提示詞」含這篇的資料，貼回的回答即時檢查後存成 AI 子筆記並同步到 Obsidian
+- 整理 vault：把前面測試寫出的平鋪 vault 搬到 `10 文獻/<分類>`、`00 首頁`、`90 系統`，使用者自己的連結跟著改，之後的同步寫在新位置
+- 停用再啟用外掛：選單、區塊、FTL、工具列按鈕都清掉再註冊回來
+
+Zotero 10.0.6 每註冊一次外掛的語系檔就會在主控台記一筆 `uncaught exception: undefined`（不裝外掛時一樣會發生，由 baseline 驗證），不算外掛的錯誤。Zotero 的背景搜尋索引在測試期間關掉：測試用的掃描版 PDF 索引不了，它幾秒後會在主控台記「Full-text index queues aren't draining」，落在剛好在跑的測試上；外掛不使用這個索引。
+
+## 外部服務連線檢查（link-check）
+
+開發環境連不到 PubMed、OpenAlex 和各資料庫，所以 `.github/workflows/link-check.yml` 在 GitHub Actions 上實際連線（每週一自動執行；改了 `content/search-links.js`、`pubmed-watch.js`、`citation-chase.js`、`site/search.html` 也會跑；可在 Actions → **link-check** → **Run workflow** 手動執行）。
+
+- `test/live/check-links.mjs` 用外掛與網頁的資料庫清單組出每個搜尋網址，以 `fall prevention older adults`（中文資料庫用 `跌倒 預防`）實際開啟：一般 HTTP 連線加上無頭 Chromium，判斷是結果頁、首頁、登入頁、被擋或壞掉。不確定的會試其他網址寫法，開首頁的會在網站搜尋框實際輸入。
+- NCBI E-utilities：用外掛自己的函式組網址、解析回應，確認用到的欄位都還在。
+- OpenAlex：引文追蹤用到的每個參數，最後用 `chase()` 對一篇常被引用的護理研究（Aiken et al., 2002, JAMA）實際跑一次。
+- 結果在該次執行的摘要與 `link-check-report` 附件。只有明確壞掉（404、網址錯誤、NCBI／OpenAlex 欄位不符）才算失敗；擋雲端主機的網站標成「被擋」，不算失敗。
+
+## 使用說明怎麼寫
+
+- `README.md` 只有一頁（約 120 行以內）：是什麼、安裝、第一次打開、六個階段、研究專案頁、沒有 Obsidian 也可以、費用與隱私、去哪裡找幫忙。兩個舊的深層連結標題「Word 的中文 APA 引用」「評讀表網頁」留著當指標（Word 引用樣式檔和評讀表網頁連到它們）。
+- 詳細說明在 `docs/guide/`：每個研究階段一頁（`1-question.md` … `6-write.md`），加上 `setup.md`、`project-page.md`、`faq.md`、`changelog.md`。每一頁開頭先講結論，再列指令在三種身分的位置、開關、沒有 Obsidian 時的差異和一個虛構資料的例子。
+- 圖片放在 `docs/images/`，說明頁用 `../images/x.png`。程式、CSL 檔或網站連到的標題，文字不要改（GitHub 依標題文字產生錨點）。
+- 範例一律用虛構的資料；學術主張照舊用 APA 格式附出處。

@@ -817,6 +817,13 @@
 		let vaultName = PathUtils.filename(settings.vaultPath);
 		// A plain notes folder: no Canvas files (Obsidian only)
 		let canvases = settings.app !== "folder";
+		// A note's link for the 群島地圖 (an HTML file opened in the browser): obsidian:// in a vault, the file itself in a plain folder
+		let noteURL = (rel) => {
+			if (settings.app !== "folder") return core.obsidianURI(vaultName, rel);
+			let path = PathUtils.join(settings.vaultPath, ...String(rel).split("/").filter(Boolean));
+			if (!/\.(md|canvas|base|html)$/i.test(path)) path += ".md";
+			return PathUtils.toFileURI ? PathUtils.toFileURI(path) : "file://" + encodeURI(path);
+		};
 		let worlds = new Map();
 		let maps = [];
 		let homePlanets = [];
@@ -833,10 +840,10 @@
 				}
 				let data = P.planetData(pl, {
 					stats: records => topicStats({ records }, { aliases: ctx.aliases, now }), designLabel, squares: t => directionSquares(t),
-					link: path => (linkOf(path) ? core.obsidianURI(vaultName, linkOf(path)) : ""), planetLink: core.obsidianURI(vaultName, linkOf(pl.path)),
-					card: P.cardForPath(pl.path), bot, botLink: bot ? core.obsidianURI(vaultName, bot.link) : "", aliases: ctx.aliases,
+					link: path => (linkOf(path) ? noteURL(linkOf(path)) : ""), planetLink: noteURL(linkOf(pl.path)),
+					card: P.cardForPath(pl.path), bot, botLink: bot ? noteURL(bot.link) : "", aliases: ctx.aliases,
 					levelUps: ((history && history.events) || []).filter(e => e.planet === pl.path), series: (history && history.series) || {},
-					quests: q ? q.entry : null, questLog: q ? (history.quests || []).filter(x => x.planet === pl.path) : [], noteLink: l => core.obsidianURI(vaultName, l), now,
+					quests: q ? q.entry : null, questLog: q ? (history.quests || []).filter(x => x.planet === pl.path) : [], noteLink: l => noteURL(l), now,
 					// 📝 the outline's 主張鷹架 and the planet's GRADE certainty (grade.js)
 					scaffold: P.scaffoldOn(), grade: P.gradeForPath(pl.path), gradeOn: P.gradeOn(),
 					// 🧭 缺口論證卡: the gap prompt asks to check for a missed search first

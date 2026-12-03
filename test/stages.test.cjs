@@ -2,7 +2,8 @@
 // command catalog (every entry a real command of its stage, bundles of one stage with at most four plain
 // commands, at most three top-level entries per stage and 18 per identity), and model(): hidden entries,
 // bundles that collapse or hide, state entries at the end of stage 5, undo entries after their command,
-// 「更多…」 holding exactly what shows and has no place above, and ⚙️ 完整 flat.
+// 「更多…」 holding exactly what shows and has no place above (VIA_PROJECT never: the 研究專案頁 window has them), and
+// ⚙️ 完整 flat.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");

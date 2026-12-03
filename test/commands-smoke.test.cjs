@@ -1,6 +1,6 @@
 // The command catalog (content/commands.js) and everything generated from it, through the real plugin in
 // a mocked Zotero with jsdom windows: one 「ZotMax ▸」 submenu in the item and in the collection
-// menu (the six workflow stages, at most two levels), a Tools menu with only 設定…, 快速指令… and the batch
+// menu (the six workflow stages, at most two levels; 研究專案頁… first in the collection menu), a Tools menu with only 設定…, 快速指令… and the batch
 // entries, live gating, the commands acting on what was right-clicked, 快速指令 (search in Chinese and
 // English, fuzzy, keyboard, disabled results with their reason, settings destinations), the shortcut,
 // and a shutdown that leaves nothing behind.
@@ -634,14 +634,16 @@ test("collection menu: 研究專案頁… first with its separator, behind its s
 	F.setEnabled("projectPage", false);
 	assert.equal(shown(collMenu, cctx)[0], "# zotero-bridge-stage-question");
 	F.setEnabled("projectPage", true);
-	// Every stage off: the menu still opens for 研究專案頁…, without a dangling separator
-	for (let f of F.FEATURES.map(x => x.id).filter(id => id !== "projectPage")) F.setEnabled(f, false);
-	assert.equal(showing(collMenu, cctx).visible, true);
+	// Only 檢索驗證 left below it: no dangling separator once that goes too; the submenu then hides as before
+	// (研究專案頁… alone stays in the toolbar menu and 快速指令)
+	for (let f of F.FEATURES.map(x => x.id).filter(id => !["projectPage", "searchValidation"].includes(id))) F.setEnabled(f, false);
+	same(shown(collMenu, cctx), ["zotero-bridge-cmd-project", "—", "# zotero-bridge-stage-search", "zotero-bridge-cmd-search-validation"]);
+	F.setEnabled("searchValidation", false);
 	same(shown(collMenu, cctx), ["zotero-bridge-cmd-project"]);
-	// No collection (My Library): the menu stays hidden
-	assert.equal(showing(collMenu, { collectionTreeRows: [] }).visible, false);
-	F.setEnabled("projectPage", false);
 	assert.equal(showing(collMenu, cctx).visible, false);
+	// No collection (My Library): hidden
+	F.setEnabled("searchValidation", true);
+	assert.equal(showing(collMenu, { collectionTreeRows: [] }).visible, false);
 	same(env.errors, []);
 });
 

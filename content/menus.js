@@ -42,9 +42,10 @@
 
 	function menuVisible(surface, context) {
 		let sel = C().fromContext(surface, context);
-		// The collection menu needs a collection (not My Library, a saved search, the trash…)
+		// The collection menu needs a collection (not My Library, a saved search, the trash…); like before, it shows
+		// while a stage has something for it (研究專案頁… alone is in the toolbar menu and 快速指令)
 		if (surface === "collection" && !sel.collections.length) return false;
-		return projectVisible(surface, sel) || visibleGroups(surface, sel).length > 0;
+		return visibleGroups(surface, sel).length > 0;
 	}
 
 	function args(entry) {
