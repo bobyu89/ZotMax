@@ -1,6 +1,6 @@
 // The command catalog (content/commands.js) and everything generated from it, through the real plugin in
 // a mocked Zotero with jsdom windows: one 「ZotMax ▸」 submenu in the item and in the collection
-// menu (workflow groups, at most two levels), a Tools menu with only 設定…, 快速指令… and the batch
+// menu (the six workflow stages, at most two levels), a Tools menu with only 設定…, 快速指令… and the batch
 // entries, live gating, the commands acting on what was right-clicked, 快速指令 (search in Chinese and
 // English, fuzzy, keyboard, disabled results with their reason, settings destinations), the shortcut,
 // and a shutdown that leaves nothing behind.
@@ -65,7 +65,6 @@ const OLD_ENTRIES = [
 	["zotero-bridge-pubmed-watch-tools", "zotero-bridge-menu-pubmed-watch", "pubmed-watch", []],
 	["zotero-bridge-dashboard-tools", "zotero-bridge-menu-dashboard", "dashboard", []],
 	["zotero-bridge-concepts-tools", "zotero-bridge-menu-concepts-update", "concepts", []],
-	["zotero-bridge-concepts-tools", "zotero-bridge-menu-concepts-ai", "concepts-ai", []],
 	["zotero-bridge-chase-tools", "zotero-bridge-chase-tools-included", "chase-included", ["collection"]],
 	["zotero-bridge-chase-tools", "zotero-bridge-chase-tools-import", "chase-import", ["collection"]],
 	["zotero-bridge-search-tools", "zotero-bridge-search-tools", "quick-search", []],
@@ -76,6 +75,18 @@ const OLD_ENTRIES = [
 	["zotero-bridge-ai-batch-tools", "zotero-bridge-menu-ai-batch-check", "ai-batch-check", ["tools"]],
 	["zotero-bridge-ai-batch-tools", "zotero-bridge-menu-ai-batch-cancel", "ai-batch-cancel", ["tools"]],
 ];
+
+// The command → stage table of the 0.44.0 design (§5.1), in catalog order
+const STAGES = {
+	question: ["topic-wizard", "pico-card"],
+	search: ["quick-search", "search-item", "search-log", "search-validation", "chase-items", "chase-included", "chase-import"],
+	inbox: ["topic-bot-setup", "topic-bot-run", "topic-bot-import", "pubmed-watch", "zh-meta", "zh-meta-undo", "classify", "classify-undo"],
+	screen: ["screen", "dedup", "prisma"],
+	read: ["sync", "sync-no-ai", "sync-obsidian", "sync-notion", "status", "resume", "stop", "discard", "regenerate", "manual-ai", "appraisal-coach",
+		"appraisal-summary", "grade", "explain-stats", "ai-batch-check", "ai-batch-cancel", "vault-layout"],
+	write: ["draft-check", "gap-card", "progress-report", "decision-log", "defense-bank", "synthesis", "review-draft", "pico-table", "bibliography",
+		"export-collection", "word-style", "dashboard", "planet-map", "planet-build", "planet-build-undo", "concepts"],
+};
 
 function makeMainWindow(selection, opened) {
 	let dom = new JSDOM(MAIN_WINDOW);
@@ -378,16 +389,28 @@ test("catalog: unique IDs, every command and variant runnable, real switches, ke
 	}
 	// Every command is gated by a real switch except the ones that must stay reachable
 	let ungated = C.COMMANDS.filter(c => !c.features.length).map(c => c.id);
-	same(ungated, ["stop", "discard", "classify-undo", "vault-layout", "zh-meta-undo", "ai-batch-check", "ai-batch-cancel"]);
+	same(ungated, ["zh-meta-undo", "classify-undo", "stop", "discard", "ai-batch-check", "ai-batch-cancel", "vault-layout"]);
 	// The list variants fill as many slots as the modules allow
 	assert.equal(C.get("screen-ft-exclude").max, env.ZB.screening.MAX_MENU_REASONS);
 	assert.equal(C.get("search-db").max, env.ZB.searchLinks.MENU_SLOTS);
-	// Groups and settings destinations
-	same(C.GROUPS.map(g => g.label), ["同步", "整理", "找文獻", "篩選與評讀", "AI 輔助與寫作"]);
-	for (let g of C.GROUPS) assert.equal(ftlText(zh, g.l10n), g.label);
+	// Groups: the six stages, the same as the feature catalog's; each command in its stage, in this order
+	same(C.GROUPS.map(g => g.id), ["question", "search", "inbox", "screen", "read", "write"]);
+	same(C.GROUPS.map(g => g.label), ["1 研究問題", "2 檢索", "3 每日新文獻", "4 篩選", "5 閱讀與評讀", "6 寫作"]);
+	same(C.GROUPS.map(g => [g.id, g.label, g.l10n]), F.GROUPS.slice(0, 6).map(g => [g.id, g.label, g.l10n]));
+	for (let g of C.GROUPS) {
+		assert.equal(g.l10n, `zotero-bridge-stage-${g.id}`);
+		assert.equal(ftlText(zh, g.l10n), g.label);
+		assert.match(zh, new RegExp(`^${g.l10n} = ${g.label}\n {4}\.label = ${g.label}$`, "m"), `${g.l10n}: a menu caption too`);
+	}
+	same(C.COMMANDS.map(c => [c.group, c.id]), Object.entries(STAGES).flatMap(([g, list]) => list.map(id => [g, id])));
+	assert.equal(C.COMMANDS.length, 53);
+	same(C.get("planet-map").features, ["planetMap"]);
+	for (let gone of ["concepts-ai", "gemini-export"]) assert.equal(C.get(gone), null, gone);
 	same(C.SECTIONS.map(s => s.id), ["features", "sync", "obsidian", "notion", "routing", "autosync", "status", "apaZh", "bibliography",
-		"concepts", "fulltext", "colors", "classify", "topicWizard", "searchLinks", "ncbi", "pubmedWatch", "citationChase", "topicBot", "searchLog", "searchValidation", "screening", "retraction", "pico", "ai", "usage", "geminiNotebook",
+		"concepts", "fulltext", "colors", "classify", "topicWizard", "searchLinks", "ncbi", "pubmedWatch", "citationChase", "topicBot", "searchLog", "searchValidation", "screening", "retraction", "pico", "ai", "usage",
 		"advisor", "draftCheck", "gapCards"]);
+	// 同義詞表 is always there, whatever the concept-card switch
+	same(C.SECTIONS.find(s => s.id === "concepts").features, []);
 	for (let s of C.SECTIONS) {
 		assert.equal(ftlText(zh, s.l10n), s.label, `section ${s.id}`);
 		assert.ok(ftlText(en, s.l10n), `en-US section ${s.id}`);
@@ -426,7 +449,7 @@ test("every entry of the old menus is reachable: same command, on the surfaces t
 
 // ---------- the menus ----------
 
-test("right-click and Tools menus: one ZotMax submenu each, workflow groups, two levels at most; Tools keeps settings, palette, batch entries", async () => {
+test("right-click and Tools menus: one ZotMax submenu each, grouped by stage, two levels at most; Tools keeps settings, palette, batch entries", async () => {
 	let env = await setup();
 	let { a, collection } = papers(env);
 	// Exactly three registrations: the item menu, the collection menu, the Tools menu
@@ -446,58 +469,66 @@ test("right-click and Tools menus: one ZotMax submenu each, workflow groups, two
 			for (let grandchild of child.menus || []) assert.notEqual(grandchild.menuType, "submenu", `${child.l10nID}: no third level`);
 		}
 	}
-	// 研究生引導, one item right-clicked
+	// 🎓 研究生論文 (a fresh profile), one item right-clicked
 	let ctx = { items: [a], collectionTreeRows: [row(collection)] };
 	assert.equal(showing(itemMenu, ctx).visible, true);
 	same(shown(itemMenu, ctx), [
-		"# zotero-bridge-toolbar-group-sync",
+		"# zotero-bridge-stage-search",
+		"zotero-bridge-search-menu ▸", "zotero-bridge-toolbar-chase-items",
+		"—", "# zotero-bridge-stage-inbox",
+		"zotero-bridge-cmd-zh-meta",
+		"—", "# zotero-bridge-stage-screen",
+		"zotero-bridge-toolbar-screen ▸",
+		"—", "# zotero-bridge-stage-read",
 		"zotero-bridge-menu-sync", "zotero-bridge-menu-no-ai", "zotero-bridge-menu-obsidian", "zotero-bridge-menu-notion",
-		"—", "# zotero-bridge-toolbar-group-organize",
-		"zotero-bridge-classify-tools", "zotero-bridge-cmd-zh-meta",
-		"—", "# zotero-bridge-toolbar-group-search",
-		"zotero-bridge-search-menu ▸",
-		"—", "# zotero-bridge-toolbar-group-appraise",
-		"zotero-bridge-toolbar-screen ▸", "zotero-bridge-cmd-pico-table",
-		"—", "# zotero-bridge-toolbar-group-ai",
-		"zotero-bridge-menu-regenerate", "zotero-bridge-cmd-manual-ai",
+		"zotero-bridge-menu-regenerate", "zotero-bridge-cmd-manual-ai", "zotero-bridge-cmd-appraisal-coach",
+		"—", "# zotero-bridge-stage-write",
+		"zotero-bridge-menu-synthesis", "zotero-bridge-cmd-pico-table",
 	]);
 	// Captions are never commands and look like the toolbar's
-	let caption = itemMenu.menus.find(m => m.l10nID === "zotero-bridge-toolbar-group-sync");
+	let caption = itemMenu.menus.find(m => m.l10nID === "zotero-bridge-stage-read");
 	assert.equal(caption.onCommand, undefined);
 	same(showing(caption, ctx).classes, ["zotero-bridge-caption"]);
 	// The collection menu: the collection's commands
 	let cctx = { collectionTreeRows: [row(collection)] };
 	assert.equal(showing(collMenu, cctx).visible, true);
 	same(shown(collMenu, cctx), [
-		"# zotero-bridge-toolbar-group-sync",
+		"# zotero-bridge-stage-question",
+		"zotero-bridge-cmd-topic-wizard", "zotero-bridge-cmd-pico-card",
+		"—", "# zotero-bridge-stage-search",
+		"zotero-bridge-cmd-search-log", "zotero-bridge-cmd-search-validation", "zotero-bridge-chase-tools-included", "zotero-bridge-chase-tools-import",
+		"—", "# zotero-bridge-stage-inbox",
+		"zotero-bridge-cmd-topic-bot-setup", "zotero-bridge-cmd-topic-bot-run", "zotero-bridge-cmd-topic-bot-import", "zotero-bridge-cmd-zh-meta",
+		"—", "# zotero-bridge-stage-screen",
+		"zotero-bridge-screen-tools-dedup", "zotero-bridge-screen-tools-prisma",
+		"—", "# zotero-bridge-stage-read",
 		"zotero-bridge-menu-sync", "zotero-bridge-menu-no-ai", "zotero-bridge-menu-obsidian", "zotero-bridge-menu-notion",
-		"—", "# zotero-bridge-toolbar-group-organize",
-		"zotero-bridge-classify-tools", "zotero-bridge-cmd-planet-map", "zotero-bridge-cmd-planet-build", "zotero-bridge-cmd-export-collection", "zotero-bridge-cmd-zh-meta",
-		// 研究主題精靈 (0.43.0), 檢索日誌 and 檢索驗證 are on in 研究生引導 too
-		"—", "# zotero-bridge-toolbar-group-search",
-		"zotero-bridge-cmd-topic-wizard", "zotero-bridge-cmd-search-log", "zotero-bridge-cmd-search-validation",
-		"—", "# zotero-bridge-toolbar-group-appraise",
-		"zotero-bridge-screen-tools-dedup", "zotero-bridge-screen-tools-prisma", "zotero-bridge-appraisal-tools-summary", "zotero-bridge-cmd-pico-card", "zotero-bridge-cmd-pico-table", "zotero-bridge-cmd-grade",
-		// 缺口論證卡 (0.42.0) is on in 研究生引導 too
-		"—", "# zotero-bridge-toolbar-group-ai",
-		"zotero-bridge-menu-regenerate", "zotero-bridge-cmd-gap-card",
+		"zotero-bridge-menu-regenerate", "zotero-bridge-appraisal-tools-summary", "zotero-bridge-cmd-grade",
+		"—", "# zotero-bridge-stage-write",
+		"zotero-bridge-cmd-gap-card", "zotero-bridge-menu-synthesis", "zotero-bridge-cmd-pico-table", "zotero-bridge-cmd-export-collection",
+		"zotero-bridge-cmd-planet-build",
 	]);
-	// 進階: the AI writing and citation searching commands join their groups
+	// ⚙️ 完整: the optional ones join their stages
 	env.ZB.features.applyPreset("advanced");
 	same(shown(itemMenu, ctx).filter(x => !x.startsWith("#") && x !== "—"), [
+		"zotero-bridge-search-menu ▸", "zotero-bridge-toolbar-chase-items", "zotero-bridge-cmd-zh-meta", "zotero-bridge-classify-tools",
+		"zotero-bridge-toolbar-screen ▸",
 		"zotero-bridge-menu-sync", "zotero-bridge-menu-no-ai", "zotero-bridge-menu-obsidian", "zotero-bridge-menu-notion",
-		"zotero-bridge-classify-tools", "zotero-bridge-cmd-zh-meta", "zotero-bridge-search-menu ▸", "zotero-bridge-toolbar-chase-items", "zotero-bridge-toolbar-screen ▸",
-		"zotero-bridge-cmd-appraisal-coach", "zotero-bridge-cmd-pico-table",
-		"zotero-bridge-menu-regenerate", "zotero-bridge-cmd-manual-ai", "zotero-bridge-menu-synthesis", "zotero-bridge-menu-review-draft", "zotero-bridge-cmd-gemini-export",
+		"zotero-bridge-menu-regenerate", "zotero-bridge-cmd-manual-ai", "zotero-bridge-cmd-appraisal-coach",
+		"zotero-bridge-menu-synthesis", "zotero-bridge-menu-review-draft", "zotero-bridge-cmd-pico-table",
 	]);
 	same(shown(collMenu, cctx).filter(x => !x.startsWith("#") && x !== "—"), [
+		"zotero-bridge-cmd-topic-wizard", "zotero-bridge-cmd-pico-card",
+		"zotero-bridge-cmd-search-log", "zotero-bridge-cmd-search-validation", "zotero-bridge-chase-tools-included", "zotero-bridge-chase-tools-import",
+		"zotero-bridge-cmd-topic-bot-setup", "zotero-bridge-cmd-topic-bot-run", "zotero-bridge-cmd-topic-bot-import", "zotero-bridge-cmd-zh-meta", "zotero-bridge-classify-tools",
+		"zotero-bridge-screen-tools-dedup", "zotero-bridge-screen-tools-prisma",
 		"zotero-bridge-menu-sync", "zotero-bridge-menu-no-ai", "zotero-bridge-menu-obsidian", "zotero-bridge-menu-notion",
-		"zotero-bridge-classify-tools", "zotero-bridge-cmd-planet-map", "zotero-bridge-cmd-planet-build", "zotero-bridge-cmd-export-collection", "zotero-bridge-cmd-zh-meta",
-		"zotero-bridge-cmd-topic-wizard", "zotero-bridge-chase-tools-included", "zotero-bridge-chase-tools-import",
-		"zotero-bridge-cmd-topic-bot-setup", "zotero-bridge-cmd-topic-bot-run", "zotero-bridge-cmd-topic-bot-import", "zotero-bridge-cmd-search-log", "zotero-bridge-cmd-search-validation",
-		"zotero-bridge-screen-tools-dedup", "zotero-bridge-screen-tools-prisma", "zotero-bridge-appraisal-tools-summary", "zotero-bridge-cmd-pico-card", "zotero-bridge-cmd-pico-table", "zotero-bridge-cmd-grade",
-		"zotero-bridge-menu-regenerate", "zotero-bridge-menu-synthesis", "zotero-bridge-menu-review-draft", "zotero-bridge-cmd-gap-card", "zotero-bridge-cmd-gemini-export",
+		"zotero-bridge-menu-regenerate", "zotero-bridge-appraisal-tools-summary", "zotero-bridge-cmd-grade",
+		"zotero-bridge-cmd-gap-card", "zotero-bridge-menu-synthesis", "zotero-bridge-menu-review-draft", "zotero-bridge-cmd-pico-table", "zotero-bridge-cmd-export-collection",
+		"zotero-bridge-cmd-planet-map", "zotero-bridge-cmd-planet-build",
 	]);
+	// No removed command anywhere
+	for (let m of [itemMenu, collMenu]) assert.ok(!m.menus.some(x => /gemini|concepts-ai/.test(x.l10nID || "")));
 	// Tools: 設定… and 快速指令… always; the batch entries only while they apply
 	let tools = env.menus.find(o => o.menuID === "zotero-bridge-tools").menus;
 	same(tools.map(m => m.l10nID), [
@@ -524,24 +555,26 @@ test("gating is live: switched-off commands, empty groups and empty submenus hid
 	let ctx = { items: [a], collectionTreeRows: [] };
 	let cctx = { collectionTreeRows: [row(collection)] };
 	let registered = env.menus.slice();
-	assert.ok(!shown(itemMenu, ctx).includes("zotero-bridge-menu-synthesis"));
-	F.setEnabled("synthesis", true);
-	assert.ok(shown(itemMenu, ctx).includes("zotero-bridge-menu-synthesis"));
+	assert.ok(!shown(itemMenu, ctx).includes("zotero-bridge-menu-review-draft"));
+	F.setEnabled("reviewDraft", true);
+	assert.ok(shown(itemMenu, ctx).includes("zotero-bridge-menu-review-draft"));
 	F.setEnabled("screening", false);
 	assert.ok(!shown(itemMenu, ctx).includes("zotero-bridge-toolbar-screen ▸"));
-	assert.ok(shown(itemMenu, ctx).includes("zotero-bridge-cmd-pico-table"), "PICO 表 keeps the group while it is on");
-	F.setEnabled("pico", false);
-	assert.ok(!shown(itemMenu, ctx).includes("# zotero-bridge-toolbar-group-appraise"), "the group hides with its caption");
-	// AI notes need the sync: off with it
+	assert.ok(!shown(itemMenu, ctx).includes("# zotero-bridge-stage-screen"), "the stage hides with its caption");
+	F.setEnabled("zhMeta", false);
+	assert.ok(shown(itemMenu, ctx).includes("# zotero-bridge-stage-inbox") === false, "3 每日新文獻 had only 中文文獻補強 for an item");
+	// AI notes need the sync: off with it, and the coach with them
 	F.setEnabled("sync", false);
 	assert.ok(!shown(itemMenu, ctx).includes("zotero-bridge-menu-regenerate"));
-	// The first group that shows has no separator above it
-	F.setEnabled("autoClassify", false);
-	F.setEnabled("zhMeta", false);
+	assert.ok(!shown(itemMenu, ctx).includes("# zotero-bridge-stage-read"));
+	// The first stage that shows has no separator above it
 	F.setEnabled("searchLinks", false);
-	same(shown(itemMenu, ctx), ["# zotero-bridge-toolbar-group-ai", "zotero-bridge-menu-synthesis"]);
-	// Nothing left: the whole submenu hides
+	F.setEnabled("citationChase", false);
+	F.setEnabled("pico", false);
 	F.setEnabled("synthesis", false);
+	same(shown(itemMenu, ctx), ["# zotero-bridge-stage-write", "zotero-bridge-menu-review-draft"]);
+	// Nothing left: the whole submenu hides
+	F.setEnabled("reviewDraft", false);
 	assert.equal(showing(itemMenu, ctx).visible, false);
 	// The collection submenu needs a collection (not My Library, a saved search…)
 	F.applyPreset("guided");
@@ -561,7 +594,7 @@ test("right-click commands act on what was right-clicked, as the old entries did
 	let env = await setup();
 	env.ZB.features.applyPreset("advanced");
 	let { a, b, note, collection, other } = papers(env);
-	let calls = spies(env, ["main.run", "main.runSynthesis", "reviewDraft.run", "classify.run", "zhMeta.run", "geminiExport.run", "screening.setDecision", "screening.dedupCollection",
+	let calls = spies(env, ["main.run", "main.runSynthesis", "reviewDraft.run", "classify.run", "zhMeta.run", "screening.setDecision", "screening.dedupCollection",
 		"screening.generateReport", "citationChase.chaseItems", "citationChase.chaseCollection", "citationChase.importChecked",
 		"topicBot.setup", "topicBot.run", "topicBot.importChecked", "planet.openForCollection", "planetBuild.run",
 		"bibliography.exportCollections", "appraisalForm.exportCollections", "searchLinks.showMore", "searchLinks.openTarget"]);
@@ -588,9 +621,6 @@ test("right-click commands act on what was right-clicked, as the old entries did
 	same(await fire(entry(collMenu, "zotero-bridge-classify-tools"), cctx), ["classify.run", [a, b, b]]);
 	same(await fire(entry(itemMenu, "zotero-bridge-cmd-zh-meta"), ctx), ["zhMeta.run", [a, note, b]]);
 	same(await fire(entry(collMenu, "zotero-bridge-cmd-zh-meta"), cctx), ["zhMeta.run", [a, b, b]]);
-	// 匯出給 Gemini Notebook: right-clicked items as 「選取的文獻」, a right-clicked collection by its name
-	same(await fire(entry(itemMenu, "zotero-bridge-cmd-gemini-export"), ctx), ["geminiExport.run", [a, note, b], { name: "" }]);
-	same(await fire(entry(collMenu, "zotero-bridge-cmd-gemini-export"), cctx), ["geminiExport.run", [a, b, b], { name: "跌倒回顧、睡眠" }]);
 	same(await fire(entry(itemMenu, "zotero-bridge-toolbar-chase-items"), ctx), ["citationChase.chaseItems", [a, note, b], collection]);
 	same(await fire(entry(collMenu, "zotero-bridge-chase-tools-included"), cctx), ["citationChase.chaseCollection", collection]);
 	same(await fire(entry(collMenu, "zotero-bridge-chase-tools-import"), cctx), ["citationChase.importChecked", collection]);
@@ -661,38 +691,37 @@ test("toolbar and palette commands keep the selection messages; Tools entries ru
 	same(env.errors, []);
 });
 
-test("Gemini Notebook: the export follows the toolbar selection (items, else the collection) and hides while switched off", async () => {
+test("0.44.0: 匯出給 Gemini Notebook and 概念卡片 AI 綜整 are gone from every surface; nothing else is", async () => {
 	let env = await setup();
 	let { ZB } = env;
 	let C = ZB.commands;
-	let { a, b, collection } = papers(env);
-	let calls = spies(env, ["geminiExport.run"]);
-	assert.equal(C.isVisible(C.get("gemini-export")), false, "off in 研究生引導");
 	ZB.features.applyPreset("advanced");
-	assert.equal(C.isVisible(C.get("gemini-export")), true);
-	// Items selected: 「選取的文獻」; nothing selected but a collection: that collection by name
-	env.selection.items = [a, b];
-	env.selection.collection = collection;
-	await C.execute("gemini-export", C.fromWindow(env.win, "toolbar"));
-	same(calls.pop(), ["geminiExport.run", [a, b], { name: "" }]);
-	env.selection.items = [];
-	await C.execute("gemini-export", C.fromWindow(env.win, "toolbar"));
-	same(calls.pop(), ["geminiExport.run", [a, b], { name: "跌倒回顧" }]);
+	for (let gone of ["gemini-export", "concepts-ai"]) assert.equal(C.get(gone), null, gone);
+	assert.equal(ZB.geminiExport, undefined, "the module is not loaded");
+	assert.equal(typeof ZB.concepts.synthesizeFromMenu, "undefined");
+	let entries = C.paletteEntries(C.fromWindow(env.win, "palette"));
+	// 「Gemini」 finds only the web AI chat (複製貼上), which is what replaces the export; 「概念 AI」 finds nothing
+	same(C.search(entries, "Gemini").map(e => e.id), ["manual-ai"]);
+	same(C.search(entries, "gemini notebook"), []);
+	same(C.search(entries, "概念 AI"), []);
+	assert.ok(!entries.some(e => e.id === "settings:geminiNotebook"));
+	// Every other command is still found by its own name
+	for (let c of C.COMMANDS.filter(x => !x.when)) assert.ok(C.search(entries, c.label).some(e => e.id === c.id), `${c.id}: 「${c.label}」`);
 	// No upload command of any kind: ZotMax only writes files
 	assert.ok(!C.COMMANDS.some(c => /upload/.test(c.id)));
 	same(env.errors, []);
 });
 
-test("0.42.0: 決策紀錄, 口試問題庫, 草稿綜整健檢 and 缺口論證卡 in the AI group, each behind its switch; 進度報告 finds 想問老師", async () => {
+test("0.42.0: 決策紀錄, 口試問題庫, 草稿綜整健檢 and 缺口論證卡 in 6 寫作, each behind its switch; 進度報告 finds 想問老師", async () => {
 	let env = await setup();
 	let { ZB } = env;
 	let C = ZB.commands;
 	let { collection } = papers(env);
 	let ids = C.COMMANDS.map(c => c.id);
-	same(ids.slice(ids.indexOf("progress-report"), ids.indexOf("progress-report") + 5), ["progress-report", "decision-log", "defense-bank", "draft-check", "gap-card"]);
+	same(ids.slice(ids.indexOf("draft-check"), ids.indexOf("draft-check") + 5), ["draft-check", "gap-card", "progress-report", "decision-log", "defense-bank"]);
 	for (let [id, feature] of [["decision-log", "advisorMeeting"], ["defense-bank", "advisorMeeting"], ["draft-check", "draftCheck"], ["gap-card", "gapCards"]]) {
 		let cmd = C.get(id);
-		assert.equal(cmd.group, "ai", id);
+		assert.equal(cmd.group, "write", id);
 		same(cmd.features, [feature]);
 		assert.equal(C.isVisible(cmd), true, `${id}: on in 研究生引導`);
 	}
@@ -768,10 +797,10 @@ test("palette search: Chinese and English keywords, case- and width-insensitive,
 	// 「AI 筆記（複製貼上，免 API key）」 is found too: it is the way around a key
 	same(C.search(entries, "api key").slice(0, 3).map(e => e.id).sort(), ["manual-ai", "settings:ai", "settings:ncbi"]);
 	same(C.search(entries, "xyzzy"), []);
-	// An empty query keeps the catalog order: commands in workflow groups, settings last
+	// An empty query keeps the catalog order: commands by stage, settings last
 	let all = C.search(entries, "  ");
 	assert.equal(all.length, entries.length);
-	assert.equal(all[0].id, "sync");
+	assert.equal(all[0].id, "topic-wizard");
 	assert.equal(all.at(-1).id, "settings:gapCards");
 	// Switched-off commands are found too, after the ones that can run when they score the same
 	env.ZB.features.setEnabled("synthesis", false);
@@ -803,6 +832,8 @@ test("palette window: grouped results, type to filter, arrows move, Enter runs t
 	let env = await setup();
 	let { a, b, collection } = papers(env);
 	let calls = spies(env, ["classify.run", "main.run"]);
+	// 文獻自動分類 is optional (off in 🎓): turned on for this test
+	env.ZB.features.setEnabled("autoClassify", true);
 	let { dialog, view, doc } = await openPalette(env);
 	let root = doc.getElementById("zb-palette");
 	let input = doc.getElementById("zb-pal-input");
@@ -814,9 +845,9 @@ test("palette window: grouped results, type to filter, arrows move, Enter runs t
 	assert.equal(doc.getElementById("zb-pal-status").getAttribute("role"), "status");
 	assert.equal(doc.documentElement.getAttribute("title"), "ZotMax 快速指令");
 	assert.match(root.querySelector(".zb-pal-foot").textContent, /上下鍵選擇 · Enter 執行 · Esc 關閉隨時開啟：Ctrl\+Shift\+P/);
-	// Empty query: grouped by workflow, settings last
-	same([...root.querySelectorAll(".zb-pal-group-title")].map(t => t.textContent), ["同步", "整理", "找文獻", "篩選與評讀", "AI 輔助與寫作", "設定"]);
-	assert.equal(root.querySelector('[aria-selected="true"]').getAttribute("data-zb-entry"), "sync");
+	// Empty query: grouped by stage, settings last
+	same([...root.querySelectorAll(".zb-pal-group-title")].map(t => t.textContent), ["1 研究問題", "2 檢索", "3 每日新文獻", "4 篩選", "5 閱讀與評讀", "6 寫作", "設定"]);
+	assert.equal(root.querySelector('[aria-selected="true"]').getAttribute("data-zb-entry"), "topic-wizard");
 	assert.equal(input.getAttribute("aria-activedescendant"), root.querySelector('[aria-selected="true"]').id);
 	// Nothing selected: the item commands say what they need
 	let syncRow = root.querySelector('[data-zb-entry="sync"]');
@@ -832,7 +863,7 @@ test("palette window: grouped results, type to filter, arrows move, Enter runs t
 	input.dispatchEvent(new doc.defaultView.Event("input"));
 	let options = () => [...root.querySelectorAll('[role="option"]')];
 	assert.equal(options()[0].getAttribute("data-zb-entry"), "classify");
-	assert.equal(options()[0].querySelector(".zb-pal-group-tag").textContent, "整理");
+	assert.equal(options()[0].querySelector(".zb-pal-group-tag").textContent, "3 每日新文獻");
 	assert.match(doc.getElementById("zb-pal-status").textContent, /^\d+ 個結果$/);
 	press(doc, input, "ArrowDown");
 	assert.equal(view.active().id, options()[1].getAttribute("data-zb-entry"));
@@ -868,6 +899,8 @@ test("palette window: grouped results, type to filter, arrows move, Enter runs t
 test("palette: a switched-off result shows where to turn it on and never runs; one without a selection says what to select", async () => {
 	let env = await setup();
 	let calls = spies(env, ["main.runSynthesis", "screening.dedupCollection"]);
+	// 文獻比較表 is on in 🎓: switched off here
+	env.ZB.features.setEnabled("synthesis", false);
 	let { dialog, view, doc } = await openPalette(env);
 	view.query("比較表");
 	let first = doc.querySelector('[role="option"]');
@@ -879,18 +912,18 @@ test("palette: a switched-off result shows where to turn it on and never runs; o
 	assert.equal(first.getAttribute("aria-describedby"), why.id);
 	let button = why.querySelector("button.zb-pal-open-settings");
 	assert.equal(button.textContent, "打開設定");
-	// Enter on it opens the settings at 功能 instead of running it
+	// Enter on it opens the settings at its own switch in 功能 instead of running it
 	assert.equal(view.choose(), "settings");
 	assert.equal(dialog.closed, true);
 	same(env.prefsOpened.pop(), ["zotero-bridge-prefs"]);
-	assert.equal(env.prefStore[P + "prefs.pendingSection"], "features");
+	assert.equal(env.prefStore[P + "prefs.pendingSection"], "feature:synthesis");
 	// The button does the same
 	({ dialog, view, doc } = await openPalette(env));
 	view.query("比較表");
 	doc.querySelector("button.zb-pal-open-settings").click();
 	assert.equal(dialog.closed, true);
 	same(env.prefsOpened.pop(), ["zotero-bridge-prefs"]);
-	assert.equal(env.prefStore[P + "prefs.pendingSection"], "features");
+	assert.equal(env.prefStore[P + "prefs.pendingSection"], "feature:synthesis");
 	// Required switch off: name the one to turn on (AI 筆記 needs 同步)
 	env.ZB.features.setEnabled("sync", false);
 	({ dialog, view, doc } = await openPalette(env));

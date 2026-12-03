@@ -11,22 +11,20 @@
  *     definition placeholder and 「✍️ 我的筆記」 stay the user's; notes are never deleted.
  *   - `<folder>/概念/概念索引.md`: every concept by frequency and a Mermaid graph of the top 15 and
  *     their co-occurrence.
- * Rebuilt from the Tools menu and after manual syncs (no network, no AI). Optionally an AI synthesis
- * per concept (Tools menu): the papers are labelled [S1]… by synthesis.js, numbers are checked like
- * review-draft.js, and the result goes into its own 「AI 綜整（草稿）」 block, which a rebuild keeps.
+ * Rebuilt from the Tools menu and after manual syncs (no network, no AI). A card's 「AI 綜整（草稿）」 block
+ * from earlier versions (the AI synthesis, removed in 0.44.0) sits outside the managed region and is kept
+ * as it is, like the rest of the user's part.
  *
  * The helpers at the top are pure (Node tests); the rest needs Zotero.
  */
 (function (root, factory) {
 	if (typeof module === "object" && module.exports) {
-		module.exports = factory(require("./core.js"), require("./dashboard.js"), require("./synthesis.js"),
-			require("./review-draft.js"), require("./search-links.js"), require("./usage.js"), globalThis);
+		module.exports = factory(require("./core.js"), require("./dashboard.js"), require("./search-links.js"), globalThis);
 	}
 	else {
-		(root.ZB = root.ZB || {}).concepts = factory(root.ZB.core, root.ZB.dashboard, root.ZB.synthesis,
-			root.ZB.reviewDraft, root.ZB.searchLinks, root.ZB.usage, root);
+		(root.ZB = root.ZB || {}).concepts = factory(root.ZB.core, root.ZB.dashboard, root.ZB.searchLinks, root);
 	}
-})(this, function (core, dashboard, synthesis, reviewDraft, searchLinks, usage, scope) {
+})(this, function (core, dashboard, searchLinks, scope) {
 	const PREF = "extensions.zotero-bridge.";
 	const DEFAULT_FOLDER = "概念";
 	const INDEX_NAME = "概念索引";
@@ -39,45 +37,17 @@
 	const MAX_INDEX_ROWS = 500;
 	const MAX_SUMMARY = 120;
 	const MAX_NAME = 80;
-	const MAX_CHOICES = 30;
-	const MAX_AI_SOURCES = 30;
 	const DASHBOARD_TOP = 10;
 	const HEAD_BYTES = 8192;
 	const USER_SECTION = "## ✍️ 我的筆記\n\n";
 	const DEFINITION_SECTION = "## 📖 我的定義\n\n> [!note] 用自己的話寫下這個概念的定義與出處（例如概念分析、理論或量表手冊）；這一段由你維護，ZotMax 不會覆寫。";
 	const MARK_START_RE = /^%% zotero-bridge:start.*%%[ \t]*$/m;
 	const MARK_END_RE = /^%% zotero-bridge:end %%[ \t]*$/m;
-	const AI_START = "%% zotero-bridge:concept-ai:start — AI 綜整由 ZotMax 產生，重新產生時會覆寫；要保留修改請複製到區塊外 %%";
-	const AI_END = "%% zotero-bridge:concept-ai:end %%";
-	const AI_START_RE = /^%% zotero-bridge:concept-ai:start.*%%[ \t]*$/m;
-	const AI_END_RE = /^%% zotero-bridge:concept-ai:end %%[ \t]*$/m;
-	const AI_HEADING = "AI 綜整（草稿）";
 	const KEY_CONCEPTS_RE = /^(#{1,6})[ \t]*(?:🔑[ \t]*)?(?:關鍵概念|key concepts?)(?![A-Za-z]).*$/imu;
 	const SUMMARY_RE = /^(#{1,6})[ \t]*一句話摘要[ \t]*$/m;
 	// The 看板's card title (core.js buildBoard)
 	const BOARD_SUMMARY_RE = /^(#{1,6})[ \t]*一句話[ \t]*$/m;
 	const NOT_REPORTED_RE = /^(?:n\/?a|null|none|無|不適用|未報告|文中未報告|not reported)$/i;
-
-	const DEFAULT_CONCEPT_PROMPT = `你是護理與醫學領域的研究助理，負責針對一個「概念」整合多篇文獻中與它有關的內容，寫成概念綜整草稿，放在研究生 Obsidian 的概念卡片中，供撰寫概念定義與文獻探討時參考。
-
-寫作規則：
-- 使用臺灣學術繁體中文；醫學、統計與研究方法術語保留英文。
-- 引用只能使用提供的代號 [S1]、[S2]…，放在所支持的句子末尾、句號之前；同時引用多篇寫成 [S1, S3]。不要寫作者姓名或年份，也不要自行列出參考文獻（系統會轉換成引文與 APA 7 參考文獻）。
-- 每個實證陳述都要標註代號；數字（樣本數、百分比、p 值、效應量、信賴區間）只能照抄提供資料中的數值並標註來源代號。
-- 只根據提供的內容撰寫，聚焦在這個概念；資料不足時寫「現有文獻未報告」，不得編造研究、數據或定義。
-- 不要使用表格，不要加前言或結語說明。
-
-輸出格式（標題必須完全一致）：
-## 定義與內涵
-（各文獻如何定義或操作化這個概念；定義不一致時並列比較）
-
-## 測量方式
-（使用的量表或指標與其信效度；沒有就寫「現有文獻未報告」）
-
-## 相關因素與介入
-## 研究結果的一致與分歧
-## 研究缺口
-`;
 
 	// ---------- names (pure) ----------
 
@@ -714,102 +684,6 @@
 		return parts.join("\n\n");
 	}
 
-	// ---------- AI synthesis (pure) ----------
-
-	/**
-	 * The prompt for one concept over its papers (synthesis.js labels them [S1]…).
-	 * sources: [{ data, aiMarkdown, study, annotationsText }]
-	 */
-	function buildConceptPrompt(concept, sources, opts = {}) {
-		let names = [concept.name, ...concept.aliases.slice(0, 8)];
-		return synthesis.buildSynthesisPrompt(
-			sources.map(src => Object.assign({}, src, { extra: reviewDraft.studyDataLines(src.study) })),
-			{
-				systemPrompt: (opts.systemPrompt && opts.systemPrompt.trim()) || DEFAULT_CONCEPT_PROMPT,
-				blocks: [`<concept>\n名稱：${concept.name}\n${names.length > 1 ? `其他寫法：${names.slice(1).join("、")}\n` : ""}類型：${concept.types.join("、")}\n</concept>`],
-				closing: `請依照系統指示，聚焦在「${concept.name}」撰寫概念綜整草稿。`,
-			});
-	}
-
-	function issueCount(issues) {
-		return issues.numbers.length + issues.unknown.length + (issues.truncated ? 1 : 0) + (issues.noCitations ? 1 : 0);
-	}
-
-	/**
-	 * The model's answer → { md, obsidian, issues } (issues as review-draft.js reports them: numbers not
-	 * found in the cited sources, unknown labels, uncited sources, a cut-off answer, no citations at all).
-	 * @param {Map<string,string>} texts source id → reviewDraft.sourceText()
-	 * @param {object} linkTargets source id → literature note link
-	 */
-	function processConceptDraft(text, entries, texts, linkTargets = {}) {
-		let { md, truncated } = reviewDraft.cleanDraft(text);
-		let unknown = [];
-		let obsidian = synthesis.resolveCitations(md, entries, "obsidian", linkTargets, { flagUnknown: true, unknown });
-		let uncited = reviewDraft.uncitedEntries(md, entries);
-		return {
-			md, obsidian,
-			issues: {
-				numbers: reviewDraft.checkNumbers(md, entries, texts),
-				unknown: [...new Set(unknown)],
-				uncited,
-				truncated,
-				noCitations: uncited.length === entries.length,
-			},
-		};
-	}
-
-	/** The 「AI 綜整（草稿）」 block. draft: processConceptDraft(); meta: { model, generatedAt } */
-	function buildAIBlock(draft, entries, meta = {}) {
-		let count = issueCount(draft.issues);
-		// The wording is review-draft.js's; a card has no Pandoc step
-		let lines = reviewDraft.issueLines(draft.issues, entries).map(l => l.replace("，Pandoc 不會轉換", ""));
-		let check = [
-			"### ⚠️ 查核清單",
-			"",
-			count ? `> [!warning] ${count} 項需要回原文確認` : "> [!success] 需要查核的數字都能在所引用文獻的筆記或摘要中找到",
-			...lines.map(l => `> - ${l}`),
-			">",
-			"> 數字只和各篇的 AI 筆記、結構化資料、摘要與劃線比對，不是 PDF 全文；系統只列出問題，沒有修改內容。",
-		].join("\n");
-		return [
-			AI_START,
-			`## 🤖 ${AI_HEADING}`,
-			`> [!warning] AI 草稿：由 ${meta.model || "AI"} 於 ${String(meta.generatedAt || "").slice(0, 10)} 依 ${entries.length} 篇文獻的 AI 筆記產生；`
-				+ "引用已轉為筆記連結，使用前請回原文確認。重新產生會覆寫這個區塊。",
-			core.demoteHeadings(draft.obsidian.trim(), 1),
-			core.demoteHeadings(synthesis.referenceList(entries), 1),
-			check,
-			AI_END,
-		].join("\n\n");
-	}
-
-	/** Put the AI block into a card: replace the old one, else after the managed region (else before 我的筆記, else at the end). */
-	function insertAIBlock(text, block, meta = {}) {
-		let { frontmatter, body } = core.splitFrontmatter(String(text || ""));
-		let start = AI_START_RE.exec(body);
-		let end = AI_END_RE.exec(body);
-		if (start && end && end.index > start.index) {
-			body = body.slice(0, start.index) + block + body.slice(end.index + end[0].length);
-		}
-		else {
-			let mark = MARK_END_RE.exec(body);
-			let user = /^## ✍️ 我的筆記[ \t]*$/m.exec(body);
-			if (mark) {
-				let at = mark.index + mark[0].length;
-				body = body.slice(0, at) + "\n\n" + block + body.slice(at);
-			}
-			else if (user) {
-				body = body.slice(0, user.index) + block + "\n\n" + body.slice(user.index);
-			}
-			else {
-				body = body.replace(/\s*$/, "") + "\n\n" + block + "\n";
-			}
-		}
-		if (frontmatter === null) return body;
-		let fm = meta.generatedAt ? core.setFrontmatterValue(frontmatter, "ai_synthesis", meta.generatedAt) : frontmatter;
-		return `---\n${fm}\n---\n` + body;
-	}
-
 	// ---------- vault (needs Zotero) ----------
 
 	function pref(key) {
@@ -1013,130 +887,6 @@
 		});
 	}
 
-	/** "library/KEY" / "groups/ID/KEY" → the Zotero item (null when gone). */
-	function itemForKey(zoteroKey) {
-		let m = /^(?:library|groups\/(\d+))\/([A-Z0-9]+)$/i.exec(String(zoteroKey || ""));
-		if (!m) return null;
-		let libraryID = m[1] ? Zotero.Groups.getLibraryIDFromGroupID(Number(m[1])) : Zotero.Libraries.userLibraryID;
-		let item = libraryID ? Zotero.Items.getByLibraryAndKey(libraryID, m[2]) : null;
-		return item && !item.deleted ? item : null;
-	}
-
-	function confirmText(settings, prompt, concept, sources, extra) {
-		let lines = [`將用 ${settings.llm.model} 依 ${sources.length} 篇文獻${extra}為「${concept.name}」產生 AI 綜整，會產生一次 API 費用。`];
-		try {
-			let est = reviewDraft.estimateDraftCost(prompt.system, prompt.user, settings.llm.model, usage.parsePrices(pref("usage.prices")).prices);
-			lines.push(est.expected === null
-				? `輸入約 ${usage.formatTokens(est.inputTokens)} tokens（這個模型沒有價格資料，無法估算費用）。`
-				: `預估費用：約 ${usage.formatUSD(est.expected)}（輸入約 ${usage.formatTokens(est.inputTokens)} tokens；最多約 ${usage.formatUSD(est.max)}）。`);
-		}
-		catch (e) {
-			Zotero.logError(e);
-		}
-		let withoutAI = sources.filter(s => !s.aiMarkdown).length;
-		if (withoutAI) lines.push(`其中 ${withoutAI} 篇沒有 AI 筆記，會改用摘要與劃線。`);
-		lines.push("", "結果寫入概念卡片的「AI 綜整（草稿）」區塊（重新產生會覆寫這個區塊）。要繼續嗎？");
-		return lines.join("\n");
-	}
-
-	/** Tools menu: pick one of the most cited concepts, confirm the cost, then generate after any sync in progress. */
-	async function synthesizeFromMenu() {
-		let ZB = scope.ZB;
-		// 「概念卡片 AI 綜整」 off (the 研究生引導 preset): no AI call
-		if (!featureOn("conceptsAI")) {
-			ZB.main.notifyFeatureOff("conceptsAI");
-			return null;
-		}
-		let settings = await settingsOrNotify();
-		if (!settings) return null;
-		if (!settings.llm.apiKey) {
-			notify("AI 綜整需要 LLM API key：請到 設定 → ZotMax 填入。");
-			return null;
-		}
-		let result;
-		try {
-			result = await ZB.main.enqueue(() => update(settings));
-		}
-		catch (e) {
-			Zotero.logError(e);
-			notify(`無法更新概念卡片：${e.message || e}`);
-			return null;
-		}
-		let choices = result.concepts.filter(c => c.papers.length >= 2).slice(0, MAX_CHOICES);
-		if (!choices.length) {
-			notify("AI 綜整需要至少 2 篇文獻提到同一個概念；先為更多文獻產生 AI 筆記，或在設定中用別名合併同義的概念。");
-			return null;
-		}
-		let win = Zotero.getMainWindow();
-		let selected = { value: 0 };
-		let labels = choices.map(c => `${c.name}（${c.papers.length} 篇${c.types[0] !== TYPES.concept ? `，${c.types[0]}` : ""}）`);
-		if (!Services.prompt.select(win, TITLE, "要為哪個概念產生 AI 綜整？（依文獻數排序）", labels, selected)) return null;
-		let concept = choices[selected.value];
-		if (!concept) return null;
-		let extra = concept.papers.length > MAX_AI_SOURCES ? `（超過 ${MAX_AI_SOURCES} 篇，只使用最新的 ${MAX_AI_SOURCES} 篇）` : "";
-		let sources = [];
-		for (let paper of concept.papers.slice(0, MAX_AI_SOURCES)) {
-			let item = itemForKey(paper.zoteroKey);
-			if (!item) continue;
-			let data = await ZB.adapter.extractItemData(item, { fullTextLimit: 0 });
-			let note = data.aiNote ? ZB.main.readAINote(data.aiNote.html) : null;
-			sources.push({
-				item, data, paper,
-				aiMarkdown: note ? note.md : "",
-				study: note ? note.data : null,
-				annotationsText: ZB.llm.formatAnnotationsForPrompt(data),
-			});
-		}
-		if (sources.length < 2) {
-			notify(`「${concept.name}」在 Zotero 中找得到的文獻不到 2 篇（文獻可能已刪除）。`);
-			return null;
-		}
-		let prompt = buildConceptPrompt(concept, sources, { systemPrompt: pref("concepts.aiPrompt") });
-		if (!Services.prompt.confirm(win, "ZotMax", confirmText(settings, prompt, concept, sources, extra))) return null;
-		return ZB.main.enqueue(() => generate(settings, concept, sources, prompt));
-	}
-
-	async function generate(settings, concept, sources, prompt) {
-		let ZB = scope.ZB;
-		let entries = prompt.entries;
-		let pw = new Zotero.ProgressWindow({ closeOnClick: true });
-		pw.changeHeadline(TITLE);
-		pw.show();
-		let line = new pw.ItemProgress("note", `AI 綜整「${concept.name}」中（${entries.length} 篇）…`);
-		try {
-			let runTotals = { ledger: {} };
-			let result = await ZB.llm.generateText(settings.llm, prompt.system, prompt.user, (u, i) => fetch(u, i),
-				Object.assign({ onRetry: ZB.main.retryStatus(s => line.setText(s)) }, ZB.main.runtime.retry));
-			ZB.main.recordAIUsage(result, runTotals);
-			let texts = new Map(sources.map((src, i) => [entries[i].id, reviewDraft.sourceText(src)]));
-			let linkTargets = Object.fromEntries(sources.map((src, i) => [entries[i].id, src.paper.link]));
-			let draft = processConceptDraft(result.text, entries, texts, linkTargets);
-			let generatedAt = new Date().toISOString();
-			let block = buildAIBlock(draft, entries, { model: result.model || settings.llm.model, generatedAt });
-			let path = PathUtils.join(settings.vaultPath, ...concept.relPath.split("/"));
-			// The card was written by update() just before; rebuild it if it went missing meanwhile
-			let existing = (await IOUtils.exists(path)) ? await IOUtils.readUTF8(path)
-				: buildConceptNote(null, concept, { indexLink: [...concept.link.split("/").slice(0, -1), INDEX_NAME].join("/"), cfg: searchConfig(),
-					layout: pref("obsidian.layout") === "classic" ? "classic" : "board" });
-			await IOUtils.writeUTF8(path, insertAIBlock(existing, block, { generatedAt }));
-			line.setText(`${concept.name} — 已寫入 ${concept.relPath}`);
-			line.setProgress(100);
-			let count = issueCount(draft.issues);
-			pw.addDescription(count ? `⚠️ 查核清單有 ${count} 項需要回原文確認（見概念卡片的 AI 綜整）。` : "數字查核：沒有發現對不上的數字；仍請回原文確認。");
-			let usageLine = ZB.main.runUsageLine(runTotals);
-			if (usageLine) pw.addDescription(usageLine);
-			pw.startCloseTimer(count ? 20000 : 10000);
-			return { draft, relPath: concept.relPath, entries };
-		}
-		catch (e) {
-			Zotero.logError(e);
-			line.setText(`失敗：${e.message || e}`);
-			line.setError();
-			pw.startCloseTimer(20000);
-			return null;
-		}
-	}
-
 	// Feature switches (features.js): checked live; always on when this file runs without them (Node tests)
 	function featureOn(id) {
 		let f = scope.ZB && scope.ZB.features;
@@ -1144,11 +894,10 @@
 	}
 
 	return {
-		DEFAULT_CONCEPT_PROMPT, INDEX_NAME, TYPES, AI_HEADING,
+		INDEX_NAME, TYPES,
 		cleanName, conceptKey, parseAliases, managedRegion, headingSection, wikilinkTargets, keyConcepts, oneLineSummary,
 		splitOutcomes, paperRecord, collectConcepts, assignFiles, searchLine, buildConceptSection, buildOrphanSection,
 		buildManagedNote, buildConceptNote, buildMermaid, buildIndexSection, buildIndexNote, buildDashboardSection,
-		buildConceptPrompt, processConceptDraft, buildAIBlock, insertAIBlock,
-		readOptions, folderParts, update, afterSync, dashboardSection, runFromMenu, synthesizeFromMenu,
+		readOptions, folderParts, update, afterSync, dashboardSection, runFromMenu,
 	};
 });

@@ -229,27 +229,32 @@ function noneShown(env, id, context) {
 	return Object.values(shownOn(env, id, context)).every(v => !v);
 }
 
-// Off in 研究生引導, on in 進階: command → its switch
+// Off in 🎓 研究生論文 (the optional ones), on in ⚙️ 完整: command → its switch
 const GATED_IN_GUIDED = {
-	"synthesis": "synthesis",
 	"review-draft": "reviewDraft",
 	"pubmed-watch": "pubmedWatch",
-	"chase-items": "citationChase",
-	"chase-included": "citationChase",
-	"chase-import": "citationChase",
-	"progress-report": "progressReport",
-	"concepts-ai": "conceptsAI",
+	"classify": "autoClassify",
+	"explain-stats": "statsExplainer",
+	"planet-map": "planetMap",
 };
 
-// On in both
+// On in both (0.44.0: the topic bot, citation chasing, the progress report and the comparison table are on in 🎓 too)
 const ON_IN_GUIDED = ["sync", "sync-no-ai", "regenerate", "quick-search", "search-item", "dedup", "prisma", "dashboard", "concepts", "bibliography",
-	"export-collection", "appraisal-summary", "status", "classify", "screen", "zh-meta"];
+	"export-collection", "appraisal-summary", "status", "screen", "zh-meta", "synthesis", "chase-items", "chase-included", "chase-import",
+	"topic-bot-setup", "topic-bot-run", "topic-bot-import", "progress-report"];
 
-test("a fresh profile starts in 研究生引導: the gated commands hide everywhere, and come back with 進階 without a restart", async () => {
+test("a fresh profile starts as 🎓 研究生論文: the optional commands hide everywhere, and come back with ⚙️ 完整 without a restart", async () => {
 	let env = await setup();
 	let F = env.ZB.features;
 	assert.equal(env.prefStore[P + "features.version"], F.MIGRATION_VERSION, "the migrations ran once at startup");
 	assert.equal(F.currentPreset(), "guided");
+	assert.equal(F.identity(), "graduate");
+	assert.ok(F.matchesIdentity("graduate"));
+	// Nothing written but the marker: the first-run wizard asks; no upgrade notice
+	assert.deepEqual(Object.keys(env.prefStore).filter(k => k.startsWith(P) && k !== P + "obsidian.structure").sort(), [P + "features.version"]);
+	// The topic bot is on but has no bots: no network at startup
+	assert.deepEqual(env.requests, []);
+	assert.equal(env.timers.filter(t => !t.cleared && t.ms >= 60000 && /topicBot|pubmed/i.test(String(t.fn))).length, 0);
 	let registered = env.menus.map(o => o.menuID);
 	let paper = new env.MockItem("journalArticle", { title: "A" });
 	let ctx = { items: [paper], collectionTreeRows: [{ isCollection: () => true, ref: {} }] };
@@ -268,24 +273,19 @@ test("a fresh profile starts in 研究生引導: the gated commands hide everywh
 
 	// Everything the item submenu offers switched off: the submenu itself hides
 	F.applyPreset("guided");
-	for (let id of ["sync", "autoClassify", "zhMeta", "searchLinks", "screening", "pico"]) F.setEnabled(id, false);
+	for (let id of ["sync", "zhMeta", "searchLinks", "citationChase", "screening", "pico", "synthesis"]) F.setEnabled(id, false);
 	assert.equal(visible(itemMenu, ctx), false);
 	assert.ok(noneShown(env, "regenerate", ctx), "AI notes need the sync");
-	F.setEnabled("synthesis", true);
+	assert.ok(noneShown(env, "appraisal-coach", ctx), "and the coach needs AI notes");
+	F.setEnabled("reviewDraft", true);
 	assert.equal(visible(itemMenu, ctx), true);
-	// The collection submenu still has 評讀總表 and 參考文獻
+	// The collection submenu still has 評讀總表, GRADE, 參考文獻, 缺口論證卡, 主題搜尋機器人…
 	assert.equal(visible(collMenu, ctx), true);
-	F.setEnabled("appraisalForm", false);
-	F.setEnabled("bibliography", false);
-	F.setEnabled("synthesis", false);
-	// …and GRADE and 群島地圖 (collections only)
-	assert.equal(visible(collMenu, ctx), true);
-	F.setEnabled("grade", false);
-	assert.equal(visible(collMenu, ctx), true);
-	F.setEnabled("dashboard", false);
-	// …and 檢索日誌 and 檢索驗證 (on in 研究生引導)
-	assert.equal(visible(collMenu, ctx), true);
-	F.setEnabled("searchLog", false);
+	for (let id of ["appraisalForm", "bibliography", "reviewDraft", "grade", "dashboard", "topicBot", "searchLog"]) {
+		assert.equal(visible(collMenu, ctx), true, `before ${id}`);
+		F.setEnabled(id, false);
+	}
+	// …and 檢索驗證 (on in 🎓) last
 	assert.equal(visible(collMenu, ctx), true);
 	F.setEnabled("searchValidation", false);
 	assert.equal(visible(collMenu, ctx), false);
@@ -319,7 +319,14 @@ test("switched-off features do no background work and make no network calls", as
 	});
 	let { ZB } = env;
 	let F = ZB.features;
-	assert.equal(F.currentPreset(), "guided", "already migrated: the defaults stay");
+	// Migrated before (version 1, 研究生引導): 0.44.0 keeps every switch as it was, under 🎓
+	assert.equal(F.identity(), "graduate");
+	// (what applying 🎓 would change)
+	assert.deepEqual(JSON.parse(JSON.stringify(F.identityDiff("graduate"))), {
+		on: ["citationChase", "topicBot", "aiBatch", "appraisalCoach", "progressReport", "synthesis"],
+		off: ["autoClassify", "planetMap", "weeklyQuests"],
+	});
+	assert.equal(env.prefStore[P + F.NOTICE_PREF], "pending", "the one-time upgrade notice is asked for");
 	// PubMed automatic checks: no timer while the feature is off…
 	assert.equal(ZB.pubmedWatch.timerActive, false);
 	assert.equal(await ZB.pubmedWatch.runAll({ auto: true }), null);
@@ -335,11 +342,14 @@ test("switched-off features do no background work and make no network calls", as
 	await ZB.main.runSynthesis([a, b], { label: "x" });
 	await ZB.reviewDraft.run([a, b], { label: "x" }, {});
 	await ZB.progressReport.run();
-	await ZB.concepts.synthesizeFromMenu();
 	await ZB.citationChase.chaseItems([a]);
 	await ZB.pubmedWatch.runAll();
-	assert.equal(env.descriptions.length, 6);
-	for (let text of env.descriptions) assert.match(text, /目前關閉。要使用的話：設定 → ZotMax → 功能，把它打開。/);
+	assert.equal(env.descriptions.length, 5);
+	for (let text of env.descriptions.slice(0, 4)) {
+		assert.match(text, /目前關閉。要使用的話：設定 → ZotMax → 功能 → 進階：逐項開關，把它打開（或選 ⚙️ 完整）。$/);
+	}
+	// A folded feature names the row it sits under
+	assert.equal(env.descriptions[4], "「PubMed 新文獻追蹤」目前關閉。要使用的話：設定 → ZotMax → 功能 → 進階：逐項開關 →「主題搜尋機器人」底下，把它打開。");
 
 	// After a manual sync: the dashboard, concept cards and references.json are skipped when off
 	F.setEnabled("dashboard", false);
@@ -452,7 +462,11 @@ function openPane(env, prepare) {
 	return window;
 }
 
-test("settings pane: presets, switches, 自訂, undo and progressive disclosure from the real markup", async () => {
+// What choosing 🩺 臨床 EBP 報告 turns off on a fresh (🎓) profile: design §1.2, G on and C off
+const CLINICAL_OFF = ["topicWizard", "searchValidation", "citationChase", "topicBot", "grade", "draftCheck", "progressReport", "advisorMeeting",
+	"synthesis", "gapCards", "dashboard", "concepts"];
+
+test("settings pane: identity cards, the diff line, 復原, and every switch under 進階 by stage with folded ones nested", async () => {
 	let env = await setup();
 	let F = env.ZB.features;
 	let pluginObservers = env.observerCount();
@@ -460,12 +474,66 @@ test("settings pane: presets, switches, 自訂, undo and progressive disclosure 
 	let doc = window.document;
 	let $ = sel => doc.querySelector(sel);
 	let hidden = sel => $(sel).hasAttribute("hidden");
-	let status = () => $(".zb-preset-status").textContent;
+	let current = () => $(".zb-identity-current");
+	let offLine = () => $(".zb-identity-off");
+	let advanced = $("#zb-features-advanced");
+	let stageLines = () => [...doc.querySelectorAll(".zb-identity-stages > li")]
+		.map(li => [li.querySelector(".zb-identity-stage").textContent, li.querySelector(".zb-identity-list").textContent]);
+	// (arrays built from the plugin's realm, copied into this one for deepEqual)
+	let expectedLines = name => [...F.GROUPS].filter(g => g.id !== "base")
+		.map(g => [g.label, F.FEATURES.filter(f => f.group === g.id && !f.folded && f.identities[name]).map(f => f.label).join("、")])
+		.filter(([, list]) => list);
 
-	// One switch per feature, grouped, with a label, a description and the cost/network markers
+	// Three identity cards in a labelled radio group: 🎓 (預設) checked on a fresh profile
+	let group = $(".zb-identities");
+	assert.equal(group.getAttribute("role"), "radiogroup");
+	assert.equal(group.getAttribute("aria-label"), "身分");
+	assert.equal(group.getAttribute("data-l10n-id"), "zotero-bridge-identity-group");
+	let radios = [...group.querySelectorAll("input[type=radio]")];
+	assert.deepEqual(radios.map(r => r.value), ["graduate", "clinical", "complete"]);
+	assert.ok(radios.every(r => r.name === "zb-identity"));
+	for (let name of F.IDENTITY_ORDER) {
+		let card = $(`label.zb-identity[for="zb-identity-${name}"]`);
+		let i = F.IDENTITIES[name];
+		assert.equal(card.querySelector(".zb-identity-name").textContent, `${i.icon} ${i.label}`);
+		assert.equal(card.querySelector(".zb-identity-name").getAttribute("data-l10n-id"), `zotero-bridge-identity-${name}`);
+		assert.equal($(`#zb-identity-${name}-desc`).textContent, i.desc);
+		assert.equal($(`#zb-identity-${name}-desc`).getAttribute("data-l10n-id"), `zotero-bridge-identity-${name}-desc`);
+		assert.equal($(`#zb-identity-${name}`).getAttribute("aria-describedby"), `zb-identity-${name}-desc`);
+		assert.equal(!!card.querySelector(".zb-tag-default"), name === "graduate", name);
+	}
+	assert.equal($(".zb-tag-default").textContent, "預設");
+	assert.deepEqual(radios.map(r => r.checked), [true, false, false]);
+	assert.equal(current().textContent, "目前：🎓 研究生論文");
+	assert.equal(current().getAttribute("data-l10n-id"), "zotero-bridge-identity-current");
+	assert.deepEqual(JSON.parse(current().getAttribute("data-l10n-args")), { identity: "graduate" });
+	assert.equal(current().closest("[role=status]").classList.length, 0);
+	assert.ok(hidden(".zb-undo"));
+	assert.ok(hidden(".zb-identity-reset"));
+	assert.ok(hidden(".zb-identity-off"));
+
+	// 這個身分打開的功能: one line per stage, the host features 🎓 turns on
+	assert.equal(hidden(".zb-identity-summary"), false);
+	assert.equal($("#zb-identity-summary-title").textContent, "這個身分打開的功能");
+	assert.deepEqual(stageLines(), expectedLines("graduate"));
+	assert.deepEqual(stageLines()[0], ["1 研究問題", "研究主題精靈、PICO 問題卡與 PICO 表"]);
+	assert.doesNotMatch($(".zb-identity-stages").textContent, /檢索日誌|群島地圖|文獻自動分類/, "folded and switched-off features are not listed");
+
+	// 進階：逐項開關 (37 項): closed for 🎓, a <summary> first, every switch inside
+	assert.equal(advanced.localName, "details");
+	assert.ok(advanced.classList.contains("zb-more"));
+	assert.equal(advanced.open, false);
+	let summary = advanced.firstElementChild;
+	assert.equal(summary.localName, "summary");
+	assert.equal(summary.textContent, `進階：逐項開關（${F.FEATURES.length} 項）`);
+	assert.equal(summary.getAttribute("data-l10n-id"), "zotero-bridge-features-advanced");
+	assert.deepEqual(JSON.parse(summary.getAttribute("data-l10n-args")), { count: 37 });
 	let switches = [...doc.querySelectorAll("#zb-features input[type=checkbox]")];
-	assert.equal(switches.length, F.FEATURES.length);
-	assert.deepEqual([...doc.querySelectorAll(".zb-feature-group h3")].map(h => h.textContent), ["整理與同步", "找文獻", "篩選與評讀", "AI 輔助與寫作"]);
+	assert.equal(switches.length, 37);
+	assert.ok(switches.every(s => advanced.contains(s)));
+	// By stage (six, then 介面)
+	assert.deepEqual([...advanced.querySelectorAll(".zb-feature-group h3")].map(h => h.textContent), [...F.GROUPS.map(g => g.label)]);
+	assert.deepEqual([...F.GROUPS.map(g => g.label)], ["1 研究問題", "2 檢索", "3 每日新文獻", "4 篩選", "5 閱讀與評讀", "6 寫作", "介面"]);
 	for (let f of F.FEATURES) {
 		let input = $(`#zb-feature-${f.id}`);
 		let label = $(`label[for="zb-feature-${f.id}"]`);
@@ -474,67 +542,153 @@ test("settings pane: presets, switches, 自訂, undo and progressive disclosure 
 		assert.equal($(`#zb-feature-${f.id}-desc`).textContent, f.desc);
 		assert.match(input.getAttribute("aria-describedby"), new RegExp(`zb-feature-${f.id}-desc`));
 		let row = input.closest(".zb-feature");
+		assert.equal(row.getAttribute("data-feature"), f.id);
+		assert.equal(row.closest(".zb-feature-group").getAttribute("aria-labelledby"), `zb-feature-group-${f.group}`, f.id);
 		assert.equal(!!row.querySelector(".zb-tag-ai"), !!f.usesAI, f.id);
 		assert.equal(!!row.querySelector(".zb-tag-network"), !!f.usesNetwork, f.id);
-		assert.equal(input.checked, f.presets.guided, f.id);
+		assert.equal(!!row.querySelector(".zb-tag-optional"), f.optional, f.id);
+		assert.equal(input.checked, f.identities.graduate, f.id);
+		// A folded feature sits right under its host, indented, in a group named by the host
+		assert.equal(row.classList.contains("zb-feature-sub"), !!f.folded, f.id);
+		if (f.folded) {
+			let box = row.parentNode;
+			assert.ok(box.classList.contains("zb-feature-subs"), f.id);
+			assert.equal(box.getAttribute("role"), "group");
+			assert.equal(box.getAttribute("aria-labelledby"), `zb-feature-${f.folded}-name`);
+			assert.equal(box.previousElementSibling, $(`.zb-feature[data-feature="${f.folded}"]`), f.id);
+		}
 	}
-	assert.equal($("#zb-preset-guided").checked, true);
-	assert.equal($("#zb-preset-advanced").checked, false);
-	assert.equal($(".zb-preset-status span").textContent, "目前：研究生引導");
-	assert.equal($(".zb-preset-status span").getAttribute("data-l10n-id"), "zotero-bridge-preset-current");
-	assert.ok(hidden(".zb-undo"));
-	assert.match($("#zb-preset-guided-desc").textContent, /找文獻與寫作留給你自己/);
+	assert.equal(advanced.querySelectorAll(".zb-feature:not(.zb-feature-sub)").length, 24, "24 rows, 13 options under them");
+	assert.deepEqual([...advanced.querySelectorAll(".zb-feature-sub")].map(r => r.getAttribute("data-feature")),
+		[...F.FEATURES.filter(f => !f.folded).flatMap(f => [...F.foldedUnder(f.id).map(s => s.id)])]);
+	assert.deepEqual([...advanced.querySelectorAll('.zb-feature[data-feature="sync"] + .zb-feature-subs .zb-feature')].map(r => r.getAttribute("data-feature")),
+		["status", "annotationImages", "fullTextMarkdown"]);
+	assert.deepEqual([...doc.querySelectorAll(".zb-tag-optional")].map(t => t.closest(".zb-feature").getAttribute("data-feature")),
+		["autoClassify", "classifyAI", "aiHighlights", "statsExplainer", "reviewDraft", "planetMap", "weeklyQuests"]);
+	assert.ok([...doc.querySelectorAll(".zb-tag-optional")].every(t => t.textContent === "選用" && t.getAttribute("data-l10n-id") === "zotero-bridge-feature-tag-optional"));
 
 	// Sections of switched-off features are folded away
 	let sectionHidden = feature => doc.querySelector(`[data-zb-feature="${feature}"]`).hasAttribute("hidden");
-	assert.equal(sectionHidden("citationChase"), true);
+	assert.equal(sectionHidden("autoClassify"), true);
 	assert.equal(sectionHidden("pubmedWatch"), true);
 	assert.equal(sectionHidden("pubmedWatch searchLinks"), false, "NCBI settings serve the search links too");
-	assert.equal(sectionHidden("aiBatch"), true);
-	assert.equal(sectionHidden("synthesis"), true);
+	assert.equal(sectionHidden("statsExplainer"), true);
+	assert.equal(sectionHidden("citationChase"), false, "on in 🎓 since 0.44.0");
+	assert.equal(sectionHidden("aiBatch"), false);
+	assert.equal(sectionHidden("synthesis"), false);
 	assert.equal(sectionHidden("screening"), false);
-	let headings = [...doc.getElementsByTagNameNS("http://www.w3.org/1999/xhtml", "h2")];
+	let headings = [...doc.getElementsByTagNameNS(HTML_NS, "h2")];
 	let visibleHeadings = () => headings.filter(h => !h.closest("[hidden]")).length;
 	let guidedHeadings = visibleHeadings();
 	let allHeadings = headings.length;
 	assert.ok(guidedHeadings <= allHeadings - 2, `${guidedHeadings} of ${allHeadings}`);
-	// Expert options start folded
-	let more = [...doc.getElementsByTagNameNS("http://www.w3.org/1999/xhtml", "details")];
-	assert.ok(more.length >= 4);
+	// Expert options (and 進階) start folded
+	let more = [...doc.getElementsByTagNameNS(HTML_NS, "details")];
+	assert.ok(more.length >= 5);
 	assert.ok(more.every(d => !d.hasAttribute("open") && d.firstElementChild.localName === "summary"));
 
-	// 進階 turns everything on and offers an undo
-	let advanced = $("#zb-preset-advanced");
-	advanced.checked = true;
-	advanced.dispatchEvent(new window.Event("change"));
-	assert.equal(F.currentPreset(), "advanced");
-	assert.ok(switches.every(s => s.checked));
-	assert.equal(env.prefStore[P + "llm.batchAPI"], true);
-	assert.match(status(), /已切換到「進階」。/);
+	// 🩺: the identity and its switches at once; what went off is listed, 復原 offered
+	let graduateValues = F.snapshot();
+	$("#zb-identity-clinical").click();
+	assert.equal(F.identity(), "clinical");
+	assert.equal(env.prefStore[P + "features.identity"], "clinical");
+	assert.deepEqual(F.snapshot(), F.identityValues("clinical"));
+	assert.deepEqual([...F.FEATURES.filter(f => graduateValues[f.id] !== F.rawValue(f.id)).map(f => f.id)], CLINICAL_OFF, "exactly the §1.2 differences, all off");
+	assert.deepEqual(switches.map(s => s.checked), [...F.FEATURES.map(f => f.identities.clinical)]);
+	assert.deepEqual(radios.map(r => r.checked), [false, true, false]);
+	assert.equal(current().textContent, "已切換到「🩺 臨床 EBP 報告」。");
+	assert.equal(current().getAttribute("data-l10n-id"), "zotero-bridge-identity-applied");
+	assert.deepEqual(JSON.parse(current().getAttribute("data-l10n-args")), { identity: "clinical" });
+	let offList = CLINICAL_OFF.map(id => F.get(id).label).join("、");
+	assert.equal(offLine().textContent, `關掉了：${offList}（筆記和資料都保留，隨時能再打開）。`);
+	assert.equal(offLine().getAttribute("data-l10n-id"), "zotero-bridge-identity-applied-off");
+	assert.deepEqual(JSON.parse(offLine().getAttribute("data-l10n-args")), { list: offList });
+	assert.equal(hidden(".zb-identity-off"), false);
 	assert.equal(hidden(".zb-undo"), false);
-	assert.equal(visibleHeadings(), allHeadings);
-	assert.equal(sectionHidden("citationChase"), false);
-	$(".zb-undo").click();
-	assert.equal(F.currentPreset(), "guided");
-	assert.match(status(), /目前：研究生引導/);
-	assert.ok(hidden(".zb-undo"));
+	assert.equal($(".zb-undo").textContent, "復原");
+	assert.ok(hidden(".zb-identity-reset"));
+	assert.equal(advanced.open, false, "進階 stays closed for 🩺");
+	assert.deepEqual(stageLines(), expectedLines("clinical"));
+	assert.deepEqual(stageLines().at(-1), ["6 寫作", "參考文獻檔、中文 APA"]);
 	assert.equal(sectionHidden("citationChase"), true);
-	assert.equal(doc.activeElement, $("#zb-preset-guided"), "focus back in the preset group");
+	assert.ok(visibleHeadings() < guidedHeadings);
 
-	// One switch by hand: 自訂, no preset selected, its section shows
-	$("#zb-feature-citationChase").click();
-	assert.equal(env.prefStore[P + "feature.citationChase"], true);
-	assert.equal(F.currentPreset(), "custom");
-	assert.equal($("#zb-preset-guided").checked, false);
-	assert.equal($("#zb-preset-advanced").checked, false);
-	assert.match(status(), /目前：自訂/);
-	assert.equal(sectionHidden("citationChase"), false);
+	// 復原: the identity and every switch as they were; focus stays in the group
+	$(".zb-undo").click();
+	assert.equal(F.identity(), "graduate");
+	assert.deepEqual(F.snapshot(), graduateValues);
+	assert.deepEqual(radios.map(r => r.checked), [true, false, false]);
+	assert.equal(current().textContent, "目前：🎓 研究生論文");
+	assert.ok(hidden(".zb-undo"));
+	assert.ok(hidden(".zb-identity-off"));
+	assert.equal(doc.activeElement, $("#zb-identity-graduate"), "focus back in the identity group");
+	assert.deepEqual(stageLines(), expectedLines("graduate"));
 
-	// A switch changed elsewhere (another window, a preset) shows up through the pref observers
-	env.Zotero.Prefs.set(P + "feature.citationChase", false);
-	assert.equal($("#zb-feature-citationChase").checked, false);
-	assert.equal(F.currentPreset(), "guided");
-	assert.equal($("#zb-preset-guided").checked, true);
+	// A switch by hand: the identity stays, the line says how the switches differ, and offers the way back
+	$("#zb-feature-autoClassify").click();
+	assert.equal(env.prefStore[P + "feature.autoClassify"], true);
+	assert.equal(F.identity(), "graduate");
+	assert.equal($("#zb-identity-graduate").checked, true);
+	assert.equal(current().textContent, "目前：🎓 研究生論文（另外打開 1 項、關掉 0 項）");
+	assert.equal(current().getAttribute("data-l10n-id"), "zotero-bridge-identity-current-diff");
+	assert.deepEqual(JSON.parse(current().getAttribute("data-l10n-args")), { identity: "graduate", on: 1, off: 0 });
+	assert.equal(hidden(".zb-identity-reset"), false);
+	assert.equal($(".zb-identity-reset").textContent, "回到這個身分的預設");
+	assert.equal($(".zb-identity-reset").getAttribute("data-l10n-id"), "zotero-bridge-identity-reset");
+	assert.equal(sectionHidden("autoClassify"), false);
+	$("#zb-feature-searchLog").click();
+	assert.equal(current().textContent, "目前：🎓 研究生論文（另外打開 1 項、關掉 1 項）");
+	// 回到這個身分的預設: its switches, with 復原
+	$(".zb-identity-reset").click();
+	assert.ok(F.matchesIdentity("graduate"));
+	assert.equal(current().textContent, "已切換到「🎓 研究生論文」。");
+	assert.equal(offLine().textContent, "關掉了：文獻自動分類（筆記和資料都保留，隨時能再打開）。");
+	assert.equal(hidden(".zb-undo"), false);
+	assert.ok(hidden(".zb-identity-reset"));
+	assert.equal(doc.activeElement, $("#zb-identity-graduate"));
+	$(".zb-undo").click();
+	assert.equal(F.rawValue("autoClassify"), true);
+	assert.equal(F.rawValue("searchLog"), false);
+	assert.equal(current().textContent, "目前：🎓 研究生論文（另外打開 1 項、關掉 1 項）");
+
+	// A switch changed elsewhere (another window, the setup wizard) shows up through the pref observers
+	env.Zotero.Prefs.set(P + "feature.autoClassify", false);
+	env.Zotero.Prefs.set(P + "feature.searchLog", true);
+	assert.equal($("#zb-feature-autoClassify").checked, false);
+	assert.equal(current().textContent, "目前：🎓 研究生論文");
+	assert.ok(hidden(".zb-identity-reset"));
+
+	// ⚙️ 完整: everything on, 進階 opens, no summary; a manual change ends the chance to undo
+	$("#zb-identity-complete").click();
+	assert.ok(switches.every(s => s.checked));
+	assert.equal(env.prefStore[P + "dashboard.planet"], true, "reused prefs are written too");
+	assert.equal(current().textContent, "已切換到「⚙️ 完整」。");
+	assert.ok(hidden(".zb-identity-off"), "nothing went off");
+	assert.equal(advanced.open, true, "進階 opens for ⚙️");
+	assert.ok(hidden(".zb-identity-summary"));
+	assert.equal(visibleHeadings(), allHeadings);
+	$("#zb-feature-reviewDraft").click();
+	assert.ok(hidden(".zb-undo"));
+	assert.equal(current().textContent, "目前：⚙️ 完整（另外打開 0 項、關掉 1 項）");
+	// The user's own toggle stands until the identity changes
+	advanced.open = false;
+	$("#zb-feature-reviewDraft").click();
+	assert.equal(advanced.open, false);
+	assert.equal(current().textContent, "目前：⚙️ 完整");
+	// The identity changed elsewhere (the setup wizard): the cards, the line and 進階 follow
+	env.Zotero.Prefs.set(P + "features.identity", "graduate");
+	assert.deepEqual(radios.map(r => r.checked), [true, false, false]);
+	assert.equal(current().textContent, `目前：🎓 研究生論文（另外打開 ${F.identityDiff("graduate").off.length} 項、關掉 0 項）`);
+	assert.equal(advanced.open, false);
+	assert.equal(hidden(".zb-identity-summary"), false);
+	advanced.open = true;
+	env.Zotero.Prefs.set(P + "features.identity", "clinical");
+	assert.equal(advanced.open, false, "closed again for 🩺");
+	env.Zotero.Prefs.set(P + "features.identity", "complete");
+	assert.equal(advanced.open, true);
+	$("#zb-identity-graduate").click();
+	assert.ok(F.matchesIdentity("graduate"));
+	assert.equal(advanced.open, false);
 
 	// Requirements: with the sync off, AI notes (and the batch API) can't work; the switch says why
 	$("#zb-feature-sync").click();
@@ -545,6 +699,9 @@ test("settings pane: presets, switches, 自訂, undo and progressive disclosure 
 	assert.equal($("#zb-feature-aiNotes-req").getAttribute("data-l10n-id"), "zotero-bridge-feature-requires");
 	assert.equal(JSON.parse($("#zb-feature-aiNotes-req").getAttribute("data-l10n-args")).req, "sync");
 	assert.equal(hidden("#zb-feature-aiNotes-req"), false);
+	// A folded option follows the same rule (全文筆記 needs the sync)
+	assert.equal($("#zb-feature-fullTextMarkdown").disabled, true);
+	assert.equal(hidden("#zb-feature-fullTextMarkdown-req"), false);
 	assert.equal(sectionHidden("sync"), true);
 	$("#zb-feature-sync").click();
 	assert.equal(ai.disabled, false);
@@ -556,13 +713,91 @@ test("settings pane: presets, switches, 自訂, undo and progressive disclosure 
 		"llm.batchThreshold", "llm.synthesisPrompt", "usage.prices", "dashboard.autoUpdate", "images.sendToAI"]) {
 		assert.ok(doc.querySelector(`[preference="${P}${pref}"]`), pref);
 	}
-	for (let f of F.FEATURES) assert.equal(doc.querySelector(`[preference="${P}${f.pref}"]`), null, `${f.pref}: only the 功能 switch binds it`);
+	// 群島地圖, 每週任務 (the dashboard options) and the concept cards (同義詞表) have a checkbox where their options are, too
+	let alsoInPlace = ["planetMap", "weeklyQuests", "concepts"];
+	for (let f of F.FEATURES.filter(x => !alsoInPlace.includes(x.id))) {
+		assert.equal(doc.querySelector(`[preference="${P}${f.pref}"]`), null, `${f.pref}: only the 功能 switch binds it`);
+	}
+	for (let id of alsoInPlace) assert.equal(doc.querySelectorAll(`[preference="${P}${F.get(id).pref}"]`).length, 1, id);
+	// No Gemini Notebook folder picker left
+	assert.equal(window.ZoteroBridgePrefs.pickGeminiFolder, undefined);
 
-	// Observers: the pane's own (provider, usage, search sources, one per switch, the pending section) go with the pane root's unload
-	assert.equal(env.observerCount() - pluginObservers, 8 + F.FEATURES.length);
+	// Observers: the pane's own (provider, usage, search sources, one per switch, the identity, the pending
+	// section) go with the pane root's unload
+	assert.equal(env.observerCount() - pluginObservers, 9 + F.FEATURES.length);
 	doc.getElementById("zotero-bridge-prefs").dispatchEvent(new window.Event("unload"));
 	assert.equal(env.observerCount(), pluginObservers);
 	env.Zotero.Prefs.set(P + "feature.synthesis", true);
+	env.Zotero.Prefs.set(P + "features.identity", "clinical");
+	assert.deepEqual(env.errors, []);
+});
+
+test("settings pane: cards chosen one after another (arrow keys choose each card they reach) undo to where the user started", async () => {
+	let env = await setup();
+	let F = env.ZB.features;
+	let window = openPane(env);
+	let doc = window.document;
+	let $ = sel => doc.querySelector(sel);
+	let start = F.snapshot();
+	// ↓ from 🎓 to 🩺, ↓ again to ⚙️: Gecko checks each radio and fires "change" on each
+	for (let name of ["clinical", "complete"]) {
+		let radio = $(`#zb-identity-${name}`);
+		radio.checked = true;
+		radio.dispatchEvent(new window.Event("change"));
+	}
+	assert.equal(F.identity(), "complete");
+	assert.ok(F.matchesIdentity("complete"));
+	// Nothing went off since 🎓 (🩺's offs came back on with ⚙️)
+	assert.equal($(".zb-identity-off").hasAttribute("hidden"), true);
+	assert.equal($(".zb-undo").hasAttribute("hidden"), false);
+	$(".zb-undo").click();
+	assert.equal(F.identity(), "graduate", "back to 🎓, not to 🩺 passed on the way");
+	assert.deepEqual(F.snapshot(), start);
+	assert.equal($("#zb-identity-graduate").checked, true);
+	assert.equal($(".zb-identity-current").textContent, "目前：🎓 研究生論文");
+	// A manual change in between starts afresh: 復原 then goes back to the state after that change
+	$("#zb-identity-clinical").click();
+	$("#zb-feature-pico").click();
+	let afterManual = F.snapshot();
+	$("#zb-identity-complete").click();
+	$(".zb-undo").click();
+	assert.equal(F.identity(), "clinical");
+	assert.deepEqual(F.snapshot(), afterManual);
+	doc.getElementById("zotero-bridge-prefs").dispatchEvent(new window.Event("unload"));
+	assert.deepEqual(env.errors, []);
+});
+
+test("0.44.0: the removed features' prefs (true) boot cleanly; 同義詞表 shows with the concept cards off; no Gemini section", async () => {
+	let env = await setup({
+		[P + "features.version"]: 12,
+		[P + "obsidian.vaultPath"]: "/vault",
+		[P + "feature.conceptsAI"]: true,
+		[P + "feature.geminiExport"]: true,
+		[P + "geminiExport.folder"]: "/tmp/gemini",
+		[P + "concepts.aiPrompt"]: "x",
+	});
+	let F = env.ZB.features;
+	assert.equal(env.prefStore[P + "features.version"], F.MIGRATION_VERSION);
+	assert.equal(env.ZB.geminiExport, undefined);
+	for (let gone of ["conceptsAI", "geminiExport"]) assert.throws(() => F.get(gone), /Unknown feature/);
+	// Left as they were: nothing reads them
+	assert.equal(env.prefStore[P + "feature.conceptsAI"], true);
+	assert.equal(env.prefStore[P + "geminiExport.folder"], "/tmp/gemini");
+	assert.ok(!env.menus.some(o => JSON.stringify(o.menus, (k, v) => (typeof v === "function" ? undefined : v)).match(/gemini|concepts-ai/)));
+	F.setEnabled("concepts", false);
+	let window = openPane(env);
+	let doc = window.document;
+	assert.equal(doc.querySelector('[data-zb-section="geminiNotebook"]'), null);
+	assert.doesNotMatch(doc.documentElement.textContent, /Gemini Notebook|概念卡片 AI 綜整/);
+	let synonyms = doc.querySelector('[data-zb-section="concepts"]');
+	assert.equal(synonyms.hasAttribute("hidden"), false, "同義詞表 is always there");
+	assert.equal(synonyms.hasAttribute("data-zb-feature"), false);
+	assert.equal(synonyms.getElementsByTagNameNS(HTML_NS, "h2")[0].textContent, "同義詞表");
+	assert.ok(synonyms.querySelector(`[preference="${P}concepts.aliases"]`), "the aliases are right there");
+	assert.equal(synonyms.querySelector('[data-zb-feature="concepts"]').hasAttribute("hidden"), true, "the concept-card options follow the switch");
+	F.setEnabled("concepts", true);
+	assert.equal(synonyms.querySelector('[data-zb-feature="concepts"]').hasAttribute("hidden"), false);
+	doc.getElementById("zotero-bridge-prefs").dispatchEvent(new window.Event("unload"));
 	assert.deepEqual(env.errors, []);
 });
 
@@ -612,7 +847,7 @@ test("settings pane: 劃線顏色與意義 rows edit, reorder and reset the colo
 const HTML_NS = "http://www.w3.org/1999/xhtml";
 // The section IDs other code links to (the toolbar's command palette); "sync" is the 同步 tab itself
 const SECTION_IDS = ["features", "sync", "obsidian", "notion", "routing", "autosync", "status", "apaZh", "bibliography", "concepts",
-	"fulltext", "colors", "classify", "topicWizard", "searchLinks", "ncbi", "pubmedWatch", "citationChase", "topicBot", "searchLog", "searchValidation", "screening", "retraction", "pico", "ai", "usage", "geminiNotebook",
+	"fulltext", "colors", "classify", "topicWizard", "searchLinks", "ncbi", "pubmedWatch", "citationChase", "topicBot", "searchLog", "searchValidation", "screening", "retraction", "pico", "ai", "usage",
 	"advisor", "draftCheck", "gapCards"];
 const TAB_SECTIONS = {
 	features: ["features"],
@@ -620,7 +855,7 @@ const TAB_SECTIONS = {
 	organize: ["fulltext", "colors", "concepts", "classify"],
 	search: ["topicWizard", "searchLinks", "ncbi", "pubmedWatch", "citationChase", "topicBot", "searchLog", "searchValidation"],
 	appraise: ["screening", "retraction", "pico"],
-	ai: ["ai", "usage", "geminiNotebook", "advisor", "draftCheck", "gapCards"],
+	ai: ["ai", "usage", "advisor", "draftCheck", "gapCards"],
 };
 const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -669,7 +904,7 @@ test("settings pane: every section has a known ID in exactly one workflow tab; A
 
 	// Every groupbox is a section with a known, unique ID, in exactly one tab panel
 	let groupboxes = [...doc.getElementsByTagNameNS(XUL_NS, "groupbox")];
-	assert.equal(groupboxes.length, 29);
+	assert.equal(groupboxes.length, 28);
 	let ids = groupboxes.map(g => g.getAttribute("data-zb-section"));
 	assert.deepEqual([...new Set(ids)].length, ids.length, "section IDs are unique");
 	for (let g of groupboxes) {
@@ -758,19 +993,18 @@ test("settings pane: a tab whose features are all off says which and leads to �
 	let F = env.ZB.features;
 	let p = openNavPane(env);
 	let empty = tab => p.panel(tab).querySelector(".zb-panel-empty");
-	// 研究生引導: every tab has something (AI 文獻筆記 is on)
+	// 🎓: every tab has something (AI 文獻筆記 is on)
 	for (let tab of Object.keys(TAB_SECTIONS)) assert.equal(empty(tab).hasAttribute("hidden"), true, tab);
 	F.setEnabled("aiNotes", false);
-	F.setEnabled("geminiExport", false);
-	// 0.42.0: 指導教授會議, 草稿綜整健檢 and 缺口論證卡 are on in 研究生引導 too
+	// 文獻比較表, 進度報告, 指導教授會議, 草稿綜整健檢 and 缺口論證卡 are on in 🎓 too
 	assert.equal(empty("ai").hasAttribute("hidden"), true);
-	for (let id of ["advisorMeeting", "draftCheck", "gapCards"]) F.setEnabled(id, false);
+	for (let id of ["synthesis", "progressReport", "advisorMeeting", "draftCheck", "gapCards"]) F.setEnabled(id, false);
 	let box = empty("ai");
 	assert.equal(box.hasAttribute("hidden"), false);
 	assert.equal(box.getAttribute("no-highlight"), "true");
 	let text = box.querySelector("p");
 	assert.equal(text.getAttribute("data-l10n-id"), "zotero-bridge-prefs-tab-empty");
-	assert.match(text.textContent, /^這一頁的功能都關著：AI 文獻筆記、批次 API、文獻比較表、文獻探討草稿、進度報告、概念卡片 AI 綜整、匯出給 Gemini Notebook、指導教授會議、草稿綜整健檢、缺口論證卡。/);
+	assert.match(text.textContent, /^這一頁的功能都關著：AI 文獻筆記、批次 API、文獻比較表、文獻探討草稿、進度報告、指導教授會議、草稿綜整健檢、缺口論證卡。/);
 	assert.equal(JSON.parse(text.getAttribute("data-l10n-args")).features.split("、")[0], "AI 文獻筆記");
 	p.window.ZoteroBridgePrefs.selectTab("ai");
 	let go = box.querySelector("button");
@@ -801,9 +1035,9 @@ test("settings pane: showSection opens a section's tab, scrolls to it, highlight
 	assert.equal(heading.getAttribute("tabindex"), "-1");
 	assert.equal(env.prefStore[P + "prefs.lastTab"], "sync");
 	// The next one takes the highlight
-	api.showSection("classify");
+	api.showSection("fulltext");
 	assert.equal(p.selectedTab(), "organize");
-	assert.ok(p.section("classify").classList.contains("zb-flash"));
+	assert.ok(p.section("fulltext").classList.contains("zb-flash"));
 	assert.ok(!p.section("notion").classList.contains("zb-flash"));
 	// A tab ID opens the tab; unknown IDs do nothing
 	assert.equal(api.showSection("sync"), true);
@@ -812,34 +1046,37 @@ test("settings pane: showSection opens a section's tab, scrolls to it, highlight
 	assert.equal(api.showSection("nope"), false);
 	assert.equal(p.selectedTab(), "sync");
 
-	// 引文追蹤 is off in 研究生引導: 功能, its switch highlighted and focused, one line on where its settings go
-	assert.equal(p.section("citationChase").hasAttribute("hidden"), true);
-	assert.equal(api.showSection("citationChase"), true);
+	// 文獻自動分類 is off in 🎓 (選用): 功能 with 進階 opened, its switch highlighted and focused, one line on where its settings go
+	let advanced = $("#zb-features-advanced");
+	assert.equal(advanced.open, false, "進階 is closed in 🎓");
+	assert.equal(p.section("classify").hasAttribute("hidden"), true);
+	assert.equal(api.showSection("classify"), true);
 	assert.equal(p.selectedTab(), "features");
-	let row = $('.zb-feature[data-feature="citationChase"]');
-	let input = $("#zb-feature-citationChase");
+	assert.equal(advanced.open, true);
+	let row = $('.zb-feature[data-feature="autoClassify"]');
+	let input = $("#zb-feature-autoClassify");
 	assert.ok(row.classList.contains("zb-flash"));
 	assert.equal(p.scrolled.at(-1).node, row);
 	assert.equal(doc.activeElement, input);
 	let note = $("#zb-section-notice");
 	assert.ok(row.contains(note));
-	assert.equal(note.querySelector("span").textContent, "「引文追蹤（OpenAlex）」的設定在「找文獻」分頁，打開這個功能後才會出現。");
+	assert.equal(note.querySelector("span").textContent, "「文獻自動分類」的設定在「整理」分頁，打開這個功能後才會出現。");
 	assert.equal(note.querySelector("span").getAttribute("data-l10n-id"), "zotero-bridge-prefs-section-off");
-	assert.deepEqual(JSON.parse(note.querySelector("span").getAttribute("data-l10n-args")), { section: "引文追蹤（OpenAlex）", tab: "找文獻" });
+	assert.deepEqual(JSON.parse(note.querySelector("span").getAttribute("data-l10n-args")), { section: "文獻自動分類", tab: "整理" });
 	assert.match(input.getAttribute("aria-describedby"), /zb-section-notice/);
 	let go = note.querySelector("button");
 	assert.equal(go.hasAttribute("hidden"), true, "no way there until the feature is on");
 	// Turning it on: the line says so and offers the way to its settings
 	input.click();
-	assert.equal(F.rawValue("citationChase"), true);
-	assert.equal(note.querySelector("span").textContent, "已打開。「引文追蹤（OpenAlex）」的設定在「找文獻」分頁。");
+	assert.equal(F.rawValue("autoClassify"), true);
+	assert.equal(note.querySelector("span").textContent, "已打開。「文獻自動分類」的設定在「整理」分頁。");
 	assert.equal(go.hasAttribute("hidden"), false);
 	assert.equal(go.textContent, "前往設定");
 	go.click();
-	assert.equal(p.selectedTab(), "search");
-	assert.ok(p.section("citationChase").classList.contains("zb-flash"));
+	assert.equal(p.selectedTab(), "organize");
+	assert.ok(p.section("classify").classList.contains("zb-flash"));
 	assert.equal($("#zb-section-notice"), null, "the line goes once it was used");
-	assert.equal(input.getAttribute("aria-describedby"), "zb-feature-citationChase-desc zb-feature-citationChase-req");
+	assert.equal(input.getAttribute("aria-describedby"), "zb-feature-autoClassify-desc zb-feature-autoClassify-req");
 
 	// 全文筆記 is on but needs the sync: the sync switch is the one to turn on
 	F.setEnabled("sync", false);
@@ -850,10 +1087,35 @@ test("settings pane: showSection opens a section's tab, scrolls to it, highlight
 	assert.match($("#zb-section-notice span").textContent, /「全文筆記」的設定在「整理」分頁/);
 	// …and a section with several features points at the first that is off
 	F.setEnabled("sync", true);
-	F.setEnabled("aiNotes", false);
+	for (let id of ["aiNotes", "synthesis", "progressReport"]) F.setEnabled(id, false);
 	api.showSection("usage");
 	assert.equal(doc.activeElement, $("#zb-feature-aiNotes"));
 	assert.equal(doc.querySelectorAll("#zb-section-notice").length, 1, "one line at a time");
+
+	// A folded feature that is off (PubMed 新文獻追蹤, under 主題搜尋機器人): 進階 opens at its own row
+	advanced.open = false;
+	api.showSection("notion");
+	assert.equal(api.showSection("pubmedWatch"), true);
+	assert.equal(p.selectedTab(), "features");
+	assert.equal(advanced.open, true);
+	let sub = $('.zb-feature[data-feature="pubmedWatch"]');
+	assert.ok(sub.classList.contains("zb-feature-sub"));
+	assert.ok(sub.classList.contains("zb-flash"));
+	assert.equal(p.scrolled.at(-1).node, sub);
+	assert.equal(doc.activeElement, $("#zb-feature-pubmedWatch"));
+	assert.ok(sub.contains($("#zb-section-notice")));
+	assert.equal($("#zb-section-notice span").textContent, "「PubMed 新文獻追蹤」的設定在「找文獻」分頁，打開這個功能後才會出現。");
+	// 「feature:<ID>」: any switch, host or folded, for an opener that knows the feature (快速指令)
+	advanced.open = false;
+	assert.equal(api.showSection("feature:annotationImages"), true);
+	assert.equal(advanced.open, true);
+	assert.equal($("#zb-section-notice"), null, "no settings line for a plain switch");
+	assert.ok($('.zb-feature[data-feature="annotationImages"]').classList.contains("zb-flash"));
+	assert.equal(doc.activeElement, $("#zb-feature-annotationImages"));
+	// An ID the catalog doesn't know: still the 功能 tab (the opener asked about a switch), and false
+	api.showSection("notion");
+	assert.equal(api.showSection("feature:nope"), false);
+	assert.equal(p.selectedTab(), "features");
 	window_unload(p);
 	assert.deepEqual(env.errors, []);
 });
@@ -884,6 +1146,16 @@ test("settings pane: prefs.pendingSection opens a section once the pane is on sc
 	await tick();
 	assert.equal(p.selectedTab(), "search");
 	assert.equal(env.prefStore[P + "prefs.pendingSection"], "");
+	// 快速指令's 打開設定 for a switched-off command: feature:<ID>, a folded one too, under a closed 進階
+	let advanced = p.$("#zb-features-advanced");
+	assert.equal(advanced.open, false);
+	env.Zotero.Prefs.set(P + "prefs.pendingSection", "feature:pubmedWatch");
+	await tick();
+	assert.equal(p.selectedTab(), "features");
+	assert.equal(advanced.open, true);
+	assert.ok(p.$('.zb-feature[data-feature="pubmedWatch"]').classList.contains("zb-flash"));
+	assert.equal(p.doc.activeElement, p.$("#zb-feature-pubmedWatch"));
+	assert.equal(env.prefStore[P + "prefs.pendingSection"], "");
 	window_unload(p);
 	// After unload the observer is gone: nothing happens, nothing throws
 	env.Zotero.Prefs.set(P + "prefs.pendingSection", "ai");
@@ -895,6 +1167,8 @@ test("settings pane: prefs.pendingSection opens a section once the pane is on sc
 test("settings pane: search filters every tab in Chinese and English, highlights matches, and Esc brings the tabs back", async () => {
 	let env = await setup();
 	let F = env.ZB.features;
+	// 文獻自動分類 is optional (off in 🎓): on for this test
+	F.setEnabled("autoClassify", true);
 	let p = openNavPane(env);
 	let { doc, $ } = p;
 	let root = $("#zotero-bridge-prefs");
@@ -954,21 +1228,23 @@ test("settings pane: search filters every tab in Chinese and English, highlights
 	assert.equal($("#zb-search-off").hasAttribute("hidden"), true);
 
 	// A match in a switched-off feature: named, and a button to its switch
-	p.type("snowballing");
+	p.type("saved searches");
 	assert.deepEqual(p.found(), []);
 	let off = $("#zb-search-off");
 	assert.equal(off.hasAttribute("hidden"), false);
 	assert.equal(off.querySelector("span").textContent, "關著的功能裡也有：");
-	assert.deepEqual([...off.querySelectorAll("button")].map(b => b.textContent), ["引文追蹤（OpenAlex）"]);
+	assert.deepEqual([...off.querySelectorAll("button")].map(b => b.textContent), ["PubMed 新文獻追蹤"]);
 	// The switch turned on elsewhere: the open search updates
-	F.setEnabled("citationChase", true);
-	assert.deepEqual(p.found(), ["citationChase"]);
-	F.setEnabled("citationChase", false);
+	F.setEnabled("pubmedWatch", true);
+	assert.deepEqual(p.found(), ["pubmedWatch"]);
+	F.setEnabled("pubmedWatch", false);
 	off.querySelector("button").click();
 	assert.equal($("#zb-search").value, "", "following a result ends the search");
 	assert.ok(!root.classList.contains("zb-searching"));
 	assert.equal(p.selectedTab(), "features");
-	assert.equal(doc.activeElement, $("#zb-feature-citationChase"));
+	assert.equal(doc.activeElement, $("#zb-feature-pubmedWatch"));
+	assert.equal($("#zb-features-advanced").open, true, "folded under 主題搜尋機器人 in 進階, opened");
+	$("#zb-features-advanced").open = false;
 
 	// Esc: back to the tab that was open, nothing left marked
 	$("#zb-tab-organize").click();
@@ -1024,7 +1300,7 @@ test("settings pane: while Zotero's own settings search has text, every tab show
 	assert.equal($("#zb-search").value, "");
 	assert.equal(p.doc.querySelectorAll(".zb-search-miss").length, 0);
 	// Zotero's search walks the text and skips [hidden]: text in tabs that aren't selected must not be hidden by us
-	let heading = p.section("classify").getElementsByTagNameNS(HTML_NS, "h2")[0];
+	let heading = p.section("fulltext").getElementsByTagNameNS(HTML_NS, "h2")[0];
 	assert.equal(heading.closest("[hidden]"), null);
 	assert.equal(p.selectedTab(), "features");
 	field.value = "";

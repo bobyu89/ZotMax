@@ -1,11 +1,10 @@
 // Concept hub notes (概念卡片): extraction from literature notes, normalization and aliases,
-// co-occurrence, the cards and the index (Mermaid), and the AI synthesis block (pure helpers)
+// co-occurrence, the cards and the index (Mermaid); a card keeps an old 「AI 綜整（草稿）」 block (pure helpers)
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const c = require("../content/concepts.js");
 const core = require("../content/core.js");
 const searchLinks = require("../content/search-links.js");
-const reviewDraft = require("../content/review-draft.js");
 
 const NOW = "2026-10-08T12:00:00.000Z";
 const LATER = "2026-10-09T08:00:00.000Z";
@@ -251,45 +250,41 @@ test("rebuilding a card keeps the user's text, keys and aliases; unchanged cards
 	assert.match(orphan, /Bandura \(1977\)/);
 });
 
-test("the AI block survives a rebuild and is replaced by the next synthesis", () => {
+// 概念卡片 AI 綜整 was removed in 0.44.0: the blocks it wrote stay in the cards as the user's text
+test("a card's 「AI 綜整（草稿）」 block from 0.43.0 survives a rebuild byte-for-byte; the module has no AI synthesis any more", () => {
 	let result = cards();
 	let se = result.concepts[0];
 	let card = c.buildConceptNote(null, se, { now: NOW });
-	let block1 = "%% zotero-bridge:concept-ai:start — x %%\n## 🤖 AI 綜整（草稿）\n\n第一版\n\n%% zotero-bridge:concept-ai:end %%";
-	let withAI = c.insertAIBlock(card, block1, { generatedAt: NOW });
-	assert.match(withAI, /ai_synthesis: "2026-10-08T12:00:00.000Z"\n/);
-	assert.match(withAI, /%% zotero-bridge:end %%\n\n%% zotero-bridge:concept-ai:start — x %%[\s\S]*第一版[\s\S]*concept-ai:end %%\n\n## ✍️ 我的筆記/);
-	// A rebuild (new paper) leaves the AI block alone
+	// What 0.43.0's synthesis wrote: the block right after the managed region, ai_synthesis in the frontmatter
+	let block = "%% zotero-bridge:concept-ai:start — AI 綜整由 ZotMax 產生，重新產生時會覆寫；要保留修改請複製到區塊外 %%\n\n## 🤖 AI 綜整（草稿）\n\n"
+		+ "> [!warning] AI 草稿：由 test-model 於 2026-10-08 依 3 篇文獻的 AI 筆記產生；引用已轉為筆記連結，使用前請回原文確認。重新產生會覆寫這個區塊。\n\n"
+		+ "### 定義與內涵\n自我效能是信念 [[Zotero/A|Chen, 2024]]。  \n\n### ⚠️ 查核清單\n\n> [!success] 需要查核的數字都能在所引用文獻的筆記或摘要中找到\n\n%% zotero-bridge:concept-ai:end %%";
+	let end = "%% zotero-bridge:end %%";
+	let { frontmatter, body } = core.splitFrontmatter(card);
+	let at = body.indexOf(end) + end.length;
+	let withAI = `---\n${core.setFrontmatterValue(frontmatter, "ai_synthesis", NOW)}\n---\n` + body.slice(0, at) + "\n\n" + block + body.slice(at);
+	withAI = withAI.replace("## ✍️ 我的筆記\n\n", "## ✍️ 我的筆記\n\n我的想法。\n");
+	// A rebuild (a new paper) rewrites only the managed region and the counts
 	let more = c.collectConcepts([...library(), record("E", { concepts: ["Self-efficacy"] })]);
 	c.assignFiles(more.concepts, ["Zotero", "概念"]);
 	let rebuilt = c.buildConceptNote(withAI, more.concepts[0], { now: LATER });
 	assert.match(rebuilt, /papers: 4/);
-	assert.match(rebuilt, /第一版/);
-	assert.match(rebuilt, /ai_synthesis: /);
-	let block2 = block1.replace("第一版", "第二版");
-	let replaced = c.insertAIBlock(rebuilt, block2, { generatedAt: LATER });
-	assert.doesNotMatch(replaced, /第一版/);
-	assert.equal(replaced.split("concept-ai:start").length, 2);
-	assert.match(replaced, /ai_synthesis: "2026-10-09T08:00:00.000Z"/);
-	// A card made as Zotero Bridge (≤ 0.10), AI block included: rebuilt and replaced in place. The
-	// definition intro above the region is the user's to keep, so its old wording stays
+	assert.match(rebuilt, /ai_synthesis: "2026-10-08T12:00:00.000Z"\n/);
+	assert.ok(rebuilt.includes("\n\n" + block + "\n\n## ✍️ 我的筆記\n\n我的想法。\n"), rebuilt);
+	assert.equal(rebuilt.slice(rebuilt.indexOf(end)), withAI.slice(withAI.indexOf(end)), "everything after the managed region is the user's, unchanged");
+	assert.equal(c.buildConceptNote(rebuilt, more.concepts[0], { now: LATER }), rebuilt, "and an unchanged card is not rewritten");
+	// The same for a card made as Zotero Bridge (≤ 0.10): the old block keeps its old name
 	const asOld = text => text.split("ZotMax").join("Zotero Bridge");
-	let oldBlock = "%% zotero-bridge:concept-ai:start — AI 綜整由 Zotero Bridge 產生，重新產生時會覆寫；要保留修改請複製到區塊外 %%\n## 🤖 AI 綜整（草稿）\n\n第一版\n\n%% zotero-bridge:concept-ai:end %%";
-	let oldCard = asOld(c.insertAIBlock(card, oldBlock, { generatedAt: NOW }));
-	assert.match(oldCard, /^%% zotero-bridge:start — 此區塊由 Zotero Bridge 自動產生/m);
-	assert.match(oldCard, /由 Zotero Bridge 依文獻筆記/);
+	let oldCard = asOld(withAI);
 	let oldRebuilt = c.buildConceptNote(oldCard, more.concepts[0], { now: LATER });
 	assert.equal(oldRebuilt.split("%% zotero-bridge:start").length, 2);
-	assert.match(oldRebuilt, /papers: 4/);
-	assert.match(oldRebuilt, /第一版/, "the old AI block is kept on a rebuild");
-	let oldReplaced = c.insertAIBlock(oldRebuilt, block2, { generatedAt: LATER });
-	assert.equal(oldReplaced.split("concept-ai:start").length, 2);
-	assert.doesNotMatch(oldReplaced, /第一版/);
-	let region = oldReplaced.slice(oldReplaced.indexOf("%% zotero-bridge:start"), oldReplaced.indexOf("concept-ai:end %%"));
-	assert.doesNotMatch(region, /Zotero Bridge/, "the managed region and the AI block carry the new name");
-	// Without markers: before 我的筆記, else at the end
-	assert.match(c.insertAIBlock("# X\n\n## ✍️ 我的筆記\n\n心得\n", block1), /^# X\n\n%% zotero-bridge:concept-ai:start[\s\S]*end %%\n\n## ✍️ 我的筆記\n\n心得\n$/);
-	assert.match(c.insertAIBlock("# X\n", block1), /^# X\n\n%% zotero-bridge:concept-ai:start[\s\S]*end %%\n$/);
+	assert.equal(oldRebuilt.slice(oldRebuilt.indexOf(end)), oldCard.slice(oldCard.indexOf(end)));
+	assert.match(oldRebuilt, /AI 綜整由 Zotero Bridge 產生/);
+	// No AI synthesis left in the module
+	for (let name of ["DEFAULT_CONCEPT_PROMPT", "AI_HEADING", "buildConceptPrompt", "issueCount", "processConceptDraft", "buildAIBlock", "insertAIBlock", "itemForKey", "confirmText", "synthesizeFromMenu", "generate"]) {
+		assert.equal(c[name], undefined, name);
+	}
+	assert.deepEqual(Object.values(c).filter(v => typeof v === "function").map(f => f.name).filter(n => /AI|[Ss]ynthes|Prompt/.test(n)), []);
 });
 
 test("buildMermaid: top concepts with paper counts, shapes per type, strongest co-occurrence edges, safe labels", () => {
@@ -348,46 +343,4 @@ test("the dashboard's 熱門概念 section", () => {
 	let none = c.buildDashboardSection([]);
 	assert.match(none, /還沒有概念卡片：ZotMax 按鈕或快速指令 → 更新概念卡片/);
 	assert.doesNotMatch(none, /\[\[/);
-});
-
-test("AI synthesis: [S#] prompt about the concept, citations to note links, number check, references", () => {
-	let result = cards();
-	let se = result.concepts[0];
-	let sources = se.papers.map((p, i) => ({
-		paper: p,
-		data: { title: p.title, year: p.year, key: p.zoteroKey.split("/")[1], libraryPath: "library", creators: [{ lastName: ["Chen", "Lee", "Wang"][i], creatorType: "author" }], apa: `${["Chen", "Lee", "Wang"][i]}, M. (${p.year}). ${p.title}.` },
-		aiMarkdown: i === 0 ? "## 主要結果\n\n自我效能分數提升 12.5 分。" : "## 主要結果\n\n沒有差異。",
-		study: i === 0 ? { study_design: "RCT", sample_size: 120, measures: ["GSE"] } : null,
-		annotationsText: "",
-	}));
-	let prompt = c.buildConceptPrompt(se, sources);
-	assert.equal(prompt.system, c.DEFAULT_CONCEPT_PROMPT.trim());
-	assert.match(prompt.system, /引用只能使用提供的代號 \[S1\]、\[S2\]/);
-	assert.match(prompt.user, /^以下是 3 篇文獻（代號 S1、S2、S3）。/);
-	assert.match(prompt.user, /<source id="S1">\n標題：Paper A\n年份：2024\n[\s\S]*<study_data>\n研究設計：RCT\n樣本數：120\n測量工具：GSE\n<\/study_data>/);
-	assert.match(prompt.user, /<concept>\n名稱：Self-efficacy\n其他寫法：self efficacy、Ｓｅｌｆ－ｅｆｆｉｃａｃｙ\n類型：概念\n<\/concept>/);
-	assert.match(prompt.user, /聚焦在「Self-efficacy」撰寫概念綜整草稿。$/);
-	assert.deepEqual(prompt.entries.map(e => e.citation), ["Chen, 2024", "Lee, 2022", "Wang, 2021"]);
-	assert.equal(c.buildConceptPrompt(se, sources, { systemPrompt: " 自訂 " }).system, "自訂");
-
-	let answer = "## 定義與內涵\n自我效能是相信自己能完成行為的信念 [S1]。介入後分數提升 12.5 分 [S1]，另一研究為 40 分 [S2]。\n\n## 研究缺口\n缺少長期追蹤 [S9]。";
-	let texts = new Map(sources.map((s, i) => [prompt.entries[i].id, reviewDraft.sourceText(s)]));
-	let linkTargets = Object.fromEntries(sources.map((s, i) => [prompt.entries[i].id, s.paper.link]));
-	let draft = c.processConceptDraft(answer, prompt.entries, texts, linkTargets);
-	assert.deepEqual(draft.issues.unknown, ["S9"]);
-	assert.deepEqual(draft.issues.uncited.map(e => e.id), ["S3"]);
-	let block = c.buildAIBlock(draft, prompt.entries, { model: "test-model", generatedAt: NOW });
-	assert.match(block, /^%% zotero-bridge:concept-ai:start[^\n]*%%\n\n## 🤖 AI 綜整（草稿）\n\n> \[!warning\] AI 草稿：由 test-model 於 2026-10-08 依 3 篇文獻的 AI 筆記產生/);
-	assert.match(block, /### 定義與內涵\n自我效能是相信自己能完成行為的信念 \[\[Zotero\/A\|Chen, 2024\]\]。介入後分數提升 12\.5 分 \[\[Zotero\/A\|Chen, 2024\]\]，另一研究為 40 分 \[\[Zotero\/C\|Lee, 2022\]\]。/);
-	assert.match(block, /缺少長期追蹤 【⚠️ 未知來源 S9】。/);
-	assert.match(block, /### 參考文獻\n\n- Chen, M\. \(2024\)\. Paper A\./);
-	// S9 is unknown; 40 is in neither cited note (12.5 is in Chen's); Wang is never cited
-	assert.match(block, /### ⚠️ 查核清單\n\n> \[!warning\] 2 項需要回原文確認\n> - \*\*未知來源代號\*\*：S9/);
-	assert.match(block, /\*\*數字\*\*：「介入後分數提升 12\.5 分 \(Chen, 2024\)，另一研究為 40 分 \(Lee, 2022\)。」— 在 Chen, 2024; Lee, 2022 的 AI 筆記、摘要與劃線中找不到 40\n/);
-	assert.match(block, /\*\*未引用的文獻\*\*（僅供參考）：Wang, 2021/);
-	assert.doesNotMatch(block, /citekey/);
-	// Nothing to flag
-	let clean = c.processConceptDraft("## 定義與內涵\n分數提升 12.5 分 [S1]。其他研究一致 [S2, S3]。", prompt.entries, texts, linkTargets);
-	assert.match(c.buildAIBlock(clean, prompt.entries, {}), /> \[!success\]/);
-	assert.match(block, /%% zotero-bridge:concept-ai:end %%$/);
 });

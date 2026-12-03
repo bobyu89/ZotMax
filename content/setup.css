@@ -1,7 +1,8 @@
 @namespace html url("http://www.w3.org/1999/xhtml");
 
 /*
- * 設定精靈, the first-run setup wizard window. Tokens and components: DESIGN.md (Setup wizard).
+ * 設定精靈, the first-run setup wizard window, and the one-screen 0.44.0 upgrade window drawn in the
+ * same frame (no step list). Tokens and components: DESIGN.md (Setup wizard).
  * Same borrowed palette as 快速指令 and the review window: every color is one of Zotero's theme
  * variables with a fallback, sizes in em, flat (hairlines and the wash tint, no shadows).
  */
@@ -42,6 +43,11 @@
 	padding: var(--zb-space-3) var(--zb-space-4) 0;
 	border-bottom: 1px solid var(--zb-line);
 	background: var(--zb-sidepane);
+}
+
+/* The upgrade window: one screen, its heading says what it is */
+.zb-su-head[hidden] {
+	display: none;
 }
 
 .zb-su-head-line {
@@ -207,7 +213,12 @@
 	font-size: 0.92em;
 }
 
-/* 建議新手: marker-tag style, words only */
+/* The three identities: long descriptions, so one per row */
+.zb-su-options.zb-su-identities {
+	grid-template-columns: 1fr;
+}
+
+/* 預設: marker-tag style, words only */
 .zb-su-tag {
 	margin-inline-start: var(--zb-space-2);
 	padding: 0 0.45em;
@@ -216,6 +227,40 @@
 	color: var(--zb-text-muted);
 	font-size: 0.85em;
 	font-weight: 400;
+}
+
+/* What applying an identity would turn on or off (會打開／會關掉), or 開關已經跟這個身分一樣 */
+.zb-su-diff {
+	margin: var(--zb-space-2) 0 var(--zb-space-3);
+	padding: var(--zb-space-1) var(--zb-space-3);
+	border-inline-start: 2px solid var(--zb-line);
+	font-size: 0.92em;
+}
+
+.zb-su-diff[hidden] {
+	display: none;
+}
+
+.zb-su-diff-line {
+	margin: var(--zb-space-1) 0;
+}
+
+/* The upgrade window's 「同時把功能開關換成這個身分的預設」 */
+.zb-su-checkbox {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--zb-space-2);
+	margin: var(--zb-space-2) 0 0;
+	cursor: pointer;
+}
+
+.zb-su-checkbox html|input {
+	flex: none;
+	margin: 0.2em 0 0;
+}
+
+.zb-su-removed {
+	margin: var(--zb-space-3) 0 0;
 }
 
 /* ---------- the fields of a choice (Obsidian, Notion, AI) ---------- */
@@ -240,6 +285,11 @@
 	display: block;
 	margin: var(--zb-space-3) 0 var(--zb-space-1);
 	font-weight: 600;
+}
+
+/* 網頁版 AI: no key, so no 「API key」 label (display: block above would override the attribute) */
+.zb-su-label[hidden] {
+	display: none;
 }
 
 .zb-su-row {
@@ -415,6 +465,10 @@
 	margin: var(--zb-space-2) 0 0;
 	color: var(--zb-text-muted);
 	font-size: 0.92em;
+}
+
+.zb-su-foot[hidden] {
+	display: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {

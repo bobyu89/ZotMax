@@ -496,8 +496,8 @@ test("the switch: off → 「研究主題精靈」目前關閉, no dialog, the c
 	let { ZB, collection } = env;
 	let C = ZB.commands;
 	let cmd = C.get("topic-wizard");
-	same([cmd.group, cmd.menus, cmd.features], ["search", ["collection"], ["topicWizard"]]);
-	assert.equal(C.COMMANDS.filter(c => c.group === "search")[0].id, "topic-wizard", "first in 找文獻");
+	same([cmd.group, cmd.menus, cmd.features], ["question", ["collection"], ["topicWizard"]]);
+	assert.equal(C.COMMANDS.filter(c => c.group === "question")[0].id, "topic-wizard", "first in 1 研究問題");
 	assert.equal(C.isVisible(cmd), true);
 	let coll = env.menus.find(o => o.menuID === "zotero-bridge-collection").menus[0];
 	let entry = coll.menus.find(m => m.l10nID === "zotero-bridge-cmd-topic-wizard");

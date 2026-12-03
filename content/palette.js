@@ -504,10 +504,11 @@
 				entries, texts, shortcut: shortcutLabel(),
 				recheck: e => (e.kind === "settings" ? e.availability : C().availability(e.command, C().fromWindow(win, "palette"))),
 				onClose: close,
-				// Switched off: a command opens 功能; a section opens itself and the pane shows its switch
+				// Switched off: a command opens 功能 at its own switch; a section opens itself and the pane shows its switch
 				onSettings: (entry) => {
 					close();
-					C().openSettings(entry && entry.kind === "settings" ? entry.section : "features");
+					let feature = entry && entry.availability && entry.availability.feature;
+					C().openSettings(entry && entry.kind === "settings" ? entry.section : (feature ? `feature:${feature}` : "features"));
 				},
 				onRun: (entry) => {
 					close();

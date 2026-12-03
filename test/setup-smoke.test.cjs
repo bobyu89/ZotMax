@@ -1,9 +1,11 @@
 // 設定精靈, the first-run setup wizard (content/setup.js), through the real plugin in a mocked Zotero with
 // jsdom windows: when it opens by itself (fresh install, upgrade with a configured profile, already
-// done), each step writing its settings only when confirmed (preset, Obsidian vault, Notion token in the
-// login manager, AI key in the login manager), the skip paths writing nothing, setup.done on finish and on
+// done), the one identity question (開始使用 straight to 完成, or 套用，再接上… into the other steps), each
+// step writing its settings only when confirmed (identity, Obsidian vault, Notion token in the login
+// manager, AI key in the login manager), the skip paths writing nothing, setup.done on finish and on
 // close, 試一次 through the catalog's sync-no-ai command, the command in the catalog, the toolbar menu,
-// 快速指令 and the settings pane, and a shutdown that closes the window and leaves nothing behind.
+// 快速指令 and the settings pane, the one-time 0.44.0 upgrade window (features.identityNotice), and a
+// shutdown that closes the window and leaves nothing behind.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -16,6 +18,8 @@ const ROOT_URI = "file://" + ROOT + "/";
 const P = "extensions.zotero-bridge.";
 const PLUGIN_ID = "zotero-bridge@bobyu89.github.io";
 const DONE = P + "setup.done";
+const IDENTITY = P + "features.identity";
+const NOTICE = P + "features.identityNotice";
 const CLAUDE_KEY = "sk-ant-api03-e2eTESTkey_0123456789abcdef";
 const NOTION_TOKEN = "ntn_smoke_token_0123456789";
 const NOTION_DB = "https://www.notion.so/me/Literature-0123456789abcdef0123456789abcdef?v=1";
@@ -296,7 +300,8 @@ test("auto-open: a fresh install opens the wizard once, after the main window is
 	assert.equal(dialog.zbURL, "chrome://zotero-bridge/content/setup.xhtml");
 	assert.match(dialog.zbName, /^zotero-bridge-setup-\d+$/);
 	await waitFor(() => dialog.document.querySelector(".zb-su-step"), "the first step");
-	assert.equal(dialog.document.querySelector(".zb-su-step").getAttribute("data-zb-step"), "welcome");
+	assert.equal(dialog.document.querySelector(".zb-su-step").getAttribute("data-zb-step"), "identity");
+	assert.equal(dialog.document.getElementById("zb-su-identity-graduate").checked, true, "🎓 preselected");
 	// Only once per session: another init does not open a second window
 	await env.context.ZB.setup.init({ reason: 5, delayMs: 0 });
 	assert.equal(env.dialogs.length, 1);
@@ -307,8 +312,8 @@ test("auto-open: a fresh install opens the wizard once, after the main window is
 });
 
 test("auto-open: an upgrade with a configured profile never sees it and is marked done; done or no reason opens nothing", async () => {
-	// A vault (features.js PRIOR_USE)
-	let vault = await setup({ prefs: { [P + "obsidian.vaultPath"]: "/vault" } });
+	// A vault (features.js PRIOR_USE), already on 0.44.0 with the upgrade notice answered
+	let vault = await setup({ prefs: { [P + "obsidian.vaultPath"]: "/vault", [P + "features.version"]: 13, [NOTICE]: "done" } });
 	await vault.ZB.setup.init({ reason: 7, delayMs: 0 });
 	assert.equal(vault.dialogs.length, 0);
 	assert.equal(vault.prefStore[DONE], true, "set silently");
@@ -338,7 +343,7 @@ test("auto-open: an upgrade with a configured profile never sees it and is marke
 
 // ---------- the steps ----------
 
-test("the whole way: 進階, Obsidian vault, Claude key, 試一次 with sync-no-ai, 完成 marks it done and closes", async () => {
+test("the whole way: ⚙️ 完整 with 「套用，再接上…」, Obsidian vault, Claude key, 試一次 with sync-no-ai, 完成 marks it done and closes", async () => {
 	let env = await setup({ files: { "/home/me/Vault": "directory", "/home/me/Vault/.obsidian": "directory" } });
 	let paper = new env.MockItem("journalArticle", { title: "Exercise and falls" });
 	env.selection.items = [paper];
@@ -349,34 +354,49 @@ test("the whole way: 進階, Obsidian vault, Claude key, 試一次 with sync-no-
 	};
 	env.ZB.main.literatureNote = async item => (item === paper ? { path: "/home/me/Vault/Zotero/lee2021exercise.md", relPath: "Zotero/lee2021exercise.md" } : null);
 	env.ZB.main.noteLinks = async () => ({ obsidian: "obsidian://open?vault=Vault&file=Zotero%2Flee2021exercise", notion: "", found: true, vault: true });
+	let F = env.ZB.features;
 	let { dialog, view, doc } = await openWizard(env);
 	let $ = id => doc.getElementById(id);
 
-	// 1 歡迎: title, the step list, no 上一步／略過
+	// 1 身分: title, the five steps, the three identities (🎓 preselected, tagged 預設), no 上一步
 	assert.equal(doc.documentElement.getAttribute("title"), "ZotMax 設定精靈");
-	assert.equal(doc.querySelector(".zb-su-count").textContent, "第 1 步，共 6 步");
-	assert.deepEqual([...doc.querySelectorAll(".zb-su-steps-item")].map(li => li.textContent), ["1 歡迎", "2 選模式", "3 筆記放哪裡", "4 AI（選填）", "5 試一次", "6 完成"]);
-	assert.equal(doc.querySelector('[aria-current="step"]').getAttribute("data-zb-step"), "welcome");
-	assert.match(doc.querySelector(".zb-su-step").textContent, /找文獻和寫作留給你/);
-	assert.match(doc.querySelector(".zb-su-step").textContent, /AI 只在你自己打開/);
-	assert.match(doc.querySelector(".zb-su-step").textContent, /每個功能都能關/);
+	assert.equal(doc.querySelector(".zb-su-count").textContent, "第 1 步，共 5 步");
+	assert.deepEqual([...doc.querySelectorAll(".zb-su-steps-item")].map(li => li.textContent), ["1 身分", "2 筆記放哪裡", "3 AI（選填）", "4 試一次", "5 完成"]);
+	assert.equal(doc.querySelector('[aria-current="step"]').getAttribute("data-zb-step"), "identity");
+	assert.equal($("zb-su-h-identity").textContent, "歡迎使用 ZotMax：你主要用它做什麼？");
+	let stepText = doc.querySelector(".zb-su-step").textContent;
+	assert.match(stepText, /整理進你的 Obsidian 或 Notion/);
+	assert.match(stepText, /AI 只在你自己設定之後才會用；每個功能都能關。/);
+	assert.deepEqual([...doc.querySelectorAll('input[name="zb-su-identity"]')].map(r => r.value), ["graduate", "clinical", "complete"]);
+	assert.equal($("zb-su-identity-graduate").checked, true);
+	assert.equal(doc.querySelector('label[for="zb-su-identity-graduate"] .zb-su-option-name').textContent, "🎓 研究生論文預設");
+	assert.equal(doc.querySelector('label[for="zb-su-identity-clinical"] .zb-su-option-name').textContent, "🩺 臨床 EBP 報告");
+	assert.equal(doc.querySelector('label[for="zb-su-identity-complete"] .zb-su-option-name').textContent, "⚙️ 完整");
+	assert.equal($("zb-su-identity-complete-desc").textContent, F.IDENTITIES.complete.desc);
+	assert.equal($("zb-su-identity-diff").hidden, true, "a fresh profile already has the 🎓 switches");
 	assert.equal($("zb-su-back").hidden, true);
-	assert.equal($("zb-su-skip").hidden, true);
-	assert.equal($("zb-su-next").textContent, "開始設定");
-	assert.equal(doc.activeElement, $("zb-su-h-welcome"), "focus on the step's heading");
-	$("zb-su-next").click();
-	await waitFor(() => view.step() === "mode", "step 2");
-
-	// 2 選模式: 研究生引導 checked (the profile's preset), recommended; 進階 applies the preset
-	assert.equal(doc.querySelector(".zb-su-count").textContent, "第 2 步，共 6 步");
-	assert.equal($("zb-su-mode-guided").checked, true);
-	assert.match(doc.querySelector('label[for="zb-su-mode-guided"]').textContent, /研究生引導建議新手/);
-	assert.match(doc.querySelector(".zb-su-step").textContent, /設定 → 功能/);
-	choose(doc, "zb-su-mode-advanced");
-	assert.equal(env.ZB.features.currentPreset(), "guided", "nothing is written before 下一步");
-	assert.equal(await view.next(), true);
-	assert.equal(env.ZB.features.currentPreset(), "advanced");
-	assert.equal(view.status(), "已切換到「進階」。");
+	assert.equal($("zb-su-skip").hidden, false);
+	assert.equal($("zb-su-skip").textContent, "略過");
+	assert.equal($("zb-su-alt").hidden, false);
+	assert.equal($("zb-su-alt").textContent, "套用，再接上筆記工具和 AI（約 3 分鐘）");
+	assert.equal($("zb-su-next").textContent, "開始使用");
+	assert.equal(doc.activeElement, $("zb-su-h-identity"), "focus on the step's heading");
+	// ⚙️: the line says what would turn on (nothing is written before a button)
+	choose(doc, "zb-su-identity-complete");
+	let on = F.identityDiff("complete").on;
+	assert.ok(on.length > 0);
+	assert.equal($("zb-su-identity-diff").hidden, false);
+	assert.equal($("zb-su-identity-diff").textContent, `會打開：${on.map(id => F.get(id).label).join("、")}`);
+	assert.equal(env.prefStore[IDENTITY], undefined, "nothing is written before a button");
+	assert.equal(F.isEnabled("reviewDraft"), false);
+	$("zb-su-alt").click();
+	await waitFor(() => view.step() === "notes", "step 2 after 套用，再接上…");
+	assert.equal(env.prefStore[IDENTITY], "complete");
+	assert.ok(F.matchesIdentity("complete"), "the switches of ⚙️");
+	assert.equal(view.status(), "已選「⚙️ 完整」。");
+	assert.equal(doc.querySelector(".zb-su-count").textContent, "第 2 步，共 5 步");
+	assert.equal($("zb-su-alt").hidden, true, "only the identity step has a second button");
+	assert.equal($("zb-su-back").hidden, false);
 
 	// 3 筆記放哪裡: Obsidian; the folder picker; the vault check; 下一步 stores the path
 	assert.equal(view.step(), "notes");
@@ -403,7 +423,7 @@ test("the whole way: 進階, Obsidian vault, Claude key, 試一次 with sync-no-
 	assert.equal(env.prefStore[P + "obsidian.vaultPath"], "/home/me/Vault");
 	assert.equal(env.prefStore[P + "notion.database"], undefined, "Notion untouched");
 
-	// 4 AI: 略過 is the prominent way; 儲存並繼續 waits for a key; a malformed key is refused
+	// 3 AI: 略過 is the prominent way; 儲存並繼續 waits for a key; a malformed key is refused
 	assert.equal(view.step(), "ai");
 	assert.equal($("zb-su-skip").textContent, "先不用 AI");
 	assert.ok($("zb-su-skip").classList.contains("zb-su-primary"));
@@ -437,7 +457,7 @@ test("the whole way: 進階, Obsidian vault, Claude key, 試一次 with sync-no-
 	assert.equal(env.prefStore[P + "llm.provider"], "anthropic");
 	assert.match(view.status(), /^已存好。/);
 
-	// 5 試一次: the selected item, synced with the catalog's sync-no-ai (ai: reuse), the note shown
+	// 4 試一次: the selected item, synced with the catalog's sync-no-ai (ai: reuse), the note shown
 	assert.equal(view.step(), "try");
 	assert.equal($("zb-su-try-item").textContent, "你選取的：Exercise and falls");
 	assert.equal($("zb-su-try-no-target").hidden, true);
@@ -450,16 +470,18 @@ test("the whole way: 進階, Obsidian vault, Claude key, 試一次 with sync-no-
 	assert.deepEqual(env.launched, ["obsidian://open?vault=Vault&file=Zotero%2Flee2021exercise"]);
 	assert.equal(await view.next(), true);
 
-	// 6 完成: where things are, what is set up; 完成 marks it done and closes
+	// 5 完成: where things are, what is set up; 完成 marks it done and closes
 	assert.equal(view.step(), "done");
 	let text = doc.querySelector(".zb-su-step").textContent;
-	assert.match(text, /工具列的 ZotMax 按鈕/);
+	assert.match(text, /工具列的 ZotMax 按鈕（文獻清單上方，「新增筆記」右邊）：指令依研究的六個階段排好，不常用的在「更多…」。/);
 	assert.match(text, /ZotMax 面板（橋形圖示）/);
 	assert.match(text, /快速指令 Ctrl\+Shift\+P/);
 	assert.match(text, /設定 → ZotMax/);
 	assert.match(text, /搜「設定精靈」/);
 	await waitFor(() => doc.querySelectorAll("#zb-su-summary li").length === 3, "the summary");
-	assert.deepEqual([...doc.querySelectorAll("#zb-su-summary li")].map(li => li.textContent), ["模式：進階", "筆記：Obsidian", "AI：Claude"]);
+	assert.deepEqual([...doc.querySelectorAll("#zb-su-summary li")].map(li => li.textContent), ["身分：⚙️ 完整", "筆記：Obsidian", "AI：Claude"]);
+	assert.equal($("zb-su-done-no-notes").hidden, true, "a vault is set up");
+	assert.equal($("zb-su-done-connect").hidden, true);
 	assert.equal($("zb-su-skip").hidden, true);
 	assert.equal($("zb-su-next").textContent, "完成");
 	assert.equal(env.prefStore[DONE], undefined);
@@ -467,6 +489,116 @@ test("the whole way: 進階, Obsidian vault, Claude key, 試一次 with sync-no-
 	await waitFor(() => dialog.closed, "the window to close");
 	assert.equal(env.prefStore[DONE], true);
 	assert.equal(env.ZB.setup.isOpen, false);
+	assert.deepEqual(env.errors, []);
+});
+
+test("the short way: 開始使用 applies the identity and lands on 完成 (one question, one click); no notes yet offers 「接上筆記工具…」", async () => {
+	let env = await setup();
+	let F = env.ZB.features;
+	let before = F.snapshot();
+	let { dialog, view, doc } = await openWizard(env);
+	let $ = id => doc.getElementById(id);
+	assert.equal(view.step(), "identity");
+	$("zb-su-next").click();
+	await waitFor(() => view.step() === "done", "完成 right after 開始使用");
+	assert.equal(env.prefStore[IDENTITY], "graduate");
+	assert.deepEqual(F.snapshot(), before, "🎓 on a fresh profile: no switch changes");
+	assert.equal(view.status(), "已選「🎓 研究生論文」。");
+	assert.equal(doc.querySelector(".zb-su-count").textContent, "第 5 步，共 5 步");
+	await waitFor(() => doc.querySelectorAll("#zb-su-summary li").length === 3, "the summary");
+	assert.deepEqual([...doc.querySelectorAll("#zb-su-summary li")].map(li => li.textContent), ["身分：🎓 研究生論文", "筆記：還沒設定", "AI：不使用（不花錢）"]);
+	// Nowhere for notes yet: said, with a way back to 筆記放哪裡
+	assert.equal($("zb-su-done-no-notes").hidden, false);
+	assert.equal($("zb-su-done-no-notes").textContent, "還沒接上 Obsidian 或 Notion：同步和 AI 筆記需要一個放筆記的地方。");
+	assert.equal($("zb-su-done-connect").hidden, false);
+	assert.equal($("zb-su-done-connect").textContent, "接上筆記工具…");
+	$("zb-su-done-connect").click();
+	await waitFor(() => view.step() === "notes", "筆記放哪裡 from 完成");
+	assert.equal(env.prefStore[DONE], undefined);
+	// 🩺 the short way on a second profile: its switches, and its name in the summary
+	env.ZB.setup.close();
+	assert.equal(dialog.closed, true);
+	assert.equal(env.prefStore[DONE], true);
+	let clinical = await setup();
+	let w = await openWizard(clinical);
+	choose(w.doc, "zb-su-identity-clinical");
+	let off = clinical.ZB.features.identityDiff("clinical").off;
+	assert.equal(w.doc.getElementById("zb-su-identity-diff").textContent,
+		`會關掉：${off.map(id => clinical.ZB.features.get(id).label).join("、")}（筆記和資料都保留，之後可以再打開）`);
+	assert.match(w.doc.getElementById("zb-su-identity-diff").textContent, /^會關掉：研究主題精靈、/);
+	assert.equal(await w.view.next(), true);
+	assert.equal(w.view.step(), "done");
+	assert.ok(clinical.ZB.features.matchesIdentity("clinical"));
+	assert.equal(clinical.prefStore[IDENTITY], "clinical");
+	await waitFor(() => w.doc.querySelectorAll("#zb-su-summary li").length === 3, "the summary");
+	assert.equal(w.doc.querySelector("#zb-su-summary li").textContent, "身分：🩺 臨床 EBP 報告");
+	clinical.ZB.setup.close();
+	assert.deepEqual([...env.errors, ...clinical.errors], []);
+});
+
+test("上一步 goes back the way the user came: from 完成 after 開始使用 to 身分, from 筆記放哪裡 (via 接上筆記工具…) to 完成", async () => {
+	let env = await setup();
+	let { view, doc } = await openWizard(env);
+	let $ = id => doc.getElementById(id);
+	assert.equal(await view.next(), true);
+	assert.equal(view.step(), "done");
+	assert.equal($("zb-su-back").hidden, false);
+	// Not 試一次 (never seen, and it would say 「按上一步接上…」): the identity question again
+	assert.equal(await view.back(), true);
+	assert.equal(view.step(), "identity");
+	assert.equal($("zb-su-back").hidden, true);
+	// 開始使用 again, then 接上筆記工具… from 完成: 上一步 returns to 完成, then to 身分
+	assert.equal(await view.next(), true);
+	await waitFor(() => !$("zb-su-done-connect").hidden, "the connect button");
+	$("zb-su-done-connect").click();
+	await waitFor(() => view.step() === "notes", "筆記放哪裡 from 完成");
+	assert.equal(await view.back(), true);
+	assert.equal(view.step(), "done");
+	assert.equal(await view.back(), true);
+	assert.equal(view.step(), "identity");
+	// The long way still steps back one at a time
+	assert.equal(await view.alt(), true);
+	assert.equal(view.step(), "notes");
+	assert.equal(await view.skip(), true);
+	assert.equal(view.step(), "ai");
+	assert.equal(await view.back(), true);
+	assert.equal(view.step(), "notes");
+	assert.equal(await view.back(), true);
+	assert.equal(view.step(), "identity");
+	assert.equal(env.prefStore[DONE], undefined, "上一步 writes nothing");
+	env.ZB.setup.close();
+	assert.deepEqual(env.errors, []);
+});
+
+test("reopened wizard: the stored identity preselected, the line says what 開始使用 would change; 略過 changes nothing, 開始使用 applies the switches", async () => {
+	let env = await setup({ prefs: { [DONE]: true, [P + "feature.reviewDraft"]: true, [IDENTITY]: "graduate" } });
+	let F = env.ZB.features;
+	let draft = F.get("reviewDraft").label;
+	let { view, doc } = await openWizard(env);
+	let $ = id => doc.getElementById(id);
+	assert.equal($("zb-su-identity-graduate").checked, true);
+	assert.equal($("zb-su-identity-diff").hidden, false);
+	assert.equal($("zb-su-identity-diff").textContent, `會關掉：${draft}（筆記和資料都保留，之後可以再打開）`);
+	// Another choice: its own line; back to 🎓
+	choose(doc, "zb-su-identity-complete");
+	assert.match($("zb-su-identity-diff").textContent, /^會打開：/);
+	assert.ok(!$("zb-su-identity-diff").textContent.includes(draft), "already on");
+	choose(doc, "zb-su-identity-graduate");
+	// 略過: nothing written
+	let before = JSON.stringify(env.prefStore);
+	assert.equal(await view.skip(), true);
+	assert.equal(view.step(), "notes");
+	assert.equal(JSON.stringify(env.prefStore), before);
+	assert.equal(F.isEnabled("reviewDraft"), true);
+	// 上一步, then 開始使用: the identity with its switches
+	assert.equal(await view.back(), true);
+	assert.equal(view.step(), "identity");
+	assert.equal($("zb-su-identity-diff").hidden, false);
+	assert.equal(await view.next(), true);
+	assert.equal(view.step(), "done");
+	assert.equal(F.isEnabled("reviewDraft"), false);
+	assert.ok(F.matchesIdentity("graduate"));
+	env.ZB.setup.close();
 	assert.deepEqual(env.errors, []);
 });
 
@@ -813,12 +945,12 @@ test("略過 everywhere writes nothing but setup.done at the end; a reopened wiz
 	let before = JSON.stringify(env.prefStore);
 	let { dialog, view, doc } = await openWizard(env);
 	let names = [dialog.zbName];
-	await view.next();
-	// mode → notes → ai → try → done, each skipped (the AI step even with a key typed)
-	for (let step of ["mode", "notes", "ai", "try"]) {
+	// identity → notes → ai → try → done, each skipped (the identity step even with another one chosen,
+	// the AI step even with a key typed)
+	for (let step of ["identity", "notes", "ai", "try"]) {
 		assert.equal(view.step(), step);
 		if (step === "notes") choose(doc, "zb-su-notes-obsidian");
-		if (step === "mode") choose(doc, "zb-su-mode-advanced");
+		if (step === "identity") choose(doc, "zb-su-identity-clinical");
 		if (step === "ai") type(doc, "zb-su-ai-key", CLAUDE_KEY);
 		if (step === "try") {
 			assert.equal(doc.getElementById("zb-su-try-no-target").hidden, false, "nowhere to sync yet");
@@ -830,9 +962,10 @@ test("略過 everywhere writes nothing but setup.done at the end; a reopened wiz
 	assert.equal(view.step(), "done");
 	assert.equal(JSON.stringify(env.prefStore), before, "no pref written by skipping");
 	assert.equal(env.logins.length, 0, "no secret stored by skipping");
-	assert.equal(env.ZB.features.currentPreset(), "guided");
+	assert.ok(env.ZB.features.matchesIdentity("graduate"), "the switches untouched");
+	assert.equal(env.ZB.features.identity(), "graduate");
 	await waitFor(() => doc.querySelectorAll("#zb-su-summary li").length === 3, "the summary");
-	assert.deepEqual([...doc.querySelectorAll("#zb-su-summary li")].map(li => li.textContent), ["模式：研究生引導", "筆記：還沒設定", "AI：不使用（不花錢）"]);
+	assert.deepEqual([...doc.querySelectorAll("#zb-su-summary li")].map(li => li.textContent), ["身分：🎓 研究生論文", "筆記：還沒設定", "AI：不使用（不花錢）"]);
 	// 上一步 goes back without writing either
 	await view.back();
 	assert.equal(view.step(), "try");
@@ -844,7 +977,7 @@ test("略過 everywhere writes nothing but setup.done at the end; a reopened wiz
 	({ dialog, view, doc } = await openWizard(env));
 	names.push(dialog.zbName);
 	assert.notEqual(names[0], names[1]);
-	assert.equal(view.step(), "welcome");
+	assert.equal(view.step(), "identity");
 	// A second open brings the open one to the front instead of a new window
 	let count = env.dialogs.length;
 	assert.equal(await env.ZB.setup.open(env.win), dialog);
@@ -866,8 +999,7 @@ test("完成 summary names the provider actually saved: OpenRouter, OpenAI, 網�
 			logins: secret ? [{ origin: "chrome://zotero-bridge", httpRealm: "Zotero Bridge", username: secret, password: "sk-or-v1-0123456789abcdef0123456789abcdef" }] : [],
 		});
 		let { view, doc } = await openWizard(env);
-		await view.next();
-		for (let step of ["mode", "notes", "ai", "try"]) {
+		for (let step of ["identity", "notes", "ai", "try"]) {
 			doc.getElementById("zb-su-skip").click();
 			await waitFor(() => view.step() !== step, `${step} skipped`);
 		}
@@ -881,14 +1013,14 @@ test("完成 summary names the provider actually saved: OpenRouter, OpenAI, 網�
 test("closing half way (Esc, or the window's close button) keeps what was confirmed and marks it done", async () => {
 	let env = await setup();
 	let { dialog, view, doc } = await openWizard(env);
-	await view.next();
-	choose(doc, "zb-su-mode-advanced");
-	await view.next();
+	choose(doc, "zb-su-identity-complete");
+	await view.alt();
 	assert.equal(view.step(), "notes");
 	doc.dispatchEvent(new doc.defaultView.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
 	assert.equal(dialog.closed, true);
 	assert.equal(env.prefStore[DONE], true);
-	assert.equal(env.ZB.features.currentPreset(), "advanced", "the confirmed step stays");
+	assert.equal(env.ZB.features.identity(), "complete", "the confirmed step stays");
+	assert.ok(env.ZB.features.matchesIdentity("complete"));
 	// The window's own close button: its unload marks it done too
 	delete env.prefStore[DONE];
 	({ dialog, view, doc } = await openWizard(env));
@@ -933,6 +1065,41 @@ test("試一次: the first item in the list when nothing is selected; no items s
 	assert.deepEqual([...env.errors, ...empty.errors], []);
 });
 
+/**
+ * Classes that setup.css gives a display of their own (a plain `.x { display: … }` rule): an element with
+ * one of them and the hidden attribute shows anyway unless setup.css also has `.x[hidden]`.
+ */
+function displayedDespiteHidden(doc) {
+	let css = fs.readFileSync(path.join(ROOT, "content", "setup.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+	let shown = new Set();
+	for (let m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+		if (!/display:\s*(?!none)[a-z]/.test(m[2])) continue;
+		for (let sel of m[1].split(",").map(x => x.trim())) if (/^\.[\w-]+$/.test(sel)) shown.add(sel.slice(1));
+	}
+	return [...doc.querySelectorAll("[hidden]")]
+		.flatMap(node => [...node.classList].filter(c => shown.has(c) && !css.includes(`.${c}[hidden]`)).map(c => `${node.id || node.localName}.${c}`));
+}
+
+test("hidden parts of the wizard stay hidden: no class of setup.css overrides the hidden attribute (網頁版 AI: no 「API key」 label)", async () => {
+	let env = await setup();
+	let { view, doc } = await openWizard(env);
+	let seen = [];
+	for (let step of ["identity", "notes", "ai", "try", "done"]) {
+		await view.go(step);
+		if (step === "ai") {
+			choose(doc, "zb-su-provider-manual");
+			assert.equal(doc.querySelector('label[for="zb-su-ai-key"]').hidden, true);
+		}
+		seen.push(...displayedDespiteHidden(doc));
+	}
+	env.ZB.setup.close();
+	let { env: up, doc: upDoc } = await upgraded();
+	seen.push(...displayedDespiteHidden(upDoc));
+	up.ZB.setup.close();
+	assert.deepEqual(seen, []);
+	assert.deepEqual([...env.errors, ...up.errors], []);
+});
+
 test("checks: vault, Notion link, key format (no network)", async () => {
 	let env = await setup({ files: { "/v": "directory", "/v/.obsidian": "directory", "/f": "regular", "/plain": "directory" } });
 	let S = env.ZB.setup;
@@ -960,6 +1127,192 @@ test("checks: vault, Notion link, key format (no network)", async () => {
 	assert.equal(S.checkKey("openrouter", "sk-proj-abcdefghijklmnopqrstuvwxyz").error, "aiKeyBadOpenRouter");
 	assert.equal(S.checkKey("openrouter", CLAUDE_KEY).error, "aiKeyWrongProvider");
 	assert.deepEqual(env.errors, []);
+});
+
+// ---------- the 0.44.0 upgrade window ----------
+
+/**
+ * An existing profile as 0.44.0 starts it: migration step 13 maps it to the closest identity and leaves
+ * the notice pending. opts.prefs on top of a vault and setup.done; then the startup's automatic opening.
+ */
+// A 0.43.0 profile on 進階: every switch of 0.43.0 on but the two removed ones
+const ADVANCED_043 = Object.fromEntries([[P + "features.version", 12],
+	...require("../content/features.js").V12_SWITCHES.map(sw => [P + sw.pref, !["feature.conceptsAI", "feature.geminiExport"].includes(sw.pref)])]);
+
+async function upgraded(prefs = {}) {
+	let env = await setup({ prefs: Object.assign({ [P + "obsidian.vaultPath"]: "/vault", [DONE]: true }, prefs) });
+	assert.equal(env.prefStore[NOTICE], "pending", "migration step 13 asked for the notice");
+	await env.ZB.setup.init({ reason: 7, delayMs: 0 });
+	let dialog = env.dialogs[0];
+	assert.ok(dialog, "the upgrade window opened");
+	let doc = dialog.document;
+	await waitFor(() => doc.querySelector(".zb-su-step"), "the upgrade screen");
+	return { env, dialog, doc, $: id => doc.getElementById(id) };
+}
+
+test("upgrade: a configured profile with the notice pending gets the one-screen window once (not the wizard), the mapped identity preselected, the box unticked", async () => {
+	// 進階 in 0.43.0 (every switch on, the two removed ones off) → ⚙️ 完整
+	let { env, dialog, doc, $ } = await upgraded(ADVANCED_043);
+	let F = env.ZB.features;
+	assert.equal(env.dialogs.length, 1);
+	assert.equal(env.ZB.setup.openMode, "upgrade");
+	assert.equal(dialog.zbURL, "chrome://zotero-bridge/content/setup.xhtml");
+	assert.equal(doc.querySelector(".zb-su-step").getAttribute("data-zb-step"), "upgrade");
+	assert.equal(doc.documentElement.getAttribute("title"), "ZotMax 0.44.0：選單改成研究的六個階段");
+	assert.equal($("zb-su-h-upgrade").textContent, "ZotMax 0.44.0：選單改成研究的六個階段");
+	assert.equal(doc.querySelector(".zb-su-lead").textContent,
+		"你的功能開關一個都沒有改。依你現在打開的功能，最接近的是「⚙️ 完整」。選一個身分，工具列選單只排出這個身分常用的指令，其他放在「更多…」；快速指令照樣找得到全部。");
+	// One screen: no step list, no 上一步, no second button
+	assert.equal(doc.querySelector(".zb-su-head").hidden, true);
+	assert.equal($("zb-su-back").hidden, true);
+	assert.equal($("zb-su-alt").hidden, true);
+	assert.equal($("zb-su-skip").textContent, "維持現在的樣子");
+	assert.equal($("zb-su-next").textContent, "套用");
+	assert.equal($("zb-su-identity-complete").checked, true);
+	assert.equal($("zb-su-upgrade-switches").checked, false);
+	assert.equal(doc.querySelector('label[for="zb-su-upgrade-switches"]').textContent, "同時把功能開關換成這個身分的預設");
+	assert.equal($("zb-su-upgrade-diff").hidden, true, "no lines while unticked");
+	assert.equal($("zb-su-upgrade-removed"), null, "the removed features were never the user's");
+	assert.ok(env.debug.some(t => /setup wizard skip.*; upgrade notice/.test(t)));
+	// Ticked: the lines, or 「開關已經跟這個身分一樣。」
+	$("zb-su-upgrade-switches").click();
+	assert.equal($("zb-su-upgrade-diff").hidden, false);
+	assert.equal($("zb-su-upgrade-diff").textContent, "開關已經跟這個身分一樣。");
+	choose(doc, "zb-su-identity-clinical");
+	let off = F.identityDiff("clinical").off;
+	assert.equal($("zb-su-upgrade-diff").textContent, `會關掉：${off.map(id => F.get(id).label).join("、")}（筆記和資料都保留，之後可以再打開）`);
+	$("zb-su-upgrade-switches").click();
+	assert.equal($("zb-su-upgrade-diff").hidden, true);
+	// 維持現在的樣子: only the notice
+	let before = Object.assign({}, env.prefStore);
+	$("zb-su-skip").click();
+	await waitFor(() => dialog.closed, "the window to close");
+	let changed = Object.keys(Object.assign({}, before, env.prefStore)).filter(k => before[k] !== env.prefStore[k]);
+	assert.deepEqual(changed, [NOTICE]);
+	assert.equal(env.prefStore[NOTICE], "done");
+	assert.equal(env.prefStore[IDENTITY], "complete");
+	// Once: the next startup check opens nothing
+	await env.ZB.setup.init({ reason: 1, delayMs: 0 });
+	assert.equal(env.dialogs.length, 1);
+	assert.deepEqual(env.errors, []);
+});
+
+test("upgrade: 套用 without the box changes only features.identity; with it the switches too; the saved line shows in Zotero's corner", async () => {
+	// 0.43.0 on 研究生引導 at its defaults → 🎓
+	let { env, dialog, doc, $ } = await upgraded({ [P + "features.version"]: 12 });
+	let F = env.ZB.features;
+	assert.equal($("zb-su-identity-graduate").checked, true);
+	assert.match(doc.querySelector(".zb-su-lead").textContent, /最接近的是「🎓 研究生論文」/);
+	let switches = F.snapshot();
+	let before = Object.assign({}, env.prefStore);
+	choose(doc, "zb-su-identity-clinical");
+	$("zb-su-next").click();
+	await waitFor(() => dialog.closed, "the window to close after 套用");
+	let changed = Object.keys(Object.assign({}, before, env.prefStore)).filter(k => before[k] !== env.prefStore[k]).sort();
+	assert.deepEqual(changed, [IDENTITY, NOTICE].sort());
+	assert.equal(env.prefStore[IDENTITY], "clinical");
+	assert.equal(env.prefStore[NOTICE], "done");
+	assert.deepEqual(F.snapshot(), switches, "no switch changed");
+	assert.ok(env.descriptions.includes("已選「🩺 臨床 EBP 報告」。之後在 設定 → ZotMax → 功能 隨時換。"));
+	assert.equal(env.ZB.setup.isOpen, false);
+
+	// With the box: the identity's switches
+	let second = await upgraded({ [P + "features.version"]: 12 });
+	assert.equal(second.env.ZB.features.matchesIdentity("clinical"), false);
+	choose(second.doc, "zb-su-identity-clinical");
+	second.$("zb-su-upgrade-switches").click();
+	assert.match(second.$("zb-su-upgrade-diff").textContent, /會關掉：/);
+	second.$("zb-su-next").click();
+	await waitFor(() => second.dialog.closed, "the window to close after 套用");
+	assert.ok(second.env.ZB.features.matchesIdentity("clinical"));
+	assert.equal(second.env.prefStore[IDENTITY], "clinical");
+	assert.equal(second.env.prefStore[NOTICE], "done");
+	assert.equal(second.env.prefStore[DONE], true);
+	assert.deepEqual([...env.errors, ...second.env.errors], []);
+});
+
+test("upgrade: Esc and the window's close button answer only the notice; shutdown writes nothing, so it shows again next time", async () => {
+	for (let how of ["escape", "unload"]) {
+		let { env, dialog, doc } = await upgraded();
+		let before = Object.assign({}, env.prefStore);
+		if (how === "escape") doc.dispatchEvent(new doc.defaultView.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+		else dialog.dispatchEvent(new dialog.Event("unload"));
+		let changed = Object.keys(Object.assign({}, before, env.prefStore)).filter(k => before[k] !== env.prefStore[k]);
+		assert.deepEqual(changed, [NOTICE], how);
+		assert.equal(env.prefStore[NOTICE], "done", how);
+		assert.equal(env.ZB.setup.isOpen, false, how);
+		assert.deepEqual(env.errors, [], how);
+	}
+	// Zotero quitting while it is open
+	let { env, dialog } = await upgraded();
+	let before = JSON.stringify(env.prefStore);
+	await vm.runInContext("shutdown()", env.context);
+	assert.equal(dialog.closed, true);
+	assert.equal(JSON.stringify(env.prefStore), before);
+	assert.equal(env.prefStore[NOTICE], "pending");
+	dialog.dispatchEvent(new dialog.Event("unload"));
+	assert.equal(env.prefStore[NOTICE], "pending", "a late unload touches nothing");
+	assert.deepEqual(env.errors, []);
+	// Zotero quitting closes its windows itself, before the add-on's shutdown(): that unload is not the
+	// user's answer either (the upgrade window shows again; the wizard is not marked done)
+	let quit = await upgraded();
+	quit.env.context.Services.startup = { shuttingDown: true };
+	quit.dialog.dispatchEvent(new quit.dialog.Event("unload"));
+	assert.equal(quit.env.ZB.setup.isOpen, false);
+	assert.equal(quit.env.prefStore[NOTICE], "pending");
+	let wizard = await setup();
+	let w = await openWizard(wizard);
+	wizard.context.Services.startup = { shuttingDown: true };
+	w.dialog.dispatchEvent(new w.dialog.Event("unload"));
+	assert.equal(wizard.ZB.setup.isOpen, false);
+	assert.equal(wizard.prefStore[DONE], undefined);
+	// Not quitting: the close button still answers
+	wizard.context.Services.startup = { shuttingDown: false };
+	w = await openWizard(wizard);
+	w.dialog.dispatchEvent(new w.dialog.Event("unload"));
+	assert.equal(wizard.prefStore[DONE], true);
+	assert.deepEqual([...quit.env.errors, ...wizard.errors], []);
+});
+
+test("upgrade: 「已經移除」 only when the user had turned one of the two removed features on", async () => {
+	const V12 = { [P + "features.version"]: 12 };
+	for (let [prefs, shown] of [
+		[{ ...V12, [P + "feature.conceptsAI"]: true }, true],
+		[{ ...V12, [P + "feature.geminiExport"]: true }, true],
+		[{ ...V12, [P + "feature.conceptsAI"]: false, [P + "feature.geminiExport"]: false }, false],
+		[V12, false],
+		// Used before the switches existed: 0.43.0's step 1 turned everything on, these two included
+		[{}, true],
+	]) {
+		let { env, $ } = await upgraded(prefs);
+		let line = $("zb-su-upgrade-removed");
+		assert.equal(!!line, shown, JSON.stringify(prefs));
+		if (shown) assert.match(line.textContent, /^「概念卡片 AI 綜整」和「匯出給 Gemini Notebook」已經移除：之前產生的概念綜整和匯出的資料夾都還在。/);
+		env.ZB.setup.close();
+		assert.deepEqual(env.errors, []);
+	}
+});
+
+test("upgrade: a profile that gets the full wizard never gets the upgrade window (the notice is answered when the wizard opens)", async () => {
+	// Upgraded from 0.43.0 but never set anything up: decide() says open
+	let env = await setup({ prefs: { [P + "features.version"]: 12 } });
+	assert.equal(env.prefStore[NOTICE], "pending");
+	await env.ZB.setup.init({ reason: 7, delayMs: 0 });
+	assert.equal(env.dialogs.length, 1);
+	let doc = env.dialogs[0].document;
+	await waitFor(() => doc.querySelector(".zb-su-step"), "the wizard");
+	assert.equal(doc.querySelector(".zb-su-step").getAttribute("data-zb-step"), "identity");
+	assert.equal(env.ZB.setup.openMode, "wizard");
+	assert.equal(env.prefStore[NOTICE], "done", "answered when the wizard opens");
+	env.ZB.setup.close();
+	assert.equal(env.prefStore[DONE], true);
+	// Next startup: neither window
+	await env.ZB.setup.init({ reason: 1, delayMs: 0 });
+	assert.equal(env.dialogs.length, 1);
+	// A fresh install has no notice at all
+	let fresh = await setup();
+	assert.equal(fresh.prefStore[NOTICE], undefined);
+	assert.deepEqual([...env.errors, ...fresh.errors], []);
 });
 
 // ---------- where it is offered ----------

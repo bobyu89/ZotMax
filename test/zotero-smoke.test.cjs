@@ -350,15 +350,15 @@ test("full sync from the item menu writes Notion, Obsidian and the AI note", asy
 	assert.deepEqual(env.menus.map(m => [m.menuID, m.target]), [["zotero-bridge-item", "main/library/item"],
 		["zotero-bridge-collection", "main/library/collection"], ["zotero-bridge-tools", "main/menubar/tools"]]);
 	assert.equal(env.panes[0].paneID, "zotero-bridge-ai-note");
-	// The ZotMax submenus (items and collections) end with the AI group: AI notes, then the drafts
-	// (review-draft.js), then 匯出給 Gemini Notebook (gemini-export.js); the collection menu also has 缺口論證卡 (gap-cards.js)
+	// The ZotMax submenus (items and collections) end with the 6 寫作 stage: the comparison table and the
+	// review draft (review-draft.js), PICO 表; the collection menu also has 缺口論證卡 (gap-cards.js), 參考文獻 and the planet
 	for (let i of [0, 1]) {
-		// The item menu also has 「AI 筆記（複製貼上）」 (manual-ai.js) after 重新產生
 		let tail = i === 0
-			? ["zotero-bridge-menu-regenerate", "zotero-bridge-cmd-manual-ai", "zotero-bridge-menu-synthesis", "zotero-bridge-menu-review-draft", "zotero-bridge-cmd-gemini-export"]
-			: ["zotero-bridge-menu-regenerate", "zotero-bridge-menu-synthesis", "zotero-bridge-menu-review-draft", "zotero-bridge-cmd-gap-card", "zotero-bridge-cmd-gemini-export"];
+			? ["zotero-bridge-menu-synthesis", "zotero-bridge-menu-review-draft", "zotero-bridge-cmd-pico-table"]
+			: ["zotero-bridge-cmd-gap-card", "zotero-bridge-menu-synthesis", "zotero-bridge-menu-review-draft", "zotero-bridge-cmd-pico-table",
+				"zotero-bridge-cmd-export-collection", "zotero-bridge-cmd-planet-map", "zotero-bridge-cmd-planet-build"];
 		assert.deepEqual([...env.menus[i].menus[0].menus.slice(-(tail.length + 2)).map(m => m.l10nID || m.menuType)],
-			["separator", "zotero-bridge-toolbar-group-ai", ...tail]);
+			["separator", "zotero-bridge-stage-write", ...tail]);
 	}
 
 	let { MockItem, addChild } = env;

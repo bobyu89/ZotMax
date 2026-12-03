@@ -543,7 +543,7 @@ test("「解釋所選統計」: the selection last made in the reader tab on scr
 	let { ZB } = env;
 	let { item, pdf } = paper(env);
 	let cmd = ZB.commands.get("explain-stats");
-	assert.equal(cmd.group, "ai");
+	assert.equal(cmd.group, "read");
 	assert.deepEqual(plain(cmd.features), ["statsExplainer"]);
 	assert.equal(ZB.commands.isVisible(cmd), true);
 	// Nothing selected yet

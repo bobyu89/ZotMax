@@ -247,7 +247,7 @@ function dashboardPath(env) {
 function toolsEntry(env) {
 	let C = env.context.ZB.commands;
 	assert.equal(C.get("dashboard").l10n, "zotero-bridge-menu-dashboard");
-	assert.equal(C.get("dashboard").group, "organize");
+	assert.equal(C.get("dashboard").group, "write");
 	return { onCommand: () => C.execute("dashboard") };
 }
 

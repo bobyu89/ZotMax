@@ -35,10 +35,17 @@
 		return ZB.features.isEnabled(id);
 	}
 
-	/** A turned-off feature reached anyway (e.g. an old shortcut): say where to turn it on. */
+	/**
+	 * A turned-off feature reached anyway (e.g. an old shortcut): say where to turn it on, under its host
+	 * when it is folded in the 進階 list (features.js).
+	 */
 	function notifyFeatureOff(id) {
-		let f = ZB.features.get(id);
-		notify("ZotMax", `「${f.label}」目前關閉。要使用的話：設定 → ZotMax → 功能，把它打開。`);
+		let F = ZB.features;
+		let f = F.get(id);
+		let host = f.folded ? F.get(f.folded) : null;
+		notify("ZotMax", host
+			? `「${f.label}」目前關閉。要使用的話：設定 → ZotMax → 功能 → 進階：逐項開關 →「${host.label}」底下，把它打開。`
+			: `「${f.label}」目前關閉。要使用的話：設定 → ZotMax → 功能 → 進階：逐項開關，把它打開（或選 ⚙️ 完整）。`);
 	}
 
 	/** Where literature notes go (prefs only, no secrets): what the item pane needs to find a note. */
@@ -1850,7 +1857,7 @@
 		// Feature switches: once per profile, before anything reads them (features.js)
 		try {
 			let migrated = ZB.features.migrate();
-			if (migrated) Zotero.debug(`ZotMax: feature switches set up (${migrated.preset}${migrated.evidence.length ? `; earlier use: ${migrated.evidence.join(", ")}` : ""})`);
+			if (migrated) Zotero.debug(`ZotMax: feature switches set up (${migrated.preset}; identity ${migrated.identity}${migrated.evidence.length ? `; earlier use: ${migrated.evidence.join(", ")}` : ""})`);
 		}
 		catch (e) {
 			Zotero.logError(e);

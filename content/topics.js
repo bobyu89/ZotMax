@@ -12,9 +12,13 @@
  *   …/00 <name> 證據地圖.canvas    the topic as an Obsidian Canvas: the page on top, the papers grouped by direction.
  *
  * With 缺口論證卡 on (gap-cards.js, feature gapCards) the cards are refreshed first and 研究缺口與下一步 lists the
- * topic's arguable gaps with each card's status (a card is only ever made from the command); with 指導教授會議's
- * 今天先做這件 on, 首頁's 「🪐 我的星球」 starts with one quest to do today (planet.js todayPick). Both off: the pages
- * are what they were before 0.42.0.
+ * topic's arguable gaps with each card's status (a card is only ever made from the command); with 每週任務 and
+ * 指導教授會議's 今天先做這件 on, 首頁's 「🪐 我的星球」 starts with one quest to do today (planet.js todayPick). Both
+ * off: the pages are what they were before 0.42.0.
+ *
+ * 星球與島嶼 (planet.js): the planets are found whenever topic pages are written. A planet's page gets 「📝 文獻探討大綱
+ * （依島）」 while planet.outline is on, and an island's page links back to its planet; 群島地圖 (planetMap) adds the
+ * island cards, the map, the Canvas, 「🪐 我的星球」 and the island history; 每週任務 (weeklyQuests) the quests.
  *
  * Where the files go is core.js's vault layout (organized or flat); a note in two collections shows up on both topic
  * pages. Built together with the 研究儀表板 (dashboard.js update(), pref dashboard.topicPages) from the notes'
@@ -782,6 +786,10 @@
 		let bots = topicBots();
 		let botFor = path => bots.find(b => b.path === path) || null;
 		let P = planetModule();
+		// 群島地圖 (cards, map, Canvas, 我的星球, history) and 每週任務 (quests, today) each by its switch; the outline by its pref
+		let mapOn = !!P && P.mapOn();
+		let questsOn = mapOn && P.questsOn();
+		let outlineOn = !!P && P.outlineOn();
 		let { planets, pages } = topicGroups(settings, ctx.records);
 		let linkOf = (path) => {
 			let hit = pages.find(x => x.topic.path === path);
@@ -791,36 +799,38 @@
 		let worlds = new Map();
 		let maps = [];
 		let homePlanets = [];
-		let history = P ? P.readHistory() : null;
-		let quests = P ? P.readQuests() : {};
+		let history = mapOn ? P.readHistory() : {};
+		let quests = questsOn ? P.readQuests() : {};
 		for (let pl of planets) {
 			try {
 				let bot = botFor(pl.path);
 				// 🎯 this week's quests: kept all week, ticked from the notes; the ones just done go to the history
-				let q = P.updateQuests(quests[pl.path], pl, now);
-				quests[pl.path] = q.entry;
-				history = P.recordQuests(history, pl.path, q.newly);
+				let q = questsOn ? P.updateQuests(quests[pl.path], pl, now) : null;
+				if (q) {
+					quests[pl.path] = q.entry;
+					history = P.recordQuests(history, pl.path, q.newly);
+				}
 				let data = P.planetData(pl, {
 					stats: records => topicStats({ records }, { aliases: ctx.aliases, now }), designLabel, squares: t => directionSquares(t),
 					link: path => (linkOf(path) ? core.obsidianURI(vaultName, linkOf(path)) : ""), planetLink: core.obsidianURI(vaultName, linkOf(pl.path)),
 					card: P.cardForPath(pl.path), bot, botLink: bot ? core.obsidianURI(vaultName, bot.link) : "", aliases: ctx.aliases,
 					levelUps: ((history && history.events) || []).filter(e => e.planet === pl.path), series: (history && history.series) || {},
-					quests: q.entry, questLog: (history.quests || []).filter(x => x.planet === pl.path), noteLink: l => core.obsidianURI(vaultName, l), now,
+					quests: q ? q.entry : null, questLog: q ? (history.quests || []).filter(x => x.planet === pl.path) : [], noteLink: l => core.obsidianURI(vaultName, l), now,
 					// 📝 the outline's 主張鷹架 and the planet's GRADE certainty (grade.js)
 					scaffold: P.scaffoldOn(), grade: P.gradeForPath(pl.path), gradeOn: P.gradeOn(),
 					// 🧭 缺口論證卡: the gap prompt asks to check for a missed search first
 					gapCards: gapCardsOn(),
 				});
-				history = P.nextHistory(history, pl, pl.islands.map((island, k) => ({ island, n: data.islands[k] })), now);
-				worlds.set(pl.path, { planet: pl, data, quests: q.entry });
+				if (mapOn) history = P.nextHistory(history, pl, pl.islands.map((island, k) => ({ island, n: data.islands[k] })), now);
+				worlds.set(pl.path, { planet: pl, data, quests: q ? q.entry : null });
 			}
 			catch (e) {
 				Zotero.logError(e);
 			}
 		}
-		if (P && planets.length) {
+		if (mapOn && planets.length) {
 			P.saveHistory(history);
-			P.saveQuests(Object.fromEntries(planets.filter(pl => quests[pl.path]).map(pl => [pl.path, quests[pl.path]])));
+			if (questsOn) P.saveQuests(Object.fromEntries(planets.filter(pl => quests[pl.path]).map(pl => [pl.path, quests[pl.path]])));
 		}
 		// 🧭 缺口論證卡: every card's facts and status from the notes first (offline), for the pages' badges
 		let G = gapCardsOn() ? scope.ZB.gapCards : null;
@@ -853,10 +863,18 @@
 					Zotero.debug(`ZotMax: no evidence map for ${topic.path}: ${e}`);
 				}
 			}
-			// 🪐 the planet's islands and its map; an island links back to its planet
+			// 🪐 the planet's islands and its map (群島地圖), else only its outline; an island links back to its planet
 			let planetMd = "";
 			let world = worlds.get(topic.path);
-			if (world) {
+			if (world && !mapOn) {
+				try {
+					planetMd = P.planetSection(world.planet, world.data, { layout: ctx.layout, map: false, outline: outlineOn });
+				}
+				catch (e) {
+					Zotero.logError(e);
+				}
+			}
+			else if (world) {
 				try {
 					world.data.note = P.mapNote(now);
 					let map = await P.writeMap(dir, page.name, world.data);
@@ -867,7 +885,7 @@
 					let planetCanvasLink = await P.writeCanvas(dir, page.dirParts, page.name,
 						P.planetCanvas(world.planet, world.data, { links, pageLink: topic.link, botLink, now }));
 					planetMd = P.planetSection(world.planet, world.data, Object.assign({ layout: ctx.layout, links, mapURL: map.url, canvasLink: planetCanvasLink, botLink, quests: world.quests },
-						G ? { gapIndex: G.gapIndexFor(gapIndex, topic.path) } : {}));
+						outlineOn ? {} : { outline: false }, G ? { gapIndex: G.gapIndexFor(gapIndex, topic.path) } : {}));
 					homePlanets.push({ name: topic.name, link: topic.link, canvasLink: planetCanvasLink, mapURL: map.url, data: world.data });
 					todayList.push({ planet: topic.name, entry: world.quests });
 				}
@@ -877,8 +895,9 @@
 			}
 			let home = P ? P.planetOf(planets.filter(pl => pl.path !== topic.path && worlds.has(pl.path)), topic.path) : null;
 			let island = home && P.islandOf(home, topic.path);
+			// Without 群島地圖 the link has no 開發度
 			let backLink = island
-				? P.backLink(linkOf(home.path), home.name, island.path === topic.path ? worlds.get(home.path).data.islands[home.islands.indexOf(island)].dev : null) : "";
+				? P.backLink(linkOf(home.path), home.name, mapOn && island.path === topic.path ? worlds.get(home.path).data.islands[home.islands.indexOf(island)].dev : null) : "";
 			let gapCards = "";
 			if (G) {
 				try {
@@ -914,7 +933,7 @@
 		let section = homeSection({
 			now, layout: ctx.layout, stats: ctx.stats, entries, unfiled, reviews: ctx.reviews, dashboardLink, organized, records: ctx.records,
 			conceptIndex: await conceptIndexLink(settings), latestReport: ctx.latestReport, baseLink, bots,
-			planets: P ? P.homePlanets(homePlanets, ctx.layout, Object.assign({ suggest: planetSuggestion(entries) }, todayOn() ? { today: P.todayPick(todayList) } : {})) : "",
+			planets: mapOn ? P.homePlanets(homePlanets, ctx.layout, Object.assign({ suggest: planetSuggestion(entries) }, todayOn() ? { today: P.todayPick(todayList) } : {})) : "",
 		});
 		let homePath = PathUtils.join(settings.vaultPath, ...folderParts, homeName + ".md");
 		let existing = await readIfExists(homePath);
@@ -924,9 +943,9 @@
 	}
 
 	/**
-	 * The topics with pages and the planets (星球與島嶼, planet.js; a planet whose notes all sit in its sub-collections
-	 * still gets a page): { planets, pages: [{ topic (with its vault link), page }] }, most notes first. gap-cards.js
-	 * counts a collection the same way.
+	 * The topics with pages and the planets (星球與島嶼, planet.js, whatever 群島地圖's switch; a planet whose notes all sit
+	 * in its sub-collections still gets a page): { planets, pages: [{ topic (with its vault link), page }] }, most notes
+	 * first. gap-cards.js counts a collection the same way.
 	 */
 	function topicGroups(settings, records) {
 		let P = planetModule();
@@ -956,11 +975,12 @@
 		}
 	}
 
-	/** 首頁's ☀️ 今天先做這件: 指導教授會議 on and its option advisor.todayPick not off. */
+	/** 首頁's ☀️ 今天先做這件: 每週任務 on, 指導教授會議 on and its option advisor.todayPick not off. */
 	function todayOn() {
 		try {
 			let ZB = scope.ZB;
-			return !!(ZB && ZB.features && ZB.features.isEnabled("advisorMeeting")) && pref("advisor.todayPick") !== false;
+			let P = planetModule();
+			return !!(P && P.questsOn()) && !!(ZB && ZB.features && ZB.features.isEnabled("advisorMeeting")) && pref("advisor.todayPick") !== false;
 		}
 		catch (e) {
 			return false;
@@ -974,10 +994,9 @@
 		return flat.length ? flat[0].topic.name : "";
 	}
 
-	/** planet.js while its switch (pref dashboard.planet) is on; null otherwise. */
+	/** planet.js (its parts ask their own switches: mapOn, questsOn, outlineOn); null when it is not loaded. */
 	function planetModule() {
-		let P = scope.ZB && scope.ZB.planet;
-		return P && P.enabled() ? P : null;
+		return (scope.ZB && scope.ZB.planet) || null;
 	}
 
 	/** The topic bots' summaries (topic-bot.js), while its switch is on; [] otherwise. */

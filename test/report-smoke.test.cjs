@@ -345,8 +345,9 @@ test("settings pane: 回報問題… and 試用回饋… at the foot of 功能 r
 
 test("回報問題: the dialog shows the exact environment text; 複製 copies it and shows the dialog again; then GitHub opens with it", async () => {
 	let env = await setup(configured({ answers: [2, 0] }));
-	// A configured profile from before the switches is on 進階 (features.js migrate)
+	// A configured profile from before the switches is on 進階, so ⚙️ 完整 (features.js migrate)
 	assert.equal(env.ZB.features.currentPreset(), "advanced");
+	assert.equal(env.ZB.features.identity(), "complete");
 	let result = await env.ZB.commands.execute("report-issue", env.ZB.commands.fromWindow(env.win, "toolbar"));
 	assert.equal(result.action, "open");
 	assert.equal(env.prompts.length, 2);
@@ -369,7 +370,7 @@ test("回報問題: the dialog shows the exact environment text; 複製 copies i
 	assert.ok(result.url.length <= 6000);
 
 	let env1 = result.env;
-	for (let line of ["ZotMax：0.14.0", "Zotero：10.0.3", "系統：macOS 15.1", "語言：zh-TW", "模式：進階", "和模式不同的開關：無",
+	for (let line of ["ZotMax：0.14.0", "Zotero：10.0.3", "系統：macOS 15.1", "語言：zh-TW", "身分：⚙️ 完整", "和身分不同的開關：無",
 		"筆記：Obsidian 有設定，Notion 有設定", "AI：有設定（Claude）", "設定精靈：已完成", "文獻數：100–1000"]) {
 		assert.ok(env1.split("\n").includes(line), `${line} in\n${env1}`);
 	}
@@ -395,19 +396,20 @@ test("回報問題: 取消 (or closing the dialog) opens and copies nothing; a f
 	assert.deepEqual(env.launched, []);
 	assert.deepEqual(env.copied, []);
 	let lines = result.env.split("\n");
-	for (let line of ["筆記：Obsidian 沒有，Notion 沒有", "AI：沒有設定", "設定精靈：沒完成", "文獻數：<100", "最近的 ZotMax 錯誤：沒有", "模式：研究生引導"]) {
+	for (let line of ["筆記：Obsidian 沒有，Notion 沒有", "AI：沒有設定", "設定精靈：沒完成", "文獻數：<100", "最近的 ZotMax 錯誤：沒有", "身分：🎓 研究生論文", "和身分不同的開關：無"]) {
 		assert.ok(lines.includes(line), `${line} in\n${result.env}`);
 	}
-	// A custom mode names the switches that differ
+	// Switches changed by hand: counted and named, against the stored identity
 	env.answers.push(1);
-	env.ZB.features.setEnabled("synthesis", true);
+	env.ZB.features.setEnabled("reviewDraft", true);
+	env.ZB.features.setEnabled("synthesis", false);
 	let custom = await env.ZB.report.reportIssue(env.win);
-	assert.ok(custom.env.split("\n").includes("模式：自訂（最接近研究生引導）"), custom.env);
-	assert.ok(custom.env.split("\n").includes("和模式不同的開關：多開 synthesis"), custom.env);
+	assert.ok(custom.env.split("\n").includes("身分：🎓 研究生論文（另外打開 1 項、關掉 1 項）"), custom.env);
+	assert.ok(custom.env.split("\n").includes("和身分不同的開關：多開 reviewDraft；關掉 synthesis"), custom.env);
 	assert.deepEqual(env.errors, []);
 });
 
-test("試用回饋: the dialog says what it is and what is filled in; GitHub opens with the version and the mode", async () => {
+test("試用回饋: the dialog says what it is and what is filled in; GitHub opens with the version and the identity", async () => {
 	let env = await setup(configured({ answers: [0] }));
 	env.ZB.features.applyPreset("advanced");
 	let result = await env.ZB.commands.execute("trial-feedback", env.ZB.commands.fromWindow(env.win, "toolbar"));
@@ -418,11 +420,11 @@ test("試用回饋: the dialog says what it is and what is filled in; GitHub ope
 	assert.match(prompt.text, /大約 5 分鐘/);
 	assert.match(prompt.text, /未發表的研究資料或病人資訊/);
 	assert.match(prompt.text, /ZotMax 0\.14\.0 · Zotero 10\.0\.3/);
-	assert.match(prompt.text, /進階/);
+	assert.match(prompt.text, /完整/);
 	let u = new URL(env.launched[0]);
 	assert.equal(u.searchParams.get("template"), "feedback.yml");
 	assert.equal(u.searchParams.get("version"), "ZotMax 0.14.0 · Zotero 10.0.3");
-	assert.equal(u.searchParams.get("preset"), "進階");
+	assert.equal(u.searchParams.get("preset"), "完整");
 	assert.equal(u.searchParams.get("env"), null, "no environment details in the questionnaire");
 	assert.deepEqual(env.errors, []);
 });

@@ -155,21 +155,26 @@ test("scrub: whitespace collapses, length is capped without cutting a placeholde
 function envInfo(over = {}) {
 	return Object.assign({
 		version: "0.14.0", zotero: "10.0.3", os: "Windows 11 10.0", locale: "zh-TW",
-		preset: "guided", base: "guided", on: [], off: [],
+		identity: "graduate", on: [], off: [],
 		obsidian: true, notion: false, ai: { configured: true, provider: "anthropic" },
 		setupDone: true, items: 250, errors: [], known: [],
 	}, over);
 }
 
-test("presetDiff: guided, advanced, custom against the nearest preset", () => {
-	let guided = Object.fromEntries(F.FEATURES.map(f => [f.id, f.presets.guided]));
-	let advanced = Object.fromEntries(F.FEATURES.map(f => [f.id, f.presets.advanced]));
-	assert.deepEqual(R.presetDiff(F.FEATURES, guided), { preset: "guided", base: "guided", on: [], off: [] });
-	assert.deepEqual(R.presetDiff(F.FEATURES, advanced), { preset: "advanced", base: "advanced", on: [], off: [] });
-	let custom = Object.assign({}, guided, { synthesis: true, sync: false });
-	assert.deepEqual(R.presetDiff(F.FEATURES, custom), { preset: "custom", base: "guided", on: ["synthesis"], off: ["sync"] });
-	let nearAdvanced = Object.assign({}, advanced, { pubmedWatch: false });
-	assert.deepEqual(R.presetDiff(F.FEATURES, nearAdvanced), { preset: "custom", base: "advanced", on: [], off: ["pubmedWatch"] });
+test("identityDiff: the switches that differ from the stored identity (an unknown one counts as 🎓)", () => {
+	let values = name => Object.fromEntries(F.FEATURES.map(f => [f.id, f.identities[name]]));
+	for (let name of F.IDENTITY_ORDER) assert.deepEqual(R.identityDiff(F.FEATURES, values(name), name), { identity: name, on: [], off: [] });
+	let mine = Object.assign(values("graduate"), { reviewDraft: true, sync: false });
+	assert.deepEqual(R.identityDiff(F.FEATURES, mine, "graduate"), { identity: "graduate", on: ["reviewDraft"], off: ["sync"] });
+	assert.deepEqual(R.identityDiff(F.FEATURES, Object.assign(values("complete"), { pubmedWatch: false }), "complete"),
+		{ identity: "complete", on: [], off: ["pubmedWatch"] });
+	assert.deepEqual(R.identityDiff(F.FEATURES, values("graduate"), "guided"), { identity: "graduate", on: [], off: [] });
+	assert.equal(R.identityDiff(F.FEATURES, values("clinical"), "graduate").off.length, 12);
+	assert.deepEqual(Object.keys(R.IDENTITY_LABELS), F.IDENTITY_ORDER);
+	for (let name of F.IDENTITY_ORDER) {
+		assert.equal(R.IDENTITY_LABELS[name], `${F.IDENTITIES[name].icon} ${F.IDENTITIES[name].label}`);
+		assert.equal(R.IDENTITY_NAMES[name], F.IDENTITIES[name].label);
+	}
 });
 
 test("buildEnv: every field, yes/no for the note targets and AI, the library as a bucket, no errors", () => {
@@ -179,20 +184,22 @@ test("buildEnv: every field, yes/no for the note targets and AI, the library as 
 		"Zotero：10.0.3",
 		"系統：Windows 11 10.0",
 		"語言：zh-TW",
-		"模式：研究生引導",
-		"和模式不同的開關：無",
+		"身分：🎓 研究生論文",
+		"和身分不同的開關：無",
 		"筆記：Obsidian 有設定，Notion 沒有",
 		"AI：有設定（Claude）",
 		"設定精靈：已完成",
 		"文獻數：100–1000",
 		"最近的 ZotMax 錯誤：沒有",
 	].join("\n"));
-	let custom = R.buildEnv(envInfo({ preset: "custom", base: "advanced", on: ["synthesis"], off: ["pubmedWatch", "sync"], notion: true, obsidian: false,
+	let custom = R.buildEnv(envInfo({ identity: "complete", on: ["synthesis"], off: ["pubmedWatch", "sync"], notion: true, obsidian: false,
 		ai: { configured: false, provider: "openai" }, setupDone: false, items: null, os: "", version: undefined }));
 	assert.match(custom, /^ZotMax：不明$/m);
 	assert.match(custom, /^系統：不明$/m);
-	assert.match(custom, /^模式：自訂（最接近進階）$/m);
-	assert.match(custom, /^和模式不同的開關：多開 synthesis；關掉 pubmedWatch、sync$/m);
+	assert.match(custom, /^身分：⚙️ 完整（另外打開 1 項、關掉 2 項）$/m);
+	assert.match(custom, /^和身分不同的開關：多開 synthesis；關掉 pubmedWatch、sync$/m);
+	assert.match(R.buildEnv(envInfo({ identity: "clinical", off: ["pico"] })), /^身分：🩺 臨床 EBP 報告（另外打開 0 項、關掉 1 項）$/m);
+	assert.match(R.buildEnv(envInfo({ identity: "nope" })), /^身分：🎓 研究生論文$/m);
 	assert.match(custom, /^筆記：Obsidian 沒有，Notion 有設定$/m);
 	assert.match(custom, /^AI：沒有設定$/m);
 	assert.match(custom, /^設定精靈：沒完成$/m);
@@ -267,14 +274,15 @@ test("reportURL: at most 6000 characters; older errors are dropped first and sai
 	assert.equal(new URL(tiny.url).searchParams.get("env"), tiny.env);
 });
 
-test("feedbackURL: template=feedback.yml with the version line and the mode", () => {
-	let r = R.feedbackURL({ version: "0.14.0", zotero: "10.0.3", preset: "advanced" });
+test("feedbackURL: template=feedback.yml with the version line and the identity", () => {
+	let r = R.feedbackURL({ version: "0.14.0", zotero: "10.0.3", identity: "complete" });
 	let u = new URL(r.url);
 	assert.equal(u.origin + u.pathname, "https://github.com/bobyu89/ZotMax/issues/new");
 	assert.equal(u.searchParams.get("template"), "feedback.yml");
 	assert.equal(u.searchParams.get("version"), "ZotMax 0.14.0 · Zotero 10.0.3");
-	assert.equal(u.searchParams.get("preset"), "進階");
-	assert.equal(new URL(R.feedbackURL({ preset: "custom" }).url).searchParams.get("preset"), "自訂");
+	assert.equal(u.searchParams.get("preset"), "完整");
+	assert.equal(new URL(R.feedbackURL({ identity: "clinical" }).url).searchParams.get("preset"), "臨床 EBP 報告");
+	assert.equal(new URL(R.feedbackURL({}).url).searchParams.get("preset"), "研究生論文");
 	assert.equal(new URL(R.feedbackURL({}).url).searchParams.get("version"), "ZotMax 不明 · Zotero 不明");
 });
 
@@ -484,6 +492,11 @@ test("issue forms: feedback.yml is a short questionnaire; only usefulness is req
 		assert.ok(ids.has(id), id);
 		assert.equal(field(fb, id).type, "input", `${id} must be a text field to be prefilled`);
 	}
+	// 0.44.0: the preset field asks for the identity (its id stays, for the prefilled URL)
+	assert.equal(R.FIELDS.preset, "preset");
+	assert.equal(field(fb, "preset").attributes.label, "用的是哪個身分");
+	assert.equal(field(fb, "preset").attributes.description, "研究生論文、臨床 EBP 報告或完整；不確定可以空著。");
+	assert.equal(field(fb, "preset").attributes.placeholder, "研究生論文");
 	let required = fb.body.filter(el => el.validations && el.validations.required).map(el => el.id);
 	assert.deepEqual(required, ["usefulness"]);
 	assert.deepEqual(field(fb, "usefulness").attributes.options.map(o => o[0]), ["5", "4", "3", "2", "1"]);

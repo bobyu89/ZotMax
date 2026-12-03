@@ -29,8 +29,8 @@
 	<vbox id="zb-panel-features" class="zb-panel" role="tabpanel" data-zb-tab="features" aria-labelledby="zb-tab-features">
 		<html:p class="zb-panel-title" no-highlight="true" data-l10n-id="zotero-bridge-prefs-tab-features">功能</html:p>
 		<groupbox data-zb-section="features" id="zb-features-box" class="zb-features-box">
-			<label data-search-strings-raw="features, feature switches, presets, guided, advanced, custom, toolbar button, 開關, 模式, 研究生引導, 進階, 自訂, 工具列按鈕"><html:h2 data-l10n-id="zotero-bridge-features-heading">功能</html:h2></label>
-			<html:p class="zb-lead" data-l10n-id="zotero-bridge-features-intro">先選一個起點，再逐項調整。開關馬上生效；關掉的功能，其他分頁裡它的設定也會收起來。</html:p>
+			<label data-search-strings-raw="features, feature switches, identity, presets, guided, advanced, custom, toolbar button, EBP, 開關, 身分, 研究生論文, 臨床, 完整, 進階, 模式, 研究生引導, 自訂, 工具列按鈕"><html:h2 data-l10n-id="zotero-bridge-features-heading">功能</html:h2></label>
+			<html:p class="zb-lead" data-l10n-id="zotero-bridge-identity-intro">選一個身分，ZotMax 只打開這個身分會用到的功能，工具列選單也依研究的六個階段排好。</html:p>
 			<html:p class="zb-setup-link">
 				<html:button type="button" id="zb-open-setup" data-l10n-id="zotero-bridge-prefs-open-setup" aria-describedby="zb-open-setup-hint" onclick="ZoteroBridgePrefs.openSetup()">開啟設定精靈</html:button>
 				<html:span id="zb-open-setup-hint" class="zb-hint" data-l10n-id="zotero-bridge-prefs-open-setup-hint">第一次用？精靈會帶你接上 Obsidian 或 Notion，再同步一篇看看。</html:span>
@@ -108,8 +108,10 @@
 				<checkbox label="手動同步後更新「研究儀表板」筆記（只讀 vault 裡的筆記，不連網、不呼叫 AI；也可從 工具 → 更新研究儀表板）" preference="extensions.zotero-bridge.dashboard.autoUpdate"/>
 				<checkbox label="一起產生「首頁」和每個 Zotero 分類的「主題頁」（證據說什麼、趨勢、研究缺口）" preference="extensions.zotero-bridge.dashboard.topicPages"/>
 				<checkbox label="每個主題頁旁邊產生「證據地圖」Canvas（依結論方向分組的文獻卡片）" preference="extensions.zotero-bridge.dashboard.canvas"/>
-				<checkbox label="主題頁加上「星球與島嶼」：有子分類的分類是星球、子分類是島（開發度、缺口），旁邊產生可在瀏覽器開啟的群島地圖" preference="extensions.zotero-bridge.dashboard.planet"/>
-				<checkbox label="星球的「文獻探討大綱」加上主張鷹架：每座島問你的主張、依結論方向（AI 初判）列研究、已核對研究的方向對照、證據確定性與你的情境（只提問，不代寫）" preference="extensions.zotero-bridge.planet.outlineScaffold"/>
+				<checkbox label="群島地圖：有子分類的分類畫成星球與島嶼（島嶼卡片、首頁「我的星球」、瀏覽器群島地圖與 Canvas）" preference="extensions.zotero-bridge.dashboard.planet"/>
+				<checkbox label="每週任務（需要群島地圖）" preference="extensions.zotero-bridge.feature.weeklyQuests"/>
+				<checkbox label="主題頁加上「依島文獻探討大綱」：每個子分類一段，列出要回答的問題和先引用的文獻" preference="extensions.zotero-bridge.planet.outline"/>
+				<checkbox label="依島文獻探討大綱加上主張鷹架：每座島問你的主張、依結論方向（AI 初判）列研究、已核對研究的方向對照、證據確定性與你的情境（只提問，不代寫）" preference="extensions.zotero-bridge.planet.outlineScaffold"/>
 			</vbox>
 		</groupbox>
 
@@ -223,18 +225,21 @@
 			</hbox>
 		</groupbox>
 
-		<groupbox data-zb-section="concepts" data-zb-feature="concepts">
-			<label data-search-strings-raw="concept cards, concepts, MeSH, aliases, synonyms, measures, outcomes, 概念, 概念卡片, 同義詞"><html:h2>概念卡片（Obsidian）</html:h2></label>
-			<description>把 AI 文獻筆記「關鍵概念」中的 [[概念]] 整理成概念卡片：每個概念一份筆記（別名、MeSH／PubMed 連結、提到它的文獻表、常一起出現的概念），加上「概念索引」。只讀 vault 裡的筆記，不連網、不呼叫 AI；也可從 工具 → 更新概念卡片。你寫在自動區塊外的定義與筆記不會被覆寫，概念卡片也不會被刪除。</description>
-			<checkbox label="手動同步後更新概念卡片" preference="extensions.zotero-bridge.concepts.autoUpdate"/>
-			<hbox align="center">
-				<label value="概念卡片資料夾（在 Obsidian 資料夾之下）："/>
-				<html:input type="text" preference="extensions.zotero-bridge.concepts.folder" placeholder="概念"/>
-			</hbox>
-			<checkbox label="測量工具（研讀資料的 measures）也做成概念卡片" preference="extensions.zotero-bridge.concepts.measures"/>
-			<checkbox label="結果指標（研讀資料的 outcomes，以頓號、逗號拆開）也做成概念卡片" preference="extensions.zotero-bridge.concepts.outcomes"/>
-			<label value="同義詞合併（一行一組，第一個是卡片名稱，用 = 分隔）："/>
+		<groupbox data-zb-section="concepts">
+			<label data-search-strings-raw="synonyms, aliases, synonym list, concept cards, concepts, MeSH, measures, outcomes, 同義詞表, 同義詞, 別名, 概念, 概念卡片"><html:h2 data-l10n-id="zotero-bridge-synonyms-heading">同義詞表</html:h2></label>
+			<html:p class="zb-lead" data-l10n-id="zotero-bridge-synonyms-intro">一行一組同義詞，第一個是名稱，用 = 分隔。證據缺口地圖、缺口論證卡、PICO 檢索詞表、主題搜尋機器人和自動分類都會用它把同一個概念的不同寫法合在一起。</html:p>
 			<html:textarea rows="4" preference="extensions.zotero-bridge.concepts.aliases" placeholder="跌倒 = Accidental Falls = falls&#10;自我效能 = Self-efficacy"/>
+			<checkbox label="在 Obsidian 產生概念卡片（每個概念一頁：提到它的文獻、MeSH 連結、常一起出現的概念）" preference="extensions.zotero-bridge.feature.concepts"/>
+			<vbox data-zb-feature="concepts">
+				<description>把 AI 文獻筆記「關鍵概念」中的 [[概念]] 整理成概念卡片：每個概念一份筆記（別名、MeSH／PubMed 連結、提到它的文獻表、常一起出現的概念），加上「概念索引」。只讀 vault 裡的筆記，不連網、不呼叫 AI；也可從 工具 → 更新概念卡片。你寫在自動區塊外的定義與筆記不會被覆寫，概念卡片也不會被刪除。</description>
+				<checkbox label="手動同步後更新概念卡片" preference="extensions.zotero-bridge.concepts.autoUpdate"/>
+				<hbox align="center">
+					<label value="概念卡片資料夾（在 Obsidian 資料夾之下）："/>
+					<html:input type="text" preference="extensions.zotero-bridge.concepts.folder" placeholder="概念"/>
+				</hbox>
+				<checkbox label="測量工具（研讀資料的 measures）也做成概念卡片" preference="extensions.zotero-bridge.concepts.measures"/>
+				<checkbox label="結果指標（研讀資料的 outcomes，以頓號、逗號拆開）也做成概念卡片" preference="extensions.zotero-bridge.concepts.outcomes"/>
+			</vbox>
 		</groupbox>
 
 		<groupbox data-zb-section="classify" data-zb-feature="autoClassify" id="zb-classify-box">
@@ -465,7 +470,7 @@
 
 	<vbox id="zb-panel-ai" class="zb-panel" role="tabpanel" data-zb-tab="ai" aria-labelledby="zb-tab-ai">
 		<html:p class="zb-panel-title" no-highlight="true" data-l10n-id="zotero-bridge-prefs-tab-ai">AI</html:p>
-		<groupbox data-zb-section="ai" data-zb-feature="aiNotes aiBatch synthesis reviewDraft progressReport conceptsAI">
+		<groupbox data-zb-section="ai" data-zb-feature="aiNotes aiBatch synthesis reviewDraft progressReport">
 			<label data-search-strings-raw="AI, API key, Anthropic, OpenAI, provider, model, prompt, template, batch, effort, 服務商, 模型, 筆記模板, 批次, 比較表"><html:h2>AI 服務</html:h2></label>
 			<description class="zb-hint">打開的 AI 功能共用這裡的服務商與 API key。費用由你的帳號支付，用量記在下方「本月 AI 用量」。沒有 API key 也可以：選「網頁版 AI（複製貼上）」，或用 OpenRouter 的免費模型。</description>
 			<hbox align="center">
@@ -582,7 +587,7 @@
 			</vbox>
 		</groupbox>
 
-		<groupbox data-zb-section="usage" data-zb-feature="aiNotes aiBatch synthesis reviewDraft progressReport conceptsAI">
+		<groupbox data-zb-section="usage" data-zb-feature="aiNotes aiBatch synthesis reviewDraft progressReport">
 			<label data-search-strings-raw="AI usage, cost, costs, prices, tokens, billing, 用量, 費用, 價格"><html:h2>本月 AI 用量</html:h2></label>
 			<html:pre id="zb-usage" class="zb-status"/>
 			<hbox>
@@ -596,25 +601,6 @@
 					<button label="載入內建價格表來修改" oncommand="ZoteroBridgePrefs.loadDefaultPrices()"/>
 				</hbox>
 			</html:details>
-		</groupbox>
-
-		<groupbox data-zb-section="geminiNotebook" data-zb-feature="geminiExport">
-			<label data-search-strings-raw="Gemini Notebook, NotebookLM, Google, Google Drive, Drive, export, upload, sources, 匯出, 上傳, 來源, 筆記本, 雲端硬碟"><html:h2 data-l10n-id="zotero-bridge-gemini-heading">Gemini Notebook</html:h2></label>
-			<html:p class="zb-lead" data-l10n-id="zotero-bridge-gemini-intro">「匯出給 Gemini Notebook…」會在你的電腦上建立一個資料夾：每篇一個全文 Markdown 檔、參考文獻清單（APA 7）和使用說明。上傳由你自己到 notebook.google.com 做，ZotMax 不會送出任何東西。</html:p>
-			<html:div class="zb-field">
-				<html:label for="zb-gemini-folder" data-l10n-id="zotero-bridge-gemini-folder">匯出到（留空 = Google 雲端硬碟或下載資料夾）：</html:label>
-				<hbox align="center">
-					<html:input id="zb-gemini-folder" type="text" preference="extensions.zotero-bridge.geminiExport.folder" style="flex: 1"/>
-					<button data-l10n-id="zotero-bridge-gemini-folder-pick" label="選擇資料夾…" oncommand="ZoteroBridgePrefs.pickGeminiFolder()"/>
-				</hbox>
-			</html:div>
-			<checkbox id="zb-gemini-prefer-drive" data-l10n-id="zotero-bridge-gemini-prefer-drive" label="偵測到 Google 雲端硬碟時，預設匯出到雲端硬碟" preference="extensions.zotero-bridge.geminiExport.preferDrive"/>
-			<html:p class="zb-hint" data-l10n-id="zotero-bridge-gemini-prefer-drive-hint">有安裝 Google 雲端硬碟電腦版時，匯出到「我的雲端硬碟/ZotMax/Gemini Notebook」，之後在 Gemini Notebook 用「新增來源」→「Google 雲端硬碟」加入，不必上傳檔案。上面有指定資料夾時，以指定的為準。</html:p>
-			<hbox align="center">
-				<html:label for="zb-gemini-cap" data-l10n-id="zotero-bridge-gemini-cap">一本筆記本的來源上限（超過時提醒你）：</html:label>
-				<html:input id="zb-gemini-cap" type="number" min="1" step="1" preference="extensions.zotero-bridge.geminiExport.cap"/>
-			</hbox>
-			<html:p class="zb-hint" data-l10n-id="zotero-bridge-gemini-cap-hint">Gemini Notebook 每本筆記本約 50 個來源（依方案而異），每個上傳的檔案算一個來源。</html:p>
 		</groupbox>
 
 		<groupbox data-zb-section="advisor" data-zb-feature="advisorMeeting">

@@ -356,14 +356,16 @@
 		if (target) target.focus();
 	}
 
-	// ---------- 功能: presets and feature switches (features.js) ----------
+	// ---------- 功能: identities and feature switches (features.js) ----------
 
 	const ZB_PREF = "extensions.zotero-bridge.";
-	// The rendered controls: { inputs, rows, reqs: Map feature ID → element, radios: Map preset → input, current, undo }
+	// The rendered controls: { inputs, rows, reqs: Map feature ID → element, radios: Map identity → input,
+	//   current, off, undo, reset, summary, stages, advanced, advancedFor, summaryFor }
 	let featureUI = null;
-	// After choosing a preset: { applied: preset name, before: switch values } until the next manual change
+	// After choosing an identity: { applied: identity, before: features.applyIdentity()'s result, off: IDs it
+	// turned off } until the next manual change
 	let undoState = null;
-	// While a preset or an undo writes the switches: their observers wait for the last one
+	// While an identity or an undo writes the switches: their observers wait for the last one
 	let applying = false;
 
 	function featureAPI() {
@@ -416,139 +418,238 @@
 		updatePanels();
 	}
 
-	const PRESET_STATUS = {
-		guided: "目前：研究生引導",
-		advanced: "目前：進階",
-		custom: "目前：自訂（開關跟兩種模式都不完全一樣）",
-	};
+	/** An identity's name as its card shows it: 「🎓 研究生論文」. */
+	function identityName(F, name) {
+		let i = F.IDENTITIES[name];
+		return `${i.icon} ${i.label}`;
+	}
 
+	/** One identity card: a radio, its name (🎓 carries 「預設」) and what it turns on. */
+	function identityCard(F, name, ui) {
+		let i = F.IDENTITIES[name];
+		let id = `zb-identity-${name}`;
+		let radio = el("input", { type: "radio", name: "zb-identity", value: name, id, "aria-describedby": `${id}-desc` });
+		radio.addEventListener("change", () => {
+			if (radio.checked) chooseIdentity(name);
+		});
+		let head = el("span", { class: "zb-identity-head" });
+		head.append(l10nEl("span", { class: "zb-identity-name" }, i.l10n, identityName(F, name)));
+		if (name === F.IDENTITY_ORDER[0]) {
+			head.append(l10nEl("span", { class: "zb-tag zb-tag-default" }, "zotero-bridge-identity-default-tag", "預設"));
+		}
+		let text = el("span", { class: "zb-identity-text" });
+		text.append(head, l10nEl("span", { class: "zb-identity-desc", id: `${id}-desc` }, `${i.l10n}-desc`, i.desc));
+		let label = el("label", { class: "zb-identity", for: id });
+		label.append(radio, text);
+		ui.radios.set(name, radio);
+		return label;
+	}
+
+	/** One switch row: checkbox, name, tags (選用, AI・要付費, 連網), description and the requires note. */
+	function featureRow(F, f, ui) {
+		let id = `zb-feature-${f.id}`;
+		let input = el("input", { type: "checkbox", id, "aria-describedby": `${id}-desc ${id}-req` });
+		input.addEventListener("change", () => {
+			// A manual change ends the chance to undo the identity
+			undoState = null;
+			F.setEnabled(f.id, input.checked);
+			// The pref observer redraws too; this covers a pane without observers
+			updateFeatures();
+		});
+		let head = el("div", { class: "zb-feature-head" });
+		head.append(l10nEl("label", { class: "zb-feature-name", for: id, id: `${id}-name` }, f.l10n.name, f.label));
+		if (f.optional) head.append(l10nEl("span", { class: "zb-tag zb-tag-optional" }, "zotero-bridge-feature-tag-optional", "選用"));
+		if (f.usesAI) head.append(l10nEl("span", { class: "zb-tag zb-tag-ai" }, "zotero-bridge-feature-tag-ai", "AI・要付費"));
+		if (f.usesNetwork) head.append(l10nEl("span", { class: "zb-tag zb-tag-network" }, "zotero-bridge-feature-tag-network", "連網"));
+		let req = el("p", { class: "zb-feature-req", id: `${id}-req` });
+		setHidden(req, true);
+		let body = el("div", { class: "zb-feature-body" });
+		body.append(head, l10nEl("p", { class: "zb-feature-desc", id: `${id}-desc` }, f.l10n.desc, f.desc), req);
+		let row = el("div", { class: f.folded ? "zb-feature zb-feature-sub" : "zb-feature", "data-feature": f.id });
+		row.append(input, body);
+		ui.inputs.set(f.id, input);
+		ui.rows.set(f.id, row);
+		ui.reqs.set(f.id, req);
+		return row;
+	}
+
+	/**
+	 * 功能: three identity cards, the line on how the switches differ from the chosen one (復原, 回到這個身分的
+	 * 預設), what the identity turns on by stage, and every switch under 「進階：逐項開關」: by stage, each
+	 * folded feature nested under its host.
+	 */
 	function renderFeatures() {
 		let container = document.getElementById("zb-features");
 		let F = featureAPI();
 		if (!container || !F) return false;
 		container.replaceChildren();
-		let ui = { inputs: new Map(), rows: new Map(), reqs: new Map(), radios: new Map() };
+		let ui = { inputs: new Map(), rows: new Map(), reqs: new Map(), radios: new Map(), advancedFor: null, summaryFor: null };
 
-		let presets = el("div", { class: "zb-presets", role: "radiogroup" });
-		setL10n(presets, "zotero-bridge-preset-group", "");
-		presets.setAttribute("aria-label", "模式");
-		for (let name of ["guided", "advanced"]) {
-			let p = F.PRESETS[name];
-			let radio = el("input", { type: "radio", name: "zb-preset", value: name, id: `zb-preset-${name}`, "aria-describedby": `zb-preset-${name}-desc` });
-			radio.addEventListener("change", () => {
-				if (radio.checked) choosePreset(name);
-			});
-			let text = el("span", { class: "zb-preset-text" });
-			text.append(
-				l10nEl("span", { class: "zb-preset-name" }, p.l10n, p.label),
-				l10nEl("span", { class: "zb-preset-desc", id: `zb-preset-${name}-desc` }, `${p.l10n}-desc`, p.desc),
-			);
-			let label = el("label", { class: "zb-preset", for: `zb-preset-${name}` });
-			label.append(radio, text);
-			presets.append(label);
-			ui.radios.set(name, radio);
-		}
-		let status = el("p", { class: "zb-preset-status" });
-		// Announced when a preset is applied or the switches turn it into 自訂
-		ui.current = el("span", { role: "status" });
-		ui.undo = l10nEl("button", { type: "button", class: "zb-undo" }, "zotero-bridge-preset-undo", "復原");
-		ui.undo.addEventListener("click", undoPreset);
-		status.append(ui.current, ui.undo);
-		container.append(presets, status);
+		let cards = el("div", { class: "zb-identities", role: "radiogroup" });
+		setL10n(cards, "zotero-bridge-identity-group", "");
+		cards.setAttribute("aria-label", "身分");
+		for (let name of F.IDENTITY_ORDER) cards.append(identityCard(F, name, ui));
 
+		let status = el("div", { class: "zb-identity-status" });
+		// Announced when an identity is applied or a switch makes the switches differ from it
+		let live = el("p", { role: "status" });
+		ui.current = el("span", { class: "zb-identity-current" });
+		ui.off = el("span", { class: "zb-identity-off" });
+		live.append(ui.current, ui.off);
+		ui.undo = l10nEl("button", { type: "button", class: "zb-undo" }, "zotero-bridge-identity-undo", "復原");
+		ui.undo.addEventListener("click", undoIdentity);
+		ui.reset = l10nEl("button", { type: "button", class: "zb-identity-reset" }, "zotero-bridge-identity-reset", "回到這個身分的預設");
+		ui.reset.addEventListener("click", () => chooseIdentity(F.identity(), { focus: true }));
+		let actions = el("p", { class: "zb-identity-actions" });
+		actions.append(ui.undo, ui.reset);
+		status.append(live, actions);
+
+		ui.summary = el("section", { class: "zb-identity-summary", "aria-labelledby": "zb-identity-summary-title" });
+		ui.stages = el("ul", { class: "zb-identity-stages" });
+		ui.summary.append(l10nEl("h3", { id: "zb-identity-summary-title" }, "zotero-bridge-identity-summary-title", "這個身分打開的功能"), ui.stages);
+
+		ui.advanced = el("details", { id: "zb-features-advanced", class: "zb-more zb-features-advanced" });
+		let summary = el("summary");
+		setL10n(summary, "zotero-bridge-features-advanced", `進階：逐項開關（${F.FEATURES.length} 項）`, { count: F.FEATURES.length });
+		ui.advanced.append(summary);
 		for (let group of F.GROUPS) {
 			let section = el("section", { class: "zb-feature-group", "aria-labelledby": `zb-feature-group-${group.id}` });
 			section.append(l10nEl("h3", { id: `zb-feature-group-${group.id}` }, group.l10n, group.label));
-			for (let f of F.FEATURES.filter(x => x.group === group.id)) {
-				let id = `zb-feature-${f.id}`;
-				let input = el("input", { type: "checkbox", id, "aria-describedby": `${id}-desc ${id}-req` });
-				input.addEventListener("change", () => {
-					// A manual change ends the chance to undo the preset
-					undoState = null;
-					F.setEnabled(f.id, input.checked);
-					// The pref observer redraws too; this covers a pane without observers
-					updateFeatures();
-				});
-				let head = el("div", { class: "zb-feature-head" });
-				head.append(l10nEl("label", { class: "zb-feature-name", for: id }, f.l10n.name, f.label));
-				if (f.usesAI) head.append(l10nEl("span", { class: "zb-tag zb-tag-ai" }, "zotero-bridge-feature-tag-ai", "AI・要付費"));
-				if (f.usesNetwork) head.append(l10nEl("span", { class: "zb-tag zb-tag-network" }, "zotero-bridge-feature-tag-network", "連網"));
-				let req = el("p", { class: "zb-feature-req", id: `${id}-req` });
-				setHidden(req, true);
-				let body = el("div", { class: "zb-feature-body" });
-				body.append(head, l10nEl("p", { class: "zb-feature-desc", id: `${id}-desc` }, f.l10n.desc, f.desc), req);
-				let row = el("div", { class: "zb-feature", "data-feature": f.id });
-				row.append(input, body);
-				section.append(row);
-				ui.inputs.set(f.id, input);
-				ui.rows.set(f.id, row);
-				ui.reqs.set(f.id, req);
+			for (let f of F.FEATURES.filter(x => x.group === group.id && !x.folded)) {
+				let family = el("div", { class: "zb-feature-family" });
+				family.append(featureRow(F, f, ui));
+				let subs = F.foldedUnder(f.id);
+				if (subs.length) {
+					// Options of the host: indented under it, named by it for screen readers
+					let box = el("div", { class: "zb-feature-subs", role: "group", "aria-labelledby": `zb-feature-${f.id}-name` });
+					for (let sub of subs) box.append(featureRow(F, sub, ui));
+					family.append(box);
+				}
+				section.append(family);
 			}
-			container.append(section);
+			ui.advanced.append(section);
 		}
+		container.append(cards, status, ui.summary, ui.advanced);
 		featureUI = ui;
 		updateFeatures();
 		return true;
 	}
 
-	/** Switch states, the preset indicator and the disclosed sections, from the prefs. */
+	/** 「這個身分打開的功能」: one line per stage, the host features the identity turns on. */
+	function renderSummary(F, name) {
+		let ui = featureUI;
+		ui.stages.replaceChildren();
+		for (let group of F.GROUPS.filter(g => g.id !== "base")) {
+			let on = F.FEATURES.filter(f => f.group === group.id && !f.folded && f.identities[name]);
+			if (!on.length) continue;
+			let names = el("span", { class: "zb-identity-list" });
+			on.forEach((f, i) => {
+				if (i) names.append(listSeparator());
+				names.append(l10nEl("span", {}, f.l10n.name, f.label));
+			});
+			let li = el("li");
+			li.append(l10nEl("span", { class: "zb-identity-stage" }, group.l10n, group.label), names);
+			ui.stages.append(li);
+		}
+	}
+
+	/** Switch states, the identity line and the disclosed sections, from the prefs. */
 	function updateFeatures() {
 		let F = featureAPI();
 		if (!F || applying) return;
 		if (featureUI) {
+			let ui = featureUI;
 			for (let f of F.FEATURES) {
-				let input = featureUI.inputs.get(f.id);
+				let input = ui.inputs.get(f.id);
 				let blockedBy = f.requires.find(r => !F.isEnabled(r));
 				input.checked = F.rawValue(f.id);
 				input.disabled = !!blockedBy;
-				featureUI.rows.get(f.id).classList.toggle("is-blocked", !!blockedBy);
-				let req = featureUI.reqs.get(f.id);
+				ui.rows.get(f.id).classList.toggle("is-blocked", !!blockedBy);
+				let req = ui.reqs.get(f.id);
 				setHidden(req, !blockedBy);
 				if (blockedBy) setL10n(req, "zotero-bridge-feature-requires", `要先打開「${F.get(blockedBy).label}」才會生效。`, { req: blockedBy });
 			}
-			let preset = F.currentPreset();
-			for (let [name, radio] of featureUI.radios) radio.checked = name === preset;
-			let justApplied = undoState && undoState.applied === preset;
+			let name = F.identity();
+			for (let [n, radio] of ui.radios) radio.checked = n === name;
+			// What applying the identity would change: what it turns on is what the user turned off, and back
+			let diff = F.identityDiff(name);
+			let same = !diff.on.length && !diff.off.length;
+			let justApplied = !!(undoState && undoState.applied === name && same);
 			if (!justApplied) undoState = null;
+			let label = identityName(F, name);
 			if (justApplied) {
-				setL10n(featureUI.current, "zotero-bridge-preset-applied", `已切換到「${F.PRESETS[preset].label}」。`, { preset });
+				setL10n(ui.current, "zotero-bridge-identity-applied", `已切換到「${label}」。`, { identity: name });
+			}
+			else if (same) {
+				setL10n(ui.current, "zotero-bridge-identity-current", `目前：${label}`, { identity: name });
 			}
 			else {
-				setL10n(featureUI.current, "zotero-bridge-preset-current", PRESET_STATUS[preset], { preset });
+				let args = { identity: name, on: diff.off.length, off: diff.on.length };
+				setL10n(ui.current, "zotero-bridge-identity-current-diff", `目前：${label}（另外打開 ${args.on} 項、關掉 ${args.off} 項）`, args);
 			}
-			setHidden(featureUI.undo, !justApplied);
+			let off = justApplied ? undoState.off : [];
+			setHidden(ui.off, !off.length);
+			if (off.length) {
+				let list = off.map(featureLabel).join(listSeparator());
+				setL10n(ui.off, "zotero-bridge-identity-applied-off", `關掉了：${list}（筆記和資料都保留，隨時能再打開）。`, { list });
+			}
+			else {
+				clearL10n(ui.off);
+			}
+			setHidden(ui.undo, !justApplied);
+			setHidden(ui.reset, justApplied || same);
+			// What the identity turns on, for the two that leave things off
+			setHidden(ui.summary, name === "complete");
+			if (ui.summaryFor !== name) {
+				renderSummary(F, name);
+				ui.summaryFor = name;
+			}
+			// 進階 opens with ⚙️ 完整 and closes with the others; the user's own toggle stands until the identity changes
+			if (ui.advancedFor !== name) {
+				ui.advanced.open = name === "complete";
+				ui.advancedFor = name;
+			}
 		}
 		applyDisclosure();
 	}
 
-	function choosePreset(name) {
+	/**
+	 * A card (or 「回到這個身分的預設」): the identity and its switches at once, with 復原. Cards chosen one
+	 * after another (arrow keys walk the radios, and each one they reach is chosen) undo to the state
+	 * before the first, and 關掉了 lists what went off since then.
+	 */
+	function chooseIdentity(name, { focus = false } = {}) {
 		let F = featureAPI();
 		if (!F) return;
 		applying = true;
 		try {
-			undoState = { applied: name, before: F.applyPreset(name) };
+			let applied = F.applyIdentity(name);
+			let before = undoState ? undoState.before : applied;
+			undoState = { applied: name, before, off: F.identityDiff(name, before.values).off };
 		}
 		finally {
 			applying = false;
 		}
 		updateFeatures();
+		// 「回到這個身分的預設」 hides now: keep keyboard focus in the identity group
+		if (focus && featureUI) featureUI.radios.get(name).focus();
 	}
 
-	function undoPreset() {
+	function undoIdentity() {
 		let F = featureAPI();
 		if (!F || !undoState) return;
 		let before = undoState.before;
 		undoState = null;
 		applying = true;
 		try {
-			F.restore(before);
+			F.restoreIdentity(before);
 		}
 		finally {
 			applying = false;
 		}
 		updateFeatures();
-		// The undo button is hidden now: keep keyboard focus in the preset group
-		let target = featureUI && ([...featureUI.radios.values()].find(r => r.checked) || featureUI.radios.get("guided"));
+		// The undo button is hidden now: keep keyboard focus in the identity group
+		let target = featureUI && featureUI.radios.get(F.identity());
 		if (target) target.focus();
 	}
 
@@ -777,6 +878,27 @@
 		setHidden(notice.go, !open);
 	}
 
+	/** A switch row folded away under 「進階：逐項開關」: open it (it stays open until the identity changes). */
+	function unfoldSwitch(row) {
+		let details = row.closest("details");
+		if (details && !details.open) details.open = true;
+	}
+
+	/**
+	 * 「feature:<ID>」: the 功能 tab at that switch (a host row or one folded under its host). An ID the
+	 * catalog doesn't know (an opener from another version) still lands on 功能, and says false.
+	 */
+	function showFeature(id) {
+		let row = featureUI && featureUI.rows.get(id);
+		if (searchState) endSearch();
+		clearNotice();
+		selectTab(FIRST_TAB);
+		if (!row) return false;
+		unfoldSwitch(row);
+		reveal(row, featureUI.inputs.get(id));
+		return true;
+	}
+
 	/** A section of a switched-off feature: the 功能 tab, that switch highlighted, one line on where the settings go. */
 	function showSwitch(section) {
 		selectTab(FIRST_TAB);
@@ -788,6 +910,7 @@
 			if (box) reveal(box);
 			return true;
 		}
+		unfoldSwitch(row);
 		let p = el("p", { class: "zb-feature-note", id: "zb-section-notice" });
 		let text = el("span");
 		let go = l10nEl("button", { type: "button", class: "zb-notice-go" }, "zotero-bridge-prefs-section-go", "前往設定");
@@ -804,11 +927,13 @@
 
 	/**
 	 * Open a section by its data-zb-section ID (or a tab by its ID): its tab, scrolled to and highlighted
-	 * for a moment. A section hidden because its feature is off opens the 功能 tab at that switch instead.
+	 * for a moment. A section hidden because its feature is off opens the 功能 tab at that switch instead;
+	 * 「feature:<ID>」 opens 功能 at a feature's switch.
 	 */
 	function showSection(id) {
 		if (!nav) return false;
 		id = String(id || "");
+		if (id.startsWith("feature:")) return showFeature(id.slice("feature:".length));
 		let section = findSection(id);
 		if (!section && !nav.panels.has(id)) return false;
 		if (searchState) endSearch();
@@ -1149,8 +1274,9 @@
 					Zotero.Prefs.registerObserver(PROVIDER_PREF, updateProviderBoxes, true),
 					...USAGE_PREFS.map(p => Zotero.Prefs.registerObserver(p, renderUsage, true)),
 					...SEARCH_PREFS.map(p => Zotero.Prefs.registerObserver(p, renderSearchSources, true)),
-					// The switches can change elsewhere too (another settings window, a preset): one observer each
-					...(hasFeatures && F ? F.prefKeys().map(k => Zotero.Prefs.registerObserver(ZB_PREF + k, updateFeatures, true)) : []),
+					// The switches and the identity can change elsewhere too (another settings window, the
+					// setup wizard): one observer each
+					...(hasFeatures && F ? [...F.prefKeys(), F.IDENTITY_PREF].map(k => Zotero.Prefs.registerObserver(ZB_PREF + k, updateFeatures, true)) : []),
 					// A section asked for while the pane is already open
 					...(hasNav ? [Zotero.Prefs.registerObserver(PENDING_PREF, consumePending, true)] : []),
 				];
@@ -1169,7 +1295,7 @@
 			if (hasNav) consumePending();
 		},
 
-		/** Open a settings section by its data-zb-section ID (or a tab by its ID); false when there is none. */
+		/** Open a settings section by its data-zb-section ID (a tab by its ID, a switch by feature:<ID>); false when there is none. */
 		showSection,
 
 		/** Select a tab: features, sync, organize, search, appraise, ai. */
@@ -1383,17 +1509,6 @@
 			fp.init(window, "PICO 表放在哪個資料夾", fp.modeGetFolder);
 			if (await fp.show() !== fp.returnOK) return;
 			let input = document.getElementById("zb-pico-folder");
-			input.value = fp.file;
-			input.dispatchEvent(new Event("input"));
-		},
-
-		/** Gemini Notebook: the default export folder. */
-		async pickGeminiFolder() {
-			const { FilePicker } = ChromeUtils.importESModule("chrome://zotero/content/modules/filePicker.mjs");
-			let fp = new FilePicker();
-			fp.init(window, "匯出給 Gemini Notebook 的資料夾", fp.modeGetFolder);
-			if (await fp.show() !== fp.returnOK) return;
-			let input = document.getElementById("zb-gemini-folder");
 			input.value = fp.file;
 			input.dispatchEvent(new Event("input"));
 		},

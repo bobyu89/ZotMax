@@ -537,10 +537,10 @@ test("AI 標重點 off (研究生引導): no key sentences asked for, none shown
 	let vault = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-ft-"));
 	let log = [];
 	let api = apiMock(log);
-	// Migrations already done on a guided profile
+	// Migrations already done on a guided profile (0.44.0 keeps its switches, under 🎓 研究生論文)
 	let env = makeEnv({ fetch: api.fetch, prefs: prefs(vault, { [P + "features.version"]: 2, [P + "notion.token"]: "" }) });
 	let ZB = await start(env);
-	assert.equal(ZB.features.currentPreset(), "guided");
+	assert.equal(ZB.features.identity(), "graduate");
 	assert.equal(ZB.features.isEnabled("aiHighlights"), false);
 	let { item } = paper(env);
 	await ZB.main.run([item], { targets: ["obsidian"], ai: "missing" });

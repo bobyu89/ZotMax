@@ -19,7 +19,7 @@ const PANE_TABS = {
 	organize: ["fulltext", "colors", "concepts", "classify"],
 	search: ["topicWizard", "searchLinks", "ncbi", "pubmedWatch", "citationChase", "topicBot", "searchLog", "searchValidation"],
 	appraise: ["screening", "retraction", "pico"],
-	ai: ["ai", "usage", "geminiNotebook", "advisor", "draftCheck", "gapCards"],
+	ai: ["ai", "usage", "advisor", "draftCheck", "gapCards"],
 };
 const E2E_PREF = "extensions.zb-e2e.";
 const ZB_PREF = "extensions.zotero-bridge.";
@@ -304,12 +304,15 @@ async function openToolbarMenu(button) {
 		await win.document.l10n.translateFragment(popup);
 		let shown = el => !el.hidden;
 		let groups = [...popup.querySelectorAll("[data-zb-group]")].filter(shown);
-		let entries = [...popup.children].filter(el => el.hasAttribute("data-zb-entry") && shown(el));
+		// Entries at every depth: top level, inside a stage bundle (檢索 ▸ …) and under 更多…
+		let entries = [...popup.querySelectorAll("[data-zb-entry]")].filter(shown);
+		let menus = [...popup.querySelectorAll("[data-zb-bundle], [data-zb-more]")].filter(shown);
+		let named = [...groups, ...menus, ...entries];
 		return {
 			groups: groups.map(el => el.getAttribute("data-zb-group")),
 			entries: entries.map(el => el.getAttribute("data-zb-entry")),
-			labels: [...groups, ...entries].map(el => `${el.getAttribute("data-l10n-id")}: ${el.getAttribute("label") || ""}`),
-			untranslated: [...groups, ...entries].filter(el => !(el.getAttribute("label") || "").trim()).map(el => el.getAttribute("data-l10n-id")),
+			labels: named.map(el => `${el.getAttribute("data-l10n-id")}: ${el.getAttribute("label") || ""}`),
+			untranslated: named.filter(el => !(el.getAttribute("label") || "").trim()).map(el => el.getAttribute("data-l10n-id")),
 		};
 	}
 	finally {
@@ -374,7 +377,7 @@ const TESTS = [
 				screening: ["setDecision", "generateReport", "dedupCollection"],
 				pubmedWatch: ["init", "shutdown", "runAll"],
 				dashboard: ["update", "afterSync", "runFromMenu"],
-				concepts: ["update", "afterSync", "dashboardSection", "runFromMenu", "synthesizeFromMenu"],
+				concepts: ["update", "afterSync", "dashboardSection", "runFromMenu"],
 				classify: ["parseRules", "evaluate", "parseTopics", "suggest", "defaultPicks", "planApply", "apply", "undoLast", "readLastRun", "review", "renderReview", "run"],
 				zhMeta: ["analyze", "itemData", "findingsFor", "paneCount", "buildPlan", "defaultPicks", "review", "renderReview", "apply", "undoLast", "readLastRun", "run"],
 				obsidianStyle: ["css", "versionOf", "enableIn", "install", "afterSync", "describe"],
@@ -385,8 +388,6 @@ const TESTS = [
 				manualAI: ["promptText", "cleanAnswer", "checkAnswer", "renderWindow", "promptFor", "run"],
 				grade: ["normalizeTable", "certainty", "hints", "summary", "sofMarkdown", "sofCSV", "sofHTML", "renderWindow", "tableFor", "saveTable", "studyRows", "dialog", "writeFiles", "open"],
 				wordStyle: ["styleInfo", "isNewer", "describe", "init", "install", "refreshInstalled", "status", "runFromMenu"],
-				geminiExport: ["folderName", "baseName", "capCheck", "itemMarkdown", "referencesMarkdown", "readmeText", "renderDialog", "exportTo", "dialog", "noticeInfo", "run",
-					"findGoogleDrive", "chooseDestination", "destination"],
 				pico: ["normalizeCard", "composeQuestion", "checkCard", "matchCard", "cardMarkdown", "tableRow", "tableMarkdown", "tableCSV", "tableHTML", "noteSection", "renderCard", "renderTable",
 					"cardFor", "saveCard", "deleteCard", "prismaSection", "openCard", "exportTable", "cardDialog", "tableDialog"],
 				citationChase: ["chaseCollection", "chaseItems", "importChecked", "decodeRounds", "nextSeeds", "roundStats"],
@@ -663,8 +664,8 @@ const TESTS = [
 					await doc.l10n.translateFragment(popup);
 					rendered[target] = ours.map(e => `${e.dataset.l10nId}: ${e.getAttribute("label")}`);
 					if (!ours.length) problems.push(`${target}: no ZotMax menu elements were created`);
-					// The submenus' entries were built too: group captions and commands from the catalog
-					if (target !== "main/menubar/tools" && !ours.some(e => e.dataset.l10nId === "zotero-bridge-toolbar-group-sync")) {
+					// The submenus' entries were built too: stage captions and commands from the catalog
+					if (target !== "main/menubar/tools" && !ours.some(e => e.dataset.l10nId.startsWith("zotero-bridge-stage-"))) {
 						problems.push(`${target}: the ZotMax submenu built no entries when it opened`);
 					}
 					for (let el of ours) {
@@ -740,7 +741,7 @@ const TESTS = [
 		},
 	},
 	{
-		name: "快速指令 opens from chrome://zotero-bridge/, finds 分類 first, closes with Esc; Ctrl/Cmd+Shift+P opens it",
+		name: "快速指令 opens from chrome://zotero-bridge/, finds 分類 (switched off in 🎓, after the runnable results), closes with Esc; Ctrl/Cmd+Shift+P opens it",
 		needs: ["Zotero.ZoteroBridge is set and has every module"],
 		timeout: 60000,
 		async fn(d) {
@@ -774,7 +775,9 @@ const TESTS = [
 				let options = [...root.querySelectorAll('[role="option"]')];
 				d.results = options.slice(0, 5).map(o => `${o.getAttribute("data-zb-entry")}: ${o.querySelector(".zb-pal-name").textContent}`);
 				check(options.length > 0, "no results for 分類");
-				eq(options[0].getAttribute("data-zb-entry"), "classify", "first result for 分類");
+				// 自動分類 is off in 🎓 (選用): it is still found, after the commands that can run
+				check(options.some(o => o.getAttribute("data-zb-entry") === "classify"), `分類 does not find 自動分類: ${JSON.stringify(d.results)}`);
+				check(!options[0].hasAttribute("aria-disabled"), `the first result for 分類 is switched off: ${JSON.stringify(d.results)}`);
 				eq(options[0].getAttribute("aria-selected"), "true", "the first result is the active one");
 				eq(input.getAttribute("aria-activedescendant"), options[0].id, "aria-activedescendant");
 				check(!/\{ ?\$/.test(root.textContent), "a Fluent placeholder shows in the palette");
@@ -1826,96 +1829,6 @@ const TESTS = [
 		},
 	},
 	{
-		name: "匯出給 Gemini Notebook writes Markdown, the APA list and the README into the work dir; the PDF only when asked; the window opens from chrome://zotero-bridge/ (ZB.geminiExport)",
-		needs: ["create items with PDF attachments in the real library"],
-		timeout: 90000,
-		async fn(d) {
-			let G = zb().geminiExport;
-			let C = zb().commands;
-			let out = PathUtils.join(workDir, "gemini");
-			await IOUtils.makeDirectory(out, { createAncestors: true, ignoreExisting: true });
-			let win = null;
-			setPref("feature.geminiExport", true);
-			// The test machine may have Google Drive for desktop: keep the default out of it (the runs below also
-			// pass the work dir explicitly)
-			setPref("geminiExport.preferDrive", false);
-			try {
-				let dest = await G.destination();
-				d.destination = { source: dest.source, drive: dest.drive };
-				check(dest.source !== "drive" && !dest.drive, `the default stays out of Google Drive: ${JSON.stringify(d.destination)}`);
-				eq(C.isVisible(C.get("gemini-export")), true, "the command shows once its switch is on");
-				d.commands = C.COMMANDS.filter(c => /gemini/.test(c.id)).map(c => c.id);
-				eq(JSON.stringify(d.commands), JSON.stringify(["gemini-export"]), "the only Gemini Notebook command (no upload of any kind)");
-				let items = [ctx.english, ctx.chinese, ctx.book];
-				let noticed = [];
-				// Markdown only (the default)
-				let first = await G.run(items, { name: "E2E Review" }, {
-					dialog: async (info) => {
-						d.dialogInfo = { scopeName: info.scopeName, titles: info.titles.length, pdfs: info.pdfs, cap: info.cap, copyPDF: info.copyPDF, folderSource: info.folderSource };
-						return { folder: out, copyPDF: false, highlights: false };
-					},
-					notice: (info) => {
-						noticed.push({ text: info.text, buttons: info.buttons.slice() });
-						return "close";
-					},
-				});
-				check(first && first.dir, `the export returned ${JSON.stringify(first)}`);
-				check(first.dir.startsWith(out), `the export went into the work dir: ${first.dir}`);
-				eq(first.drivePath, "", "not in Google Drive: the README keeps the upload steps");
-				d.dir = PathUtils.filename(first.dir);
-				check(/^Gemini Notebook - E2E Review - \d{4}-\d{2}-\d{2}$/.test(d.dir), `folder name ${d.dir}`);
-				let names = (await IOUtils.getChildren(first.dir)).map(p => PathUtils.filename(p)).sort();
-				d.files = names;
-				for (let want of ["00 參考文獻（APA 7）.md", "README - 如何加入 Gemini Notebook.txt", "Lee 2021 - Exercise and falls.md", "Smith 2019 - Nursing research methods.md"]) {
-					check(names.includes(want), `${want} missing in ${JSON.stringify(names)}`);
-				}
-				check(names.some(n => /^陳 2023 - 護理人員跌倒預防衛教之成效\.md$/.test(n)), `the Chinese item's Markdown missing in ${JSON.stringify(names)}`);
-				check(!names.some(n => n.endsWith(".pdf")), "no PDF without 「也複製 PDF」");
-				let lee = await IOUtils.readUTF8(PathUtils.join(first.dir, "Lee 2021 - Exercise and falls.md"));
-				d.leeHead = lee.slice(0, 300);
-				check(lee.startsWith("# Exercise and falls\n"), "the Markdown starts with the title");
-				check(/- DOI：https:\/\/doi\.org\/10\.1016\/j\.gerinurse\.2021\.01\.001/.test(lee), "the DOI line");
-				let refs = await IOUtils.readUTF8(PathUtils.join(first.dir, "00 參考文獻（APA 7）.md"));
-				d.refs = refs.slice(0, 600);
-				check(/陳美玲、林小華、歐陽志明（2023）/.test(refs), "Chinese APA 7 in the reference list");
-				let readme = await IOUtils.readUTF8(PathUtils.join(first.dir, "README - 如何加入 Gemini Notebook.txt"));
-				check(/notebook\.google\.com/.test(readme) && /回到原文核對/.test(readme), "the README says where and to check");
-				eq(JSON.stringify(noticed[0].buttons), JSON.stringify(["open", "close"]), "the dialog after the export: 打開資料夾 and 關閉 only");
-				d.notice = noticed[0].text;
-				// With PDFs
-				let second = await G.run(items, { name: "E2E Review" }, {
-					dialog: async () => ({ folder: out, copyPDF: true, highlights: false }),
-					notice: () => "close",
-				});
-				let names2 = (await IOUtils.getChildren(second.dir)).map(p => PathUtils.filename(p)).sort();
-				d.filesWithPDF = names2;
-				check(second.dir !== first.dir, "a second export on the same day gets its own folder");
-				check(names2.includes("Lee 2021 - Exercise and falls.pdf"), `the text PDF was not copied: ${JSON.stringify(names2)}`);
-				eq(second.pdfs, 2, "PDFs copied (text.pdf and scan.pdf)");
-				// The export window itself, from the registered chrome package, with its stylesheet; 取消 writes nothing
-				let opened = null;
-				let pending = G.dialog({ scopeName: "E2E Review", titles: ["a"], folder: out, folderName: "x", pdfs: 1, cap: 50, copyPDF: false, highlights: false },
-					{ onOpen: (w) => {
-						opened = w;
-					} });
-				win = await waitFor(() => opened, "the export window (chrome://zotero-bridge/content/gemini-export.xhtml)", 30000);
-				let root = win.document.getElementById(G.DIALOG_ROOT);
-				eq(win.document.documentURI, G.DIALOG_URL, "export window URL");
-				d.optionDisplay = win.getComputedStyle(root.querySelector(".zb-ge-option")).display;
-				eq(d.optionDisplay, "grid", "display of .zb-ge-option (is gemini-export.css loaded?)");
-				d.cap = root.querySelector(".zb-ge-cap").textContent;
-				root.querySelector(".zb-cl-cancel").click();
-				eq(await pending, null, "dialog() after 取消");
-				await waitFor(() => win.closed, "the export window to close after 取消", 10000);
-			}
-			finally {
-				if (win && !win.closed) win.close();
-				Zotero.Prefs.clear(ZB_PREF + "feature.geminiExport", true);
-				for (let key of ["geminiExport.folder", "geminiExport.copyPDF", "geminiExport.highlights", "geminiExport.preferDrive"]) Zotero.Prefs.clear(ZB_PREF + key, true);
-			}
-		},
-	},
-	{
 		name: "PICO 問題卡 is saved for the collection and heads the PRISMA note; PICO 表 writes the note, CSV and HTML into the vault's Reviews folder; both windows open from chrome://zotero-bridge/ (ZB.pico)",
 		needs: ["AI note through the plugin's fetch with a stubbed Claude API (no network)", "screening decisions on real items and the PRISMA note (ZB.screening)"],
 		timeout: 90000,
@@ -2019,6 +1932,10 @@ const TESTS = [
 				eq(win.document.documentURI, PI.TABLE_URL, "table window URL");
 				d.cardDisplay = win.getComputedStyle(root.querySelector(".zb-pt-card")).display;
 				eq(d.cardDisplay, "grid", "display of .zb-pt-card (is pico.css loaded?)");
+				d.optionDisplay = win.getComputedStyle(root.querySelector(".zb-ge-option")).display;
+				eq(d.optionDisplay, "grid", "display of .zb-ge-option (is export-window.css loaded?)");
+				d.rowDisplay = win.getComputedStyle(root.querySelector(".zb-ge-row")).display;
+				eq(d.rowDisplay, "flex", "display of .zb-ge-row (is export-window.css loaded?)");
 				root.querySelector(".zb-cl-cancel").click();
 				eq(await pending, null, "tableDialog() after 取消");
 				await waitFor(() => win.closed, "the table window to close after 取消", 10000);
@@ -2267,11 +2184,10 @@ const TESTS = [
 					await waitFor(() => step() === to, `the wizard step ${to} (after #${buttonID}; status: ${$("zb-su-status") && $("zb-su-status").textContent})`, 30000);
 				};
 				d.steps = [step()];
-				eq(step(), "welcome", "first step");
-				await advance("zb-su-next", "mode");
-				d.steps.push(step());
-				// Keep the profile's preset: 下一步 with the radio the wizard checked writes nothing new
-				await advance("zb-su-next", "notes");
+				eq(step(), "identity", "first step");
+				// Keep the profile's identity and switches: 略過 writes nothing (開始使用 would jump to 完成,
+				// the second button would apply the identity's switches)
+				await advance("zb-su-skip", "notes");
 				d.steps.push(step());
 				$("zb-su-notes-obsidian").click();
 				let vaultInput = $("zb-su-vault");
@@ -2582,22 +2498,30 @@ const TESTS = [
 				check(fullTextBox && !fullTextBox.hasAttribute("hidden"), "全文筆記 is on in 研究生引導: its settings section should show");
 				let anthropicBox = c.querySelector("#zb-anthropic-box");
 				check(anthropicBox && !anthropicBox.hidden, "provider anthropic: #zb-anthropic-box should be visible");
-				// 功能: one switch per feature, the preset of this fresh profile, and progressive disclosure
+				// 功能: one switch per feature, the identity of this fresh profile, and progressive disclosure
 				let F = zb().features;
 				let switches = c.querySelectorAll("#zb-features input[type=checkbox]");
 				eq(switches.length, F.FEATURES.length, "feature switches in #zb-features");
-				let guidedRadio = c.querySelector("#zb-preset-guided");
-				check(guidedRadio && guidedRadio.checked, "a fresh profile should show 研究生引導 as the current preset");
-				let chaseBox = c.querySelector('groupbox[data-zb-feature="citationChase"]');
-				check(chaseBox && chaseBox.hasAttribute("hidden"), "引文追蹤 is off in 研究生引導: its settings section should be hidden");
-				let chaseSwitch = c.querySelector("#zb-feature-citationChase");
-				chaseSwitch.click();
-				await waitFor(() => F.rawValue("citationChase") === true && !chaseBox.hasAttribute("hidden"),
-					"turning 引文追蹤 on in the pane to show its section", 5000);
-				check(!guidedRadio.checked, "after changing one switch the preset is no longer 研究生引導 (自訂)");
-				chaseSwitch.click();
-				await waitFor(() => F.rawValue("citationChase") === false && chaseBox.hasAttribute("hidden"),
-					"turning 引文追蹤 off again to hide its section", 5000);
+				let graduateRadio = c.querySelector("#zb-identity-graduate");
+				check(graduateRadio && graduateRadio.checked, "a fresh profile should show 🎓 研究生論文 as the current identity");
+				let identityLine = () => (c.querySelector(".zb-identity-current") || {}).textContent || "";
+				// 自動分類 is off in 🎓 (選用): its section is hidden until its switch, under the closed 進階, turns on
+				let advanced = c.querySelector("#zb-features-advanced");
+				check(advanced && !advanced.open, "進階：逐項開關 should start closed in 🎓 研究生論文");
+				advanced.open = true;
+				let classifyBox = c.querySelector('groupbox[data-zb-feature="autoClassify"]');
+				check(classifyBox && classifyBox.hasAttribute("hidden"), "自動分類 is off in 🎓: its settings section should be hidden");
+				let classifySwitch = c.querySelector("#zb-feature-autoClassify");
+				check(classifySwitch, "no switch #zb-feature-autoClassify");
+				classifySwitch.click();
+				await waitFor(() => F.rawValue("autoClassify") === true && !classifyBox.hasAttribute("hidden"),
+					"turning 自動分類 on in the pane to show its section", 5000);
+				// The identity stays; the status line now says how the switches differ from it
+				check(graduateRadio.checked, "after changing one switch the identity is still 🎓 研究生論文");
+				await waitFor(() => /1/.test(identityLine()), `the identity line to count the extra switch (${identityLine()})`, 5000);
+				classifySwitch.click();
+				await waitFor(() => F.rawValue("autoClassify") === false && classifyBox.hasAttribute("hidden"),
+					"turning 自動分類 off again to hide its section", 5000);
 				d.featureHeading = (c.querySelector("[data-l10n-id=zotero-bridge-features-heading]") || {}).textContent;
 
 				// Workflow tabs: the tablist renders, every section is in exactly one tab, and only the selected panel shows
@@ -2648,11 +2572,11 @@ const TESTS = [
 				}
 				check(!unreachable.length, `sections showSection() did not bring on screen: ${unreachable.join(", ")}`);
 				check(d.reachable.length >= 12, `only ${d.reachable.length} sections are on in 研究生引導`);
-				// A section of a switched-off feature leads to its switch in 功能
-				check(api.showSection("citationChase"), "showSection(\"citationChase\") returned false");
+				// A section of a switched-off feature (自動分類, off in 🎓) leads to its switch in 功能
+				check(api.showSection("classify"), "showSection(\"classify\") returned false");
 				eq(selectedTab(), "features", "tab after showSection on a switched-off section");
 				let notice = c.querySelector("#zb-section-notice");
-				check(notice && c.querySelector('.zb-feature[data-feature="citationChase"]').contains(notice), "no note under the 引文追蹤 switch");
+				check(notice && c.querySelector('.zb-feature[data-feature="autoClassify"]').contains(notice), "no note under the 自動分類 switch");
 				d.notice = notice.textContent;
 				d.focusAfterOff = win.document.activeElement && win.document.activeElement.id;
 				// prefs.pendingSection, set while the pane is open
@@ -2682,8 +2606,11 @@ const TESTS = [
 				box.value = "分類";
 				box.dispatchEvent(new win.Event("input"));
 				d.searchClassify = found();
-				check(d.searchClassify.includes("classify"), `search 「分類」 found ${JSON.stringify(d.searchClassify)}`);
-				check(shown(c.querySelector('[data-zb-section="classify"]')), "the 文獻自動分類 section should be rendered while searching");
+				check(d.searchClassify.includes("screening"), `search 「分類」 found ${JSON.stringify(d.searchClassify)}`);
+				// 文獻自動分類 is off in 🎓: not shown, but offered under 「關著的功能裡也有」 as a button to its switch
+				check(!d.searchClassify.includes("classify"), "the switched-off 文獻自動分類 section should not be a search match");
+				let offNote = c.querySelector("#zb-search-off");
+				check(offNote && !offNote.hidden && offNote.querySelector("button"), "search 「分類」 should offer the switched-off 文獻自動分類 under 「關著的功能裡也有」");
 				check(!shown(c.querySelector('[data-zb-section="autosync"]')), "自動同步 doesn't match 「分類」 and should be hidden");
 				box.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
 				eq(box.value, "", "search box after Esc");
@@ -2784,16 +2711,18 @@ const TESTS = [
 		},
 	},
 	{
-		name: "feature presets gate menus and the item pane live (研究生引導 hides, 進階 shows)",
+		name: "feature presets gate menus and the item pane live (🎓 研究生論文 hides the optional ones, ⚙️ 完整 shows them)",
 		needs: ["menus are registered with Zotero.MenuManager"],
 		async fn(d) {
 			let ZB = zb();
 			let F = ZB.features;
-			// The one-time migration ran at startup; this profile had no earlier use, so 研究生引導
+			// The one-time migration ran at startup; this profile had no earlier use, so 🎓 研究生論文 (the deprecated preset name: guided)
 			d.migration = Zotero.Prefs.get(ZB_PREF + "features.version", true);
 			eq(d.migration, F.MIGRATION_VERSION, "features.version after startup (ZB.features.migrate())");
 			d.startPreset = F.currentPreset();
 			eq(d.startPreset, "guided", "preset of a fresh profile");
+			d.identity = F.identity();
+			eq(d.identity, "graduate", "identity of a fresh profile");
 			let mine = Zotero.MenuManager._menuManager.options.filter(o => o.pluginID === PLUGIN_ID);
 			let find = (l10nID) => {
 				let found = null;
@@ -2807,17 +2736,14 @@ const TESTS = [
 				for (let o of mine) walk(o.menus);
 				return found;
 			};
-			// Off in 研究生引導, on in 進階 (features.js); none of these has its own onShowing condition
+			// Off in 🎓 (選用), on in ⚙️ (features.js); none of these has its own onShowing condition
 			// (entries of the item and collection menus' 「ZotMax ▸」 submenus, from content/commands.js)
-			const GATED = [
-				"zotero-bridge-menu-synthesis", "zotero-bridge-menu-review-draft",
-				"zotero-bridge-toolbar-chase-items", "zotero-bridge-chase-tools-included", "zotero-bridge-chase-tools-import",
-				"zotero-bridge-cmd-topic-bot-setup", "zotero-bridge-cmd-topic-bot-run", "zotero-bridge-cmd-topic-bot-import",
-				"zotero-bridge-cmd-appraisal-coach",
-			];
-			// On in both presets
-			const ALWAYS = ["zotero-bridge-menu-sync", "zotero-bridge-menu-regenerate", "zotero-bridge-classify-tools", "zotero-bridge-toolbar-screen",
-				"zotero-bridge-screen-tools-dedup", "zotero-bridge-screen-tools-prisma", "zotero-bridge-appraisal-tools-summary", "zotero-bridge-cmd-export-collection"];
+			const GATED = ["zotero-bridge-menu-review-draft", "zotero-bridge-classify-tools", "zotero-bridge-cmd-planet-map"];
+			// On in both (0.44.0: 文獻比較表, 引文追蹤, 主題搜尋機器人 and 評讀陪練 are on in 🎓 too)
+			const ALWAYS = ["zotero-bridge-menu-sync", "zotero-bridge-menu-regenerate", "zotero-bridge-toolbar-screen",
+				"zotero-bridge-screen-tools-dedup", "zotero-bridge-screen-tools-prisma", "zotero-bridge-appraisal-tools-summary", "zotero-bridge-cmd-export-collection",
+				"zotero-bridge-menu-synthesis", "zotero-bridge-toolbar-chase-items", "zotero-bridge-chase-tools-included", "zotero-bridge-chase-tools-import",
+				"zotero-bridge-cmd-topic-bot-setup", "zotero-bridge-cmd-topic-bot-run", "zotero-bridge-cmd-topic-bot-import", "zotero-bridge-cmd-appraisal-coach"];
 			// What a menu's onShowing decides, with the context MenuManager would pass
 			let visibility = (menu) => {
 				let visible = null;
@@ -2830,11 +2756,12 @@ const TESTS = [
 				});
 				return visible;
 			};
-			// The toolbar menu's entries (content/toolbar.js), off in 研究生引導 / on in both
-			const TOOLBAR_GATED = ["pubmed-watch", "chase-items", "chase-included", "chase-import", "topic-bot-setup", "topic-bot-run", "topic-bot-import", "synthesis", "review-draft",
-				"progress-report", "concepts-ai", "appraisal-coach"];
-			const TOOLBAR_ALWAYS = ["palette", "sync", "sync-no-ai", "sync-obsidian", "sync-notion", "status", "classify", "dashboard", "concepts",
-				"bibliography", "export-collection", "quick-search", "search-item", "screen", "dedup", "prisma", "appraisal-summary", "regenerate", "settings"];
+			// The toolbar menu's entries (content/toolbar.js), off in 🎓 / on in both. 快速搜尋（所選文獻）
+			// is a variant submenu the 🎓 layout leaves out (palette and right-click keep it), so it counts as gated
+			const TOOLBAR_GATED = ["pubmed-watch", "classify", "review-draft", "explain-stats", "planet-map", "search-item"];
+			const TOOLBAR_ALWAYS = ["palette", "sync", "sync-no-ai", "sync-obsidian", "sync-notion", "status", "dashboard", "concepts",
+				"bibliography", "export-collection", "quick-search", "screen", "dedup", "prisma", "appraisal-summary", "regenerate", "settings",
+				"chase-items", "chase-included", "chase-import", "topic-bot-setup", "topic-bot-run", "topic-bot-import", "synthesis", "progress-report", "appraisal-coach"];
 			let button = mainWindow().document.getElementById(ZB.toolbar.BUTTON_ID);
 			let before = F.snapshot();
 			let problems = [];
@@ -2866,7 +2793,7 @@ const TESTS = [
 					if (button) {
 						let menu = await openToolbarMenu(button);
 						d.toolbar[preset] = menu.entries;
-						let groupsWant = ["sync", "organize", "search", "appraise", "ai"];
+						let groupsWant = ["question", "search", "inbox", "screen", "read", "write"];
 						if (JSON.stringify(menu.groups) !== JSON.stringify(groupsWant)) {
 							problems.push(`${preset}: toolbar menu groups ${JSON.stringify(menu.groups)}, expected ${JSON.stringify(groupsWant)}`);
 						}
@@ -2878,7 +2805,7 @@ const TESTS = [
 					}
 				}
 				// One switch away from a preset is 自訂
-				F.setEnabled("synthesis", true);
+				F.setEnabled("reviewDraft", true);
 				eq(F.currentPreset(), "custom", "currentPreset() with one switch changed");
 				// The item pane drops the rows of features that are off, without a restart
 				if (ctx.english) {
@@ -2892,19 +2819,17 @@ const TESTS = [
 					F.setEnabled("appraisalForm", false);
 					check(!render().querySelector("[data-zb-appraisal]"), "with 文獻評讀表 off, the item pane should not show its row");
 				}
-				// A toolbar group whose features are all off hides with its label
+				// A toolbar stage whose features are all off hides with its caption
 				if (button) {
-					F.setEnabled("appraisalForm", false);
-					F.setEnabled("screening", false);
+					F.setEnabled("topicWizard", false);
 					let menu = await openToolbarMenu(button);
-					check(menu.groups.includes("appraise"), `toolbar menu keeps 篩選與評讀 while PICO and GRADE are on: ${JSON.stringify(menu.groups)}`);
+					check(menu.groups.includes("question"), `toolbar menu keeps 1 研究問題 while the PICO card is on: ${JSON.stringify(menu.groups)}`);
 					F.setEnabled("pico", false);
-					menu = await openToolbarMenu(button);
-					check(menu.groups.includes("appraise"), `toolbar menu keeps 篩選與評讀 while GRADE is on: ${JSON.stringify(menu.groups)}`);
-					F.setEnabled("grade", false);
+					F.setEnabled("screening", false);
 					menu = await openToolbarMenu(button);
 					d.toolbar.custom = menu.groups;
-					check(!menu.groups.includes("appraise"), `toolbar menu groups with 篩選, 評讀表, PICO and GRADE off: ${JSON.stringify(menu.groups)}`);
+					check(!menu.groups.includes("question") && !menu.groups.includes("screen"),
+						`toolbar menu stages with 研究主題精靈, PICO and 篩選 off: ${JSON.stringify(menu.groups)}`);
 				}
 				// The PubMed watch timer only runs while the feature is on (no watches are saved: nothing is fetched)
 				setPref("pubmedWatch.autoCheck", true);

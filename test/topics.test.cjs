@@ -1,12 +1,18 @@
 // 首頁 and 主題頁 (content/topics.js), the pure parts: topics from the notes' collections, the numbers of a topic
 // (directions, trend, next steps), the Markdown of a topic page and the home page, rewriting only the managed block;
-// and the AI note's effect_direction (llm.js) that 證據說什麼 counts.
+// and the AI note's effect_direction (llm.js) that 證據說什麼 counts. At the end, writeAll over a temp vault: the
+// planet split (群島地圖, 每週任務, the outline) against what 0.43.0 wrote.
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const fsp = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
 const core = require("../content/core.js");
 const d = require("../content/dashboard.js");
 const llm = require("../content/llm.js");
 const T = require("../content/topics.js");
+const P = require("../content/planet.js");
 
 const NOW = new Date("2026-10-14T09:00:00");
 const AI = { aiModel: "test-model", aiGeneratedAt: "2026-10-01T00:00:00Z" };
@@ -284,4 +290,200 @@ test("缺口論證卡 on the topic page: 研究缺口與下一步 lists the argu
 		assert.doesNotMatch(off, /缺口論證卡/);
 	}
 	assert.equal(T.gapCardsOn(), false, "no ZB.gapCards in Node: off");
+});
+
+// ---------- 0.44.0: 群島地圖 (planetMap), 每週任務 (weeklyQuests) and the outline (planet.outline) apart ----------
+// writeAll over a temp vault; test/fixtures/planet-0.43.0.json is what 0.43.0 wrote for the same notes (planet on,
+// 指導教授會議 on), made with this harness from the 0.43.0 sources.
+
+const PLANET_TEMPLATE = "<html><script>\nwindow.PLANET = /*ZOTMAX_DATA*/null;\n</script></html>";
+let splitKey = 1;
+
+function splitNote(title, { col, status = "待讀", level, design = "RCT", i = "", o = "", dir = "", ai = true, verified, added = "2026-09-01T00:00:00Z" } = {}) {
+	let full = { title, creators: [{ lastName: "Wu", firstName: "Li", creatorType: "author" }], year: "2023", libraryPath: "library", key: `S${splitKey++}`,
+		collections: [].concat(col), itemType: "journalArticle", dateAdded: added, fullTextStatus: "ok", doi: "10.5555/s" };
+	let opts = ai ? Object.assign({ study: Object.assign({ study_design: design, evidence_level: level, intervention: i, outcomes: o, sample_size: 60 }, dir ? { effect_direction: dir } : {}), aiModel: "m", aiGeneratedAt: "2026-09-02T00:00:00Z" },
+		verified ? { appraisal: { verified: true, tool: "CASP", overall: "納入" } } : {}) : {};
+	let fm = Object.assign(core.managedFrontmatter(full, opts), { status });
+	return d.noteRecord(core.splitFrontmatter(core.buildFrontmatter(fm, null)).frontmatter, `Zotero/${title}.md`);
+}
+
+// 碩論 is a planet (跌倒, 衛教; 跌倒/居家 is a collection inside an island), EBP 報告 a plain topic
+function splitRecords() {
+	splitKey = 1;
+	return [
+		splitNote("A", { col: "碩論/跌倒", status: "已讀", level: "1", i: "運動訓練", o: "跌倒發生率、平衡能力", dir: "有效", verified: true }),
+		splitNote("B", { col: "碩論/跌倒", level: "2", i: "運動訓練", o: "平衡能力", dir: "有效" }),
+		splitNote("C", { col: "碩論/跌倒/居家", status: "閱讀中", level: "2", i: "居家運動", o: "跌倒發生率", dir: "無差異" }),
+		splitNote("D", { col: "碩論/衛教", status: "已引用", level: "2", i: "衛教", o: "跌倒自我效能", dir: "有效", added: "2026-10-20T08:00:00Z" }),
+		splitNote("E", { col: "碩論/衛教", level: "3", design: "cohort", i: "衛教", o: "跌倒自我效能" }),
+		splitNote("F", { col: "碩論/衛教", ai: false }),
+		splitNote("G", { col: "EBP 報告", status: "已讀", level: "3", i: "多因子介入", o: "跌倒發生率", dir: "有效" }),
+	];
+}
+
+/**
+ * Run writeAll twice (a day apart) over a fresh vault with these prefs and switches; every file written (vault path
+ * replaced) and the planet prefs. switches: feature id → on; an id not listed throws like an unknown feature.
+ */
+async function runSplit({ prefs = {}, switches = {}, structure = "organized", layout = "board" } = {}) {
+	let vault = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-split-"));
+	// The fixture was written in UTC (the pages show local times)
+	let tz = process.env.TZ;
+	process.env.TZ = "UTC";
+	let store = Object.assign({}, prefs);
+	let errors = [];
+	let saved = { Zotero: globalThis.Zotero, IOUtils: globalThis.IOUtils, PathUtils: globalThis.PathUtils, ZB: globalThis.ZB };
+	globalThis.Zotero = {
+		Prefs: { get: k => store[k.replace("extensions.zotero-bridge.", "")], set: (k, v) => { store[k.replace("extensions.zotero-bridge.", "")] = v; } },
+		logError: e => errors.push(e), debug: () => {},
+	};
+	globalThis.IOUtils = {
+		exists: async p => fs.existsSync(p),
+		readUTF8: async p => fsp.readFile(p, "utf8"),
+		writeUTF8: async (p, t) => fsp.writeFile(p, t, "utf8"),
+		makeDirectory: async p => fsp.mkdir(p, { recursive: true }),
+		getChildren: async p => (await fsp.readdir(p)).map(n => path.join(p, n)),
+		stat: async p => ({ type: (await fsp.stat(p)).isDirectory() ? "directory" : "regular" }),
+	};
+	globalThis.PathUtils = { join: (...p) => path.join(...p), filename: p => path.basename(p), parent: p => path.dirname(p) };
+	globalThis.ZB = {
+		planet: P,
+		features: {
+			isEnabled: (id) => {
+				if (!(id in switches)) throw new Error(`Unknown feature: ${id}`);
+				return switches[id];
+			},
+		},
+	};
+	P.runtime.template = () => PLANET_TEMPLATE;
+	let settings = { vaultPath: vault, structure, defaults: { obsidianFolder: "Zotero" } };
+	let results = [];
+	try {
+		for (let day of ["2026-10-21T09:00:00Z", "2026-10-22T09:00:00Z"]) {
+			let records = splitRecords();
+			let now = new Date(day);
+			results.push(await T.writeAll(settings, { records, stats: d.aggregate(records, now), reviews: [], latestReport: "", layout, aliases: new Map(), now }));
+		}
+	}
+	finally {
+		Object.assign(globalThis, saved);
+		delete P.runtime.template;
+		if (tz === undefined) delete process.env.TZ;
+		else process.env.TZ = tz;
+	}
+	let files = {};
+	let walk = (dir) => {
+		for (let name of fs.readdirSync(dir).sort()) {
+			let p = path.join(dir, name);
+			if (fs.statSync(p).isDirectory()) walk(p);
+			else files[path.relative(vault, p)] = fs.readFileSync(p, "utf8").split(vault).join("<VAULT>").split(path.basename(vault)).join("<VAULT_NAME>");
+		}
+	};
+	walk(vault);
+	let planetPrefs = Object.fromEntries(Object.entries(store).filter(([k]) => k.startsWith("planet.")));
+	return { files, prefs: planetPrefs, errors, results: JSON.parse(JSON.stringify(results).split(vault).join("<VAULT>")) };
+}
+const FIXTURE = require("./fixtures/planet-0.43.0.json");
+// Switches every run shares (0.43.0's run had them so)
+const BASE = { advisorMeeting: true, gapCards: false, topicBot: false, pico: false, grade: false };
+const SPLIT_CASES = [
+	{ name: "organized-board", structure: "organized", layout: "board", home: "Zotero/00 首頁.md", planet: "Zotero/10 文獻/碩論/00 碩論 總覽.md",
+		island: "Zotero/10 文獻/碩論/跌倒/00 跌倒 總覽.md", inner: "Zotero/10 文獻/碩論/跌倒/居家/00 居家 總覽.md",
+		cards: "> [!zm-board] 🪐 星球：", outline: "> [!zm-ref]- 文獻探討大綱（依島）", afterOutline: "> [!zm-board] 證據\n",
+		mine: "> [!zm-board] 🪐 我的星球", afterMine: "> [!zm-board] 主題（",
+		quests: /> > \[!zm-next\|wide\] 🎯 本週任務[^\n]*\n(?:> > [^\n]*\n)*>\n/ },
+	{ name: "flat-classic", structure: "flat", layout: "classic", home: "Zotero/首頁.md", planet: "Zotero/主題/碩論.md",
+		island: "Zotero/主題/碩論／跌倒.md", inner: "Zotero/主題/碩論／跌倒／居家.md",
+		cards: "## 🪐 星球：", outline: "### 📝 文獻探討大綱（依島）", afterOutline: "## 🧭 證據說什麼\n",
+		mine: "## 🪐 我的星球", afterMine: "## 🗂️ 主題（",
+		quests: /### 🎯 本週任務[^\n]*\n\n(?:- [^\n]*\n)+\n每週一換一批[^\n]*\n\n/ },
+];
+const MAP_FILE = /星球地圖\.html$|星球\.canvas$/;
+
+/** text without the part from `from` up to (not including) `to`; both must be there. */
+function without(text, from, to) {
+	let i = text.indexOf(from);
+	let j = text.indexOf(to, i);
+	assert.ok(i >= 0 && j > i, `${from} … ${to}`);
+	return text.slice(0, i) + text.slice(j);
+}
+
+test("群島地圖 and 每週任務 both on: every page, map, Canvas and pref byte-identical to 0.43.0 (also through the prefs while features.js lacks the ids)", async () => {
+	for (let c of SPLIT_CASES) {
+		let old = FIXTURE[c.name];
+		for (let switches of [Object.assign({ planetMap: true, weeklyQuests: true }, BASE), BASE]) {
+			let r = await runSplit({ switches, structure: c.structure, layout: c.layout });
+			assert.deepEqual(r.errors, []);
+			assert.deepEqual(Object.keys(r.files), Object.keys(old.files), c.name);
+			for (let f of Object.keys(old.files)) assert.equal(r.files[f], old.files[f], `${c.name}: ${f}`);
+			assert.deepEqual(r.prefs, old.prefs, c.name);
+			assert.deepEqual(r.results[1].planets.map(p => p.path), ["碩論"]);
+		}
+	}
+});
+
+test("群島地圖 off: the planet's page keeps 0.43.0's 「📝 文獻探討大綱（依島）」 and loses the 🪐 cards; no map, Canvas, history or quests; 首頁 without 🪐 我的星球; 回到星球 without 開發度", async () => {
+	for (let c of SPLIT_CASES) {
+		let old = FIXTURE[c.name].files;
+		// What an earlier run left in the prefs stays as it is
+		let kept = { "planet.history": "{\"islands\":{\"碩論/跌倒\":10}}", "planet.quests": "{\"碩論\":{\"week\":\"2026-10-12\",\"items\":[]}}" };
+		for (let r of [
+			await runSplit({ prefs: Object.assign({}, kept), switches: Object.assign({ planetMap: false, weeklyQuests: true }, BASE), structure: c.structure, layout: c.layout }),
+			await runSplit({ prefs: Object.assign({ "dashboard.planet": false }, kept), switches: BASE, structure: c.structure, layout: c.layout }),
+		]) {
+			assert.deepEqual(r.errors, []);
+			assert.deepEqual(Object.keys(r.files), Object.keys(old).filter(f => !MAP_FILE.test(f)), `${c.name}: the same pages and evidence maps, no planet map or Canvas`);
+			assert.deepEqual(Object.fromEntries(Object.entries(r.prefs).filter(([k]) => k in kept)), kept, "planet.history and planet.quests neither written nor cleared");
+			assert.deepEqual(r.results[1].planets, []);
+			let page = r.files[c.planet];
+			assert.equal(page, without(old[c.planet], c.cards, c.outline), `${c.name}: the outline exactly as before, the rest of the page too`);
+			assert.ok(page.includes(c.outline) && !page.includes("🪐") && !page.includes("🎯"), page);
+			assert.equal(r.files[c.home], without(old[c.home], c.mine, c.afterMine), `${c.name}: 首頁 without 🪐 我的星球 (and its ☀️)`);
+			assert.ok(!r.files[c.home].includes("☀️"));
+			assert.match(old[c.island], /🪐 回到星球「碩論」（這座島 LV3 🏘️ 聚落）\]\]/);
+			assert.equal(r.files[c.island], old[c.island].replace("（這座島 LV3 🏘️ 聚落）", ""), `${c.name}: the island links back, without 開發度`);
+			assert.equal(r.files[c.inner], old[c.inner]);
+			// Every other island page loses only its 開發度 too; the rest is as before
+			for (let f of Object.keys(r.files).filter(f => ![c.planet, c.home].includes(f))) assert.equal(r.files[f], old[f].replace(/（這座島 LV\d [^）]+）\]\]/, "]]"), f);
+		}
+	}
+});
+
+test("群島地圖 on, 每週任務 off: the cards, map and Canvas without 🎯; no ☀️ 今天先做這件; planet.quests untouched, the island history kept", async () => {
+	for (let c of SPLIT_CASES) {
+		let old = FIXTURE[c.name].files;
+		for (let r of [
+			await runSplit({ switches: Object.assign({ planetMap: true, weeklyQuests: false }, BASE), structure: c.structure, layout: c.layout }),
+			await runSplit({ prefs: { "feature.weeklyQuests": false }, switches: BASE, structure: c.structure, layout: c.layout }),
+		]) {
+			assert.deepEqual(r.errors, []);
+			assert.deepEqual(Object.keys(r.files), Object.keys(old), c.name);
+			assert.match(old[c.planet], c.quests);
+			assert.equal(r.files[c.planet], old[c.planet].replace(c.quests, ""), `${c.name}: the planet's page without 🎯 本週任務`);
+			let home = r.files[c.home];
+			assert.ok(home.includes(c.mine) && !home.includes("☀️") && !home.includes("🎯"), home);
+			assert.equal(r.files[c.island], old[c.island], "回到星球 with 開發度");
+			let map = Object.keys(r.files).find(f => f.endsWith("星球地圖.html"));
+			let data = JSON.parse(/window\.PLANET = (.*);\n<\/script>/.exec(r.files[map])[1]);
+			assert.equal(data.quests, null);
+			assert.ok(!data.tour.some(t => t.text.includes("本週任務")));
+			assert.equal(r.prefs["planet.quests"], undefined, "no quests written");
+			assert.ok(JSON.parse(r.prefs["planet.history"]).islands["碩論/跌倒"] >= 0, "the island history goes on");
+		}
+	}
+});
+
+test("planet.outline off: no 「📝 文獻探討大綱（依島）」 — with 群島地圖 the cards alone, without it no planet block at all", async () => {
+	for (let c of SPLIT_CASES) {
+		let old = FIXTURE[c.name].files;
+		let on = Object.assign({ planetMap: true, weeklyQuests: true }, BASE);
+		let r = await runSplit({ prefs: { "planet.outline": false }, switches: on, structure: c.structure, layout: c.layout });
+		assert.deepEqual(r.errors, []);
+		assert.equal(r.files[c.planet], without(old[c.planet], c.outline, c.afterOutline), c.name);
+		for (let f of Object.keys(old).filter(f => f !== c.planet)) assert.equal(r.files[f], old[f], f);
+		let bare = await runSplit({ prefs: { "planet.outline": false }, switches: Object.assign({}, on, { planetMap: false }), structure: c.structure, layout: c.layout });
+		assert.deepEqual(bare.errors, []);
+		assert.equal(bare.files[c.planet], without(old[c.planet], c.cards, c.afterOutline), `${c.name}: neither cards nor outline`);
+	}
 });
