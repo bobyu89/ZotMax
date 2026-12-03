@@ -335,9 +335,11 @@
 
 	// ---------- Zotero (read-only) ----------
 
-	// Test hooks: the clock; selecting items in the main window (ids, main window, collection); the clipboard
+	// Test hooks: the clock; selecting items in the main window (ids, main window, collection); the clipboard; how long
+	// after a reading a focus of the window does not read again (it gets focus right after it opens)
 	let runtime = {
 		now: () => new Date(),
+		refocusMs: 1500,
 		selectItems: (ids, win, collection) => selectInMain(ids, win, collection),
 		copy: text => Zotero.Utilities.Internal.copyTextToClipboard(String(text || "")),
 	};
@@ -638,8 +640,6 @@
 	const LAST_PREF = "project.last";
 	const HEADLINE = "ZotMax：研究專案頁";
 	const HTML_NS = "http://www.w3.org/1999/xhtml";
-	// A focus within this long after a reading does not read again (the window gets focus right after it opens)
-	const REFOCUS_MS = 1500;
 	const PLANET_MIN_ISLANDS = 2;
 
 	/** The window's text (zh-TW, hard-coded like the other windows; DESIGN.md › 研究專案頁). */
@@ -1193,7 +1193,7 @@
 		});
 		win.addEventListener("focus", (ev) => {
 			if (ev.target !== win && ev.target !== doc) return;
-			if (!state.collection || state.loading || Date.now() - state.loadedAt < REFOCUS_MS) return;
+			if (!state.collection || state.loading || Date.now() - state.loadedAt < runtime.refocusMs) return;
 			load();
 		});
 

@@ -1697,7 +1697,9 @@
 				}
 			}
 			if (target) {
-				line.setText("寫入 Obsidian…");
+				// A plain notes folder (settings.app "folder") is named as such
+				let place = settings.app === "folder" ? "筆記資料夾" : "Obsidian";
+				line.setText(`寫入 ${place}…`);
 				try {
 					await IOUtils.makeDirectory(target.dir, { createAncestors: true, ignoreExisting: true });
 					await IOUtils.writeUTF8(PathUtils.join(target.dir, `${target.name} 證據表.csv`), buildCSV(rows));
@@ -1706,10 +1708,10 @@
 					let placeholders = meta.health ? { [STOP_KEY]: "\"\"" } : null;
 					let text = buildReviewNote(target.existing, frontmatterFor(result, meta), meta.title, section, undefined, { layout, placeholders });
 					if (text !== target.existing) await IOUtils.writeUTF8(target.path, text);
-					outputs.push(`Obsidian（${[...target.dirParts, target.name + ".md"].join("/")}）`, "CSV");
+					outputs.push(`${place}（${[...target.dirParts, target.name + ".md"].join("/")}）`, "CSV");
 				}
 				catch (e) {
-					errors.push(`Obsidian：${e.message || e}`);
+					errors.push(`${place}：${e.message || e}`);
 				}
 			}
 			let c = result.counts;

@@ -172,3 +172,29 @@ test("Notion: Status is a select column with the reading statuses and 已刪除"
 	assert.equal(status.notionValue({ values: { zotero: "已讀" }, value: "已讀" }), "", "Notion not in this sync");
 	assert.equal(status.notionValue({ values: { notion: "" }, value: "已讀" }), "已讀");
 });
+
+test("同步閱讀狀態 with no Obsidian or Notion: says the status already lives in Zotero, asks nothing and opens no progress window", async () => {
+	let saved = { ZB: globalThis.ZB, Zotero: globalThis.Zotero };
+	let notes = [];
+	let asked = 0;
+	try {
+		globalThis.Zotero = {
+			Prefs: { get: () => undefined },
+			ProgressWindow: class { constructor() { throw new Error("no progress window"); } },
+		};
+		globalThis.ZB = {
+			main: {
+				enqueue: fn => fn(),
+				readSettings: async () => ({ vaultPath: "", notionToken: "" }),
+				notesPlace: async () => { asked++; return null; },
+				notify: (headline, text) => notes.push([headline, text]),
+			},
+		};
+		assert.equal(await status.runPass(), null);
+		assert.deepEqual(notes, [["ZotMax", "閱讀狀態已經記在 Zotero（標籤）；沒有 Obsidian 或 Notion 時不需要同步。"]]);
+		assert.equal(asked, 0);
+	}
+	finally {
+		Object.assign(globalThis, saved);
+	}
+});

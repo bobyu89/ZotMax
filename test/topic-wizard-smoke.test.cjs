@@ -780,3 +780,43 @@ test("the HTML dialog: the 查證 button comes back for a word ticked after the 
 	dialog.dispatchEvent(new win.Event("cancel", { cancelable: true }));
 	assert.equal(await done, null);
 });
+
+test("no notes folder: 建立 asks for one before the bot is saved; cancelled, the step stays with a message and no bot; accepted, a plain folder and the bot", async () => {
+	let env = await setup({ [P + "obsidian.vaultPath"]: "" });
+	let { ZB, collection } = env;
+	let folder = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-wizard-folder-"));
+	let prompts = [];
+	let answers = ["cancel", "pick"];
+	ZB.main.runtime.prompt = (win, title, text) => {
+		prompts.push({ title, text });
+		return answers.shift();
+	};
+	ZB.main.runtime.pickFolder = async () => folder;
+	let seen = script(env, {
+		topic: [{ action: "next", topic: TOPIC }],
+		terms: [{ action: "add", text: "falls", el: "o" }, { action: "next" }],
+		mesh: [{ action: "next", picks: { headings: {}, entries: {} } }],
+		query: [{ action: "next" }],
+		bot: [
+			(m) => {
+				assert.equal(m.needsFolder, true);
+				return { action: "create" };
+			},
+			(m) => {
+				assert.match(m.error, /^機器人的待看清單要存在筆記資料夾，沒有資料夾就沒辦法建立。/);
+				assert.equal(ZB.topicBot.botFor(collection), null, "cancelled: no bot");
+				return { action: "create" };
+			},
+		],
+		done: [{ action: "close" }],
+	});
+	let out = await ZB.topicWizard.open(collection);
+	same(seen.filter(s => s.view !== "busy").map(s => s.view), ["topic", "terms", "terms", "mesh", "query", "bot", "bot", "done"]);
+	same(prompts.map(p => p.title), ["ZotMax：研究主題精靈", "ZotMax：研究主題精靈"]);
+	assert.match(prompts[0].text, /^主題搜尋機器人的待看清單要存成 Markdown 檔/);
+	assert.equal(out.bot, "created");
+	same([env.prefStore[P + "obsidian.vaultPath"], env.prefStore[P + "notes.app"]], [folder, "folder"]);
+	assert.ok(ZB.topicBot.botFor(collection));
+	assert.equal(views(seen, "bot")[1].error.length > 0, true);
+	same(env.errors, []);
+});

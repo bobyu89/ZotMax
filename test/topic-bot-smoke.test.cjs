@@ -302,7 +302,7 @@ test("主題搜尋機器人: set up from the PICO card, run PubMed + citations, 
 	assert.match(list, /\n- \[ \] ⭐⭐⭐ \*\*Nurse-led balance exercise[^\n]*｜\*J Adv Nurs\*｜78 分：[^\n]* · RCT · [^\n]*｜來源 PubMed＋被引用｜\[DOI\]\(https:\/\/doi\.org\/10\.5555\/pm1\) · \[PubMed\]/);
 	assert.match(list, /引用 1 篇核心文獻：Author1, 2021/);
 	assert.match(list, /Hand hygiene[^\n]*｜0 分：含排除詞：hygiene · 標題與摘要都沒有主題詞/);
-	// The Chinese databases with the card's Chinese terms, above the list; 檢索日誌 is on in 研究生引導: record them there
+	// The Chinese databases with the card's Chinese terms, above the list; 檢索日誌 is on in 🎓: record them there
 	assert.match(note, /\n> \[!zm-links\] 中文文獻（機器人查不到，查完請記到檢索日誌）\n> \[華藝線上圖書館\]\(https:\/\/www\.airitilibrary\.com\/\)（貼上 `住院長者 運動 跌倒`） · \[臺灣博碩士論文知識加值系統\]\([^)]+\)（貼上 `住院長者 運動 跌倒`） · \[Google Scholar\]\(https:\/\/scholar\.google\.com\/scholar\?hl=zh-TW&q=%E4%BD%8F[^)]*\) · \[\[Zotero\/Reviews\/檢索日誌\/跌倒\|📝 檢索日誌\]\]\n\n## 待看/);
 	assert.doesNotMatch(note, /A known paper/);
 	assert.ok(list.indexOf("Tai chi") < list.indexOf("Nurse-led") && list.indexOf("Nurse-led") < list.indexOf("Hand hygiene"));
@@ -739,5 +739,131 @@ test("已過期: unticked lines past the weeks fold away; the setup dialog offer
 	assert.doesNotMatch(dialog.textContent, /放回待看/);
 	[...dialog.querySelectorAll("button")].find(b => b.textContent === "取消").click();
 	assert.equal(await running, null);
+	same(env.errors, []);
+});
+
+// ---------- 1.0.0: no notes folder, a plain folder, the 勾選清單 ----------
+
+const P = "extensions.zotero-bridge.";
+
+/** The notes-place dialog (main.notesPlace) answered by the test; every question recorded. */
+function placeDialog(env, folder) {
+	let prompts = [];
+	let answers = [];
+	env.ZB.main.runtime.prompt = (win, title, text) => {
+		prompts.push({ title, text });
+		return answers.shift() || "cancel";
+	};
+	env.ZB.main.runtime.pickFolder = async () => folder;
+	return { prompts, answers };
+}
+
+test("沒有筆記資料夾: 建立 asks before saving (cancelled: no bot, nothing said); background runs never ask; 立即搜尋 and 匯入 ask; accepted, a plain folder", async () => {
+	let env = await setup({ prefs: { [P + "obsidian.vaultPath"]: "" } });
+	let { ZB, collection } = env;
+	let folder = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-bot-folder-"));
+	let dialog = placeDialog(env, folder);
+	ZB.topicBot.runtime.ask = init => ({ action: "save", query: "falls AND exercise", core: [], sources: init.sources });
+	let said = env.descriptions.length;
+	assert.equal(await ZB.topicBot.setup(collection), null);
+	assert.equal(ZB.topicBot.botFor(collection), null, "a bot that could never run is not saved");
+	same(dialog.prompts.map(p => p.title), ["ZotMax：主題搜尋機器人"]);
+	assert.match(dialog.prompts[0].text, /^主題搜尋機器人的待看清單要存成 Markdown 檔，放在電腦裡的一個資料夾。你還沒有設定筆記位置：要用一般資料夾「/);
+	assert.equal(env.descriptions.length, said, "cancelled: nothing said");
+
+	// A bot from before (saved without a folder): the background run skips it without a word or a request
+	ZB.topicBot.saveBot(collection, { query: "falls AND exercise", core: [], sources: { pubmed: true, citations: false } });
+	same(await ZB.topicBot.runAll({}), [null]);
+	assert.equal(dialog.prompts.length, 1, "background runs never ask");
+	assert.equal(env.net.log.length, 0);
+	// 立即搜尋 (one collection, every bot) and 匯入 ask; cancelled, nothing happens
+	assert.equal(await ZB.topicBot.run(collection, { manual: true }), null);
+	same(await ZB.topicBot.runAll({ manual: true }), []);
+	assert.equal(await ZB.topicBot.importChecked(collection), null);
+	assert.equal(dialog.prompts.length, 4);
+	assert.equal(env.net.log.length, 0);
+	assert.equal(env.descriptions.length, said);
+	assert.equal(fs.readdirSync(folder).length, 0);
+
+	// Accepted (選別的資料夾…): the folder becomes the notes place, the bot is saved and its list goes there
+	dialog.answers.push("pick");
+	let r = await ZB.topicBot.setup(collection);
+	assert.equal(r.saved.query, "falls AND exercise");
+	same([env.prefStore[P + "obsidian.vaultPath"], env.prefStore[P + "notes.app"]], [folder, "folder"]);
+	let result = await ZB.topicBot.run(collection, { manual: true });
+	assert.equal(dialog.prompts.length, 5, "asked once");
+	assert.equal(result.path, path.join(folder, ...NOTE));
+	assert.ok(fs.existsSync(path.join(folder, ...NOTE)));
+	assert.ok(env.descriptions.includes("已寫入筆記資料夾：Zotero/新文獻/跌倒 搜尋機器人.md"));
+	assert.ok(env.descriptions.includes("勾選要讀的：用「匯入主題搜尋機器人勾選的文獻」打開勾選清單。"));
+	same(env.errors, []);
+});
+
+test("勾選清單 in a plain folder: 只儲存勾選 changes only the tick; 匯入 imports exactly the ticked two without another question; 開啟清單筆記 opens the file", async () => {
+	let env = await setup({ prefs: { [P + "notes.app"]: "folder" } });
+	let { ZB, collection } = env;
+	ZB.pico.saveCard(collection, { type: "intervention", p: "住院長者、older adults", i: "運動、exercise", o: "跌倒、falls" });
+	ZB.topicBot.runtime.ask = init => ({ action: "run", query: init.query, exclude: [], core: init.choices.filter(c => c.picked).map(c => c.key), sources: init.sources });
+	await ZB.topicBot.setup(collection);
+	let notePath = path.join(env.vault, ...NOTE);
+	let note = fs.readFileSync(notePath, "utf8");
+	assert.ok(env.descriptions.includes("已寫入筆記資料夾：Zotero/新文獻/跌倒 搜尋機器人.md"));
+
+	// 只儲存勾選: Tai chi ticked, nothing imported; the file differs by that one character
+	let rowsShown = null;
+	ZB.checklist.runtime.onOpen = (win, view) => {
+		rowsShown = view.boxes.map(b => [b.row.key, b.box.checked]);
+		assert.equal(win.document.querySelector(".zb-ck-path").textContent, "清單筆記：Zotero/新文獻/跌倒 搜尋機器人.md");
+		view.boxes.find(b => /Tai chi/.test(b.row.title)).box.click();
+		win.document.querySelector(".zb-ck-open").click();
+		win.document.querySelector(".zb-ck-save").click();
+	};
+	same(await ZB.topicBot.importChecked(collection), { imported: 0, failed: [], saved: 1 });
+	same(rowsShown, [["doi:10.5555/oa1", false], ["doi:10.5555/pm1", false], ["doi:10.5555/pm2", false]]);
+	assert.equal(env.launched.at(-1), notePath, "開啟清單筆記 opens the file itself");
+	let saved = fs.readFileSync(notePath, "utf8");
+	assert.equal(saved, note.replace("- [ ] ⭐⭐⭐ **Tai chi", "- [x] ⭐⭐⭐ **Tai chi"));
+	assert.equal(env.translations.length, 0);
+
+	// A tick in the note still opens the window in a plain folder; tick Nurse-led too and 匯入
+	ZB.checklist.runtime.onOpen = (win, view) => {
+		rowsShown = view.boxes.map(b => [b.row.key, b.box.checked]);
+		view.boxes.find(b => /Nurse-led/.test(b.row.title)).box.click();
+		assert.equal(win.document.querySelector(".zb-cl-apply").textContent, "匯入勾選的 2 篇");
+		win.document.querySelector(".zb-cl-apply").click();
+	};
+	let confirms = env.confirms.length;
+	same(await ZB.topicBot.importChecked(collection), { imported: 2, failed: [] });
+	same(rowsShown, [["doi:10.5555/oa1", true], ["doi:10.5555/pm1", false], ["doi:10.5555/pm2", false]]);
+	same(env.translations.map(t => t.identifier), [{ DOI: "10.5555/oa1" }, { DOI: "10.5555/pm1" }]);
+	assert.equal(env.confirms.length, confirms, "the window's button was the question");
+	let after = fs.readFileSync(notePath, "utf8");
+	assert.match(after, /- \[x\] ✅ 已匯入 ⭐⭐⭐ \*\*Tai chi/);
+	assert.match(after, /- \[x\] ✅ 已匯入 ⭐⭐⭐ \*\*Nurse-led/);
+	assert.match(after, /- \[ \] ⭐ \*\*Hand hygiene/);
+	same(ZB.topicBot.botFor(collection).stats.pending, 1);
+	assert.equal(env.dialogs.length, 2);
+	same(env.errors, []);
+});
+
+test("勾選清單 in Obsidian: ticked in the note → straight to the import (no window); review (the project page) → the window", async () => {
+	let env = await setup();
+	let { ZB, collection } = env;
+	ZB.topicBot.runtime.ask = init => ({ action: "run", query: init.query, exclude: [], core: init.choices.filter(c => c.picked).map(c => c.key), sources: init.sources });
+	await ZB.topicBot.setup(collection);
+	let notePath = path.join(env.vault, ...NOTE);
+	fs.writeFileSync(notePath, fs.readFileSync(notePath, "utf8").replace(/- \[ \] (⭐+ \*\*Tai chi)/, "- [x] $1"));
+	let shown = null;
+	ZB.checklist.runtime.onOpen = (win, view) => {
+		shown = view.boxes.filter(b => b.box.checked).map(b => b.row.key);
+		win.document.querySelector(".zb-cl-cancel").click();
+	};
+	same(await ZB.topicBot.importChecked(collection, { review: true }), { imported: 0, failed: [], cancelled: true });
+	same(shown, ["doi:10.5555/oa1"]);
+	assert.equal(env.translations.length, 0);
+	// Without review: the tick imports directly, with the confirmation (declined here)
+	ZB.topicBot.runtime.confirm = () => false;
+	same(await ZB.topicBot.importChecked(collection), { imported: 0, failed: [], cancelled: true });
+	assert.equal(env.dialogs.length, 1, "no window");
 	same(env.errors, []);
 });

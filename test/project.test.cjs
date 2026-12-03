@@ -127,6 +127,21 @@ test("3 每日新文獻: no bot → todo; a bot → 持續中 (待看 first, the
 	assert.equal(b({}, offs("topicBot", "pubmedWatch")).state, "off", "zhMeta and autoClassify don't keep it on");
 });
 
+test("3 每日新文獻 without a notes folder: a bot says its list needs one and 立即搜尋 (which asks for a folder) comes first", () => {
+	let b = (over, top = {}, isOn = ALL_ON) => stage(P.model(facts(Object.assign({ inbox: over }, top)), { isOn }), "inbox");
+	let bare = b({}, { vault: false });
+	assert.equal(P.NO_FOLDER_LINE, "機器人的清單需要筆記資料夾");
+	assert.deepEqual(bare.lines, ["每日機器人：待看 3 篇（⭐⭐⭐ 1），上次 2026-12-02", "機器人的清單需要筆記資料夾"]);
+	assert.deepEqual(bare.next, { command: "topic-bot-run", label: "選筆記資料夾，讓機器人開始列清單" });
+	// 立即搜尋 off: the next rule (待看)
+	assert.equal(b({}, { vault: false }, offs("topic-bot-run")).next.command, "topic-bot-import");
+	// No bot, or a notes folder (or facts without the vault flag): as before
+	assert.deepEqual(b({ bot: false, pending: 0, high: 0, at: "", link: "" }, { vault: false }).lines, ["還沒有每日機器人"]);
+	for (let vault of [true, undefined]) assert.deepEqual(b({}, { vault }).next, { command: "topic-bot-import", label: "勾選待看的 3 篇（⭐⭐⭐ 1）" });
+	// The vault block never has it: it exists only with a notes folder
+	assert.doesNotMatch(P.markdownBlock(P.model(facts(), { isOn: ALL_ON }), { layout: "classic" }), /筆記資料夾/);
+});
+
 test("4 篩選: no decision → todo (重複 first with ≥ 20 items); waiting → doing (select them); none waiting and ≥ 1 included → done (PRISMA)", () => {
 	let sc = (over, isOn = ALL_ON) => stage(P.model(facts({ screen: over }), { isOn }), "screen");
 	let todo = sc({ total: 4, decided: 0, waitingTA: [1, 2, 3, 4], waitingFT: [], included: 0, excluded: 0 });
@@ -303,6 +318,42 @@ test("vocabTerms: the ticked words of the 檢索詞表 (中文、英文、MeSH a
 	});
 	assert.equal(P.vocabTerms(vocab), 5);
 	assert.equal(P.vocabTerms(null), 0);
+});
+
+test("pickerRows: the library's collections as a tree (each top-level one followed by its sub-collections, indented), by name, with counts", () => {
+	let rows = P.pickerRows([
+		{ id: 3, name: "跌倒", parentID: 1, count: 6 },
+		{ id: 1, name: "碩論", parentID: null, count: 9 },
+		{ id: 4, name: "居家", parentID: 3, count: 1 },
+		{ id: 2, name: "EBP 報告", parentID: null, count: 0 },
+		{ id: 5, name: "壓傷", parentID: 1, count: 3 },
+		{ id: 6, name: "孤兒", parentID: 99, count: 2 },
+	]);
+	// Siblings in zh-Hant order (孤兒 · 碩論 · EBP 報告; 跌倒 · 壓傷), a child right after its parent, a lost parent → top level
+	assert.deepEqual(rows.map(r => [r.id, r.depth]), [[6, 0], [1, 0], [3, 1], [4, 2], [5, 1], [2, 0]]);
+	let ids = rows.map(r => r.id);
+	assert.deepEqual(rows.find(r => r.id === 4), { id: 4, depth: 2, name: "居家", count: 1, label: "\u3000\u3000居家（1）" });
+	assert.equal(rows.find(r => r.id === 2).label, "EBP 報告（0）");
+	assert.equal(new Set(ids).size, 6);
+	assert.deepEqual(P.pickerRows(null), []);
+	assert.deepEqual(P.pickerRows([{ name: "no id" }]), []);
+});
+
+test("selectionFor: the selection a next step runs on — surface project, the collection (as a collection row), the items, the main window", () => {
+	let c = { id: 11, name: "跌倒" };
+	let win = { name: "main" };
+	let sel = P.selectionFor(win, c, [{ id: 1 }]);
+	assert.equal(sel.surface, "project");
+	assert.equal(sel.window, win);
+	assert.equal(sel.collection, c);
+	assert.deepEqual(sel.collections, [c]);
+	assert.deepEqual(sel.items, [{ id: 1 }]);
+	assert.equal(sel.collectionTreeRows[0].ref, c);
+	assert.equal(sel.collectionTreeRows[0].isCollection(), true);
+	assert.equal(sel.context.items, sel.items);
+	assert.equal(C.availability(C.get("prisma"), sel).ok, true, "a collection command has its collection");
+	let none = P.selectionFor(null, null);
+	assert.deepEqual([none.window, none.collection, none.collections, none.items, none.collectionTreeRows], [null, null, [], [], []]);
 });
 
 // ---------- gather over a mocked Zotero, the real modules ----------

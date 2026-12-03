@@ -90,6 +90,7 @@ function makeEnv({ prefs, dataDir, confirm = () => true }) {
 		getMainWindow: () => window,
 		getActiveZoteroPane: () => ({ getSelectedCollections: () => (activeCollection ? [activeCollection] : []) }),
 		launchURL: (u) => { launched.push(u); },
+		launchFile: (p) => { launched.push(p); },
 		Utilities: { Internal: { copyTextToClipboard: (t) => { clipboard.push(t); } } },
 		Items: {
 			get: ids => (Array.isArray(ids) ? ids.map(id => items.get(id)) : items.get(ids)),
@@ -411,6 +412,25 @@ test("the log window: 記一筆, edit, 升為正式, delete (asks once), the exp
 	button("關閉").click();
 	same(await running, { closed: true });
 	assert.deepEqual(paper.tags, ["來源/PubMed"], "the window never changes items");
+	same(env.errors, []);
+});
+
+test("a plain notes folder: the log window's button reads 開啟日誌筆記 and opens the note file itself", async () => {
+	let env = await setup({ prefs: { [P + "notes.app"]: "folder" } });
+	let { log } = env;
+	let c = env.addCollection(1, "跌倒預防", []);
+	await log.append(c, { database: "PubMed", hits: 3, query: "falls" });
+	let running = log.open(c);
+	let dialog = env.window.document.querySelector("dialog");
+	let buttons = () => [...dialog.querySelectorAll("button")].map(b => b.textContent);
+	await wait(() => /正式（1）/.test(dialog.textContent));
+	assert.ok(buttons().includes("開啟日誌筆記"));
+	assert.ok(!buttons().includes("開啟 Obsidian 筆記"));
+	[...dialog.querySelectorAll("button")].find(b => b.textContent === "開啟日誌筆記").click();
+	assert.equal(env.launched.at(-1), path.join(env.vault, "Zotero", "Reviews", "檢索日誌", "跌倒預防.md"));
+	assert.ok(fs.existsSync(env.launched.at(-1)));
+	[...dialog.querySelectorAll("button")].find(b => b.textContent === "關閉").click();
+	same(await running, { closed: true });
 	same(env.errors, []);
 });
 

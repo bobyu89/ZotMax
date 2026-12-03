@@ -552,8 +552,30 @@ test("PRISMA without a selected collection or settings explains what is missing"
 	await env.context.ZB.commands.execute("prisma");
 	assert.match(env.descriptions.at(-1), /請先在左側選取系統性回顧的分類/);
 	let collection = env.addCollection(1, "R", [paper(env, 1)]);
-	assert.equal(await env.context.ZB.screening.generateReport(collection), null);
-	assert.match(env.descriptions.at(-1), /請先到 設定 → ZotMax 填入 Obsidian vault 路徑/);
+	// Neither a notes folder nor a Notion parent page: asks for a plain folder (main.notesPlace); cancelled, nothing said
+	let ZB = env.context.ZB;
+	let folder = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-screening-folder-"));
+	let prompts = [];
+	let answers = ["cancel", "pick"];
+	ZB.main.runtime.prompt = (win, title, text) => {
+		prompts.push({ title, text });
+		return answers.shift();
+	};
+	ZB.main.runtime.pickFolder = async () => folder;
+	let said = env.descriptions.length;
+	assert.equal(await ZB.screening.generateReport(collection), null);
+	assert.equal(env.descriptions.length, said, "cancelled: nothing said");
+	assert.equal(prompts[0].title, "ZotMax：PRISMA 與證據表");
+	assert.match(prompts[0].text, /^PRISMA 流程圖與證據表要存成 Markdown 檔，放在電腦裡的一個資料夾。/);
+	assert.deepEqual(fs.readdirSync(folder), []);
+	// Accepted: the note and the CSV go into the folder
+	let report = await ZB.screening.generateReport(collection);
+	assert.ok(report);
+	assert.equal(prompts.length, 2);
+	assert.equal(env.prefStore["extensions.zotero-bridge.notes.app"], "folder");
+	assert.ok(fs.existsSync(path.join(folder, "Zotero", "Reviews", "R.md")));
+	assert.ok(fs.existsSync(path.join(folder, "Zotero", "Reviews", "R 證據表.csv")));
+	assert.ok(env.descriptions.some(d => d.startsWith("已寫入：筆記資料夾（Zotero/Reviews/R.md）、CSV")), env.descriptions.join("\n"));
 });
 
 test("檢索日誌: 找重複 leaves a 去重紀錄 every run (none found, tagged, already tagged, cancelled); the PRISMA note gets 檢索紀錄對帳", async () => {
@@ -624,7 +646,7 @@ test("🩺 檢索健康檢查: the card in the PRISMA note, search_health_flags,
 	let env = await setup({ prefs: { "extensions.zotero-bridge.obsidian.layout": "classic" } });
 	let ZB = env.context.ZB;
 	ZB.searchLog.runtime.dataDir = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-screening-health-"));
-	// 引文追蹤 off (the 研究生引導 default): the card says how to turn it on
+	// 引文追蹤 switched off: the card says how to turn it on
 	env.prefStore["extensions.zotero-bridge.feature.citationChase"] = false;
 	let inc = [1, 2, 3].map(n => paper(env, n, { tags: ["篩選/標題摘要/納入", "篩選/全文/納入", "來源/PubMed"] }));
 	addAINote(env, inc[0], { study_design: "Randomized controlled trial" });
