@@ -2050,6 +2050,26 @@ test("auto-writer: 撤稿提醒 on the other computer rewrites nothing and keeps
 	await vm.runInContext("shutdown()", env.context);
 });
 
+test("auto-writer: a 撤稿提醒 sweep with nothing new never claims the notes folder (two upgraded computers don't both claim at startup)", async () => {
+	let vault = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-vault-"));
+	let env = makeEnv({ fetch: notionMock([]), timers: [], prefs: basePrefs(vault) });
+	let R = retractionsMock();
+	env.Zotero.Retractions = R;
+	await vm.runInContext(`startup({ id: "zb", version: "0", rootURI: ${JSON.stringify(ROOT_URI)} })`, env.context);
+	let ZB = env.context.ZB;
+	let marker = path.join(vault, ".zotmax", "auto-writer.json");
+	assert.deepEqual(plain(await ZB.retraction.sweep()), { added: [], removed: [], refreshed: 0 });
+	assert.equal(fs.existsSync(marker), false, "nothing to rewrite: no claim");
+	// Something to rewrite: the sweep claims (single computer: nobody else has it)
+	let b = new env.MockItem("journalArticle", { title: "B", year: "2021", citationKey: "b2021", creators: [{ lastName: "Chen", creatorType: "author" }], DOI: "10.1/b" });
+	await ZB.main.run([b], { targets: ["obsidian"], ai: "none" });
+	R.flags.set(b.id, 0);
+	assert.equal((await ZB.retraction.sweep()).refreshed, 1);
+	assert.equal(fs.existsSync(marker), true);
+	assert.deepEqual(env.errors, []);
+	await vm.runInContext("shutdown()", env.context);
+});
+
 test("literature note: a sync with no change leaves the file alone (bytes and mtime); a change writes today's local date as last_synced", async () => {
 	let vault = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-vault-"));
 	let env = makeEnv({ fetch: notionMock([]), prefs: basePrefs(vault) });

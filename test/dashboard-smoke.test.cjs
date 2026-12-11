@@ -615,3 +615,36 @@ test("1.1.0: the notice names only what was rewritten — the dashboard alone (A
 	assert.doesNotMatch(fs.readFileSync(topicPath, "utf8"), /我寫錯地方了/);
 	assert.deepEqual(env.errors, []);
 });
+
+test("1.1.0: with 首頁 and 主題頁 off the no-change notice names the dashboard alone; a 群島地圖 rewritten alone is named", async () => {
+	let run = async (env) => {
+		let before = env.descriptions.length;
+		toolsEntry(env).onCommand();
+		await settle(() => env.descriptions.length > before);
+		return env.descriptions.at(-1);
+	};
+	let env = await setup({ prefs: { "extensions.zotero-bridge.dashboard.topicPages": false } });
+	await env.context.ZB.main.run(library(env), { targets: ["obsidian"], ai: "reuse" });
+	assert.match(await run(env), /^研究儀表板沒有變化，沒有改寫檔案：3 篇文獻，已讀完成率 0%，待讀 3 篇，2 篇有資料品質問題。$/);
+	assert.ok(!fs.existsSync(path.join(env.vault, "Zotero", "首頁.md")));
+	assert.deepEqual(env.errors, []);
+
+	// A planet (碩論: 跌倒 and 衛教): only its map rewritten (deleted by hand) → the notice says so
+	let planet = await setup({ prefs: { "extensions.zotero-bridge.dashboard.planet": true } });
+	planet.addCollection(1, "碩論", []);
+	planet.addCollection(2, "跌倒", [], 1);
+	planet.addCollection(3, "衛教", [], 1);
+	let a = paper(planet, 1, { collectionIDs: [2], dateAdded: zoteroDate(2) });
+	addAINote(planet, a, { study_design: "RCT", sample_size: 120, evidence_level: "2", appraisal_overall: "納入" });
+	let papers = [a, paper(planet, 2, { collectionIDs: [2], dateAdded: "2024-01-05 00:00:00" }), paper(planet, 3, { collectionIDs: [3], dateAdded: "2025-02-01 00:00:00" })];
+	// The map's template, as the add-on loads it
+	planet.context.ZB.planet.runtime.template = () => fs.readFileSync(path.join(__dirname, "../content/planet/planet.html"), "utf8");
+	await planet.context.ZB.main.run(papers, { targets: ["obsidian"], ai: "reuse" });
+	assert.match(await run(planet), /^研究儀表板、首頁和主題頁都沒有變化，沒有改寫檔案：/);
+	let map = path.join(planet.vault, "Zotero", "主題", "碩論 星球地圖.html");
+	assert.ok(fs.existsSync(map), fs.readdirSync(path.join(planet.vault, "Zotero", "主題")).join(", "));
+	fs.rmSync(map);
+	assert.match(await run(planet), /^研究儀表板沒有變化：3 篇文獻，[^\n]*也更新了 1 張群島地圖。$/);
+	assert.ok(fs.existsSync(map));
+	assert.deepEqual(planet.errors, []);
+});

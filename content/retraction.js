@@ -265,17 +265,19 @@
 				return null;
 			}
 			if (!featureOn("sync") || pref(REFRESH_PREF) === false) return null;
+			let current = await retractedRefs();
+			let seen = parseSeen(pref(SEEN_PREF));
+			let { added, removed } = diffRefs(current, seen);
+			if (!added.length && !removed.length) return { added, removed, refreshed: 0 };
 			// Another computer does the notes folder's automatic updates (auto-writer.js): no rewrite here, and
-			// retraction.seen stays as it is, so this computer sweeps fully once it becomes the writer
+			// retraction.seen stays as it is, so this computer sweeps fully once it becomes the writer. Asked only
+			// when there is something to rewrite, so a sweep with nothing new never claims the folder (two upgraded
+			// computers sharing a folder would otherwise both claim it at startup)
 			let gate = ZB().autoWriter;
 			if (gate) {
 				let settings = await ZB().main.readSettings();
 				if (settings.vaultPath && !(await gate.allow(settings, "retraction"))) return null;
 			}
-			let current = await retractedRefs();
-			let seen = parseSeen(pref(SEEN_PREF));
-			let { added, removed } = diffRefs(current, seen);
-			if (!added.length && !removed.length) return { added, removed, refreshed: 0 };
 			let items = [...added, ...removed].map(itemFromRef).filter(Boolean);
 			// Only the notes that already exist are rewritten (main.js refreshNotes skips the others)
 			let outcome = items.length ? await ZB().main.refreshNotes(items) : null;

@@ -713,3 +713,83 @@ test("1.1.0: writeAll says what it really rewrote — pages (topic pages, stale 
 	assert.equal(three.homeWritten, true);
 	assert.ok(three.written >= three.pages + 1);
 });
+
+/** Every file in the vault: { relative path: text }. */
+function vaultFiles(vault) {
+	let out = {};
+	for (let f of fs.readdirSync(vault, { recursive: true }).map(String).sort()) {
+		let p = path.join(vault, f);
+		if (fs.statSync(p).isFile()) out[f.split(path.sep).join("/")] = fs.readFileSync(p, "utf8");
+	}
+	return out;
+}
+
+test("1.1.0: built at 23:50 and again at 00:10 the next day with the same notes, the 群島地圖 keeps its bytes (its log holds dates) and nothing is written", async () => {
+	for (let c of SPLIT_CASES) {
+		let snaps = [];
+		let r = await runSplit({
+			switches: ON, structure: c.structure, layout: c.layout, days: ["2026-10-21T23:50:00Z", "2026-10-22T00:10:00Z"],
+			after: vault => snaps.push(vaultFiles(vault)),
+		});
+		assert.deepEqual(r.errors, []);
+		let map = Object.keys(snaps[0]).find(f => f.endsWith("星球地圖.html"));
+		assert.ok(map, c.name);
+		assert.match(snaps[0][map], /"log":\[\{"day":"2026-10-20"\}/, `${c.name}: the date, not 「昨天」`);
+		assert.deepEqual(Object.keys(snaps[1]), Object.keys(snaps[0]));
+		for (let f of Object.keys(snaps[0])) assert.equal(snaps[1][f], snaps[0][f], `${c.name}: ${f} keeps its bytes`);
+		assert.deepEqual([r.results[1].written, r.results[1].maps, r.results[1].pages], [0, 0, 0], c.name);
+	}
+});
+
+test("1.1.0: a 群島地圖 or 星球 Canvas rewritten counts in written (and maps), not as a page — 更新研究儀表板's notice says something changed", async () => {
+	for (let c of SPLIT_CASES) {
+		let gone = [];
+		let r = await runSplit({
+			switches: ON, structure: c.structure, layout: c.layout, days: ["2026-10-21T09:00:00Z", "2026-10-22T10:30:00Z", "2026-10-23T11:00:00Z"],
+			after: (vault, k) => {
+				// After the first run the map is deleted, after the second the Canvas: each comes back, nothing else changes
+				let files = Object.keys(vaultFiles(vault));
+				let f = k === 0 ? files.find(x => x.endsWith("星球地圖.html")) : k === 1 ? files.find(x => x.endsWith(" 星球.canvas")) : null;
+				if (f) {
+					fs.rmSync(path.join(vault, f));
+					gone.push(f);
+				}
+			},
+		});
+		assert.deepEqual(r.errors, []);
+		assert.equal(gone.length, 2, c.name);
+		let [, two, three] = r.results;
+		assert.deepEqual([two.written, two.maps, two.pages, two.homeWritten], [1, 1, 0, false], `${c.name}: the map`);
+		assert.deepEqual([three.written, three.maps, three.pages, three.homeWritten], [1, 0, 0, false], `${c.name}: the Canvas`);
+	}
+});
+
+test("1.1.0: the stamp patterns match only the header's stamp — a paper title with 「 · <time> 更新」 or 「於 <time> 產生」 in it is content (its change rewrites the page)", async () => {
+	// Short enough that no list cuts them: the time-like words are the only difference
+	let titles = { A: s => `Falls 3 篇 · ${s} 更新`, B: s => `Falls 於 ${s} 產生` };
+	for (let c of SPLIT_CASES) {
+		let snaps = [];
+		let r = await runSplit({
+			switches: ON, structure: c.structure, layout: c.layout, days: ["2026-10-21T09:00:00Z", "2026-10-22T10:30:00Z"],
+			// A's title (the same note, the same link) changes only in its time-like words
+			recordsFor: k => splitRecords().map(x => (titles[x.title] ? Object.assign({}, x, { title: titles[x.title](k ? "2025-01-02 11:00" : "2025-01-01 10:00") }) : x)),
+			after: vault => snaps.push(vaultFiles(vault)),
+		});
+		assert.deepEqual(r.errors, []);
+		let pages = [];
+		for (let t of Object.values(titles)) {
+			let on = Object.keys(snaps[0]).filter(f => f.endsWith(".md") && snaps[0][f].includes(t("2025-01-01 10:00")));
+			assert.ok(on.length >= 1, c.name);
+			for (let f of on) {
+				// (本週任務 keeps the title it was picked with all week)
+				assert.ok(snaps[1][f].includes(t("2025-01-02 11:00")), `${c.name}: ${f} shows the new title`);
+			}
+			pages.push(...on);
+		}
+		assert.ok(r.results[1].pages >= 1, `${c.name}: ${r.results[1].pages}`);
+		// The pages the titles are not on keep their bytes (only their header stamps differ)
+		for (let f of Object.keys(snaps[0]).filter(x => x.endsWith(".md") && !pages.includes(x) && !snaps[0][x].includes("Falls "))) {
+			assert.equal(snaps[1][f], snaps[0][f], `${c.name}: ${f} kept`);
+		}
+	}
+});
