@@ -279,9 +279,13 @@
 	/**
 	 * The environment text, line by line (fixed zh-TW labels: it is read by the maintainer). info:
 	 * { version, zotero, os, locale, identity, on, off, obsidian, folder (the notes folder is a plain one), notion, ai: { configured,
-	 * provider }, setupDone, items, errors: [{ text, source, line }] (oldest first), dropped, known }.
+	 * provider }, sync: { git, writer } (only when a notes folder is set: a Git repository found, auto-writer.js's decision),
+	 * setupDone, items, errors: [{ text, source, line }] (oldest first), dropped, known }.
 	 * Every value from outside the catalog goes through scrub().
 	 */
+	// auto-writer.js state().decision → the env line's words
+	const WRITER_LABELS = { mine: "這台電腦", other: "另一台電腦", none: "還沒指定", unreadable: "讀不懂", off: "不分工（已關閉）" };
+
 	function buildEnv(info = {}) {
 		let short = v => scrub(v, { max: 80 }) || "不明";
 		let ids = list => (list || []).filter(id => /^[A-Za-z][A-Za-z0-9]*$/.test(String(id)));
@@ -305,6 +309,11 @@
 		lines.push(info.folder
 			? `筆記：Obsidian ${yes(false)}／一般資料夾 ${yes(true)}，Notion ${yes(info.notion)}`
 			: `筆記：Obsidian ${yes(info.obsidian)}，Notion ${yes(info.notion)}`);
+		// 1.1.0: one notes folder on two computers (auto-writer.js); no names, no paths
+		if (info.sync && typeof info.sync === "object") {
+			let writer = WRITER_LABELS[info.sync.writer] || "不明";
+			lines.push(`筆記資料夾同步：Git ${info.sync.git ? "有" : "無"}；自動更新：${writer}`);
+		}
 		let ai = info.ai || {};
 		lines.push(ai.configured ? `AI：有設定（${PROVIDER_NAMES[ai.provider] || "其他"}）` : "AI：沒有設定");
 		lines.push(`設定精靈：${info.setupDone ? "已完成" : "沒完成"}`);
@@ -489,6 +498,20 @@
 		return out;
 	}
 
+	/** { git, writer } for the env line when a notes folder is set (auto-writer.js), else null. Never throws. */
+	async function syncInfo() {
+		let vault = String(pref("obsidian.vaultPath") || "").trim();
+		let aw = ZB().autoWriter;
+		if (!vault || !aw) return null;
+		try {
+			let s = await aw.state(vault);
+			return { git: !!s.git, writer: s.decision };
+		}
+		catch (e) {
+			return null;
+		}
+	}
+
 	/** Everything buildEnv() needs, read from the profile. */
 	async function gather() {
 		let F = ZB().features;
@@ -496,12 +519,13 @@
 		let provider = ZB().llm.normalizeProvider(pref("llm.provider"));
 		let secret = ZB().llm.providerInfo(provider).secret;
 		let notionDB = !!String(pref("notion.database") || "").trim();
-		let [notionToken, aiKey, os, items] = await Promise.all([
+		let [notionToken, aiKey, os, items, sync] = await Promise.all([
 			notionDB ? hasSecret("notionToken") : false,
 			// 網頁版 AI needs no key: it counts as set up
 			secret ? hasSecret(secret) : true,
 			osName(),
 			itemCount(),
+			syncInfo(),
 		]);
 		return Object.assign(diff, {
 			version: ZB().version || "",
@@ -512,6 +536,7 @@
 			folder: !!String(pref("obsidian.vaultPath") || "").trim() && pref("notes.app") === "folder",
 			notion: notionDB && notionToken,
 			ai: { configured: aiKey, provider },
+			sync,
 			setupDone: pref("setup.done") === true,
 			items,
 			errors: pickErrors(consoleMessages()),

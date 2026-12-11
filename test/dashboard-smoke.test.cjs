@@ -446,7 +446,8 @@ test("更新研究儀表板 without a notes folder asks for a plain folder; 取�
 	result = await ZB.dashboard.runFromMenu();
 	assert.equal(asked.length, 2, "asked once");
 	assert.ok(fs.existsSync(path.join(folder, result.relPath)), result.relPath);
-	assert.match(env.descriptions.at(-1), /^已更新 .+：\d+ 篇文獻/);
+	// The sync just wrote the pages: nothing new, nothing rewritten (design 1.1.0 §3.2)
+	assert.match(env.descriptions.at(-1), /^研究儀表板、首頁和主題頁都沒有變化，沒有改寫檔案：\d+ 篇文獻/);
 	let files = fs.readdirSync(folder, { recursive: true }).map(String);
 	assert.ok(files.some(f => /主題/.test(f)), files.join(", "));
 	assert.deepEqual(files.filter(f => /\.(base|canvas)$/.test(f)), [], "Obsidian-only files are not written in a plain folder");
@@ -510,4 +511,140 @@ test("研究專案頁 on: the topic page starts with 「🧭 研究專案：六�
 	await settle(() => env.descriptions.length > before);
 	assert.equal(stamp(fs.readFileSync(topicPath, "utf8")), stamp(offTopic + "主題心得。\n"));
 	assert.equal(stamp(fs.readFileSync(homePath, "utf8")), stamp(offHome));
+});
+
+/** Every .md file in the vault: relative path → { text, mtime }. */
+function snapshot(vault) {
+	let out = {};
+	for (let f of fs.readdirSync(vault, { recursive: true }).map(String).filter(f => f.endsWith(".md")).sort()) {
+		let p = path.join(vault, f);
+		out[f] = { text: fs.readFileSync(p, "utf8"), mtime: fs.statSync(p).mtimeMs };
+	}
+	return out;
+}
+
+/** Back-date every .md file, so a write shows in its mtime. */
+function ageFiles(vault) {
+	let old = new Date("2000-01-01T00:00:00Z");
+	for (let f of Object.keys(snapshot(vault))) fs.utimesSync(path.join(vault, f), old, old);
+	return old.getTime();
+}
+
+test("1.1.0: 更新研究儀表板 again an hour and a day later with no change rewrites nothing (dashboard, 首頁, 主題頁; 看板 and classic); a changed note → those pages with the new time; the menu says nothing changed", async () => {
+	let env = await setup();
+	let ZB = env.context.ZB;
+	await ZB.main.run(library(env), { targets: ["obsidian"], ai: "reuse" });
+	let settings = await ZB.main.readSettings();
+	// 10:00 today, or three days earlier when tomorrow is another month (the charts count by month)
+	let t0 = new Date();
+	t0.setHours(10, 0, 0, 0);
+	if (new Date(t0.getTime() + 2 * 86400000).getMonth() !== t0.getMonth()) t0 = new Date(t0.getTime() - 3 * 86400000);
+	let at = h => new Date(t0.getTime() + h * 3600000);
+	let topicFile = path.join("Zotero", "主題", "碩論／跌倒.md");
+	let homeFile = path.join("Zotero", "首頁.md");
+	let dashFile = path.join("Zotero", "研究儀表板.md");
+	for (let layout of ["board", "classic"]) {
+		env.prefStore["extensions.zotero-bridge.obsidian.layout"] = layout;
+		await ZB.dashboard.update(settings, { now: at(0) });
+		let one = snapshot(env.vault);
+		// 待讀最久 shows each paper's age in days: it grows by itself and is not a change either
+		assert.match(one[dashFile].text, layout === "board" ? / · 已 \d+ 天\n/ : /加入（已 \d+ 天）/, layout);
+		let old = ageFiles(env.vault);
+		for (let h of [1, 25]) {
+			let again = await ZB.dashboard.update(settings, { now: at(h) });
+			assert.equal(again.written, false, `${layout} +${h} h: the dashboard is not rewritten`);
+			assert.equal(again.topics.written, 0, `${layout} +${h} h: no 首頁 or 主題頁 rewritten`);
+			let two = snapshot(env.vault);
+			assert.deepEqual(Object.keys(two), Object.keys(one));
+			for (let f of Object.keys(one)) {
+				assert.equal(two[f].text, one[f].text, `${layout} +${h} h: ${f} keeps its bytes`);
+				assert.equal(two[f].mtime, old, `${layout} +${h} h: ${f} not written`);
+			}
+		}
+	}
+	// A real change (read in Obsidian): the dashboard, 首頁 and that topic page are written, with the new time
+	let notePath = path.join(env.vault, "Zotero", "Author1 2024 - Study 1 of fall prevention in hospitals.md");
+	fs.writeFileSync(notePath, fs.readFileSync(notePath, "utf8").replace("status: \"待讀\"", "status: \"已讀\""));
+	let old = ageFiles(env.vault);
+	let third = await ZB.dashboard.update(settings, { now: at(26) });
+	assert.equal(third.written, true);
+	assert.ok(third.topics.written >= 2, String(third.topics.written));
+	let three = snapshot(env.vault);
+	let stamp = `${at(26).getFullYear()}-${String(at(26).getMonth() + 1).padStart(2, "0")}-${String(at(26).getDate()).padStart(2, "0")} 12:00`;
+	for (let f of [dashFile, homeFile, topicFile]) {
+		assert.notEqual(three[f].mtime, old, `${f} written`);
+		assert.ok(three[f].text.includes(stamp), `${f}: the new time ${stamp}`);
+		assert.ok(three[f].text.includes(`\nupdated: "${at(26).toISOString()}"\n`), `${f}: updated`);
+	}
+	assert.match(three[dashFile].text, /由 ZotMax 於 [^\n]* 12:00 依/, "classic");
+	// 快速指令 right after: nothing new, and the notice says so
+	let before = env.descriptions.length;
+	toolsEntry(env).onCommand();
+	await settle(() => env.descriptions.length > before);
+	assert.match(env.descriptions.at(-1), /^研究儀表板、首頁和主題頁都沒有變化，沒有改寫檔案：3 篇文獻，已讀完成率 33%，待讀 2 篇，2 篇有資料品質問題。$/);
+	for (let [f, v] of Object.entries(snapshot(env.vault))) assert.equal(v.text, three[f].text, `${f} kept`);
+	assert.deepEqual(env.requests, []);
+	assert.deepEqual(env.errors, []);
+});
+
+test("1.1.0: the notice names only what was rewritten — the dashboard alone (AI 用量), a topic page alone (its block edited by hand)", async () => {
+	let env = await setup();
+	let ZB = env.context.ZB;
+	await ZB.main.run(library(env), { targets: ["obsidian"], ai: "reuse" });
+	let run = async () => {
+		let before = env.descriptions.length;
+		toolsEntry(env).onCommand();
+		await settle(() => env.descriptions.length > before);
+		return env.descriptions.at(-1);
+	};
+	assert.match(await run(), /^研究儀表板、首頁和主題頁都沒有變化，沒有改寫檔案：3 篇文獻/);
+	// AI usage is on the dashboard only: 首頁 and the topic page keep their bytes, the notice does not say they were updated
+	let topicPath = path.join(env.vault, "Zotero", "主題", "碩論／跌倒.md");
+	let homePath = path.join(env.vault, "Zotero", "首頁.md");
+	let topic = fs.readFileSync(topicPath, "utf8");
+	let home = fs.readFileSync(homePath, "utf8");
+	env.prefStore["extensions.zotero-bridge.usage.ledger"] = JSON.stringify(ZB.usage.recordUsage({}, { model: "test-model", usage: { input: 1000, output: 0 } }));
+	assert.match(await run(), /^已更新 Zotero\/研究儀表板\.md：3 篇文獻，已讀完成率 0%，待讀 3 篇，2 篇有資料品質問題。$/);
+	assert.equal(fs.readFileSync(topicPath, "utf8"), topic);
+	assert.equal(fs.readFileSync(homePath, "utf8"), home);
+	// A hand edit inside the topic page's block is put back: that page only
+	fs.writeFileSync(topicPath, topic.replace("%% zotero-bridge:end %%", "我寫錯地方了\n\n%% zotero-bridge:end %%"));
+	let dash = fs.readFileSync(dashboardPath(env), "utf8");
+	assert.match(await run(), /^研究儀表板沒有變化：3 篇文獻，已讀完成率 0%，待讀 3 篇，2 篇有資料品質問題。也更新了 1 個主題頁。$/);
+	assert.equal(fs.readFileSync(dashboardPath(env), "utf8"), dash);
+	assert.doesNotMatch(fs.readFileSync(topicPath, "utf8"), /我寫錯地方了/);
+	assert.deepEqual(env.errors, []);
+});
+
+test("1.1.0: with 首頁 and 主題頁 off the no-change notice names the dashboard alone; a 群島地圖 rewritten alone is named", async () => {
+	let run = async (env) => {
+		let before = env.descriptions.length;
+		toolsEntry(env).onCommand();
+		await settle(() => env.descriptions.length > before);
+		return env.descriptions.at(-1);
+	};
+	let env = await setup({ prefs: { "extensions.zotero-bridge.dashboard.topicPages": false } });
+	await env.context.ZB.main.run(library(env), { targets: ["obsidian"], ai: "reuse" });
+	assert.match(await run(env), /^研究儀表板沒有變化，沒有改寫檔案：3 篇文獻，已讀完成率 0%，待讀 3 篇，2 篇有資料品質問題。$/);
+	assert.ok(!fs.existsSync(path.join(env.vault, "Zotero", "首頁.md")));
+	assert.deepEqual(env.errors, []);
+
+	// A planet (碩論: 跌倒 and 衛教): only its map rewritten (deleted by hand) → the notice says so
+	let planet = await setup({ prefs: { "extensions.zotero-bridge.dashboard.planet": true } });
+	planet.addCollection(1, "碩論", []);
+	planet.addCollection(2, "跌倒", [], 1);
+	planet.addCollection(3, "衛教", [], 1);
+	let a = paper(planet, 1, { collectionIDs: [2], dateAdded: zoteroDate(2) });
+	addAINote(planet, a, { study_design: "RCT", sample_size: 120, evidence_level: "2", appraisal_overall: "納入" });
+	let papers = [a, paper(planet, 2, { collectionIDs: [2], dateAdded: "2024-01-05 00:00:00" }), paper(planet, 3, { collectionIDs: [3], dateAdded: "2025-02-01 00:00:00" })];
+	// The map's template, as the add-on loads it
+	planet.context.ZB.planet.runtime.template = () => fs.readFileSync(path.join(__dirname, "../content/planet/planet.html"), "utf8");
+	await planet.context.ZB.main.run(papers, { targets: ["obsidian"], ai: "reuse" });
+	assert.match(await run(planet), /^研究儀表板、首頁和主題頁都沒有變化，沒有改寫檔案：/);
+	let map = path.join(planet.vault, "Zotero", "主題", "碩論 星球地圖.html");
+	assert.ok(fs.existsSync(map), fs.readdirSync(path.join(planet.vault, "Zotero", "主題")).join(", "));
+	fs.rmSync(map);
+	assert.match(await run(planet), /^研究儀表板沒有變化：3 篇文獻，[^\n]*也更新了 1 張群島地圖。$/);
+	assert.ok(fs.existsSync(map));
+	assert.deepEqual(planet.errors, []);
 });

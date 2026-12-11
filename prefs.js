@@ -74,6 +74,16 @@ pref("extensions.zotero-bridge.llm.pdfMaxPages", "100");
 pref("extensions.zotero-bridge.llm.systemPrompt", "");
 pref("extensions.zotero-bridge.llm.synthesisPrompt", "");
 pref("extensions.zotero-bridge.autoSync", false);
+// One notes folder on two computers (content/auto-writer.js): only the computer named in <folder>/.zotmax/auto-writer.json
+// does the background writes (auto-sync, 撤稿提醒, the topic bots' and PubMed watches' scheduled runs); no marker = the
+// first background write claims it. enabled false is a hidden escape hatch (no gate, no marker; no UI)
+pref("extensions.zotero-bridge.autoWriter.enabled", true);
+// This profile's device id, created on first need (Zotero.Utilities.randomString(12))
+pref("extensions.zotero-bridge.autoWriter.deviceId", "");
+// The name the other computer's settings show; empty = the host name
+pref("extensions.zotero-bridge.autoWriter.deviceName", "");
+// "<deviceId>|<claimedAt>" of the writer the one-time 「這台電腦不做自動更新」 notice was shown for
+pref("extensions.zotero-bridge.autoWriter.notified", "");
 // Reading status: Zotero tag <prefix><status>, Notion "Status" column, Obsidian `status` (status.js)
 pref("extensions.zotero-bridge.status.enabled", true);
 pref("extensions.zotero-bridge.status.tagPrefix", "狀態/");

@@ -1407,6 +1407,43 @@
 		return { text: cut, truncated: true };
 	}
 
+
+	// ---------- no rewrite when only volatile parts changed (1.1.0: two computers syncing one notes folder) ----------
+	const STAMP_RE = "\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}";
+	const DAY_RE = "\\d{4}-\\d{2}-\\d{2}";
+	const escapeRe = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+	/** A global RegExp matching only the timestamp between `before` and `after` ("YYYY-MM-DD HH:MM"; opts.day: "YYYY-MM-DD"). */
+	function stampPattern(before, after, opts = {}) {
+		return new RegExp(`(?<=${escapeRe(before)})${opts.day ? DAY_RE : STAMP_RE}(?=${escapeRe(after)})`, "gu");
+	}
+
+	/**
+	 * `text`, unless it differs from `existing` only in volatile parts: then `existing`, byte for byte, so the file is not
+	 * rewritten and its old stamps stay. volatile: { keys: frontmatter keys whose value is ignored, patterns: global RegExps
+	 * whose matches are ignored }. existing null/undefined → text.
+	 */
+	function keepUnchanged(existing, text, volatile = {}) {
+		if (existing === null || existing === undefined) return text;
+		if (existing === text) return existing;
+		let keys = volatile.keys || [];
+		let patterns = volatile.patterns || [];
+		let mask = (s) => {
+			let out = String(s);
+			let { frontmatter } = splitFrontmatter(out);
+			if (frontmatter !== null && keys.length) {
+				let masked = frontmatter.split(/(\r?\n)/).map((line) => {
+					let k = keys.find(key => line.startsWith(key + ":"));
+					return k ? `${k}: \u2205` : line;
+				}).join("");
+				out = out.replace(frontmatter, () => masked);
+			}
+			for (let re of patterns) out = out.replace(new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g"), "\u2205");
+			return out;
+		};
+		return mask(existing) === mask(text) ? existing : text;
+	}
+
 	return {
 		MARK_START, MARK_END, MANAGED_KEYS, STUDY_KEYS, COLORS,
 		colorInfo, sanitizeFilename, creatorName, authorNames, firstAuthorLastName,
@@ -1416,7 +1453,7 @@
 		DEFAULT_COLOR_MEANINGS, colorMeanings, annotationGroups, topHighlights, keyPoints, shorten, oneLine, oneSentence, keyFindings, aiNoteBody, factsLine,
 		resolveRoute, parseRules, truncate, buildBaseFile, STATUSES, DELETED_STATUS,
 		LAYOUTS, FULLTEXT_SUFFIX, navBar, sectionAnchors, noteNav, structureOf, vaultFolder, vaultPage, collectionParts, primaryCollection, noteFolder, noteFolders, topicPage,
-		frontmatterScalar, setFrontmatterValue, zoteroKeyFromHead, markObsidianNoteDeleted,
+		frontmatterScalar, setFrontmatterValue, zoteroKeyFromHead, markObsidianNoteDeleted, stampPattern, keepUnchanged,
 		statsCard, levelBar, byline, highlightBar, groupedSections, sectionGroups, notionToggles, SECTION_GROUPS, NOTE_CLASS, COMPACT_PROPS_CLASS, FULLTEXT_CLASS, CONCEPT_CLASS, REVIEW_CLASS, pageClasses, layoutPref, hardLines, kpiCard, chartCard, plainCard, boardBlock, metaFold, foldBlock, barRows, noteClasses, frontmatterList,
 	};
 });

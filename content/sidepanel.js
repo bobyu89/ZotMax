@@ -233,6 +233,8 @@
 	}
 
 	function localTime(iso) {
+		// A date only (last_synced since 1.1.0): shown as is; new Date() would read it as UTC midnight and shift the day
+		if (/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ""))) return String(iso);
 		let d = new Date(iso);
 		if (!iso || isNaN(d.getTime())) return String(iso || "");
 		let p = n => String(n).padStart(2, "0");

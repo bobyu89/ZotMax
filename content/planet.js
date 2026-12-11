@@ -270,16 +270,26 @@
 		return Number.isFinite(t) ? new Date(t) : null;
 	}
 
-	function dayLabel(d, now) {
-		let start = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-		let diff = Math.round((start(now) - start(d)) / DAY_MS);
-		return diff === 0 ? "今天" : diff === 1 ? "昨天" : `${d.getMonth() + 1}/${d.getDate()}`;
+	/**
+	 * A log day ("YYYY-MM-DD") as the map shows it: 今天, 昨天, else M/D — relative to `today` (a Date, its local day, or
+	 * "YYYY-MM-DD"). The map's own script does the same when it opens (content/planet/planet.html dayLabel), so the
+	 * file holds only the date and its bytes do not change at midnight (design 1.1.0 §3). Anything else is returned as is.
+	 */
+	function dayLabel(day, today = new Date()) {
+		let m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day == null ? "" : day));
+		if (!m) return String(day == null ? "" : day);
+		let t = /^(\d{4})-(\d{2})-(\d{2})$/.exec(today && typeof today.getFullYear === "function" ? localDay(today) : String(today));
+		if (!t) return `${Number(m[2])}/${Number(m[3])}`;
+		let utc = x => Date.UTC(Number(x[1]), Number(x[2]) - 1, Number(x[3]));
+		let diff = Math.round((utc(t) - utc(m)) / DAY_MS);
+		return diff === 0 ? "今天" : diff === 1 ? "昨天" : `${Number(m[2])}/${Number(m[3])}`;
 	}
 
 	/**
 	 * The island log, newest first, grouped by day: notes added and AI notes generated (per island and day), the topic
 	 * bot's imports and level-ups. events: { imports: [{ at, n }], levelUps: [{ at, island, from, to }] }.
-	 * Returns [{ day } | { t, i, s }].
+	 * Returns [{ day: "YYYY-MM-DD" } | { t, i, s }]: the day is absolute (the map labels it 今天／昨天／M/D when it opens,
+	 * dayLabel), so the same notes give the same log whatever day it is built.
 	 */
 	function islandLog(planet, islands, events = {}, now = new Date()) {
 		let since = now.getTime() - LOG_DAYS * DAY_MS;
@@ -322,7 +332,7 @@
 		let out = [];
 		let last = "";
 		for (let e of entries.slice(0, MAX_LOG)) {
-			let day = dayLabel(e.d, now);
+			let day = localDay(e.d);
 			if (day !== last) out.push({ day });
 			last = day;
 			out.push({ t: `${pad2(e.d.getHours())}:${pad2(e.d.getMinutes())}`, i: e.i, s: e.s });
@@ -1184,8 +1194,9 @@
 	}
 
 	/**
-	 * Write the map of each planet (topics.js writeAll calls this once per planet with its page). Returns { path, url }
-	 * of the HTML file; the file is rewritten only when the data changed (not for the time alone).
+	 * Write the map of each planet (topics.js writeAll calls this once per planet with its page). Returns { path, name,
+	 * url, written } of the HTML file; the file is rewritten (written: true) only when the data changed, not for the
+	 * time alone (generated, note) nor for the day it is built (the log holds dates, the page labels them).
 	 */
 	async function writeMap(dir, pageName, data) {
 		let name = core.sanitizeFilename(String(pageName).replace(/ 總覽$/, "")) + MAP_SUFFIX;
@@ -1193,21 +1204,25 @@
 		let html = fillTemplate(await template(), data);
 		let old = (await IOUtils.exists(path)) ? await IOUtils.readUTF8(path) : null;
 		let strip = s => s.replace(/"generated":"[^"]*","note":"(?:[^"\\]|\\.)*"|"note":"(?:[^"\\]|\\.)*","generated":"[^"]*"/, "");
-		if (old === null || strip(old) !== strip(html)) await IOUtils.writeUTF8(path, html);
-		return { path, name, url: PathUtils.toFileURI ? PathUtils.toFileURI(path) : "file://" + path };
+		let written = old === null || strip(old) !== strip(html);
+		if (written) await IOUtils.writeUTF8(path, html);
+		return { path, name, url: PathUtils.toFileURI ? PathUtils.toFileURI(path) : "file://" + path, written };
 	}
 
 	/**
 	 * Write 「<name> 星球.canvas」 beside the page unless the user added cards to it; only when more than the time
-	 * changed. Returns the vault link or "" (left alone).
+	 * changed (then onWrite() is called). Returns the vault link.
 	 */
-	async function writeCanvas(dir, dirParts, pageName, json) {
+	async function writeCanvas(dir, dirParts, pageName, json, onWrite) {
 		let name = core.sanitizeFilename(String(pageName).replace(/ 總覽$/, "")) + CANVAS_SUFFIX;
 		let path = PathUtils.join(dir, name);
 		let old = (await IOUtils.exists(path)) ? await IOUtils.readUTF8(path) : null;
 		let link = [...dirParts, name].join("/");
 		if (!canvasIsOurs(old)) return link;
-		if (old === null || old.replace(CANVAS_STAMP_RE, "") !== json.replace(CANVAS_STAMP_RE, "")) await IOUtils.writeUTF8(path, json);
+		if (old === null || old.replace(CANVAS_STAMP_RE, "") !== json.replace(CANVAS_STAMP_RE, "")) {
+			await IOUtils.writeUTF8(path, json);
+			if (onWrite) onWrite();
+		}
 		return link;
 	}
 
@@ -1269,7 +1284,7 @@
 	return {
 		MARK, MAP_SUFFIX, FORMULA, MAX_ISLANDS, runtime,
 		CANVAS_SUFFIX,
-		findPlanets, planetOf, islandOf, devOf, stageOf, stageLabel, levelHint, numbers, houses, islandTerms, bridgesOf, seasOf, islandLog, nextHistory,
+		findPlanets, planetOf, islandOf, devOf, stageOf, stageLabel, levelHint, numbers, houses, islandTerms, bridgesOf, seasOf, islandLog, nextHistory, dayLabel,
 		weekStart, questDone, pickQuests, updateQuests, recordQuests, questsIn, questText, questLines, todayPick,
 		keyPapers, writingPrompts, outlineSection, directionGroups, qualityContrast, settingOf, certaintyLines, settingPrompt, outcomeRating, CLAIM_PROMPT, CEBM_NOTE, CEBM_NOTE_OFF,
 		islandProgress, progressLine, trendOf,

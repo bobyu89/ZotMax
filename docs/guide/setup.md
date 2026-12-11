@@ -53,6 +53,7 @@ ChatGPT Plus、Claude Pro 這類訂閱不能當 API key 用，但可以用網頁
 | 先不用 | **Zotero 子筆記**（手動同步才產生；右側 ZotMax 面板的「重點」看得到） | 第一次用到時問你一次 | — |
 
 - **設定在哪裡**：設定 → ZotMax → 同步 →「筆記資料夾（Obsidian 或一般資料夾）」：選「Obsidian vault」或「一般資料夾（沒有 Obsidian）」，再填資料夾位置。之後裝了 Obsidian，把這個資料夾當 vault 開啟，再改選「Obsidian vault」，什麼都不用搬。
+- **兩台電腦**：用你自己的 GitHub 私人儲存庫同步筆記資料夾，見[用 GitHub 同步筆記](sync-github.md)。
 - **還沒設定時會問一次**：要寫檔案的功能（例如 PRISMA、進度報告、檢索日誌筆記）第一次用時跳出「…要存成 Markdown 檔，放在電腦裡的一個資料夾。你還沒有設定筆記位置：要用一般資料夾「文件／ZotMax 筆記」嗎？」，可以按「用這個資料夾」「選別的資料夾…」或「取消」。用「選別的資料夾…」選到的資料夾裡已經有 `.obsidian`（是 Obsidian vault）時，ZotMax 會把它記成「Obsidian vault」，不會改成一般資料夾。
 - **只在 Zotero 時同步**：手動同步照樣產生 AI 筆記，存在條目底下，結束時提醒「還沒設定筆記位置：AI 筆記存在 Zotero 條目底下（右側 ZotMax 面板 →「重點」）。要存成 Markdown 檔：設定 → ZotMax → 同步。」自動同步不會這樣做。
 - **不需要筆記資料夾的**：研究專案頁、PICO 問題卡、檢索日誌（存在 Zotero 資料夾）、篩選標籤、評讀表（子筆記）、閱讀狀態（標籤）、GRADE、文獻比較表（沒有資料夾時存成 Zotero 獨立筆記）。

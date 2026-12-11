@@ -117,7 +117,7 @@ test("3 每日新文獻: no bot → todo; a bot → 持續中 (待看 first, the
 	assert.deepEqual([waiting.state, waiting.lines, waiting.next], ["ongoing", ["每日機器人：待看 3 篇（⭐⭐⭐ 1），上次 2026-12-02"], { command: "topic-bot-import", label: "勾選待看的 3 篇（⭐⭐⭐ 1）" }]);
 	assert.deepEqual(waiting.links, [{ label: "機器人清單", kind: "note", target: "Zotero/50 新文獻/跌倒 搜尋機器人" }]);
 	let stale = b({ pending: 0, high: 0, at: "2026-11-28T01:00:00Z" });
-	assert.deepEqual(stale.next, { command: "topic-bot-run", label: "機器人 5 天沒跑了：現在跑一次" });
+	assert.deepEqual(stale.next, { command: "topic-bot-run", label: "機器人 5 天沒跑了：現在跑一次", vaultLabel: "機器人上次跑是 2026-11-28：現在跑一次" });
 	assert.equal(b({ pending: 0, at: "2026-12-02T01:00:00Z" }).next, null, "ran yesterday, nothing waiting");
 	assert.deepEqual(b({ pending: 0, high: 0, at: "" }).lines, ["每日機器人：待看 0 篇（⭐⭐⭐ 0），還沒跑過"]);
 	assert.deepEqual(b({ pending: 0, high: 0, at: "" }).next, { command: "topic-bot-run", label: "讓機器人跑第一次" });
@@ -125,6 +125,30 @@ test("3 每日新文獻: no bot → todo; a bot → 持續中 (待看 first, the
 	let watchOnly = b({}, offs("topicBot", "topic-bot-import", "topic-bot-setup", "topic-bot-run"));
 	assert.deepEqual([watchOnly.state, watchOnly.next], ["ongoing", null]);
 	assert.equal(b({}, offs("topicBot", "pubmedWatch")).state, "off", "zhMeta and autoClassify don't keep it on");
+});
+
+test("3 每日新文獻, a stale bot: the vault block says the day it last ran (the same bytes +1 d and +5 d); the window keeps the day count", () => {
+	let at = "2026-11-28T01:00:00Z";
+	// The day it ran, in this computer's time zone
+	let ran = new Date(at);
+	let ranDay = `${ran.getFullYear()}-${String(ran.getMonth() + 1).padStart(2, "0")}-${String(ran.getDate()).padStart(2, "0")}`;
+	let at3 = new Date(Date.parse(at) + 3 * 86400000);
+	let later = days => new Date(at3.getTime() + days * 86400000).toISOString();
+	let m = now => P.model(facts({ now, inbox: { pending: 0, high: 0, at } }), { isOn: ALL_ON });
+	for (let layout of ["board", "classic"]) {
+		let blocks = [0, 1, 5].map(d => P.markdownBlock(m(later(d)), { layout }));
+		assert.ok(blocks[0].includes(`➡️ 機器人上次跑是 ${ranDay}：現在跑一次`), layout);
+		assert.doesNotMatch(blocks[0], /天沒跑了/, layout);
+		assert.equal(blocks[1], blocks[0], `${layout}: +1 d`);
+		assert.equal(blocks[2], blocks[0], `${layout}: +5 d`);
+	}
+	// The window (and its 下一步 button) reads label: still the day count
+	assert.equal(stage(m(later(0)), "inbox").next.label, "機器人 3 天沒跑了：現在跑一次");
+	assert.equal(stage(m(later(5)), "inbox").next.label, "機器人 8 天沒跑了：現在跑一次");
+	// A bot that never ran has no date: one label for both
+	let first = stage(P.model(facts({ inbox: { pending: 0, high: 0, at: "" } }), { isOn: ALL_ON }), "inbox");
+	assert.deepEqual(first.next, { command: "topic-bot-run", label: "讓機器人跑第一次" });
+	assert.match(P.markdownBlock(P.model(facts({ inbox: { pending: 0, high: 0, at: "" } }), { isOn: ALL_ON }), { layout: "classic" }), /➡️ 讓機器人跑第一次/);
 });
 
 test("3 每日新文獻 without a notes folder: a bot says its list needs one and 立即搜尋 (which asks for a folder) comes first", () => {

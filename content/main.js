@@ -121,6 +121,15 @@
 		return new Date().toISOString();
 	}
 
+	/**
+	 * Today as a local "YYYY-MM-DD": the literature note's last_synced (1.1.0). A date, not a time, so two computers
+	 * syncing the same item on the same day write identical bytes and Git merges cleanly.
+	 */
+	function localDate(d = new Date()) {
+		let p = n => String(n).padStart(2, "0");
+		return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+	}
+
 	function markSelfModified(...ids) {
 		for (let id of ids) {
 			selfModified.add(id);
@@ -660,6 +669,7 @@
 		let session = item ? syncedThisSession.get(itemRef(item)) : null;
 		if (session) {
 			out.notion = session.notionUrl || "";
+			// This session's sync wins over the note's last_synced (a date, and kept as it was when nothing changed)
 			out.lastSynced = session.at || "";
 		}
 		try {
@@ -684,7 +694,7 @@
 			out.found = true;
 			if (folder) out.file = target.path;
 			else out.obsidian = target.uri;
-			out.lastSynced = ZB.core.frontmatterScalar(fm, "last_synced") || out.lastSynced;
+			out.lastSynced = out.lastSynced || ZB.core.frontmatterScalar(fm, "last_synced") || "";
 			let notion = /^notion:\s*"?([^"\n]+)"?\s*$/m.exec(fm);
 			if (notion) out.notion = notion[1].trim();
 			let link = fullTextLinkOf(text);
@@ -777,9 +787,12 @@
 			fullTextLink,
 			// 🏠 首頁 › topic pages and 「跳到」 at the top (organized layout; pages that exist only)
 			nav: opts.settings ? await noteNav(opts.settings, data) : null,
-			now: nowISO(),
+			// last_synced: a local date (1.1.0)
+			now: localDate(),
 		});
 		text = ZB.status.applyPlanToNote(text, opts.status);
+		// Nothing changed but last_synced: the file is left as it was (no rewrite, no Git change on either computer)
+		text = ZB.core.keepUnchanged(existing, text, { keys: ["last_synced"] });
 		if (text !== existing) {
 			await IOUtils.writeUTF8(obsidian.path, text);
 		}
@@ -1012,7 +1025,8 @@
 			return;
 		}
 		if (!settings.vaultPath) return;
-		return run(items, { targets: ["obsidian"], ai: "reuse", silent: true, existingOnly: true });
+		// A background job: only the computer that does the folder's automatic updates rewrites (auto-writer.js)
+		return run(items, { targets: ["obsidian"], ai: "reuse", silent: true, existingOnly: true, background: true, job: "retraction" });
 	}
 
 	/** Tools menu: forget the unfinished batch. */
@@ -1135,8 +1149,11 @@
 
 	/**
 	 * @param {Zotero.Item[]} items
-	 * @param {object} action { targets: ["notion","obsidian"], ai: "missing"|"regenerate"|"reuse"|"none", silent, existingOnly }
-	 * Resolves to { ok, failed: ["libraryID/KEY"] } once the items were tried (undefined when nothing ran).
+	 * @param {object} action { targets: ["notion","obsidian"], ai: "missing"|"regenerate"|"reuse"|"none", silent, existingOnly,
+	 *   background (no user command started it: auto-sync, 撤稿提醒; the notes folder is written only by the computer that
+	 *   does its automatic updates, auto-writer.js), job (the background job's name for the log: "autoSync" | "retraction") }
+	 * Resolves to { ok, failed: ["libraryID/KEY"] } once the items were tried (undefined when nothing ran; with the folder
+	 * gated and nothing else to write: { ok: 0, failed: every item, gated: true }).
 	 */
 	function run(items, action) {
 		// Serialize runs so manual and automatic syncs never interleave
@@ -1184,6 +1201,15 @@
 			action.targets.delete("obsidian");
 			missing.push("Obsidian vault 路徑");
 		}
+		// A background run (auto-sync, 撤稿提醒) on a computer that doesn't do the folder's automatic updates: the notes
+		// folder is left to that computer (auto-writer.js); Notion still updates. A user command is never gated
+		let folderGated = false;
+		if (action.background && action.targets.has("obsidian") && !(await ZB.autoWriter.allow(settings, action.job || "autoSync"))) {
+			action.targets.delete("obsidian");
+			folderGated = true;
+		}
+		// Nothing left to write: background runs are silent; the items count as not written (retraction.js retries them)
+		if (folderGated && !action.targets.size) return { ok: 0, failed: items.map(itemRef), gated: true };
 		// Nothing left to write: an AI-notes-only run (the notes stay under the Zotero items), else a notes folder
 		let zoteroOnly = false;
 		if (!action.targets.size) {
@@ -1385,8 +1411,8 @@
 		else if (failures.length) {
 			notify("ZotMax 自動同步失敗", failures.slice(0, 3).join("\n"));
 		}
-		// 「同步時自動更新參考文獻檔」 (export.js); never throws
-		if (ok) await ZB.bibliography.afterSync(settings);
+		// 「同步時自動更新參考文獻檔」 (export.js); never throws. Not into a folder this run may not write (folderGated)
+		if (ok && !folderGated) await ZB.bibliography.afterSync(settings);
 		// 概念卡片 after manual runs (concepts.js), before the dashboard lists them; must never fail the sync
 		if (ok && !action.silent) {
 			try {
@@ -1397,7 +1423,7 @@
 			}
 		}
 		// The 看板 CSS snippet in the vault (obsidian-style.js): installed once, refreshed when outdated; never throws
-		if (ok && settings.vaultPath && ZB.obsidianStyle) await ZB.obsidianStyle.afterSync(settings);
+		if (ok && settings.vaultPath && !folderGated && ZB.obsidianStyle) await ZB.obsidianStyle.afterSync(settings);
 		// 研究儀表板 after manual runs (dashboard.js); must never fail the sync
 		if (ok && !action.silent) {
 			try {
@@ -1485,14 +1511,16 @@
 	 * Items trashed or deleted in Zotero: move their Notion pages to the Notion trash and mark their
 	 * Obsidian notes as deleted (the files are kept). `keys` are zotero keys as written to Notion and
 	 * Obsidian ("library/KEY", "groups/ID/KEY"). Runs after any sync in progress; returns counts.
+	 * opts.background (auto-sync): the notes are marked only by the computer that does the folder's automatic updates
+	 * (auto-writer.js); the Notion pages are trashed either way.
 	 */
-	function archiveItems(keys) {
-		let p = running.then(() => archiveNow(keys));
+	function archiveItems(keys, opts = {}) {
+		let p = running.then(() => archiveNow(keys, opts));
 		running = p.catch(() => {});
 		return p;
 	}
 
-	async function archiveNow(keys) {
+	async function archiveNow(keys, opts = {}) {
 		keys = [...new Set((keys || []).filter(k => typeof k === "string" && k))];
 		let counts = { notion: 0, obsidian: 0 };
 		if (!keys.length) return counts;
@@ -1513,7 +1541,7 @@
 				errors.push(`Notion：${e.message || e}`);
 			}
 		}
-		if (settings.vaultPath) {
+		if (settings.vaultPath && (!opts.background || await ZB.autoWriter.allow(settings, "autoSync"))) {
 			try {
 				counts.obsidian = await markObsidianNotesDeleted(settings, keys);
 			}
@@ -2000,9 +2028,10 @@
 		// Checked again here: Zotero reports a new note before saveTx() returns its ID to us
 		let items = Zotero.Items.get([...autoSyncQueue].filter(id => Zotero.Items.exists(id) && wantsAutoSync(id)));
 		autoSyncQueue.clear();
-		if (archive.length) archiveItems(archive).catch(e => Zotero.logError(e));
+		// background: the notes folder only on the computer that does its automatic updates (auto-writer.js)
+		if (archive.length) archiveItems(archive, { background: true }).catch(e => Zotero.logError(e));
 		// Auto-sync never spends LLM tokens: it reuses the stored AI note
-		if (items.length) run(items, { targets: ["notion", "obsidian"], ai: "reuse", silent: true }).catch(e => Zotero.logError(e));
+		if (items.length) run(items, { targets: ["notion", "obsidian"], ai: "reuse", silent: true, background: true }).catch(e => Zotero.logError(e));
 	}
 
 	// ---------- lifecycle ----------

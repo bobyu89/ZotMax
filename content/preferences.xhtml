@@ -52,7 +52,7 @@
 			hides them while 一般資料夾 is chosen.
 		-->
 		<groupbox data-zb-section="obsidian">
-			<label data-search-strings-raw="Obsidian, vault, notes folder, plain folder, Markdown, folder, file name, citekey, Base, dashboard, child notes, sync, layout, board, CSS, snippet, 筆記資料夾, 一般資料夾, 沒有 Obsidian, 資料夾, 檔名, 研究儀表板, 子筆記, 同步, 看板, 版面, 樣式, 卡片"><html:h2>筆記資料夾（Obsidian 或一般資料夾）</html:h2></label>
+			<label data-search-strings-raw="Obsidian, vault, notes folder, plain folder, Markdown, folder, file name, citekey, Base, dashboard, child notes, sync, layout, board, CSS, snippet, Git, GitHub, GitHub Desktop, Obsidian Git, .gitignore, two computers, 筆記資料夾, 一般資料夾, 沒有 Obsidian, 資料夾, 檔名, 研究儀表板, 子筆記, 同步, 看板, 版面, 樣式, 卡片, 兩台電腦, 同步筆記, 自動更新, 負責"><html:h2>筆記資料夾（Obsidian 或一般資料夾）</html:h2></label>
 			<radiogroup id="zb-notes-app" preference="extensions.zotero-bridge.notes.app" orient="horizontal">
 				<radio value="obsidian" label="Obsidian vault"/>
 				<radio value="folder" label="一般資料夾（沒有 Obsidian）"/>
@@ -96,6 +96,28 @@
 			</hbox>
 			<html:p class="zb-hint">依 Zotero 分類：文獻筆記放在 10 文獻 底下和 Zotero 一樣的資料夾，全文「· 全文」緊跟在旁邊，每個分類的主題總覽是資料夾裡的第一個檔；之後在 Zotero 換分類，下次同步筆記會跟著搬。從舊版改過來請按「整理 vault 資料夾…」：先列出要搬的檔案，確認後搬好並更新所有連結（包含你自己的筆記），紀錄存在 90 系統。</html:p>
 			<html:p id="zb-vault-status" class="zb-hint" role="status"></html:p>
+			<!-- 在兩台電腦用同一個筆記資料夾 (design 1.1.0 §4): auto-writer.js; preferences.js refreshMultiComputer() -->
+			<vbox id="zb-multi" class="zb-subsection" hidden="true">
+				<html:h3 data-l10n-id="zotero-bridge-prefs-multi-heading">在兩台電腦用同一個筆記資料夾</html:h3>
+				<html:p id="zb-multi-hint" class="zb-hint" data-l10n-id="zotero-bridge-prefs-multi-hint">要用 GitHub 在兩台電腦同步這個資料夾：先按「建立 .gitignore」，再照教學做。ZotMax 不會連到 GitHub，也不會存你的 GitHub 密碼。</html:p>
+				<vbox id="zb-sync-box" hidden="true">
+					<html:p id="zb-git-hint" class="zb-hint" hidden="true" data-l10n-id="zotero-bridge-prefs-git-hint">這個資料夾用 Git 同步。兩台電腦都開著 Zotero 時，只有一台做自動更新；另一台照常手動同步、產生報告，才不會互相蓋掉檔案。</html:p>
+					<html:p id="zb-auto-writer" role="status"></html:p>
+					<hbox align="center">
+						<html:label for="zb-device-name" data-l10n-id="zotero-bridge-prefs-device-name">這台電腦的名稱：</html:label>
+						<html:input id="zb-device-name" type="text" preference="extensions.zotero-bridge.autoWriter.deviceName" aria-describedby="zb-device-name-hint"/>
+					</hbox>
+					<html:p id="zb-device-name-hint" class="zb-hint" data-l10n-id="zotero-bridge-prefs-device-name-hint">另一台電腦的設定會用這個名稱告訴你誰負責自動更新。</html:p>
+					<hbox align="center">
+						<button id="zb-auto-writer-claim" hidden="true" data-l10n-id="zotero-bridge-prefs-auto-writer-claim" label="改由這台電腦負責"/>
+					</hbox>
+				</vbox>
+				<hbox align="center">
+					<button id="zb-gitignore" data-l10n-id="zotero-bridge-prefs-gitignore-create" label="建立 .gitignore"/>
+					<button id="zb-git-guide" data-l10n-id="zotero-bridge-prefs-git-guide" label="教學：用 GitHub 同步筆記"/>
+				</hbox>
+				<html:p id="zb-git-status" class="zb-hint" role="status"></html:p>
+			</vbox>
 			<hbox align="center">
 				<label value="文獻筆記最上面的「重點」："/>
 				<menulist id="zb-note-layout" preference="extensions.zotero-bridge.obsidian.layout" native="true">
@@ -164,6 +186,7 @@
 		<groupbox data-zb-section="autosync" data-zb-feature="sync">
 			<label data-search-strings-raw="auto sync, automatic sync, sync on change, 自動同步, 同步"><html:h2>自動同步</html:h2></label>
 			<checkbox label="Zotero 條目、註記或筆記變更時自動同步到 Notion 與 Obsidian（不會自動呼叫 AI，沿用既有 AI 筆記）" preference="extensions.zotero-bridge.autoSync"/>
+			<html:p id="zb-autosync-writer" class="zb-hint" hidden="true"></html:p>
 		</groupbox>
 
 		<groupbox data-zb-section="status" data-zb-feature="status">

@@ -289,6 +289,17 @@ function fmValue(fm, key) {
 	return m ? m[1].trim().replace(/^"(.*)"$/, "$1") : undefined;
 }
 
+// 1.1.0 auto-writer (content/auto-writer.js): the marker naming the computer that does the folder's background writes
+const AUTO_WRITER_MARKER = ".zotmax/auto-writer.json";
+const FOREIGN_WRITER = { deviceId: "e2eOtherPC01", name: "E2E 研究室桌機", claimedAt: "2026-09-01T12:00:00.000Z" };
+
+/** The vault's auto-writer marker as JSON, null when there is none. */
+async function readAutoWriterMarker(vault) {
+	let path = PathUtils.join(vault, ...AUTO_WRITER_MARKER.split("/"));
+	if (!(await IOUtils.exists(path))) return null;
+	return JSON.parse(await IOUtils.readUTF8(path));
+}
+
 /**
  * Open the ZotMax toolbar menu as a click does, read what it shows (visible group IDs, entry
  * IDs and translated labels), close it again.
@@ -368,6 +379,7 @@ const TESTS = [
 				fulltextMd: ["toMarkdown", "trimForAI", "markHighlights", "buildFullTextNote", "notionChunks"],
 				usage: ["recordUsage"],
 				secrets: ["get", "set", "clear", "migrateFromPrefs", "createStore", "geckoBackend"],
+				autoWriter: ["parseMarker", "buildMarker", "decide", "mergeGitignore", "deviceId", "deviceName", "hostName", "state", "allow", "claim", "rename", "gitRoot", "gitignoreStatus", "writeGitignore"],
 				adapter: ["extractItemData", "paneData", "saveAINote", "getAINote", "toRegularItems"],
 				fulltext: ["prepare", "render", "verifyAIHighlights", "writeObsidian", "writeNotion", "runMarkitdown"],
 				bibliography: ["exportLibrary", "exportCollections", "citekeyFor", "afterSync"],
@@ -590,7 +602,7 @@ const TESTS = [
 				if (!ctx.l10n.has(m[1])) ctx.l10n.set(m[1], null);
 			}
 			let ids = [...ctx.l10n.keys()];
-			let args = { count: 3, reason: "E2E", name: "E2E", preset: "guided", req: "sync", color: "yellow", feature: "E2E", query: "E2E", shortcut: "E2E", error: "E2E" };
+			let args = { count: 3, reason: "E2E", name: "E2E", preset: "guided", req: "sync", color: "yellow", feature: "E2E", query: "E2E", shortcut: "E2E", error: "E2E", date: "2026-12-11" };
 			let report = {};
 			let problems = [];
 			for (let locale of ["en-US", "zh-TW"]) {
@@ -1176,9 +1188,93 @@ const TESTS = [
 					return n && n.text.includes("E2E auto-sync marker 4711.");
 				}, "the book's Obsidian note to contain the new abstract (auto-sync fires 8 s after the change)", 40000, 500);
 				d.seconds = Math.round((Date.now() - start) / 1000);
+				// 1.1.0: a background write claims the folder for this computer (auto-writer.js; a retraction sweep may
+				// have claimed it first, the same computer either way)
+				let marker = await readAutoWriterMarker(ctx.vault);
+				d.marker = marker;
+				check(marker, `no ${AUTO_WRITER_MARKER} in the vault after auto-sync wrote a note`);
+				eq(marker.v, 1, "auto-writer marker v");
+				eq(marker.deviceId, Zotero.Prefs.get(ZB_PREF + "autoWriter.deviceId", true), "auto-writer marker deviceId (this profile's autoWriter.deviceId)");
+				eq(marker.name, zb().autoWriter.deviceName(), "auto-writer marker name");
+				check(!isNaN(Date.parse(marker.claimedAt)), `auto-writer marker claimedAt ${JSON.stringify(marker.claimedAt)}`);
+				eq((await zb().autoWriter.state(ctx.vault)).decision, "mine", "auto-writer state of the vault after auto-sync");
 			}
 			finally {
 				setPref("autoSync", false);
+			}
+		},
+	},
+	{
+		name: "auto-writer: another computer's marker pauses auto-sync (one notice); 同步 still writes; claim() takes it back and auto-sync writes again",
+		needs: ["auto-sync reacts to an item change through Zotero.Notifier"],
+		timeout: 120000,
+		async fn(d) {
+			let A = zb().autoWriter;
+			let myId = Zotero.Prefs.get(ZB_PREF + "autoWriter.deviceId", true);
+			check(myId, "no autoWriter.deviceId after the auto-sync test");
+			// What the gate decides (main.js looks ZB.autoWriter.allow up on every run) and the notice, without a popup
+			let calls = [];
+			let notices = [];
+			let allow = A.allow;
+			let notify = A.runtime.notify;
+			// The notice waits while no main window can show it (canNotify): here one always can
+			let canNotify = A.runtime.canNotify;
+			let notified = Zotero.Prefs.get(ZB_PREF + "autoWriter.notified", true);
+			A.allow = async (settings, job) => {
+				let result = await allow.call(A, settings, job);
+				calls.push({ job: String(job), result: !!result, vault: String((settings && settings.vaultPath) || "") });
+				return result;
+			};
+			A.runtime.notify = (headline, text) => {
+				notices.push({ headline: String(headline), text: String(text) });
+			};
+			if (canNotify) A.runtime.canNotify = () => true;
+			Zotero.Prefs.clear(ZB_PREF + "autoWriter.notified", true);
+			let noteText = async () => ((await findNote(ctx.noteDir, ctx.book.key)) || { text: "" }).text;
+			try {
+				// Computer 2's view: the folder arrived from Git with computer 1's marker
+				await IOUtils.writeUTF8(PathUtils.join(ctx.vault, ...AUTO_WRITER_MARKER.split("/")), A.buildMarker(FOREIGN_WRITER));
+				eq((await A.state(ctx.vault)).decision, "other", "auto-writer state with another computer's marker");
+				setPref("autoSync", true);
+				ctx.book.setField("abstractNote", "E2E auto-writer marker 4712.");
+				await ctx.book.saveTx();
+				// Auto-sync fires 8 s after the change: wait for its gate to say no (not for time to pass)
+				await waitFor(() => calls.some(c => c.job === "autoSync" && !c.result),
+					"auto-sync's gate (autoWriter.allow \"autoSync\") to skip the folder", 40000, 250);
+				// Runs are queued: an empty run resolves after the gated one
+				await zb().main.run([], {});
+				d.calls = calls.slice();
+				check(!(await noteText()).includes("4712"), "auto-sync wrote the note although another computer's marker names the writer");
+				eq(notices.length, 1, `notices after the skip (${JSON.stringify(notices)})`);
+				eq(notices[0].headline, "ZotMax：這台電腦不做自動更新", "the notice's headline");
+				check(notices[0].text.includes(`「${FOREIGN_WRITER.name}」`), `the notice names the other computer: ${notices[0].text}`);
+				eq(Zotero.Prefs.get(ZB_PREF + "autoWriter.notified", true), `${FOREIGN_WRITER.deviceId}|${FOREIGN_WRITER.claimedAt}`, "autoWriter.notified");
+				eq((await readAutoWriterMarker(ctx.vault)).deviceId, FOREIGN_WRITER.deviceId, "the other computer's marker is left alone by a skipped run");
+				// A command the user runs (同步) is never gated
+				await zb().main.run([ctx.book], { targets: ["obsidian"], ai: "none" });
+				check((await noteText()).includes("E2E auto-writer marker 4712."), "同步 on the computer that doesn't do the automatic updates did not write the note");
+				// 「改由這台電腦負責」
+				let s = await A.claim(ctx.vault, { force: true });
+				eq(s.decision, "mine", "auto-writer state after claim({ force: true })");
+				eq((await readAutoWriterMarker(ctx.vault)).deviceId, myId, "the marker after claim()");
+				calls.length = 0;
+				ctx.book.setField("abstractNote", "E2E auto-writer marker 4713.");
+				await ctx.book.saveTx();
+				let start = Date.now();
+				await waitFor(async () => (await noteText()).includes("E2E auto-writer marker 4713."),
+					"auto-sync to write the note again once this computer is the writer", 40000, 500);
+				d.secondsAfterClaim = Math.round((Date.now() - start) / 1000);
+				eq(notices.length, 1, "notices after this computer took over");
+			}
+			finally {
+				setPref("autoSync", false);
+				A.allow = allow;
+				A.runtime.notify = notify;
+				if (canNotify) A.runtime.canNotify = canNotify;
+				if (notified) setPref("autoWriter.notified", notified);
+				else Zotero.Prefs.clear(ZB_PREF + "autoWriter.notified", true);
+				// Whatever happened above, the later tests write as the writer
+				await A.claim(ctx.vault, { force: true }).catch(e => log(`claim in cleanup: ${e}`));
 			}
 		},
 	},
@@ -1274,16 +1370,23 @@ const TESTS = [
 			// The literature note the earlier sync wrote: its link, once read
 			await waitFor(() => section.querySelector("[data-zb-link=obsidian]"), "在 Obsidian 開啟筆記 in 重點", 20000);
 			// A button runs its catalog command on this item: 同步，不呼叫 AI (Obsidian only, no Notion configured)
-			let before = (await findNote(ctx.noteDir, ctx.english.key)).text;
-			let beforeSynced = fmValue(frontmatter(before), "last_synced");
-			await delay(1100);
+			// 1.1.0: last_synced is a local date and a note whose content is unchanged is not rewritten, so the note is
+			// made stale first (an old date and a stray line in the managed block): the sync must rewrite it
+			let found = await findNote(ctx.noteDir, ctx.english.key);
+			let stale = found.text.replace(/^(last_synced:[ \t]*"?)[^"\n]*/m, (m, head) => `${head}2000-01-01`)
+				.replace(/(%% zotero-bridge:start[^\n]*%%\n)/, "$1E2E stale line 0815\n");
+			check(stale.includes("E2E stale line 0815") && fmValue(frontmatter(stale), "last_synced") === "2000-01-01",
+				`could not make the English note stale (last_synced ${JSON.stringify(fmValue(frontmatter(found.text), "last_synced"))})`);
+			await IOUtils.writeUTF8(found.path, stale);
 			part("actions").querySelector("button[data-zb-command=sync-no-ai]").click();
 			// Runs are queued: an empty run resolves after it
 			await delay(200);
 			await zb().main.run([], {});
 			let after = (await findNote(ctx.noteDir, ctx.english.key)).text;
-			d.lastSynced = { before: String(beforeSynced), after: String(fmValue(frontmatter(after), "last_synced")) };
-			check(d.lastSynced.after && d.lastSynced.after !== d.lastSynced.before, `the click did not sync the item (last_synced ${JSON.stringify(d.lastSynced)})`);
+			d.lastSynced = { before: "2000-01-01", after: String(fmValue(frontmatter(after), "last_synced")) };
+			check(!after.includes("E2E stale line 0815"), "the click did not sync the item (the stray line in the managed block is still there)");
+			check(/^\d{4}-\d{2}-\d{2}$/.test(d.lastSynced.after) && d.lastSynced.after !== "2000-01-01",
+				`last_synced after the click should be today's local date (YYYY-MM-DD): ${JSON.stringify(d.lastSynced)}`);
 			// …and the panel refreshed with the sync time
 			let fresh = () => [...doc.querySelectorAll("item-pane-custom-section")].find(e => e.dataset.pane === ctx.paneKey);
 			await waitFor(() => {
@@ -2416,6 +2519,9 @@ const TESTS = [
 			check(env.split("\n").includes(`Zotero：${Zotero.version}`), `no Zotero version line in\n${env}`);
 			check(/^系統：.+/m.test(env) && /^文獻數：(<100|100–1000|>1000)$/m.test(env), `OS or library bucket missing in\n${env}`);
 			check(env.split("\n").includes("筆記：Obsidian 有設定，Notion 沒有"), `note targets in\n${env}`);
+			// 1.1.0: the notes folder's sync line (auto-writer.js), no names or paths; the report's vault doesn't exist
+			// (Git 有 only when the work folder sits inside a Git checkout, as in a local run)
+			check(/^筆記資料夾同步：Git [有無]；自動更新：還沒指定$/m.test(env), `no 筆記資料夾同步 line (還沒指定) in\n${env}`);
 			check(/ZotMax e2e: could not write /.test(env), `the e2e error is not listed in\n${env}`);
 			let privateValues = [vault, "My Thesis Vault", "Lin 2019", workDir, PathUtils.profileDir, Zotero.DataDirectory.dir];
 			try {
@@ -2710,6 +2816,101 @@ const TESTS = [
 		// Errors Zotero's own panes log when its search loads them all (the control step above), and Zotero's own window
 		get allowUnattributed() {
 			return [...(ctx.globalSearchControlErrors || []), ...(ctx.prefsControlErrors || [])];
+		},
+	},
+	{
+		name: "settings: a Git folder names the computer that does the automatic updates; 建立 .gitignore writes the block; 改由這台電腦負責 takes over",
+		needs: ["preferences pane opens and renders", "sync to Obsidian writes notes, frontmatter, .base and Chinese APA (ZB.main.run, ai: none)"],
+		timeout: 90000,
+		async fn(d) {
+			let A = zb().autoWriter;
+			let vault = ctx.vault;
+			let myId = A.deviceId();
+			eq(Zotero.Prefs.get(ZB_PREF + "obsidian.vaultPath", true), vault, "obsidian.vaultPath (the tests above restore it)");
+			let git = PathUtils.join(vault, ".git");
+			let gitignore = PathUtils.join(vault, ".gitignore");
+			check(!(await IOUtils.exists(git)), `the e2e vault already has ${git}`);
+			let hadGitignore = (await IOUtils.exists(gitignore)) ? await IOUtils.readUTF8(gitignore) : null;
+			// Computer 2 after cloning: a Git folder, computer 1's marker, no .gitignore yet (to see 建立 .gitignore)
+			await IOUtils.makeDirectory(git, { ignoreExisting: true });
+			if (hadGitignore !== null) await IOUtils.remove(gitignore);
+			await IOUtils.makeDirectory(PathUtils.join(vault, ".zotmax"), { ignoreExisting: true });
+			await IOUtils.writeUTF8(PathUtils.join(vault, ...AUTO_WRITER_MARKER.split("/")), A.buildMarker(FOREIGN_WRITER));
+			let win = Zotero.Utilities.Internal.openPreferences(PANE_ID);
+			try {
+				let pane = await waitFor(() => win.Zotero_Preferences && win.Zotero_Preferences.panes
+					&& win.Zotero_Preferences.panes.get(PANE_ID), `the preferences window to know pane ${PANE_ID}`, 30000);
+				await waitFor(() => pane.loaded && win.ZoteroBridgePrefs, `pane ${PANE_ID} to load`, 30000);
+				let c = pane.container;
+				let $ = sel => c.querySelector(sel);
+				let hidden = sel => !$(sel) || $(sel).hasAttribute("hidden");
+				let press = (node) => {
+					if (typeof node.doCommand === "function") node.doCommand();
+					else node.click();
+				};
+				let statusIDs = () => [...$("#zb-git-status").children].map(n => String(n.getAttribute("data-l10n-id")));
+				let line = $("#zb-auto-writer");
+				check(line, "no #zb-auto-writer in the pane");
+				// The pane reads the folder when it loads (refreshMultiComputer)
+				await waitFor(() => line.getAttribute("data-l10n-id") === "zotero-bridge-prefs-auto-writer-other",
+					"#zb-auto-writer to name the other computer", 15000);
+				let problems = [];
+				if (hidden("#zb-multi")) problems.push("#zb-multi hidden with a notes folder");
+				if (hidden("#zb-sync-box")) problems.push("#zb-sync-box hidden for a Git folder");
+				if (hidden("#zb-git-hint")) problems.push("#zb-git-hint hidden for a Git folder");
+				eq(line.getAttribute("role"), "status", "#zb-auto-writer role");
+				d.args = JSON.parse(line.getAttribute("data-l10n-args") || "{}");
+				if (d.args.name !== FOREIGN_WRITER.name || d.args.date !== "2026-09-01") problems.push(`#zb-auto-writer args ${JSON.stringify(d.args)}`);
+				// Fluent's text in the UI language keeps the name
+				await waitFor(() => line.textContent.includes(FOREIGN_WRITER.name), `#zb-auto-writer's text to name 「${FOREIGN_WRITER.name}」`, 10000);
+				d.line = line.textContent;
+				if (hidden("#zb-autosync-writer")) problems.push("#zb-autosync-writer hidden while another computer does the automatic updates");
+				let claim = $("#zb-auto-writer-claim");
+				if (hidden("#zb-auto-writer-claim")) problems.push("#zb-auto-writer-claim hidden");
+				eq(claim.getAttribute("data-l10n-id"), "zotero-bridge-prefs-auto-writer-claim", "the claim button's message");
+				let button = $("#zb-gitignore");
+				if (hidden("#zb-gitignore")) problems.push("#zb-gitignore hidden without a .gitignore");
+				eq(button.getAttribute("data-l10n-id"), "zotero-bridge-prefs-gitignore-create", "the .gitignore button's message");
+				check(!problems.length, problems.join("; "));
+
+				// 建立 .gitignore: the block of auto-writer.js, exactly; another computer's marker stays
+				press(button);
+				await waitFor(() => button.hasAttribute("hidden") && statusIDs().length, "建立 .gitignore to write the file and hide its button", 15000);
+				eq(await IOUtils.readUTF8(gitignore), A.GITIGNORE_LINES.join("\n") + "\n", "the .gitignore 建立 .gitignore wrote");
+				eq(JSON.stringify(statusIDs()), JSON.stringify(["zotero-bridge-prefs-gitignore-created"]), "#zb-git-status after 建立 .gitignore");
+				eq((await readAutoWriterMarker(vault)).deviceId, FOREIGN_WRITER.deviceId, "建立 .gitignore must leave another computer's marker alone");
+
+				// 改由這台電腦負責
+				press(claim);
+				await waitFor(() => line.getAttribute("data-l10n-id") === "zotero-bridge-prefs-auto-writer-mine", "#zb-auto-writer to say this computer", 15000);
+				eq((await readAutoWriterMarker(vault)).deviceId, myId, "the marker after 改由這台電腦負責");
+				eq(JSON.stringify(statusIDs()), JSON.stringify(["zotero-bridge-prefs-auto-writer-claimed"]), "#zb-git-status after 改由這台電腦負責");
+				check(claim.hasAttribute("hidden"), "#zb-auto-writer-claim should hide once this computer is the one");
+				check(hidden("#zb-autosync-writer"), "#zb-autosync-writer should hide once this computer is the one");
+				check(claim.getAttribute("disabled") !== "true", "the claim button stayed disabled");
+				// Every message shown in the sub-area has text (Fluent or the fallback)
+				let empty = [...$("#zb-multi").querySelectorAll("[data-l10n-id]")]
+					.filter(e => !e.closest("[hidden]") && !e.textContent.trim() && !e.getAttribute("label"));
+				d.empty = empty.map(e => String(e.getAttribute("data-l10n-id")));
+				check(!empty.length, `untranslated in #zb-multi: ${d.empty.join(", ")}`);
+			}
+			finally {
+				d.innerWindowID = win.windowGlobalChild && win.windowGlobalChild.innerWindowId;
+				win.close();
+				// Back to a plain vault (the marker stays, this computer's)
+				await IOUtils.remove(git, { recursive: true, ignoreAbsent: true });
+				await IOUtils.remove(gitignore, { ignoreAbsent: true });
+				if (hadGitignore !== null) await IOUtils.writeUTF8(gitignore, hadGitignore);
+				await A.claim(vault, { force: true }).catch(e => log(`claim in cleanup: ${e}`));
+			}
+			await delay(500);
+		},
+		get allow() {
+			return ctx.keyStoreUsable ? null : /os-keystore|OSKeyStore|key store|鑰匙圈/i;
+		},
+		// Errors Zotero's own preferences window logs as well (control test above)
+		get allowUnattributed() {
+			return ctx.prefsControlErrors || [];
 		},
 	},
 	{

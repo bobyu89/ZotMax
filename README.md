@@ -61,6 +61,8 @@
 
 之後裝了 Obsidian，把同一個資料夾當 vault 開啟，什麼都不用搬。[筆記放哪裡](docs/guide/setup.md#筆記放哪裡)。
 
+兩台電腦？用你自己的 GitHub 私人儲存庫同步筆記資料夾：[用 GitHub 同步筆記](docs/guide/sync-github.md)。
+
 ## 費用與隱私
 
 - AI 費用由你自己的帳號支付；一次替超過 5 篇產生 AI 筆記前會先確認。網頁版 AI 和 OpenRouter 的免費模型不用花錢。

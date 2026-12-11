@@ -1317,6 +1317,11 @@ test("settings pane: 筆記資料夾 — the Obsidian / 一般資料夾 radio hi
 	assert.ok(p.found().includes("obsidian"), p.found().join(", "));
 	p.type("notes folder");
 	assert.ok(p.found().includes("obsidian"), p.found().join(", "));
+	// 1.1.0: 在兩台電腦用同一個筆記資料夾 (design §4.1), even while the sub-area is hidden (no folder)
+	for (let words of ["GitHub", "GitHub Desktop", "Obsidian Git", ".gitignore", "two computers", "兩台電腦", "同步筆記", "自動更新", "負責"]) {
+		p.type(words);
+		assert.ok(p.found().includes("obsidian"), `${words}: ${p.found().join(", ")}`);
+	}
 	p.type("研究專案頁");
 	assert.ok(p.found().includes("features"), p.found().join(", "));
 	for (let gone of ["研究生引導", "preset", "自訂模式"]) {

@@ -212,6 +212,15 @@ test("buildCard: a new card is unticked; a refresh rewrites only the region and 
 	assert.match(stale, /%%\n\n> \[!warning\] Zotero 分類「碩論\/跌倒」目前沒有文獻筆記（2026-12-02 檢查）。\n\n> \[!warning\] 這個缺口是從/);
 	assert.equal(outside(stale), outside(edited));
 	assert.equal(G.buildCard(stale, PAIR, { stale: true }, { now: NOW }).split("目前沒有文獻筆記").length, 2, "said once");
+	// 1.1.0: the next day (and a week later) the stale card is the same text, its day and `updated` included
+	assert.equal(G.buildCard(stale, PAIR, { stale: true }, { now: new Date("2026-12-03T11:00:00") }), stale, "next day: unchanged");
+	assert.equal(G.buildCard(stale, PAIR, { stale: true }, { now: new Date("2026-12-09T08:00:00") }), stale, "a week later: unchanged");
+	// …but a change outside the day still writes, with the new day and `updated`
+	let ticked = stale.replace("- [x] 已確認不是漏找", "- [ ] 已確認不是漏找");
+	let moved = G.buildCard(ticked, PAIR, { stale: true }, { now: new Date("2026-12-03T11:00:00") });
+	assert.notEqual(moved, ticked);
+	assert.match(moved, /目前沒有文獻筆記（2026-12-03 檢查）/);
+	assert.ok(moved.includes(`\nupdated: "${new Date("2026-12-03T11:00:00").toISOString()}"\n`));
 	noBanned(fresh + again + stale, "buildCard");
 });
 
@@ -318,4 +327,42 @@ test("currentGap: a card keeps pointing at its cell after the 概念卡片 alias
 	assert.equal(G.currentGap(G.currentGap(card, aliases), renamed).id, "pair:運動介入×生活品質");
 	let rct = G.gapFromCard({ gap_id: "rct-no-sr", gap_kind: "rct-no-sr", zotero_collection: "碩論/跌倒" });
 	assert.equal(G.currentGap(rct, aliases), rct);
+});
+
+test("1.1.0: cards are read by file name, whatever order the folder lists them in (the topic page's card lines are the same on every system); refreshAll reports each card it rewrites", async () => {
+	let PAIR2 = { id: "pair:衛教×跌倒率", kind: "pair", topic: "碩論/跌倒", i: { key: "衛教", name: "衛教" }, o: { key: "跌倒率", name: "跌倒率" }, label: "衛教 × 跌倒率" };
+	let settings = { vaultPath: "/v", structure: "flat", defaults: { obsidianFolder: "Zotero" } };
+	let dir = ["/v", ...G.folderOf(settings)].join("/");
+	let files = new Map();
+	for (let gap of [PAIR, PAIR2]) files.set(`${dir}/${G.cardFileName("碩論/跌倒", gap)}.md`, G.buildCard(null, gap, facts(), { now: NOW }));
+	let saved = { IOUtils: globalThis.IOUtils, PathUtils: globalThis.PathUtils, Zotero: globalThis.Zotero };
+	let order = list => list;
+	let writes = [];
+	globalThis.PathUtils = { join: (...p) => p.join("/"), filename: p => p.split("/").pop() };
+	globalThis.IOUtils = {
+		getChildren: async () => order([...files.keys()]),
+		readUTF8: async p => files.get(p),
+		writeUTF8: async (p, t) => { writes.push(p); files.set(p, t); },
+	};
+	globalThis.Zotero = { logError: (e) => { throw e; }, debug: () => {} };
+	try {
+		let lines = async () => G.gapLines([], await G.cardIndex(settings, null), { layout: "classic", collection: "碩論/跌倒" });
+		order = list => list.slice().sort();
+		let sorted = await lines();
+		assert.ok(sorted.indexOf("衛教 × 跌倒率") >= 0 && sorted.indexOf("運動 × 跌倒率") >= 0, sorted);
+		order = list => list.slice().sort().reverse();
+		assert.equal(await lines(), sorted, "listed in reverse: the same lines");
+		// The collection has no notes now: both cards go stale (written, reported); the next day nothing is written
+		let reported = [];
+		await G.refreshAll(settings, { records: [], now: NOW, topicFor: () => null, onWrite: p => reported.push(p) });
+		assert.equal(reported.length, 2);
+		assert.deepEqual(reported.slice().sort(), writes.slice().sort());
+		reported = [];
+		await G.refreshAll(settings, { records: [], now: new Date(NOW.getTime() + 86400000), topicFor: () => null, onWrite: p => reported.push(p) });
+		assert.deepEqual(reported, []);
+		assert.equal(writes.length, 2);
+	}
+	finally {
+		Object.assign(globalThis, saved);
+	}
 });

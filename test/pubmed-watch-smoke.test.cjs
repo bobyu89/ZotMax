@@ -714,3 +714,40 @@ test("檢索式體檢 under 測試檢索式: the user's query gets notes, PubMed
 	same(env.errors, []);
 	vm.runInContext("shutdown()", env.context);
 });
+
+test("1.1.0 auto-writer: on the computer that doesn't do the automatic updates no automatic check runs (no request, no import); 檢查新文獻 still works", async () => {
+	let env = await setup({
+		prefs: { [P + "pubmedWatch.watches"]: JSON.stringify([{ id: "falls", name: "跌倒預防", query: FALLS }]), [P + "autoWriter.deviceId"]: "LAPTOP000001" },
+		searches: { [FALLS]: ["1002"] },
+	});
+	fs.mkdirSync(path.join(env.vault, ".zotmax"));
+	fs.writeFileSync(path.join(env.vault, ".zotmax", "auto-writer.json"), env.ZB.autoWriter.buildMarker({ deviceId: "DESKTOP00001", name: "研究室桌機", claimedAt: "2026-09-01T00:00:00.000Z" }));
+	env.Zotero.Prefs.set(P + "pubmedWatch.autoCheck", true);
+	// The hourly timer fires every few ms here: always stopped, also when an assertion fails
+	try {
+		await nonWriterChecks(env);
+	}
+	finally {
+		vm.runInContext("shutdown()", env.context);
+	}
+	assert.deepEqual(env.errors, []);
+});
+
+async function nonWriterChecks(env) {
+	for (let i = 0; i < 100 && env.timers.set < 6; i++) await new Promise(r => setTimeout(r, 5));
+	assert.ok(env.timers.set >= 6, "several ticks went by");
+	assert.deepEqual(env.log, [], "no request to NCBI");
+	assert.equal(env.translateCalls.length, 0, "nothing imported");
+	assert.equal(state(env).falls, undefined, "the watch state untouched");
+	assert.equal(env.watch.timerActive, true, "still ticking");
+	// 檢查新文獻 (a click) runs here
+	await env.watch.runAll({ only: ["falls"] });
+	assert.ok(env.log.length > 0);
+	assert.ok(state(env).falls);
+	// After 改由這台電腦負責 the automatic checks run here
+	await env.ZB.autoWriter.claim(env.vault, { force: true });
+	let later = new Date(NOW.getTime() + 25 * 3600 * 1000);
+	env.watch.runtime.now = () => later;
+	for (let i = 0; i < 200 && state(env).falls.lastCheck !== later.toISOString(); i++) await new Promise(r => setTimeout(r, 5));
+	assert.equal(state(env).falls.lastCheck, later.toISOString());
+}

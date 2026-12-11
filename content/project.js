@@ -150,7 +150,10 @@
 			if (f.bot && pending) steps.push({ command: "topic-bot-import", label: `勾選待看的 ${pending} 篇（⭐⭐⭐ ${high}）` });
 			if (!f.bot) steps.push({ command: "topic-bot-setup", label: "建立每日 PubMed 機器人" });
 			else if (daysSince(f.at, now) > BOT_STALE_DAYS) {
-				steps.push({ command: "topic-bot-run", label: last ? `機器人 ${Math.floor(daysSince(f.at, now))} 天沒跑了：現在跑一次` : "讓機器人跑第一次" });
+				// The vault block says the day it last ran, not how many days ago: the topic page does not change every day
+				steps.push(last
+					? { command: "topic-bot-run", label: `機器人 ${Math.floor(daysSince(f.at, now))} 天沒跑了：現在跑一次`, vaultLabel: `機器人上次跑是 ${last}：現在跑一次` }
+					: { command: "topic-bot-run", label: "讓機器人跑第一次" });
 			}
 			let links = f.link ? [{ label: "機器人清單", kind: "note", target: f.link }] : [];
 			return { state: f.bot ? "ongoing" : "todo", lines, steps, links };
@@ -238,7 +241,7 @@
 	/**
 	 * The project's stages from gather()'s facts. opts: { isOn(id, kind) — kind "feature" (a switch) or "command" (a
 	 * catalog command switched on); default the live switches; now }. Returns null for null facts, else
-	 * { name, path, stages: [{ id, n, caption, label, state, lines, next: { command, label, select? } | null, links,
+	 * { name, path, stages: [{ id, n, caption, label, state, lines, next: { command, label, vaultLabel? (the vault block's wording, no day count), select? } | null, links,
 	 * unreadable? }], current: a stage id (where the student is) | null, inbox: stage 3 }.
 	 */
 	function model(facts, opts = {}) {
@@ -263,7 +266,8 @@
 			if (!f || typeof f !== "object") return Object.assign(stage, { state: "todo", unreadable: true, lines: [UNREADABLE], next: null, links: [] });
 			let r = RULES[id](f, { facts, on, now });
 			let step = r.steps.find(stepOn) || null;
-			let next = step ? Object.assign({ command: step.command || null, label: step.label }, step.select ? { select: step.select.slice() } : {}) : null;
+			let next = step ? Object.assign({ command: step.command || null, label: step.label }, step.vaultLabel ? { vaultLabel: step.vaultLabel } : {},
+				step.select ? { select: step.select.slice() } : {}) : null;
 			let links = (r.links || []).filter(l => l.kind !== "command" || commandOn(l.target));
 			return Object.assign(stage, { state: r.state, lines: r.lines, next, links });
 		});
@@ -293,7 +297,7 @@
 			let notes = s.links.filter(l => l.kind === "note" && l.target && l.target !== opts.self).map(l => wikilink(l.target, l.label));
 			if (notes.length) parts.push(notes.join(" · "));
 		}
-		if (s.id === "inbox" && s.next) parts.push(`➡️ ${s.next.label}`);
+		if (s.id === "inbox" && s.next) parts.push(`➡️ ${s.next.vaultLabel || s.next.label}`);
 		return parts.filter(Boolean).join(" · ");
 	}
 
@@ -305,7 +309,7 @@
 		if (!m || !Array.isArray(m.stages)) return "";
 		let links = opts.links !== false;
 		let cur = currentStage(m);
-		let banner = cur ? `你現在在：**${cur.label}**${cur.next ? ` · 下一步：${cur.next.label}` : ""}` : "";
+		let banner = cur ? `你現在在：**${cur.label}**${cur.next ? ` · 下一步：${cur.next.vaultLabel || cur.next.label}` : ""}` : "";
 		let rows = m.stages.map(s => stageLine(s, { links, self: opts.self }));
 		if (opts.layout === "board") {
 			let body = [...(banner ? [banner, ""] : []), ...rows.map((r, k) => `${r}${k < rows.length - 1 ? "  " : ""}`), "", TAIL];

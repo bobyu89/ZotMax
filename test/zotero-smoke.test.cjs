@@ -1908,3 +1908,207 @@ test("撤稿提醒: the settings pane says whether Zotero's retraction data can 
 		await vm.runInContext("shutdown()", env.context);
 	}
 });
+
+// ---------- 1.1.0: one notes folder on two computers (auto-writer.js) ----------
+
+const P_ = "extensions.zotero-bridge.";
+// Another computer's marker in the folder (what a Git clone of computer 1's folder brings)
+function foreignMarker(vault, { deviceId = "DESKTOP00001", name = "研究室桌機", claimedAt = "2026-09-01T00:00:00.000Z" } = {}) {
+	fs.mkdirSync(path.join(vault, ".zotmax"), { recursive: true });
+	let text = JSON.stringify({ about: "…", v: 1, deviceId, name, claimedAt }, null, "\t") + "\n";
+	fs.writeFileSync(path.join(vault, ".zotmax", "auto-writer.json"), text);
+	return text;
+}
+const vaultFiles = vault => fs.readdirSync(vault, { recursive: true }).map(String).filter(f => fs.statSync(path.join(vault, f)).isFile()).sort();
+const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+test("auto-writer: on the computer that doesn't do the automatic updates, auto-sync and trash update Notion only; every command still writes the folder", async () => {
+	let vault = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-vault-"));
+	let marker = foreignMarker(vault);
+	fs.mkdirSync(path.join(vault, ".obsidian"));
+	let log = [];
+	let pages = new Map();
+	let timers = [];
+	let env = makeEnv({ fetch: notionMock(log, pages), timers, prefs: basePrefs(vault, {
+		[P_ + "autoSync"]: true, [P_ + "export.autoUpdate"]: true, [P_ + "autoWriter.deviceId"]: "LAPTOP000001",
+	}) });
+	await vm.runInContext(`startup({ id: "zb", version: "0", rootURI: ${JSON.stringify(ROOT_URI)} })`, env.context);
+	let ZB = env.context.ZB;
+	// The after-hooks write into the folder (references.json, the CSS snippet): counted
+	let hooks = { bibliography: 0, style: 0 };
+	let bib = ZB.bibliography.afterSync;
+	let style = ZB.obsidianStyle.afterSync;
+	ZB.bibliography.afterSync = (s) => { hooks.bibliography++; return bib(s); };
+	ZB.obsidianStyle.afterSync = (s) => { hooks.style++; return style(s); };
+	let creators = [{ lastName: "Chen", creatorType: "author" }];
+	let a = new env.MockItem("journalArticle", { title: "A", year: "2024", citationKey: "chen2024", creators });
+	let observer = env.observers[0];
+	let flush = async () => {
+		let pending = timers.filter(t => t.ms === 8000 && !t.cleared && !t.fired);
+		assert.equal(pending.length, 1, "one debounced flush");
+		pending[0].fired = true;
+		pending[0].fn();
+		await ZB.main.run([], {});
+	};
+
+	// Auto-sync: Notion page created, nothing in the folder, the hooks skipped, one notice
+	observer.ref.notify("modify", "item", [a.id], {});
+	await flush();
+	assert.deepEqual(env.errors, []);
+	assert.ok(log.some(l => l.method === "POST" && l.path === "pages"), "Notion is updated");
+	assert.deepEqual(vaultFiles(vault), [path.join(".zotmax", "auto-writer.json")], "no file written into the folder");
+	assert.deepEqual(hooks, { bibliography: 0, style: 0 });
+	assert.equal(env.descriptions.filter(d => /由「研究室桌機」負責/.test(d)).length, 1, "the one-time notice");
+	// Again: no second notice
+	observer.ref.notify("modify", "item", [a.id], {});
+	await flush();
+	assert.equal(env.descriptions.filter(d => /由「研究室桌機」負責/.test(d)).length, 1);
+	assert.deepEqual(vaultFiles(vault), [path.join(".zotmax", "auto-writer.json")]);
+
+	// A manual 同步 writes the note, runs the hooks and (with the switch on) the dashboard
+	env.prefStore[P_ + "dashboard.autoUpdate"] = true;
+	await ZB.main.run([a], { targets: ["notion", "obsidian"], ai: "none" });
+	let noteA = path.join(vault, "Zotero", "chen2024.md");
+	assert.ok(fs.existsSync(noteA), "the literature note");
+	assert.ok(vaultFiles(vault).some(f => path.basename(f) === "研究儀表板.md"), "the dashboard");
+	assert.deepEqual(hooks, { bibliography: 1, style: 1 });
+	env.prefStore[P_ + "dashboard.autoUpdate"] = false;
+
+	// Trashed in Zotero: the Notion page goes to the trash, the note is not marked
+	let before = fs.readFileSync(noteA, "utf8");
+	a.deleted = true;
+	observer.ref.notify("trash", "item", [a.id], {});
+	log.length = 0;
+	await flush();
+	assert.deepEqual(log.filter(l => l.body && l.body.in_trash).map(l => l.path), ["pages/page-1"]);
+	assert.equal(fs.readFileSync(noteA, "utf8"), before, "not marked 已刪除 here");
+	// archiveItems called by a command (no background flag) marks it
+	let counts = await ZB.main.archiveItems([`library/${a.key}`]);
+	assert.equal(counts.obsidian, 1);
+	assert.match(fs.readFileSync(noteA, "utf8"), /^status: "已刪除"$/m);
+
+	// Clicks that run silently or later are not background jobs: planet-build's silent run, an AI batch's finish
+	let b = new env.MockItem("journalArticle", { title: "B", year: "2021", citationKey: "lee2021", creators });
+	let c = new env.MockItem("journalArticle", { title: "C", year: "2022", citationKey: "wang2022", creators });
+	await ZB.main.run([b], { targets: ["obsidian"], ai: "reuse", silent: true });
+	await ZB.main.run([c], { targets: ["notion", "obsidian"], ai: "reuse" });
+	assert.ok(fs.existsSync(path.join(vault, "Zotero", "lee2021.md")), "planet-build's silent run");
+	assert.ok(fs.existsSync(path.join(vault, "Zotero", "wang2022.md")), "ai-batch's finish");
+	assert.equal(fs.readFileSync(path.join(vault, ".zotmax", "auto-writer.json"), "utf8"), marker, "the marker is never touched");
+	assert.deepEqual(env.errors, []);
+	await vm.runInContext("shutdown()", env.context);
+});
+
+test("auto-writer: a single computer notices nothing: the first auto-sync claims the folder and writes as before", async () => {
+	let vault = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-vault-"));
+	let timers = [];
+	let env = makeEnv({ fetch: notionMock([]), timers, prefs: basePrefs(vault, { [P_ + "autoSync"]: true }) });
+	await vm.runInContext(`startup({ id: "zb", version: "0", rootURI: ${JSON.stringify(ROOT_URI)} })`, env.context);
+	let ZB = env.context.ZB;
+	let a = new env.MockItem("journalArticle", { title: "A", year: "2024", citationKey: "chen2024", creators: [{ lastName: "Chen", creatorType: "author" }] });
+	env.observers[0].ref.notify("modify", "item", [a.id], {});
+	let pending = timers.filter(t => t.ms === 8000 && !t.cleared);
+	pending[0].fn();
+	await ZB.main.run([], {});
+	assert.ok(fs.existsSync(path.join(vault, "Zotero", "chen2024.md")));
+	let id = env.prefStore[P_ + "autoWriter.deviceId"];
+	assert.ok(id && id.length >= 12, "the device id is created on first need");
+	let m = JSON.parse(fs.readFileSync(path.join(vault, ".zotmax", "auto-writer.json"), "utf8"));
+	assert.equal(m.deviceId, id);
+	assert.equal(m.v, 1);
+	assert.deepEqual(env.descriptions, [], "nothing shown");
+	assert.deepEqual(env.errors, []);
+	await vm.runInContext("shutdown()", env.context);
+});
+
+test("auto-writer: 撤稿提醒 on the other computer rewrites nothing and keeps retraction.seen; after 改由這台電腦負責 the sweep rewrites", async () => {
+	let vault = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-vault-"));
+	foreignMarker(vault);
+	let env = makeEnv({ fetch: notionMock([]), timers: [], prefs: basePrefs(vault, { [P_ + "autoWriter.deviceId"]: "LAPTOP000001" }) });
+	let R = retractionsMock();
+	env.Zotero.Retractions = R;
+	await vm.runInContext(`startup({ id: "zb", version: "0", rootURI: ${JSON.stringify(ROOT_URI)} })`, env.context);
+	let ZB = env.context.ZB;
+	let creators = [{ lastName: "Chen", creatorType: "author" }];
+	let b = new env.MockItem("journalArticle", { title: "B", year: "2021", citationKey: "b2021", creators, DOI: "10.1/b" });
+	await ZB.main.run([b], { targets: ["obsidian"], ai: "none" });
+	let file = path.join(vault, "Zotero", "b2021.md");
+	let before = fs.readFileSync(file, "utf8");
+	R.flags.set(b.id, 0);
+	assert.equal(await ZB.retraction.sweep(), null);
+	assert.equal(fs.readFileSync(file, "utf8"), before);
+	assert.equal(env.prefStore[P_ + "retraction.seen"], undefined, "retraction.seen untouched");
+	// refreshNotes itself is a background run: gated in runNow too; the item counts as not written
+	assert.deepEqual(plain(await ZB.main.refreshNotes([b])), { ok: 0, failed: [`1/${b.key}`], gated: true });
+	assert.equal(fs.readFileSync(file, "utf8"), before);
+	// 改由這台電腦負責
+	assert.equal((await ZB.autoWriter.claim(vault, { force: true })).decision, "mine");
+	assert.deepEqual(plain(await ZB.retraction.sweep()), { added: [`1/${b.key}`], removed: [], refreshed: 1 });
+	assert.match(fs.readFileSync(file, "utf8"), /^retraction: "retracted"$/m);
+	assert.deepEqual(JSON.parse(env.prefStore[P_ + "retraction.seen"]), [`1/${b.key}`]);
+	assert.deepEqual(env.errors, []);
+	await vm.runInContext("shutdown()", env.context);
+});
+
+test("auto-writer: a 撤稿提醒 sweep with nothing new never claims the notes folder (two upgraded computers don't both claim at startup)", async () => {
+	let vault = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-vault-"));
+	let env = makeEnv({ fetch: notionMock([]), timers: [], prefs: basePrefs(vault) });
+	let R = retractionsMock();
+	env.Zotero.Retractions = R;
+	await vm.runInContext(`startup({ id: "zb", version: "0", rootURI: ${JSON.stringify(ROOT_URI)} })`, env.context);
+	let ZB = env.context.ZB;
+	let marker = path.join(vault, ".zotmax", "auto-writer.json");
+	assert.deepEqual(plain(await ZB.retraction.sweep()), { added: [], removed: [], refreshed: 0 });
+	assert.equal(fs.existsSync(marker), false, "nothing to rewrite: no claim");
+	// Something to rewrite: the sweep claims (single computer: nobody else has it)
+	let b = new env.MockItem("journalArticle", { title: "B", year: "2021", citationKey: "b2021", creators: [{ lastName: "Chen", creatorType: "author" }], DOI: "10.1/b" });
+	await ZB.main.run([b], { targets: ["obsidian"], ai: "none" });
+	R.flags.set(b.id, 0);
+	assert.equal((await ZB.retraction.sweep()).refreshed, 1);
+	assert.equal(fs.existsSync(marker), true);
+	assert.deepEqual(env.errors, []);
+	await vm.runInContext("shutdown()", env.context);
+});
+
+test("literature note: a sync with no change leaves the file alone (bytes and mtime); a change writes today's local date as last_synced", async () => {
+	let vault = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-vault-"));
+	let env = makeEnv({ fetch: notionMock([]), prefs: basePrefs(vault) });
+	await vm.runInContext(`startup({ id: "zb", version: "0", rootURI: ${JSON.stringify(ROOT_URI)} })`, env.context);
+	let ZB = env.context.ZB;
+	let a = new env.MockItem("journalArticle", { title: "A", year: "2024", citationKey: "chen2024", creators: [{ lastName: "Chen", creatorType: "author" }] });
+	let sync = () => ZB.main.run([a], { targets: ["obsidian"], ai: "none" });
+	await sync();
+	let file = path.join(vault, "Zotero", "chen2024.md");
+	let first = fs.readFileSync(file, "utf8");
+	assert.match(first, new RegExp(`^last_synced: "?${localDay()}"?$`, "m"), "a local date, no time");
+	let old = new Date("2020-01-01T00:00:00Z");
+	fs.utimesSync(file, old, old);
+	await sync();
+	assert.equal(fs.readFileSync(file, "utf8"), first, "byte for byte");
+	assert.equal(fs.statSync(file).mtime.getTime(), old.getTime(), "not rewritten");
+	// The item pane: this session's sync time wins over the note's date
+	let links = await ZB.main.noteLinks(a);
+	assert.match(links.lastSynced, /^\d{4}-\d{2}-\d{2}T/);
+	// A note from 1.0.x (an ISO time): kept as it is while nothing else changes
+	let iso = first.replace(/^last_synced: .*$/m, 'last_synced: "2026-01-02T03:04:05.000Z"');
+	fs.writeFileSync(file, iso);
+	fs.utimesSync(file, old, old);
+	await sync();
+	assert.equal(fs.readFileSync(file, "utf8"), iso);
+	assert.equal(fs.statSync(file).mtime.getTime(), old.getTime());
+	// A real change: written, with today's date
+	a.fields.title = "A, revised";
+	await sync();
+	let changed = fs.readFileSync(file, "utf8");
+	assert.match(changed, /A, revised/);
+	assert.match(changed, new RegExp(`^last_synced: "?${localDay()}"?$`, "m"));
+	await vm.runInContext("shutdown()", env.context);
+	// Next session, before any sync: the note's value
+	let env2 = makeEnv({ fetch: notionMock([]), prefs: basePrefs(vault) });
+	await vm.runInContext(`startup({ id: "zb", version: "0", rootURI: ${JSON.stringify(ROOT_URI)} })`, env2.context);
+	let a2 = new env2.MockItem("journalArticle", { key: a.key, title: "A, revised", year: "2024", citationKey: "chen2024", creators: [{ lastName: "Chen", creatorType: "author" }] });
+	assert.equal((await env2.context.ZB.main.noteLinks(a2)).lastSynced, localDay());
+	assert.deepEqual(env.errors, []);
+	assert.deepEqual(env2.errors, []);
+	await vm.runInContext("shutdown()", env2.context);
+});

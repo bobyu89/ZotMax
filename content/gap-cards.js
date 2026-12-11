@@ -503,6 +503,9 @@
 		return out;
 	}
 
+	// A stale card's day (staleSection): another day's run changes nothing else
+	const STALE_VOLATILE = { patterns: [core.stampPattern("目前沒有文獻筆記（", " 檢查）", { day: true })] };
+
 	/**
 	 * A card's text. New (existing null): frontmatter, # 缺口論證：<label>, the region, the user's template (unticked).
 	 * Existing: only the region and the managed frontmatter keys change (gap_status from the user's part, the PubMed
@@ -548,8 +551,9 @@
 		fm = setKeys(fm, { gap_status: cardStatus(existing, cur) });
 		let joined = fm2 => `---\n${fm2}\n---\n` + (newBody.startsWith("\n") ? newBody : "\n" + newBody);
 		let text = joined(fm);
-		if (text !== existing) text = joined(setKeys(fm, { updated: now.toISOString() }));
-		return text;
+		// A stale card's only change on another day is its 「（{day} 檢查）」: the card keeps its bytes and its `updated`
+		if (core.keepUnchanged(existing, text, STALE_VOLATILE) === existing) return existing;
+		return joined(setKeys(fm, { updated: now.toISOString() }));
 	}
 
 	// ---------- topic pages and seas (pure) ----------
@@ -646,7 +650,9 @@
 			return [];
 		}
 		let out = [];
-		for (let child of children) {
+		// By file name: the folder's listing order differs between systems (and so would the topic pages' card lines)
+		let byName = (a, b) => (PathUtils.filename(a) < PathUtils.filename(b) ? -1 : PathUtils.filename(a) > PathUtils.filename(b) ? 1 : 0);
+		for (let child of children.slice().sort(byName)) {
 			let file = PathUtils.filename(child);
 			if (file.startsWith(".") || !/\.md$/i.test(file)) continue;
 			try {
@@ -696,7 +702,7 @@
 	/**
 	 * After the dashboard (topics.js writeAll, before the pages): every card's region and status rewritten from the
 	 * notes, offline (the PubMed fact stays as stored). ctx: { records, aliases, now, topicFor(path) → { path, name,
-	 * link, records } | null }. Returns the index (cardIndex); never throws.
+	 * link, records } | null, onWrite(path): called for each card rewritten }. Returns the index (cardIndex); never throws.
 	 */
 	async function refreshAll(settings, ctx = {}) {
 		let index = new Map();
@@ -710,7 +716,10 @@
 					let live = topic ? (topic.records || []).filter(r => !r.deleted) : [];
 					let facts = live.length ? offlineFacts(topic, gap, live, ctx.aliases) : { stale: true };
 					let text = buildCard(card.text, gap, facts, { now });
-					if (text !== card.text) await IOUtils.writeUTF8(card.path, text);
+					if (text !== card.text) {
+						await IOUtils.writeUTF8(card.path, text);
+						if (ctx.onWrite) ctx.onWrite(card.path);
+					}
 					let e = entryOf(Object.assign({}, card, { text, fm: dashboard.parseFrontmatter(core.splitFrontmatter(text).frontmatter || "") }), ctx.aliases);
 					if (!index.has(indexKey(e.collection, e.gapId))) index.set(indexKey(e.collection, e.gapId), e);
 				}
