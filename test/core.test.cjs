@@ -384,3 +384,43 @@ test("retractionCallout: no date, no reasons, no links leave their parts out", (
 	assert.deepEqual(core.retractionLinks({ urls: ["https://a", "javascript:x", "https://a", "http://b"], noticeDOI: "", noticePMID: "x" }),
 		[{ label: "撤稿說明", url: "https://a" }, { label: "撤稿說明 2", url: "http://b" }]);
 });
+
+test("keepUnchanged: only volatile parts differ → the existing bytes; any real change → the new text", () => {
+	let note = (updated, line, stamp = "2026-12-01 09:00") => `---\ntitle: "跌倒預防"\nupdated: ${updated}\n---\n# 跌倒預防\n\n🔄 ${stamp} 更新\n\n${line}\n`;
+	let a = note("2026-12-01T09:00:00Z", "共 12 篇");
+	let pats = [core.stampPattern("🔄 ", " 更新")];
+	// identical
+	assert.equal(core.keepUnchanged(a, a, { keys: ["updated"] }), a);
+	// null existing
+	assert.equal(core.keepUnchanged(null, a), a);
+	assert.equal(core.keepUnchanged(undefined, a), a);
+	// only updated + the stamp line differ
+	let b = note("2026-12-11T10:23:00Z", "共 12 篇", "2026-12-11 10:23");
+	assert.equal(core.keepUnchanged(a, b, { keys: ["updated"], patterns: pats }), a);
+	// without the pattern the stamp line is a real change
+	assert.equal(core.keepUnchanged(a, b, { keys: ["updated"] }), b);
+	// updated + a body line differ
+	let c = note("2026-12-11T10:23:00Z", "共 13 篇", "2026-12-11 10:23");
+	assert.equal(core.keepUnchanged(a, c, { keys: ["updated"], patterns: pats }), c);
+	// a key missing on one side
+	let d = a.replace("updated: 2026-12-01T09:00:00Z\n", "");
+	assert.equal(core.keepUnchanged(a, d, { keys: ["updated"] }), d);
+	// a timestamp elsewhere in the body (not between before/after) is not masked
+	let e1 = a + "\n記錄 2026-12-01 09:00\n";
+	let e2 = a + "\n記錄 2026-12-02 09:00\n";
+	assert.equal(core.keepUnchanged(e1, e2, { patterns: pats }), e2);
+	// an "updated:" line in the body (not the frontmatter) is not masked
+	let f1 = a + "\nupdated: 1\n";
+	let f2 = a + "\nupdated: 2\n";
+	assert.equal(core.keepUnchanged(f1, f2, { keys: ["updated"] }), f2);
+	// CRLF is not normalised
+	let crlf = a.replace(/\n/g, "\r\n");
+	assert.equal(core.keepUnchanged(crlf, a, { keys: ["updated"] }), a);
+	assert.equal(core.keepUnchanged(crlf, b.replace(/\n/g, "\r\n"), { keys: ["updated"], patterns: pats }), crlf);
+	// day-only stamps
+	let day = core.stampPattern("目前沒有文獻筆記（", " 檢查）", { day: true });
+	assert.equal(core.keepUnchanged("目前沒有文獻筆記（2026-12-01 檢查）", "目前沒有文獻筆記（2026-12-11 檢查）", { patterns: [day] }), "目前沒有文獻筆記（2026-12-01 檢查）");
+	// special characters in before/after are escaped
+	let paren = core.stampPattern("（", " 更新）");
+	assert.equal(core.keepUnchanged("首頁（2026-12-01 09:00 更新）", "首頁（2026-12-11 10:23 更新）", { patterns: [paren] }), "首頁（2026-12-01 09:00 更新）");
+});
