@@ -867,3 +867,52 @@ test("勾選清單 in Obsidian: ticked in the note → straight to the import (n
 	assert.equal(env.dialogs.length, 1, "no window");
 	same(env.errors, []);
 });
+
+test("1.1.0 auto-writer: on the computer that doesn't do the automatic updates the hourly run searches nothing and writes nothing; 現在跑一次 still works", async () => {
+	let env = await setup();
+	let { ZB, collection } = env;
+	ZB.topicBot.runtime.ask = (init) => ({ action: "run", query: "falls AND exercise", core: init.choices.filter(c => c.picked).map(c => c.key), sources: init.sources });
+	await ZB.topicBot.setup(collection);
+	let file = path.join(env.vault, ...NOTE);
+	let note = fs.readFileSync(file, "utf8");
+	// Computer 1's marker arrives with the folder
+	fs.mkdirSync(path.join(env.vault, ".zotmax"));
+	fs.writeFileSync(path.join(env.vault, ".zotmax", "auto-writer.json"), ZB.autoWriter.buildMarker({ deviceId: "DESKTOP00001", name: "研究室桌機", claimedAt: "2026-09-01T00:00:00.000Z" }));
+	let bots = env.prefStore["extensions.zotero-bridge.topicBot.bots"];
+	ZB.topicBot.runtime.now = () => new Date("2026-10-24T09:00:00Z");
+	env.state.pubmedIDs = ["41000001", "41000004"];
+	let requests = env.net.log.length;
+	same(await ZB.topicBot.runAll({}), [null]);
+	assert.equal(env.net.log.length, requests, "no PubMed or OpenAlex request");
+	assert.equal(fs.readFileSync(file, "utf8"), note, "the list note is not written");
+	assert.equal(env.prefStore["extensions.zotero-bridge.topicBot.bots"], bots, "the bot's dates, seen list and stats untouched");
+	assert.equal(env.descriptions.filter(d => /由「研究室桌機」負責/.test(d)).length, 1, "the one-time notice");
+	// 現在跑一次 on this computer: searches and writes
+	let manual = await ZB.topicBot.run(collection, { manual: true });
+	assert.ok(manual && manual.fresh >= 1);
+	assert.ok(env.net.log.length > requests);
+	// 改由這台電腦負責: the next scheduled run goes ahead
+	await ZB.autoWriter.claim(env.vault, { force: true });
+	ZB.topicBot.runtime.now = () => new Date("2026-10-26T09:00:00Z");
+	env.state.pubmedIDs = ["41000002"];
+	let [auto] = await ZB.topicBot.runAll({});
+	assert.ok(auto, "ran in the background");
+	same(env.errors, []);
+});
+
+test("1.1.0: a list refresh that changes nothing leaves the note file alone", async () => {
+	let env = await setup();
+	let { ZB, collection } = env;
+	ZB.topicBot.runtime.ask = (init) => ({ action: "run", query: "falls AND exercise", core: init.choices.filter(c => c.picked).map(c => c.key), sources: init.sources });
+	await ZB.topicBot.setup(collection);
+	let file = path.join(env.vault, ...NOTE);
+	await ZB.topicBot.run(collection, { manual: true, refreshOnly: true });
+	let text = fs.readFileSync(file, "utf8");
+	let old = new Date("2020-01-01T00:00:00Z");
+	fs.utimesSync(file, old, old);
+	let r = await ZB.topicBot.run(collection, { manual: true, refreshOnly: true });
+	assert.ok(r, "the refresh ran");
+	assert.equal(fs.readFileSync(file, "utf8"), text);
+	assert.equal(fs.statSync(file).mtime.getTime(), old.getTime(), "not rewritten");
+	same(env.errors, []);
+});

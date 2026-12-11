@@ -220,7 +220,7 @@ test("buildCard: a new card is unticked; a refresh rewrites only the region and 
 	let moved = G.buildCard(ticked, PAIR, { stale: true }, { now: new Date("2026-12-03T11:00:00") });
 	assert.notEqual(moved, ticked);
 	assert.match(moved, /目前沒有文獻筆記（2026-12-03 檢查）/);
-	assert.match(moved, /\nupdated: "2026-12-03T/);
+	assert.ok(moved.includes(`\nupdated: "${new Date("2026-12-03T11:00:00").toISOString()}"\n`));
 	noBanned(fresh + again + stale, "buildCard");
 });
 

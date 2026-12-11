@@ -129,12 +129,15 @@ test("3 每日新文獻: no bot → todo; a bot → 持續中 (待看 first, the
 
 test("3 每日新文獻, a stale bot: the vault block says the day it last ran (the same bytes +1 d and +5 d); the window keeps the day count", () => {
 	let at = "2026-11-28T01:00:00Z";
+	// The day it ran, in this computer's time zone
+	let ran = new Date(at);
+	let ranDay = `${ran.getFullYear()}-${String(ran.getMonth() + 1).padStart(2, "0")}-${String(ran.getDate()).padStart(2, "0")}`;
 	let at3 = new Date(Date.parse(at) + 3 * 86400000);
 	let later = days => new Date(at3.getTime() + days * 86400000).toISOString();
 	let m = now => P.model(facts({ now, inbox: { pending: 0, high: 0, at } }), { isOn: ALL_ON });
 	for (let layout of ["board", "classic"]) {
 		let blocks = [0, 1, 5].map(d => P.markdownBlock(m(later(d)), { layout }));
-		assert.match(blocks[0], /➡️ 機器人上次跑是 2026-11-28：現在跑一次/, layout);
+		assert.ok(blocks[0].includes(`➡️ 機器人上次跑是 ${ranDay}：現在跑一次`), layout);
 		assert.doesNotMatch(blocks[0], /天沒跑了/, layout);
 		assert.equal(blocks[1], blocks[0], `${layout}: +1 d`);
 		assert.equal(blocks[2], blocks[0], `${layout}: +5 d`);
