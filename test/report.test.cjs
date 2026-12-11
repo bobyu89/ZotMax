@@ -210,6 +210,16 @@ test("buildEnv: every field, yes/no for the note targets and AI, the library as 
 	assert.match(R.buildEnv(envInfo({ ai: { configured: true, provider: "openai" } })), /^AI：有設定（OpenAI）$/m);
 	// Switch IDs come from the catalog; anything else is dropped
 	assert.doesNotMatch(R.buildEnv(envInfo({ on: ["../../etc", "a b", "statsExplainer"] })), /etc|a b/);
+	// 1.1.0: one notes folder on two computers (auto-writer.js), only with a folder set; no names, no paths
+	assert.doesNotMatch(R.buildEnv(envInfo()), /筆記資料夾同步/);
+	let syncLine = sync => R.buildEnv(envInfo({ sync })).split("\n").find(l => l.startsWith("筆記資料夾同步"));
+	assert.equal(syncLine({ git: true, writer: "mine" }), "筆記資料夾同步：Git 有；自動更新：這台電腦");
+	assert.equal(syncLine({ git: false, writer: "other" }), "筆記資料夾同步：Git 無；自動更新：另一台電腦");
+	assert.equal(syncLine({ git: false, writer: "none" }), "筆記資料夾同步：Git 無；自動更新：還沒指定");
+	assert.equal(syncLine({ git: true, writer: "unreadable" }), "筆記資料夾同步：Git 有；自動更新：讀不懂");
+	assert.equal(syncLine({ git: true, writer: "/home/bob/vault" }), "筆記資料夾同步：Git 有；自動更新：不明");
+	let order = R.buildEnv(envInfo({ sync: { git: true, writer: "mine" } })).split("\n");
+	assert.equal(order.indexOf("筆記資料夾同步：Git 有；自動更新：這台電腦"), order.indexOf("筆記：Obsidian 有設定，Notion 沒有") + 1, "right under the notes line");
 	assert.deepEqual([0, 99, 100, 1000, 1001, -1, NaN, null].map(R.bucket), ["<100", "<100", "100–1000", "100–1000", ">1000", "不明", "不明", "不明"]);
 });
 

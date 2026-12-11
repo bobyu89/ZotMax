@@ -371,7 +371,7 @@ test("回報問題: the dialog shows the exact environment text; 複製 copies i
 
 	let env1 = result.env;
 	for (let line of ["ZotMax：0.14.0", "Zotero：10.0.3", "系統：macOS 15.1", "語言：zh-TW", "身分：⚙️ 完整", "和身分不同的開關：無",
-		"筆記：Obsidian 有設定，Notion 有設定", "AI：有設定（Claude）", "設定精靈：已完成", "文獻數：100–1000"]) {
+		"筆記：Obsidian 有設定，Notion 有設定", "筆記資料夾同步：Git 無；自動更新：還沒指定", "AI：有設定（Claude）", "設定精靈：已完成", "文獻數：100–1000"]) {
 		assert.ok(env1.split("\n").includes(line), `${line} in\n${env1}`);
 	}
 	// The three ZotMax errors, newest first, no warnings, no other add-on
@@ -399,6 +399,7 @@ test("回報問題: 取消 (or closing the dialog) opens and copies nothing; a f
 	for (let line of ["筆記：Obsidian 沒有，Notion 沒有", "AI：沒有設定", "設定精靈：沒完成", "文獻數：<100", "最近的 ZotMax 錯誤：沒有", "身分：🎓 研究生論文", "和身分不同的開關：無"]) {
 		assert.ok(lines.includes(line), `${line} in\n${result.env}`);
 	}
+	assert.ok(!result.env.includes("筆記資料夾同步"), "no folder: no sync line");
 	// Switches changed by hand: counted and named, against the stored identity
 	env.answers.push(1);
 	env.ZB.features.setEnabled("reviewDraft", true);

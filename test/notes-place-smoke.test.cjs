@@ -496,3 +496,23 @@ test("nothing set: 選別的資料夾… on a folder that is already an Obsidian
 	assert.deepEqual(env.errors, []);
 	await vm.runInContext("shutdown()", env.context);
 });
+
+test("1.1.0 auto-writer: a background run without a notes place creates nothing (no folder, no marker); a plain folder is claimed like a vault", async () => {
+	let env = await setup();
+	let { ZB } = env;
+	let item = paper(env);
+	await ZB.main.run([item], { targets: ["notion", "obsidian"], ai: "reuse", silent: true, background: true });
+	assert.deepEqual(filesIn(env.home), [], "nothing anywhere");
+	assert.equal(env.prefStore[P + "autoWriter.deviceId"], undefined, "no device id needed");
+	// A plain notes folder: the first background run claims it and writes the note
+	let folder = DEFAULT_FOLDER(env);
+	fs.mkdirSync(folder, { recursive: true });
+	env.prefStore[P + "obsidian.vaultPath"] = folder;
+	env.prefStore[P + "notes.app"] = "folder";
+	await ZB.main.run([item], { targets: ["notion", "obsidian"], ai: "reuse", silent: true, background: true });
+	let files = filesIn(folder);
+	assert.ok(files.includes(path.join(".zotmax", "auto-writer.json")), files.join("\n"));
+	assert.ok(files.some(f => f.endsWith(".md")), "the literature note");
+	assert.equal((await ZB.autoWriter.state(folder)).decision, "mine");
+	assert.deepEqual(env.errors, []);
+});
