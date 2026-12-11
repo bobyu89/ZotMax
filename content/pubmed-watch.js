@@ -926,23 +926,13 @@
 		try {
 			if (config().autoCheck && featureOn("pubmedWatch") && !checking) {
 				let due = dueWatches(runtime.now());
-				// Only the computer that does the notes folder's automatic updates checks by itself (auto-writer.js): no
-				// request, no import, the watch state untouched (also keeps two computers from importing the same papers)
-				if (due.length && await mayRunInBackground()) await runAll({ auto: true, only: due });
+				if (due.length) await runAll({ auto: true, only: due });
 			}
 		}
 		catch (e) {
 			Zotero.logError(e);
 		}
 		schedule(TICK_MS);
-	}
-
-	/** The auto-writer gate for an automatic check: true without a notes folder (only the digest note goes there). */
-	async function mayRunInBackground() {
-		let ZB = scope.ZB;
-		if (!ZB.autoWriter) return true;
-		let settings = await ZB.main.readSettings();
-		return !settings.vaultPath || await ZB.autoWriter.allow(settings, "pubmedWatch");
 	}
 
 	function init() {
