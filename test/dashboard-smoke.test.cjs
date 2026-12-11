@@ -586,3 +586,32 @@ test("1.1.0: 更新研究儀表板 again an hour and a day later with no change 
 	assert.deepEqual(env.requests, []);
 	assert.deepEqual(env.errors, []);
 });
+
+test("1.1.0: the notice names only what was rewritten — the dashboard alone (AI 用量), a topic page alone (its block edited by hand)", async () => {
+	let env = await setup();
+	let ZB = env.context.ZB;
+	await ZB.main.run(library(env), { targets: ["obsidian"], ai: "reuse" });
+	let run = async () => {
+		let before = env.descriptions.length;
+		toolsEntry(env).onCommand();
+		await settle(() => env.descriptions.length > before);
+		return env.descriptions.at(-1);
+	};
+	assert.match(await run(), /^研究儀表板、首頁和主題頁都沒有變化，沒有改寫檔案：3 篇文獻/);
+	// AI usage is on the dashboard only: 首頁 and the topic page keep their bytes, the notice does not say they were updated
+	let topicPath = path.join(env.vault, "Zotero", "主題", "碩論／跌倒.md");
+	let homePath = path.join(env.vault, "Zotero", "首頁.md");
+	let topic = fs.readFileSync(topicPath, "utf8");
+	let home = fs.readFileSync(homePath, "utf8");
+	env.prefStore["extensions.zotero-bridge.usage.ledger"] = JSON.stringify(ZB.usage.recordUsage({}, { model: "test-model", usage: { input: 1000, output: 0 } }));
+	assert.match(await run(), /^已更新 Zotero\/研究儀表板\.md：3 篇文獻，已讀完成率 0%，待讀 3 篇，2 篇有資料品質問題。$/);
+	assert.equal(fs.readFileSync(topicPath, "utf8"), topic);
+	assert.equal(fs.readFileSync(homePath, "utf8"), home);
+	// A hand edit inside the topic page's block is put back: that page only
+	fs.writeFileSync(topicPath, topic.replace("%% zotero-bridge:end %%", "我寫錯地方了\n\n%% zotero-bridge:end %%"));
+	let dash = fs.readFileSync(dashboardPath(env), "utf8");
+	assert.match(await run(), /^研究儀表板沒有變化：3 篇文獻，已讀完成率 0%，待讀 3 篇，2 篇有資料品質問題。也更新了 1 個主題頁。$/);
+	assert.equal(fs.readFileSync(dashboardPath(env), "utf8"), dash);
+	assert.doesNotMatch(fs.readFileSync(topicPath, "utf8"), /我寫錯地方了/);
+	assert.deepEqual(env.errors, []);
+});

@@ -650,7 +650,9 @@
 			return [];
 		}
 		let out = [];
-		for (let child of children) {
+		// By file name: the folder's listing order differs between systems (and so would the topic pages' card lines)
+		let byName = (a, b) => (PathUtils.filename(a) < PathUtils.filename(b) ? -1 : PathUtils.filename(a) > PathUtils.filename(b) ? 1 : 0);
+		for (let child of children.slice().sort(byName)) {
 			let file = PathUtils.filename(child);
 			if (file.startsWith(".") || !/\.md$/i.test(file)) continue;
 			try {
@@ -700,7 +702,7 @@
 	/**
 	 * After the dashboard (topics.js writeAll, before the pages): every card's region and status rewritten from the
 	 * notes, offline (the PubMed fact stays as stored). ctx: { records, aliases, now, topicFor(path) → { path, name,
-	 * link, records } | null }. Returns the index (cardIndex); never throws.
+	 * link, records } | null, onWrite(path): called for each card rewritten }. Returns the index (cardIndex); never throws.
 	 */
 	async function refreshAll(settings, ctx = {}) {
 		let index = new Map();
@@ -714,7 +716,10 @@
 					let live = topic ? (topic.records || []).filter(r => !r.deleted) : [];
 					let facts = live.length ? offlineFacts(topic, gap, live, ctx.aliases) : { stale: true };
 					let text = buildCard(card.text, gap, facts, { now });
-					if (text !== card.text) await IOUtils.writeUTF8(card.path, text);
+					if (text !== card.text) {
+						await IOUtils.writeUTF8(card.path, text);
+						if (ctx.onWrite) ctx.onWrite(card.path);
+					}
 					let e = entryOf(Object.assign({}, card, { text, fm: dashboard.parseFrontmatter(core.splitFrontmatter(text).frontmatter || "") }), ctx.aliases);
 					if (!index.has(indexKey(e.collection, e.gapId))) index.set(indexKey(e.collection, e.gapId), e);
 				}

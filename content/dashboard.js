@@ -912,10 +912,46 @@
 	// What changes on every run without anything new (design 1.1.0 §3.2): `updated`, 「🔄 {stamp} 更新」 (看板), 「由 ZotMax 於
 	// {stamp} 依」 (classic), and 待讀最久's age, which grows by itself every day (「 · 已 N 天」, 「加入（已 N 天）」). A note
 	// that differs only there keeps its bytes: its ages then still match its own 更新 time
+	const AGE_PATTERNS = [/(?<= · 已 )\d+(?= 天$)/gmu, /(?<=加入（已 )\d+(?= 天）)/gu];
 	const VOLATILE = {
 		keys: ["updated"],
-		patterns: [core.stampPattern("🔄 ", " 更新"), core.stampPattern("由 ZotMax 於 ", " 依"), /(?<= · 已 )\d+(?= 天$)/gmu, /(?<=加入（已 )\d+(?= 天）)/gu],
+		patterns: [core.stampPattern("🔄 ", " 更新"), core.stampPattern("由 ZotMax 於 ", " 依"), ...AGE_PATTERNS],
 	};
+
+	/** Every 待讀最久 age (days) in a note's managed block (not a line the user copied into their own part), in order. */
+	function agesOf(text) {
+		let s = String(text);
+		let start = MARK_START_RE.exec(s);
+		let end = MARK_END_RE.exec(s);
+		let block = start && end && end.index > start.index ? s.slice(start.index, end.index) : s;
+		return AGE_PATTERNS.flatMap(re => [...block.matchAll(new RegExp(re.source, re.flags))].map(m => Number(m[0])));
+	}
+
+	/**
+	 * Did every age only grow with the time since `existing`'s own `updated`? The 看板 line shows no date, so a paper
+	 * whose date_added changed differs from the kept note only in its age: that is a change, not the clock.
+	 */
+	function agesFollowClock(existing, text, now) {
+		let before = agesOf(existing);
+		let after = agesOf(text);
+		if (before.length !== after.length) return false;
+		if (!before.length) return true;
+		let then = Date.parse(core.frontmatterScalar(core.splitFrontmatter(existing).frontmatter || "", "updated"));
+		if (!Number.isFinite(then)) return false;
+		let shift = (now.getTime() - then) / DAY_MS;
+		// An age a (a whole number of days, floored, never below 0) becomes, `shift` days later, one of these
+		return before.every((a, k) => after[k] >= (a === 0 ? 0 : Math.max(0, Math.floor(a + shift))) && after[k] <= Math.max(0, Math.ceil(a + 1 + shift) - 1));
+	}
+
+	/**
+	 * The dashboard note to write: `existing` byte for byte when only the times differ (VOLATILE, the ages grown by the
+	 * time since its `updated`), else the new note (design 1.1.0 §3.2).
+	 */
+	function dashboardText(existing, section, now) {
+		let text = buildDashboardNote(existing, section, { updated: now.toISOString() });
+		let kept = core.keepUnchanged(existing, text, VOLATILE);
+		return kept === existing && existing !== text && !agesFollowClock(existing, text, now) ? text : kept;
+	}
 
 	/**
 	 * The dashboard note. With `existing`, only `type`/`updated` in the frontmatter and the
@@ -1149,7 +1185,7 @@
 		let path = PathUtils.join(dir, name + ".md");
 		let existing = (await IOUtils.exists(path)) ? await IOUtils.readUTF8(path) : null;
 		// Only the times differ (another hour, another computer): the file keeps its bytes, git sees no change
-		let text = core.keepUnchanged(existing, buildDashboardNote(existing, section, { updated: now.toISOString() }), VOLATILE);
+		let text = dashboardText(existing, section, now);
 		if (text !== existing) await IOUtils.writeUTF8(path, text);
 		// 首頁 and 主題頁 (topics.js) from the same records; never throws
 		let topics = scope.ZB && scope.ZB.topics
@@ -1188,11 +1224,14 @@
 				let result = await update(settings);
 				let s = result.stats;
 				// Nothing new since the last run: no file rewritten (design 1.1.0 §3.2)
-				let same = !result.written && !(result.topics && result.topics.written);
-				ZB.main.notify(headline, (same ? `研究儀表板、首頁和主題頁都沒有變化，沒有改寫檔案：${s.total} 篇文獻，已讀完成率 ${s.readPercent}%`
-					: `已更新 ${result.relPath}：${s.total} 篇文獻，已讀完成率 ${s.readPercent}%`)
-					+ `，待讀 ${s.unread.length} 篇${s.issues.length ? `，${s.issues.length} 篇有資料品質問題` : ""}。`
-					+ (result.topics && !same ? `也更新了 ${result.topics.home} 和 ${result.topics.topics} 個主題頁。` : ""));
+				let t = result.topics;
+				let same = !result.written && !(t && t.written);
+				// Only what was really rewritten: an unchanged dashboard, 首頁 or topic page keeps its bytes
+				let also = t && !same ? [t.homeWritten ? t.home : "", t.pages ? `${t.pages} 個主題頁` : ""].filter(Boolean) : [];
+				ZB.main.notify(headline, (same ? "研究儀表板、首頁和主題頁都沒有變化，沒有改寫檔案："
+					: result.written ? `已更新 ${result.relPath}：` : "研究儀表板沒有變化：")
+					+ `${s.total} 篇文獻，已讀完成率 ${s.readPercent}%，待讀 ${s.unread.length} 篇${s.issues.length ? `，${s.issues.length} 篇有資料品質問題` : ""}。`
+					+ (also.length ? `也更新了 ${also.join(" 和 ")}。` : ""));
 				return result;
 			}
 			catch (e) {
@@ -1212,7 +1251,7 @@
 	return {
 		NOTE_NAME, BASE_NAME, ISSUE_LABELS,
 		parseFrontmatter, suspectChineseNames, noteRecord, issuesOf, projectRecord, aggregate, usageReport,
-		buildStatusPie, share, kpi, wikilink, cell, bestLevel, statusBar, lastRows, todoBoard, foldSection, metaCallout, boardDashboard, listCard, termKey, overviewBoard, splitTerms, gapMap, gapMapSection, chartsBoard, yearRows, monthRows, sparkline, buildDashboardSection, buildDashboardNote, buildDashboardBase,
+		buildStatusPie, share, kpi, wikilink, cell, bestLevel, statusBar, lastRows, todoBoard, foldSection, metaCallout, boardDashboard, listCard, termKey, overviewBoard, splitTerms, gapMap, gapMapSection, chartsBoard, yearRows, monthRows, sparkline, buildDashboardSection, buildDashboardNote, buildDashboardBase, dashboardText,
 		literatureRecords, projectRecords, update, afterSync, runFromMenu,
 	};
 });

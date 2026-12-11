@@ -682,3 +682,24 @@ test("1.1.0: writeAll a day and an hour later with no change rewrites no page (t
 		assert.ok(r.results[2].written >= 2, `${c.name}: ${r.results[2].written}`);
 	}
 });
+
+test("1.1.0: writeAll says what it really rewrote — pages (topic pages, stale ones too) and homeWritten — for 更新研究儀表板's notice", async () => {
+	let r = await runSplit({
+		switches: ON, days: ["2026-10-21T09:00:00Z", "2026-10-22T10:30:00Z", "2026-10-23T11:00:00Z"],
+		seed: (vault) => {
+			let stale = path.join(vault, "Zotero/10 文獻/舊分類/00 舊分類 總覽.md");
+			fs.mkdirSync(path.dirname(stale), { recursive: true });
+			fs.writeFileSync(stale, "---\ntype: \"topic\"\nzotero_collection: \"舊分類\"\nstudies: 3\n---\n\n# 舊分類\n\n%% zotero-bridge:start %%\n\nold\n\n%% zotero-bridge:end %%\n");
+		},
+		recordsFor: k => (k < 2 ? splitRecords() : splitRecords().map(x => (x.title === "B" ? Object.assign({}, x, { status: "已讀" }) : x))),
+	});
+	assert.deepEqual(r.errors, []);
+	let [one, two, three] = r.results;
+	assert.equal(one.pages, one.topics + 1, "every topic page and the stale one");
+	assert.equal(one.homeWritten, true);
+	assert.deepEqual([two.pages, two.homeWritten, two.written], [0, false, 0]);
+	// B (碩論/跌倒) read: its page, its planet's page (the island cards) and 首頁
+	assert.ok(three.pages >= 2 && three.pages < three.topics, String(three.pages));
+	assert.equal(three.homeWritten, true);
+	assert.ok(three.written >= three.pages + 1);
+});

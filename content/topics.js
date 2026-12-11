@@ -795,7 +795,8 @@
 	/**
 	 * Write 首頁.md and the topic pages: 主題/*.md (flat) or "00 <name> 總覽.md" in each collection's folder under
 	 * 10 文獻 (organized, core.js LAYOUTS). ctx (from dashboard.update): { records, stats, reviews, latestReport,
-	 * layout, aliases, now }. Returns { home: relPath, topics: n, written: n }.
+	 * layout, aliases, now }. Returns { home: relPath, topics: n, written: n (every file rewritten: pages, evidence maps,
+	 * 缺口論證卡), pages: n (topic pages rewritten, stale ones too), homeWritten, organized, planets }.
 	 */
 	async function writeAll(settings, ctx) {
 		let now = ctx.now || new Date();
@@ -807,6 +808,8 @@
 		let dashboardLink = rel(core.vaultPage(settings, "dashboard"));
 		let entries = [];
 		let written = 0;
+		// What was really rewritten (design 1.1.0 §3.2: a page that only got another time keeps its bytes)
+		let pagesWritten = 0;
 		let done = new Set();
 		let bots = topicBots();
 		let botFor = path => bots.find(b => b.path === path) || null;
@@ -868,7 +871,7 @@
 		}
 		// 🧭 缺口論證卡: every card's facts and status from the notes first (offline), for the pages' badges
 		let G = gapCardsOn() ? scope.ZB.gapCards : null;
-		let gapIndex = G ? await G.refreshAll(settings, { records: ctx.records, aliases: ctx.aliases, now, topicFor: path => (pages.find(x => x.topic.path === path) || {}).topic || null }) : null;
+		let gapIndex = G ? await G.refreshAll(settings, { records: ctx.records, aliases: ctx.aliases, now, onWrite: () => written++, topicFor: path => (pages.find(x => x.topic.path === path) || {}).topic || null }) : null;
 		// ☀️ 今天先做這件: the planets' quests in 首頁's order
 		let todayList = [];
 		let projectOn = projectModule();
@@ -948,7 +951,10 @@
 			let text = core.keepUnchanged(existing, buildPage(existing, topicSection(topic, stats, Object.assign({ now, layout: ctx.layout, homeLink, dashboardLink, organized, canvasLink, bot: botFor(topic.path), planet: planetMd, backLink },
 				gapCards ? { gapCards } : {}, project && project.block ? { project: project.block } : {})), topic.name,
 				{ type: "topic", zotero_collection: topic.path, studies: stats.total, updated: now.toISOString() }), TOPIC_VOLATILE);
-			if (await writeIfChanged(path, text, existing)) written++;
+			if (await writeIfChanged(path, text, existing)) {
+				written++;
+				pagesWritten++;
+			}
 		}
 		// Topic pages left from collections that have no notes now: their block says so
 		for (let child of await topicPageFiles(settings)) {
@@ -958,7 +964,10 @@
 				let fm = dashboard.parseFrontmatter(core.splitFrontmatter(existing).frontmatter || "");
 				if (fm.type !== "topic") continue;
 				let text = core.keepUnchanged(existing, buildPage(existing, staleSection(String(fm.zotero_collection || ""), { now }), "", { studies: 0 }), STALE_VOLATILE);
-				if (await writeIfChanged(child, text, existing)) written++;
+				if (await writeIfChanged(child, text, existing)) {
+					written++;
+					pagesWritten++;
+				}
 			}
 			catch (e) {
 				Zotero.debug(`ZotMax: topics skipped ${child}: ${e}`);
@@ -975,8 +984,9 @@
 		let homePath = PathUtils.join(settings.vaultPath, ...folderParts, homeName + ".md");
 		let existing = await readIfExists(homePath);
 		let text = core.keepUnchanged(existing, buildPage(existing, section, HOME_NAME, { type: "home", updated: now.toISOString() }), HOME_VOLATILE);
-		if (await writeIfChanged(homePath, text, existing)) written++;
-		return { home: rel(homeName + ".md"), topics: entries.length, written, organized, planets: maps };
+		let homeWritten = await writeIfChanged(homePath, text, existing);
+		if (homeWritten) written++;
+		return { home: rel(homeName + ".md"), topics: entries.length, written, pages: pagesWritten, homeWritten, organized, planets: maps };
 	}
 
 	/**

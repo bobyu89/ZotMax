@@ -328,3 +328,41 @@ test("currentGap: a card keeps pointing at its cell after the 概念卡片 alias
 	let rct = G.gapFromCard({ gap_id: "rct-no-sr", gap_kind: "rct-no-sr", zotero_collection: "碩論/跌倒" });
 	assert.equal(G.currentGap(rct, aliases), rct);
 });
+
+test("1.1.0: cards are read by file name, whatever order the folder lists them in (the topic page's card lines are the same on every system); refreshAll reports each card it rewrites", async () => {
+	let PAIR2 = { id: "pair:衛教×跌倒率", kind: "pair", topic: "碩論/跌倒", i: { key: "衛教", name: "衛教" }, o: { key: "跌倒率", name: "跌倒率" }, label: "衛教 × 跌倒率" };
+	let settings = { vaultPath: "/v", structure: "flat", defaults: { obsidianFolder: "Zotero" } };
+	let dir = ["/v", ...G.folderOf(settings)].join("/");
+	let files = new Map();
+	for (let gap of [PAIR, PAIR2]) files.set(`${dir}/${G.cardFileName("碩論/跌倒", gap)}.md`, G.buildCard(null, gap, facts(), { now: NOW }));
+	let saved = { IOUtils: globalThis.IOUtils, PathUtils: globalThis.PathUtils, Zotero: globalThis.Zotero };
+	let order = list => list;
+	let writes = [];
+	globalThis.PathUtils = { join: (...p) => p.join("/"), filename: p => p.split("/").pop() };
+	globalThis.IOUtils = {
+		getChildren: async () => order([...files.keys()]),
+		readUTF8: async p => files.get(p),
+		writeUTF8: async (p, t) => { writes.push(p); files.set(p, t); },
+	};
+	globalThis.Zotero = { logError: (e) => { throw e; }, debug: () => {} };
+	try {
+		let lines = async () => G.gapLines([], await G.cardIndex(settings, null), { layout: "classic", collection: "碩論/跌倒" });
+		order = list => list.slice().sort();
+		let sorted = await lines();
+		assert.ok(sorted.indexOf("衛教 × 跌倒率") >= 0 && sorted.indexOf("運動 × 跌倒率") >= 0, sorted);
+		order = list => list.slice().sort().reverse();
+		assert.equal(await lines(), sorted, "listed in reverse: the same lines");
+		// The collection has no notes now: both cards go stale (written, reported); the next day nothing is written
+		let reported = [];
+		await G.refreshAll(settings, { records: [], now: NOW, topicFor: () => null, onWrite: p => reported.push(p) });
+		assert.equal(reported.length, 2);
+		assert.deepEqual(reported.slice().sort(), writes.slice().sort());
+		reported = [];
+		await G.refreshAll(settings, { records: [], now: new Date(NOW.getTime() + 86400000), topicFor: () => null, onWrite: p => reported.push(p) });
+		assert.deepEqual(reported, []);
+		assert.equal(writes.length, 2);
+	}
+	finally {
+		Object.assign(globalThis, saved);
+	}
+});

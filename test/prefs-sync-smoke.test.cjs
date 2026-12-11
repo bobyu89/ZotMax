@@ -270,7 +270,7 @@ function makeEnv(prefs) {
 		},
 	});
 	vm.runInContext(fs.readFileSync(path.join(ROOT, "bootstrap.js"), "utf8"), context, { filename: "bootstrap.js" });
-	return { context, Zotero, prefStore, errors, launched };
+	return { context, Zotero, IOUtils, prefStore, errors, launched };
 }
 
 async function boot(kind, prefs = {}) {
@@ -288,7 +288,8 @@ async function boot(kind, prefs = {}) {
 function openPane(env) {
 	let xhtml = fs.readFileSync(path.join(ROOT, "content", "preferences.xhtml"), "utf8");
 	let { window } = new JSDOM(`<box xmlns="${XUL_NS}" xmlns:html="${HTML_NS}">${xhtml}</box>`, { contentType: "application/xml" });
-	let paneScope = vm.createContext({ Zotero: env.Zotero, window, document: window.document, Event: window.Event, setTimeout, clearTimeout });
+	// IOUtils: a settings window has it (the pane checks the folder is there)
+	let paneScope = vm.createContext({ Zotero: env.Zotero, IOUtils: env.IOUtils, window, document: window.document, Event: window.Event, setTimeout, clearTimeout });
 	vm.runInContext(fs.readFileSync(path.join(ROOT, "content", "preferences.js"), "utf8"), paneScope);
 	window.Element.prototype.scrollIntoView = function () {};
 	let field = window.document.createElementNS(HTML_NS, "input");
@@ -413,7 +414,16 @@ for (let kind of ["stub", "real"]) {
 		let input = p.$("#zb-device-name");
 		assert.equal(input.getAttribute("preference"), P + "autoWriter.deviceName");
 		assert.equal(input.getAttribute("placeholder"), env.A.hostName());
-		assert.equal(p.$('label[for="zb-device-name"]').getAttribute("value"), "這台電腦的名稱：");
+		// An HTML label (text, for=): labels the HTML input for assistive tech and has text, as the e2e pane check wants
+		let label = p.$('[for="zb-device-name"]');
+		assert.equal(label.namespaceURI, HTML_NS);
+		assert.equal(label.textContent, "這台電腦的名稱：");
+		assert.equal(label.getAttribute("data-l10n-id"), "zotero-bridge-prefs-device-name");
+		assert.equal(input.getAttribute("aria-describedby"), "zb-device-name-hint");
+		assert.ok(p.$("#zb-device-name-hint"));
+		// Every localized element of the sub-area shows text before Fluent runs (the e2e 「untranslated」 check)
+		let empty = [...p.$("#zb-multi").querySelectorAll("[data-l10n-id]")].filter(e => !e.textContent.trim() && !e.getAttribute("label"));
+		assert.deepEqual(empty.map(e => e.getAttribute("data-l10n-id")), []);
 		p.command("#zb-auto-writer-claim");
 		await until(() => line.getAttribute("data-l10n-id") === "zotero-bridge-prefs-auto-writer-mine", "mine");
 		assert.equal((await readMarker(vault)).deviceId, env.A.deviceId());
@@ -623,3 +633,100 @@ test("建立 .gitignore that fails: 寫入 .gitignore 失敗 with the reason, no
 	assert.equal(env.errors.length, 1);
 	p.unload();
 });
+
+// ---------- review fixes (1.1.0): a folder that isn't there; the folder changing during a click ----------
+
+for (let kind of ["stub", "real"]) {
+	let opts = kind === "real" && !REAL ? { skip: "content/auto-writer.js is not loaded by bootstrap.js yet" } : {};
+	let name = s => `${kind}: ${s}`;
+
+	test(name("a folder that isn't there (typed half-way, moved): no Git hint from a parent's .git, no buttons, one line why; nothing created"), opts, async (t) => {
+		let vault = await tempVault(t);
+		await fsp.mkdir(path.join(path.dirname(vault), ".git"));
+		let gone = path.join(vault, "還沒建立");
+		let env = await boot(kind, { [P + "obsidian.vaultPath"]: gone });
+		let p = openPane(env);
+		let shown = await p.api.refreshMultiComputer();
+		assert.equal(shown.decision, "missing");
+		assert.equal(p.hidden("#zb-multi"), false);
+		assert.ok(p.hidden("#zb-sync-box"), "a parent's .git must not read as 「這個資料夾用 Git 同步」");
+		assert.ok(p.hidden("#zb-gitignore"));
+		assert.equal(p.hidden("#zb-git-guide"), false);
+		assert.ok(p.hidden("#zb-autosync-writer"));
+		let status = p.$("#zb-git-status");
+		assert.equal(status.querySelector("span").getAttribute("data-l10n-id"), "zotero-bridge-prefs-multi-missing");
+		assert.equal(status.textContent, "找不到這個資料夾：先選一個存在的筆記資料夾，才能建立 .gitignore 或指定負責自動更新的電腦。");
+		// The API behind the buttons writes nothing either
+		await p.api.writeGitignore();
+		await p.api.claimAutoWriter();
+		assert.equal(fs.existsSync(gone), false);
+		assert.equal(status.querySelector("span").getAttribute("data-l10n-id"), "zotero-bridge-prefs-multi-missing");
+		// The folder appears (created in Explorer, the path finished): the sub-area follows on the next refresh
+		await fsp.mkdir(gone);
+		shown = await p.api.refreshMultiComputer();
+		assert.equal(shown.decision, "none");
+		assert.equal(p.shown("#zb-sync-box"), true, "now the parent's Git applies");
+		assert.equal(p.hidden("#zb-gitignore"), false);
+		assert.equal(status.textContent, "");
+		p.unload();
+		assert.deepEqual(env.errors, []);
+	});
+
+	test(name("the folder changes while 「改由這台電腦負責」 or 「建立 .gitignore」 runs: the new folder shows without the old folder's result"), opts, async (t) => {
+		let vault = await tempVault(t);
+		let other = await tempVault(t);
+		await writeMarker(vault, FOREIGN);
+		await writeMarker(other, FOREIGN);
+		let env = await boot(kind, { [P + "obsidian.vaultPath"]: vault });
+		let claim = env.A.claim;
+		env.A.claim = async (...args) => {
+			let r = await claim.apply(env.A, args);
+			env.Zotero.Prefs.set(P + "obsidian.vaultPath", other);
+			return r;
+		};
+		let p = openPane(env);
+		await p.api.refreshMultiComputer();
+		let shown = await p.api.claimAutoWriter();
+		assert.equal((await readMarker(vault)).deviceId, env.A.deviceId(), "the click was for the first folder");
+		assert.equal(shown.vault, other);
+		assert.equal(shown.decision, "other");
+		assert.equal(p.$("#zb-git-status").textContent, "", "「已改由這台電腦負責」 belongs to the other folder");
+		assert.equal(p.$("#zb-auto-writer").getAttribute("data-l10n-id"), "zotero-bridge-prefs-auto-writer-other");
+		// 建立 .gitignore the same way
+		env.A.claim = claim;
+		let write = env.A.writeGitignore;
+		env.A.writeGitignore = async (...args) => {
+			let r = await write.apply(env.A, args);
+			env.Zotero.Prefs.set(P + "obsidian.vaultPath", vault);
+			return r;
+		};
+		shown = await p.api.writeGitignore();
+		assert.ok(fs.existsSync(path.join(other, ".gitignore")));
+		assert.equal(shown.vault, vault);
+		assert.equal(p.$("#zb-git-status").textContent, "");
+		p.unload();
+		assert.deepEqual(env.errors, []);
+	});
+}
+
+for (let kind of ["stub", "real"]) {
+	let opts = kind === "real" && !REAL ? { skip: "content/auto-writer.js is not loaded by bootstrap.js yet" } : {};
+	test(`${kind}: 建立 .gitignore while another computer's marker arrives (Git pull): no 「也接下了自動更新」, that marker stays`, opts, async (t) => {
+		let vault = await tempVault(t);
+		let env = await boot(kind, { [P + "obsidian.vaultPath"]: vault });
+		let write = env.A.writeGitignore;
+		env.A.writeGitignore = async (...args) => {
+			let r = await write.apply(env.A, args);
+			await writeMarker(vault, FOREIGN);
+			return r;
+		};
+		let p = openPane(env);
+		await p.api.refreshMultiComputer();
+		let shown = await p.api.writeGitignore();
+		assert.deepEqual([...p.$("#zb-git-status").querySelectorAll("span")].map(s => s.getAttribute("data-l10n-id")), ["zotero-bridge-prefs-gitignore-created"]);
+		assert.equal((await readMarker(vault)).deviceId, "deskTop12345");
+		assert.equal(shown.decision, "other");
+		p.unload();
+		assert.deepEqual(env.errors, []);
+	});
+}

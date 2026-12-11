@@ -483,6 +483,7 @@
 		gitignoreClaimed: ["zotero-bridge-prefs-gitignore-claimed", "這台電腦也接下了自動更新。"],
 		gitignoreFailed: ["zotero-bridge-prefs-gitignore-failed", "寫入 .gitignore 失敗：{ $error }"],
 		autosyncNotWriter: ["zotero-bridge-prefs-autosync-not-writer", "這台電腦不負責自動更新：自動同步只更新 Notion，筆記資料夾由「{ $name }」更新。"],
+		missing: ["zotero-bridge-prefs-multi-missing", "找不到這個資料夾：先選一個存在的筆記資料夾，才能建立 .gitignore 或指定負責自動更新的電腦。"],
 	};
 
 	// timer: the debounced refresh; gen: the latest refresh (an older one's answer is dropped); last: what it showed
@@ -546,6 +547,20 @@
 		return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 	}
 
+	/**
+	 * Whether the folder is there. A path typed half-way, or a folder that was moved, is not: nothing is offered
+	 * for it (a parent's .git would otherwise read as 「這個資料夾用 Git 同步」). Unknown (no IOUtils) counts as there.
+	 */
+	async function folderExists(path) {
+		try {
+			if (typeof IOUtils === "undefined") return true;
+			return !!(await IOUtils.exists(path));
+		}
+		catch (e) {
+			return true;
+		}
+	}
+
 	function markerName(marker) {
 		return (marker && (String(marker.name || "").trim() || marker.deviceId)) || "";
 	}
@@ -580,11 +595,13 @@
 		if (!A || !vault) return hide();
 		let st = null;
 		let gi = null;
+		let there = true;
 		try {
-			[st, gi] = await Promise.all([
+			[st, gi, there] = await Promise.all([
 				A.state(vault),
-				// A folder that isn't there yet: offer 建立 .gitignore all the same
+				// A .gitignore that can't be read: the button offers to create one (writeGitignore says what fails)
 				Promise.resolve().then(() => A.gitignoreStatus(vault)).catch(() => null),
+				folderExists(vault),
 			]);
 		}
 		catch (e) {
@@ -594,6 +611,16 @@
 		if (gen !== multi.gen) return multi.last;
 		if (!st || st.decision === "off") return hide();
 		try {
+			if (!there) {
+				// A folder that isn't there: the heading, the hint, the guide and one line saying why nothing else shows
+				setHidden(box, false);
+				setHidden(document.getElementById("zb-sync-box"), true);
+				setHidden(document.getElementById("zb-gitignore"), true);
+				if (writerLine) setHidden(writerLine, true);
+				multiStatus([["missing"]]);
+				multi.last = { vault, decision: "missing", state: st, gitignore: gi };
+				return multi.last;
+			}
 			let decision = st.decision;
 			let git = !!st.git;
 			let foreign = decision === "other" || decision === "unreadable";
@@ -653,15 +680,19 @@
 		return multiBusy("zb-auto-writer-claim", async () => {
 			let A = autoWriterAPI();
 			let vault = multiVaultPath();
-			if (!A || !vault) return refreshMultiComputer();
+			if (!A || !vault || !(await folderExists(vault))) return refreshMultiComputer();
+			let entries;
 			try {
 				await A.claim(vault, { force: true });
-				multiStatus([["claimed"]]);
+				entries = [["claimed"]];
 			}
 			catch (e) {
 				Zotero.logError(e);
-				multiStatus([["claimFailed", { error: e.message || String(e) }]]);
+				entries = [["claimFailed", { error: e.message || String(e) }]];
 			}
+			// The folder changed while this ran: its sub-area shows the new folder, not this result
+			if (multiVaultPath() !== vault) return refreshMultiComputer();
+			multiStatus(entries);
 			return refreshMultiComputer({ keepStatus: true });
 		});
 	}
@@ -671,7 +702,8 @@
 		return multiBusy("zb-gitignore", async () => {
 			let A = autoWriterAPI();
 			let vault = multiVaultPath();
-			if (!A || !vault) return refreshMultiComputer();
+			// Never into a folder that isn't there (the refresh says so)
+			if (!A || !vault || !(await folderExists(vault))) return refreshMultiComputer();
 			let entries;
 			try {
 				let before = await A.state(vault);
@@ -682,8 +714,9 @@
 						: ["gitignoreComplete"]];
 				if (before && before.decision === "none") {
 					try {
-						await A.claim(vault);
-						entries.push(["gitignoreClaimed"]);
+						// claim() leaves a marker that arrived meanwhile (another computer's) alone: say so only when it is ours
+						let after = await A.claim(vault);
+						if (after && after.decision === "mine") entries.push(["gitignoreClaimed"]);
 					}
 					catch (e) {
 						Zotero.logError(e);
@@ -694,6 +727,7 @@
 				Zotero.logError(e);
 				entries = [["gitignoreFailed", { error: e.message || String(e) }]];
 			}
+			if (multiVaultPath() !== vault) return refreshMultiComputer();
 			multiStatus(entries);
 			return refreshMultiComputer({ keepStatus: true });
 		});

@@ -124,7 +124,7 @@ test("SCRIPTS: auto-writer.js loads right after secrets.js; ZB.autoWriter has th
 	assert.equal(env.AW.MARKER_DIR, ".zotmax");
 	assert.equal(env.AW.MARKER_FILE, "auto-writer.json");
 	assert.ok(Array.isArray(env.AW.GITIGNORE_LINES));
-	for (let k of ["hostName", "now", "notify", "isWin"]) assert.equal(typeof env.AW.runtime[k], "function", k);
+	for (let k of ["hostName", "now", "notify", "canNotify", "isWin"]) assert.equal(typeof env.AW.runtime[k], "function", k);
 	// Startup creates no device id and no marker
 	assert.equal(env.prefStore[P + "autoWriter.deviceId"], undefined);
 	assert.deepEqual(env.errors, []);
@@ -366,4 +366,59 @@ test("writeGitignore and gitignoreStatus: created, appended (the user's lines ke
 	// The .gitignore never touches the marker (writeGitignore claims nothing by itself)
 	assert.equal(fs.existsSync(markerOf(vault)), false);
 	await assert.rejects(env.AW.writeGitignore(""));
+});
+
+test("a notice nobody can see (no Zotero window, or it is minimized) is kept for a later skip, not marked as told", async () => {
+	let vault = await tmp("zb-aw-");
+	let profile = { [P + "autoWriter.deviceId"]: "LAPTOP000001" };
+	let env = await boot({ prefStore: profile });
+	await writeForeign(env, vault);
+	// macOS: Zotero running with every window closed (the hourly topic-bot tick)
+	env.Zotero.getMainWindow = () => null;
+	assert.equal(await env.AW.allow({ vaultPath: vault }, "topicBot"), false);
+	assert.deepEqual(env.notices, []);
+	assert.equal(profile[P + "autoWriter.notified"], undefined, "not marked as told");
+	// Minimized: Zotero's progress window shows nothing either
+	env.Zotero.getMainWindow = () => ({ STATE_MINIMIZED: 2, windowState: 2 });
+	assert.equal(await env.AW.allow({ vaultPath: vault }, "topicBot"), false);
+	assert.deepEqual(env.notices, []);
+	// A window again: told once
+	env.Zotero.getMainWindow = () => ({ STATE_MINIMIZED: 2, windowState: 1 });
+	assert.equal(await env.AW.allow({ vaultPath: vault }, "autoSync"), false);
+	assert.equal(env.notices.length, 1);
+	assert.match(env.notices[0].text, /由「研究室桌機」負責/);
+	assert.equal(profile[P + "autoWriter.notified"], "DESKTOP00001|2026-09-01T00:00:00.000Z");
+	assert.equal(await env.AW.allow({ vaultPath: vault }, "autoSync"), false);
+	assert.equal(env.notices.length, 1);
+	// The unreadable notice (once per session) waits for a window the same way
+	fs.writeFileSync(markerOf(vault), "<<<<<<< HEAD\n{\n=======\n}\n>>>>>>> origin/main\n");
+	env.Zotero.getMainWindow = () => null;
+	assert.equal(await env.AW.allow({ vaultPath: vault }, "autoSync"), false);
+	assert.equal(env.notices.length, 1);
+	env.Zotero.getMainWindow = () => ({});
+	assert.equal(await env.AW.allow({ vaultPath: vault }, "autoSync"), false);
+	assert.equal(env.notices.length, 2);
+	assert.equal(env.notices[1].headline, "ZotMax：自動更新暫停");
+	assert.deepEqual(env.errors, []);
+});
+
+test("a writer this computer was told about comes back after this computer had taken over (a Git revert, a conflict resolved to the old marker): told again", async () => {
+	let vault = await tmp("zb-aw-");
+	let profile = { [P + "autoWriter.deviceId"]: "LAPTOP000001" };
+	let env = await boot({ prefStore: profile });
+	await writeForeign(env, vault);
+	let desktop = fs.readFileSync(markerOf(vault), "utf8");
+	assert.equal(await env.AW.allow({ vaultPath: vault }, "autoSync"), false);
+	assert.equal(env.notices.length, 1);
+	// 改由這台電腦負責, then the desktop's old marker comes back with the next pull
+	assert.equal((await env.AW.claim(vault, { force: true })).decision, "mine");
+	assert.equal(await env.AW.allow({ vaultPath: vault }, "autoSync"), true);
+	fs.writeFileSync(markerOf(vault), desktop);
+	assert.equal(await env.AW.allow({ vaultPath: vault }, "autoSync"), false);
+	assert.equal(env.notices.length, 2, "background writes stopped here again: the user is told");
+	assert.match(env.notices[1].text, /由「研究室桌機」負責/);
+	// Once
+	assert.equal(await env.AW.allow({ vaultPath: vault }, "retraction"), false);
+	assert.equal(env.notices.length, 2);
+	assert.deepEqual(env.errors, []);
 });

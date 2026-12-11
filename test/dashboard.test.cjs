@@ -432,3 +432,37 @@ test("撤稿提醒: noteRecord reads retraction/retraction_date; 已撤稿 leads
 	assert.match(board, /\[\[Zotero\/r\|Retracted RCT\]\]：⛔ 已撤稿/);
 	for (let w of ["不要引用", "請刪除", "已排除", "必須排除"]) assert.ok(!md.includes(w) && !board.includes(w), w);
 });
+
+test("1.1.0 dashboardText: only the times and the ages grown with them → the existing bytes; a paper whose date_added changed (看板 shows no date, only 「已 N 天」) → the new note", () => {
+	let records = (xAdded) => [
+		d.noteRecord(noteFM({ title: "Paper X", dateAdded: xAdded }), "Zotero/x.md"),
+		d.noteRecord(noteFM({ title: "Paper Y", dateAdded: "2026-10-01T06:00:00Z" }), "Zotero/y.md"),
+	];
+	let note = (existing, recs, now, layout) => d.dashboardText(existing, d.buildDashboardSection(d.aggregate(recs, { now }), { now, layout }), now);
+	let at = h => new Date(NOW.getTime() + h * 3600000);
+	for (let layout of ["board", "classic"]) {
+		let first = note(null, records("2026-09-01T00:00:00Z"), NOW, layout);
+		assert.match(first, layout === "board" ? /\[\[Zotero\/x\|Paper X\]\] · 已 37 天\n/ : /2026-09-01 加入（已 37 天）/, layout);
+		// Another hour, a day and a half, ten days (the same month): the clock only
+		for (let h of [1, 36, 10 * 24]) assert.equal(note(first, records("2026-09-01T00:00:00Z"), at(h), layout), first, `${layout} +${h} h`);
+		// X was added a month earlier than the note said (still the oldest, so the list keeps its order): a change
+		let moved = note(first, records("2026-08-01T00:00:00Z"), at(1), layout);
+		assert.notEqual(moved, first, `${layout}: date_added changed`);
+		assert.match(moved, layout === "board" ? /\[\[Zotero\/x\|Paper X\]\] · 已 68 天\n/ : /2026-08-01 加入（已 68 天）/, layout);
+		assert.ok(moved.includes(`\nupdated: "${at(1).toISOString()}"\n`), `${layout}: the new time`);
+		// …and the note it wrote is then kept a day later
+		assert.equal(note(moved, records("2026-08-01T00:00:00Z"), at(25), layout), moved, `${layout}: kept after`);
+	}
+	// A note without `updated` (or an unreadable one) cannot say how old its ages are: written
+	let first = note(null, records("2026-09-01T00:00:00Z"), NOW, "board");
+	let bare = first.replace(/\nupdated: [^\n]*/, "\nupdated: \"\"");
+	assert.notEqual(note(bare, records("2026-09-01T00:00:00Z"), at(1), "board"), bare);
+});
+
+test("1.1.0 dashboardText: an age line the user copied into their own part (it never grows) does not make the note change every day", () => {
+	let recs = [d.noteRecord(noteFM({ title: "Paper X", dateAdded: "2026-09-01T00:00:00Z" }), "Zotero/x.md")];
+	let note = (existing, now) => d.dashboardText(existing, d.buildDashboardSection(d.aggregate(recs, { now }), { now, layout: "board" }), now);
+	let first = note(null, NOW);
+	let mine = first + "\n- [[Zotero/x|Paper X]] · 已 37 天\n";
+	assert.equal(note(mine, new Date(NOW.getTime() + 36 * 3600000)), mine);
+});

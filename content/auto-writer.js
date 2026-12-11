@@ -128,11 +128,19 @@
 
 	// ---------- Zotero ----------
 
-	// Test hooks: the host name, the clock, the notice (main.notify), the platform
+	// Test hooks: the host name, the clock, the notice (main.notify), whether a notice can be seen now, the platform
 	let runtime = {
 		hostName: () => scope.Services.dns.myHostName,
 		now: () => new Date(),
 		notify: (headline, text) => scope.ZB.main.notify(headline, text),
+		// Zotero's progress window shows nothing without a main window or while it is minimized (on macOS Zotero keeps
+		// running with every window closed; the topic bots tick hourly): a notice is kept for a later skip then
+		canNotify: () => {
+			if (typeof Zotero === "undefined" || typeof Zotero.getMainWindow !== "function") return true;
+			let win = Zotero.getMainWindow();
+			if (!win) return false;
+			return !(win.STATE_MINIMIZED !== undefined && win.windowState === win.STATE_MINIMIZED);
+		},
 		isWin: () => !!(typeof Zotero !== "undefined" && Zotero.isWin),
 		isMac: () => !!(typeof Zotero !== "undefined" && Zotero.isMac),
 	};
@@ -314,6 +322,9 @@
 		if (d === "claim" || (opts.force && d !== "mine")) {
 			await writeMarker(vaultPath, { deviceId: id, name: deviceName(), claimedAt: runtime.now().toISOString() });
 			forget(vaultPath);
+			// This computer is the writer now: a later writer is news again, even one it was told about before (a Git
+			// revert or a conflict resolved to the older marker brings that marker back)
+			setPref("autoWriter.notified", "");
 			Zotero.debug(`ZotMax: this computer now does the background writes to the notes folder${d === "claim" ? "" : ` (was: ${d})`}`);
 		}
 		return state(vaultPath);
@@ -355,9 +366,20 @@
 		return p;
 	}
 
+	function canNotify() {
+		try {
+			return runtime.canNotify() !== false;
+		}
+		catch (e) {
+			return true;
+		}
+	}
+
 	function noticeOther(marker) {
 		let key = `${marker.deviceId}|${marker.claimedAt}`;
 		if (String(pref("autoWriter.notified") || "") === key) return;
+		// Not seen now (no window): not marked as told, so the next skip shows it
+		if (!canNotify()) return;
 		setPref("autoWriter.notified", key);
 		runtime.notify("ZotMax：這台電腦不做自動更新",
 			`筆記資料夾的自動更新（自動同步、撤稿提醒、搜尋機器人和 PubMed 追蹤的定時搜尋）由「${marker.name || "另一台電腦"}」負責；你在這台電腦按的指令照常可用。`
@@ -365,7 +387,7 @@
 	}
 
 	function noticeUnreadable(vaultPath) {
-		if (unreadableShown.has(vaultPath)) return;
+		if (unreadableShown.has(vaultPath) || !canNotify()) return;
 		unreadableShown.add(vaultPath);
 		runtime.notify("ZotMax：自動更新暫停",
 			"筆記資料夾裡的 .zotmax/auto-writer.json 讀不懂（多半是兩台電腦同時寫入造成的同步衝突），所以先不做自動更新。"
