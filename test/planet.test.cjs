@@ -764,3 +764,120 @@ test("開啟群島地圖 with no notes folder asks for one (it reads the notes);
 		globalThis.ZB = saved.ZB;
 	}
 });
+
+test("1.1.0 dayLabel: a log date as 今天／昨天／M/D from the viewer's day (a Date, its local day, or YYYY-MM-DD)", () => {
+	let today = new Date("2026-10-24T00:05:00");
+	assert.equal(P.dayLabel("2026-10-24", today), "今天");
+	assert.equal(P.dayLabel("2026-10-23", today), "昨天");
+	assert.equal(P.dayLabel("2026-10-20", today), "10/20");
+	assert.equal(P.dayLabel("2026-10-24", new Date("2026-10-24T23:59:00")), "今天", "the whole local day");
+	assert.equal(P.dayLabel("2026-10-24", "2026-10-25"), "昨天");
+	assert.equal(P.dayLabel("2026-12-31", "2027-01-01"), "昨天", "across a year");
+	assert.equal(P.dayLabel("2026-02-28", "2026-03-01"), "昨天", "across a month");
+	assert.equal(P.dayLabel("2026-03-28", "2026-03-30"), "3/28");
+	assert.equal(P.dayLabel("2026-10-25", "2026-10-24"), "10/25", "a day after the viewer's (another clock): the date");
+	assert.equal(P.dayLabel("今天", today), "今天", "a label from before 1.1.0 is shown as it is");
+});
+
+/** writeMap / writeCanvas over an in-memory disk; returns what they did. */
+async function withDisk(fn) {
+	let saved = { IOUtils: globalThis.IOUtils, PathUtils: globalThis.PathUtils };
+	let disk = new Map();
+	let writes = [];
+	globalThis.IOUtils = {
+		exists: async p => disk.has(p),
+		readUTF8: async p => disk.get(p),
+		writeUTF8: async (p, t) => {
+			writes.push(p);
+			disk.set(p, t);
+		},
+	};
+	globalThis.PathUtils = { join: (...p) => p.join("/") };
+	P.runtime.template = () => fs.readFileSync(path.join(__dirname, "../content/planet/planet.html"), "utf8");
+	try {
+		return await fn(disk, writes);
+	}
+	finally {
+		Object.assign(globalThis, saved);
+		delete P.runtime.template;
+	}
+}
+
+test("1.1.0: the map built at 23:50 and again at 00:10 the next day with the same notes keeps its bytes (written: false); the Canvas too; a real change is written", async () => {
+	let records = archipelago();
+	let evening = new Date("2026-10-24T23:50:00");
+	let night = new Date("2026-10-25T00:10:00");
+	let build = (now, rs = records) => {
+		let data = dataFor(rs, { now, bot: { pending: 2, high: 1, imported: 1, imports: [{ at: "2026-10-24T07:00:00", n: 1 }] }, levelUps: [{ at: "2026-10-23T22:00:00", island: "衛教", from: 20, to: 60 }] });
+		data.data.note = P.mapNote(now);
+		return data;
+	};
+	await withDisk(async (disk, writes) => {
+		let one = build(evening);
+		assert.ok(one.data.log.some(e => e.day === "2026-10-24") && one.data.log.some(e => e.day === "2026-10-23"), JSON.stringify(one.data.log));
+		assert.ok(!one.data.log.some(e => /今天|昨天/.test(e.day || "")), "no relative day in the file");
+		let first = await P.writeMap("v/碩論", "00 碩論 總覽", one.data);
+		assert.equal(first.written, true);
+		assert.equal(first.name, "00 碩論 星球地圖.html");
+		let bytes = disk.get(first.path);
+		let canvasWrites = 0;
+		await P.writeCanvas("v/碩論", ["碩論"], "00 碩論 總覽", P.planetCanvas(one.pl, one.data, { now: evening }), () => canvasWrites++);
+		assert.equal(canvasWrites, 1);
+
+		let two = build(night);
+		assert.deepEqual(two.data.log, one.data.log, "the same log after midnight");
+		let second = await P.writeMap("v/碩論", "00 碩論 總覽", two.data);
+		assert.equal(second.written, false, "not rewritten after midnight");
+		assert.equal(disk.get(first.path), bytes, "the same bytes");
+		await P.writeCanvas("v/碩論", ["碩論"], "00 碩論 總覽", P.planetCanvas(two.pl, two.data, { now: night }), () => canvasWrites++);
+		assert.equal(canvasWrites, 1, "the Canvas neither");
+		assert.equal(writes.length, 2);
+
+		// A paper read: a real change, written
+		let read = records.map(r => (r.title === "E" ? Object.assign({}, r, { status: "已讀" }) : r));
+		let third = await P.writeMap("v/碩論", "00 碩論 總覽", build(night, read).data);
+		assert.equal(third.written, true);
+		assert.notEqual(disk.get(first.path), bytes);
+	});
+});
+
+test("1.1.0: the map's own script labels the log's dates 今天／昨天／M/D from the viewer's clock (the same as dayLabel)", () => {
+	const { JSDOM, VirtualConsole } = require("jsdom");
+	let tpl = fs.readFileSync(path.join(__dirname, "../content/planet/planet.html"), "utf8");
+	let { data } = dataFor(archipelago());
+	data.note = P.mapNote(NOW);
+	data.log = [{ day: "2026-10-24" }, { t: "08:30", i: "📥", s: "x" }, { day: "2026-10-23" }, { t: "22:00", i: "📥", s: "y" }, { day: "2026-10-20" }, { t: "21:00", i: "📥", s: "z" }];
+	let html = P.fillTemplate(tpl, data);
+	let shown = (clock) => {
+		let vc = new VirtualConsole();
+		// The map's drawing (canvas) is not in jsdom; the log is filled before it
+		vc.on("jsdomError", () => {});
+		let dom = new JSDOM(html, {
+			runScripts: "dangerously", virtualConsole: vc,
+			beforeParse(win) {
+				let Real = win.Date;
+				let fixed = new Real(clock).getTime();
+				win.Date = class extends Real {
+					constructor(...a) {
+						super(...(a.length ? a : [fixed]));
+					}
+
+					static now() {
+						return fixed;
+					}
+				};
+			},
+		});
+		let days = [...dom.window.document.querySelectorAll("#log li.day")].map(li => li.textContent);
+		dom.window.close();
+		return days;
+	};
+	// Opened the day it was built: what 1.0 wrote into the file
+	assert.deepEqual(shown("2026-10-24T10:00:00"), ["今天", "昨天", "10/20"]);
+	assert.deepEqual(shown("2026-10-24T23:59:00"), ["今天", "昨天", "10/20"]);
+	// Opened the next morning: the same file, labelled from the viewer's day
+	assert.deepEqual(shown("2026-10-25T00:10:00"), ["昨天", "10/23", "10/20"]);
+	for (let clock of ["2026-10-24T10:00:00", "2026-10-25T00:10:00", "2026-10-31T12:00:00"]) {
+		assert.deepEqual(shown(clock), ["2026-10-24", "2026-10-23", "2026-10-20"].map(day => P.dayLabel(day, new Date(clock))), clock);
+	}
+});

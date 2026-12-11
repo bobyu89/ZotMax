@@ -422,3 +422,22 @@ test("a writer this computer was told about comes back after this computer had t
 	assert.equal(env.notices.length, 2);
 	assert.deepEqual(env.errors, []);
 });
+
+test("a folder that isn't there: writeGitignore rejects and creates nothing; gitRoot and state().git ignore a parent's .git", async () => {
+	let repo = await tmp("zb-aw-");
+	await fsp.mkdir(path.join(repo, ".git"));
+	let gone = path.join(repo, "notes", "vault");
+	let env = await boot();
+	await assert.rejects(env.AW.writeGitignore(gone), /找不到筆記資料夾/);
+	assert.equal(fs.existsSync(path.join(repo, "notes")), false, "nothing created");
+	assert.deepEqual(env.writes, []);
+	assert.equal(await env.AW.gitRoot(gone), "");
+	let s = await env.AW.state(gone);
+	assert.equal(s.git, "");
+	assert.equal(s.decision, "none");
+	// Once the folder is there, the parent's repository counts
+	await fsp.mkdir(gone, { recursive: true });
+	assert.equal(await env.AW.gitRoot(gone), repo);
+	assert.equal((await env.AW.writeGitignore(gone)).status, "created");
+	assert.deepEqual(env.errors, []);
+});

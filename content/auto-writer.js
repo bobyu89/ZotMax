@@ -445,7 +445,7 @@
 		return { exists: has, complete: m.complete, missing: m.added };
 	}
 
-	/** Create <vaultPath>/.gitignore or append what it lacks → { status: "created"|"appended"|"complete", added: n }. Rejects on a failed write. */
+	/** Create <vaultPath>/.gitignore or append what it lacks → { status: "created"|"appended"|"complete", added: n }. Rejects on a missing folder or a failed write. */
 	async function writeGitignore(vaultPath) {
 		vaultPath = String(vaultPath || "").trim();
 		if (!vaultPath) throw new Error("還沒有設定筆記資料夾");
