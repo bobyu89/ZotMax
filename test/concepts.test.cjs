@@ -227,6 +227,13 @@ test("rebuilding a card keeps the user's text, keys and aliases; unchanged cards
 		+ "我的想法：和健康識能有關。\n";
 	// Same data: the same text, `updated` kept
 	assert.equal(c.buildConceptNote(edited, se, { indexLink: "Zotero/概念/概念索引", now: LATER }), edited);
+	// 1.1.0 (core.keepUnchanged): also when `updated` is written another way (unquoted, as another tool or a merge left it)
+	let unquoted = edited.replace(`updated: "${NOW}"`, `updated: ${NOW}`);
+	assert.notEqual(unquoted, edited);
+	assert.equal(c.buildConceptNote(unquoted, se, { indexLink: "Zotero/概念/概念索引", now: LATER }), unquoted, "unquoted updated: kept");
+	// A card whose `updated` is empty gets the time, as before
+	let blank = edited.replace(`updated: "${NOW}"`, "updated: \"\"");
+	assert.match(c.buildConceptNote(blank, se, { indexLink: "Zotero/概念/概念索引", now: LATER }), new RegExp(`\nupdated: "${LATER.replace(/\./g, "\\.")}"\n`));
 	// A new paper: managed parts change, the user's stay
 	let more = c.collectConcepts([...library(), record("E", { concepts: ["Self-efficacy"], year: "2025", title: "Newest" })]);
 	c.assignFiles(more.concepts, ["Zotero", "概念"]);

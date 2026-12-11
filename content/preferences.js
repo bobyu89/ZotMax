@@ -459,6 +459,291 @@
 		return node;
 	}
 
+	// ---------- 在兩台電腦用同一個筆記資料夾 (design 1.1.0 §4; content/auto-writer.js) ----------
+
+	const AUTO_WRITER_ENABLED_PREF = ZB_PREF + "autoWriter.enabled";
+	const DEVICE_NAME_PREF = ZB_PREF + "autoWriter.deviceName";
+	const GIT_GUIDE_URL = "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/sync-github.md";
+	const MULTI_DELAY_MS = 300;
+	// [Fluent ID, the zh-TW FTL text]: the fallback until Fluent translates it, { $x } filled in here
+	const MULTI_STRINGS = {
+		mine: ["zotero-bridge-prefs-auto-writer-mine", "自動更新由這台電腦（{ $name }）負責。"],
+		other: ["zotero-bridge-prefs-auto-writer-other", "自動更新由「{ $name }」負責（{ $date } 起）。這台電腦的自動同步、撤稿提醒和定時搜尋不會寫進這個資料夾；你按的指令照常可用。"],
+		none: ["zotero-bridge-prefs-auto-writer-none", "還沒指定哪台電腦負責自動更新：第一台做自動更新的電腦會接手。"],
+		unreadable: ["zotero-bridge-prefs-auto-writer-unreadable", "讀不懂 .zotmax/auto-writer.json（多半是同步衝突），兩台電腦都先暫停自動更新。按「改由這台電腦負責」就會修好。"],
+		claim: ["zotero-bridge-prefs-auto-writer-claim", "改由這台電腦負責"],
+		take: ["zotero-bridge-prefs-auto-writer-take", "由這台電腦負責"],
+		claimed: ["zotero-bridge-prefs-auto-writer-claimed", "已改由這台電腦負責。另一台電腦收到這個變更（下次 Git 同步）就會停止自動更新。"],
+		claimFailed: ["zotero-bridge-prefs-auto-writer-claim-failed", "改由這台電腦負責失敗：{ $error }"],
+		gitignoreCreate: ["zotero-bridge-prefs-gitignore-create", "建立 .gitignore"],
+		gitignoreFill: ["zotero-bridge-prefs-gitignore-fill", "補齊 .gitignore"],
+		gitignoreCreated: ["zotero-bridge-prefs-gitignore-created", "已建立 .gitignore：Obsidian 的視窗配置、垃圾桶、系統暫存檔和 PDF 不會上傳。"],
+		gitignoreAppended: ["zotero-bridge-prefs-gitignore-appended", "已在 .gitignore 補上 { $count } 行，你原本寫的都保留。"],
+		gitignoreComplete: ["zotero-bridge-prefs-gitignore-complete", ".gitignore 已經設定好了。"],
+		gitignoreClaimed: ["zotero-bridge-prefs-gitignore-claimed", "這台電腦也接下了自動更新。"],
+		gitignoreFailed: ["zotero-bridge-prefs-gitignore-failed", "寫入 .gitignore 失敗：{ $error }"],
+		autosyncNotWriter: ["zotero-bridge-prefs-autosync-not-writer", "這台電腦不負責自動更新：自動同步只更新 Notion，筆記資料夾由「{ $name }」更新。"],
+	};
+
+	// timer: the debounced refresh; gen: the latest refresh (an older one's answer is dropped); last: what it showed
+	let multi = { timer: null, gen: 0, last: null };
+
+	function multiFallback(key, args) {
+		return MULTI_STRINGS[key][1].replace(/\{ \$(\w+) \}/g, (m, k) => (args && args[k] !== undefined ? String(args[k]) : m));
+	}
+
+	function setMultiText(node, key, args) {
+		setL10n(node, MULTI_STRINGS[key][0], multiFallback(key, args), args);
+	}
+
+	/** A XUL button's label: the zh-TW text in `label`, Fluent's .label once it translates. */
+	function setMultiLabel(node, key) {
+		let [id, fallback] = MULTI_STRINGS[key];
+		if (node.getAttribute("data-l10n-id") === id) return;
+		node.setAttribute("label", fallback);
+		node.setAttribute("data-l10n-id", id);
+	}
+
+	/** One sentence per message under the buttons (「已建立 .gitignore…」「這台電腦也接下了自動更新。」); [] clears it. */
+	function multiStatus(entries) {
+		let status = document.getElementById("zb-git-status");
+		if (!status) return;
+		status.replaceChildren(...entries.map(([key, args]) => {
+			let span = el("span");
+			setMultiText(span, key, args);
+			return span;
+		}));
+	}
+
+	/** ZB.autoWriter (design 1.1.0 §2.3), or null: not loaded, or turned off with the hidden autoWriter.enabled. */
+	function autoWriterAPI() {
+		let bridge = Zotero.ZoteroBridge;
+		let A = bridge && bridge.autoWriter;
+		if (!A || typeof A.state !== "function") return null;
+		try {
+			if (Zotero.Prefs.get(AUTO_WRITER_ENABLED_PREF, true) === false) return null;
+		}
+		catch (e) {
+			// no such pref yet: on
+		}
+		return A;
+	}
+
+	function multiVaultPath() {
+		try {
+			return String(Zotero.Prefs.get(VAULT_PATH_PREF, true) || "").trim();
+		}
+		catch (e) {
+			return "";
+		}
+	}
+
+	/** Local YYYY-MM-DD of the marker's claimedAt. */
+	function localDate(iso) {
+		let d = new Date(iso);
+		if (!iso || isNaN(d.getTime())) return String(iso || "").slice(0, 10);
+		let pad = n => String(n).padStart(2, "0");
+		return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+	}
+
+	function markerName(marker) {
+		return (marker && (String(marker.name || "").trim() || marker.deviceId)) || "";
+	}
+
+	function scheduleMultiComputer() {
+		if (multi.timer) clearTimeout(multi.timer);
+		multi.timer = setTimeout(() => {
+			multi.timer = null;
+			refreshMultiComputer();
+		}, MULTI_DELAY_MS);
+	}
+
+	/**
+	 * The sub-area under 筆記資料夾 and the line under 自動同步, from the marker and the .gitignore of the folder
+	 * set now. Hidden without a folder or without auto-writer.js. Never throws; resolves to what it showed
+	 * ({ vault, decision, state, gitignore }) or null. keepStatus: leave the line under the buttons (after a button).
+	 */
+	async function refreshMultiComputer({ keepStatus = false } = {}) {
+		let gen = ++multi.gen;
+		let box = document.getElementById("zb-multi");
+		let writerLine = document.getElementById("zb-autosync-writer");
+		if (!box) return null;
+		if (!keepStatus) multiStatus([]);
+		let A = autoWriterAPI();
+		let vault = multiVaultPath();
+		let hide = () => {
+			setHidden(box, true);
+			if (writerLine) setHidden(writerLine, true);
+			multi.last = null;
+			return null;
+		};
+		if (!A || !vault) return hide();
+		let st = null;
+		let gi = null;
+		try {
+			[st, gi] = await Promise.all([
+				A.state(vault),
+				// A folder that isn't there yet: offer 建立 .gitignore all the same
+				Promise.resolve().then(() => A.gitignoreStatus(vault)).catch(() => null),
+			]);
+		}
+		catch (e) {
+			Zotero.logError(e);
+			st = null;
+		}
+		if (gen !== multi.gen) return multi.last;
+		if (!st || st.decision === "off") return hide();
+		try {
+			let decision = st.decision;
+			let git = !!st.git;
+			let foreign = decision === "other" || decision === "unreadable";
+			setHidden(box, false);
+			setHidden(document.getElementById("zb-sync-box"), !(git || foreign));
+			setHidden(document.getElementById("zb-git-hint"), !git);
+			let line = document.getElementById("zb-auto-writer");
+			if (decision === "mine") setMultiText(line, "mine", { name: A.deviceName() });
+			else if (decision === "other") setMultiText(line, "other", { name: markerName(st.marker), date: localDate(st.marker && st.marker.claimedAt) });
+			else if (decision === "unreadable") setMultiText(line, "unreadable");
+			else setMultiText(line, "none");
+			let claim = document.getElementById("zb-auto-writer-claim");
+			setHidden(claim, decision === "mine");
+			if (decision !== "mine") setMultiLabel(claim, decision === "none" ? "take" : "claim");
+			let name = document.getElementById("zb-device-name");
+			if (name) {
+				let host = "";
+				try {
+					host = A.hostName() || "";
+				}
+				catch (e) {
+					host = "";
+				}
+				name.setAttribute("placeholder", host);
+			}
+			let button = document.getElementById("zb-gitignore");
+			setHidden(button, !!(gi && gi.complete));
+			if (!(gi && gi.complete)) setMultiLabel(button, gi && gi.exists ? "gitignoreFill" : "gitignoreCreate");
+			if (writerLine) {
+				setHidden(writerLine, decision !== "other");
+				if (decision === "other") setMultiText(writerLine, "autosyncNotWriter", { name: markerName(st.marker) });
+			}
+			multi.last = { vault, decision, state: st, gitignore: gi };
+		}
+		catch (e) {
+			// The pane closed while the folder was read
+			Zotero.logError(e);
+		}
+		return multi.last;
+	}
+
+	/** Buttons that answer slowly (a network drive): one click at a time. */
+	async function multiBusy(id, fn) {
+		let button = document.getElementById(id);
+		if (button && button.getAttribute("disabled") === "true") return multi.last;
+		if (button) button.setAttribute("disabled", "true");
+		try {
+			return await fn();
+		}
+		finally {
+			if (button) button.removeAttribute("disabled");
+		}
+	}
+
+	/** 「改由這台電腦負責」／「由這台電腦負責」: this computer's marker, over another computer's or an unreadable one. */
+	function claimAutoWriter() {
+		return multiBusy("zb-auto-writer-claim", async () => {
+			let A = autoWriterAPI();
+			let vault = multiVaultPath();
+			if (!A || !vault) return refreshMultiComputer();
+			try {
+				await A.claim(vault, { force: true });
+				multiStatus([["claimed"]]);
+			}
+			catch (e) {
+				Zotero.logError(e);
+				multiStatus([["claimFailed", { error: e.message || String(e) }]]);
+			}
+			return refreshMultiComputer({ keepStatus: true });
+		});
+	}
+
+	/** 「建立 .gitignore」／「補齊 .gitignore」 (auto-writer.js §4.3); a folder no computer looks after yet: this one does. */
+	function writeGitignore() {
+		return multiBusy("zb-gitignore", async () => {
+			let A = autoWriterAPI();
+			let vault = multiVaultPath();
+			if (!A || !vault) return refreshMultiComputer();
+			let entries;
+			try {
+				let before = await A.state(vault);
+				let r = await A.writeGitignore(vault);
+				let count = Array.isArray(r.added) ? r.added.length : Number(r.added) || 0;
+				entries = [r.status === "created" ? ["gitignoreCreated"]
+					: r.status === "appended" ? ["gitignoreAppended", { count }]
+						: ["gitignoreComplete"]];
+				if (before && before.decision === "none") {
+					try {
+						await A.claim(vault);
+						entries.push(["gitignoreClaimed"]);
+					}
+					catch (e) {
+						Zotero.logError(e);
+					}
+				}
+			}
+			catch (e) {
+				Zotero.logError(e);
+				entries = [["gitignoreFailed", { error: e.message || String(e) }]];
+			}
+			multiStatus(entries);
+			return refreshMultiComputer({ keepStatus: true });
+		});
+	}
+
+	/** 這台電腦的名稱 changed: the marker renamed when this computer is the one (rename() checks). */
+	async function renameDevice() {
+		let A = autoWriterAPI();
+		let vault = multiVaultPath();
+		if (A && vault) {
+			try {
+				await A.rename(vault);
+			}
+			catch (e) {
+				Zotero.logError(e);
+			}
+		}
+		return refreshMultiComputer({ keepStatus: true });
+	}
+
+	function openGitGuide() {
+		Zotero.launchURL(GIT_GUIDE_URL);
+	}
+
+	function setupMultiComputer() {
+		let box = document.getElementById("zb-multi");
+		if (!box || box.zbWired) return;
+		box.zbWired = true;
+		let on = (id, type, fn) => {
+			let node = document.getElementById(id);
+			if (node) node.addEventListener(type, () => fn());
+		};
+		on("zb-vault-path", "input", scheduleMultiComputer);
+		on("zb-auto-writer-claim", "command", claimAutoWriter);
+		on("zb-gitignore", "command", writeGitignore);
+		on("zb-git-guide", "command", openGitGuide);
+		// Stored first (whether the preference binding has written it yet or not), then the marker renamed
+		on("zb-device-name", "change", () => {
+			let input = document.getElementById("zb-device-name");
+			if (Zotero.Prefs.get(DEVICE_NAME_PREF, true) !== input.value) Zotero.Prefs.set(DEVICE_NAME_PREF, input.value, true);
+			return renameDevice();
+		});
+	}
+
+	function teardownMultiComputer() {
+		if (multi.timer) clearTimeout(multi.timer);
+		multi.timer = null;
+		multi.gen++;
+	}
+
 	/** Sections marked data-zb-feature="<IDs>" show while any of those features is on. */
 	function applyDisclosure() {
 		let F = featureAPI();
@@ -1325,6 +1610,8 @@
 			updateProviderBoxes();
 			setupNotesApp();
 			updateNotesApp();
+			setupMultiComputer();
+			refreshMultiComputer();
 			renderUsage();
 			loadSecrets();
 			retractionStatus();
@@ -1336,7 +1623,11 @@
 				observers = [
 					Zotero.Prefs.registerObserver(PROVIDER_PREF, updateProviderBoxes, true),
 					// 筆記資料夾: the Obsidian-only rows and the empty-path hint
-					...[NOTES_APP_PREF, VAULT_PATH_PREF].map(p => Zotero.Prefs.registerObserver(p, updateNotesApp, true)),
+					// (and 在兩台電腦用同一個筆記資料夾 for the folder set now)
+					...[NOTES_APP_PREF, VAULT_PATH_PREF].map(p => Zotero.Prefs.registerObserver(p, () => {
+						updateNotesApp();
+						scheduleMultiComputer();
+					}, true)),
 					...USAGE_PREFS.map(p => Zotero.Prefs.registerObserver(p, renderUsage, true)),
 					...SEARCH_PREFS.map(p => Zotero.Prefs.registerObserver(p, renderSearchSources, true)),
 					// The switches and the identity can change elsewhere too (another settings window, the
@@ -1354,6 +1645,7 @@
 					observers.forEach(o => Zotero.Prefs.unregisterObserver(o));
 					observers = null;
 					teardownNav();
+					teardownMultiComputer();
 				}, { once: true });
 			}
 			// A section asked for before the pane loaded (opens once the pane is on screen)
@@ -1381,6 +1673,13 @@
 		},
 
 		renderUsage,
+
+		/** 在兩台電腦用同一個筆記資料夾 (design 1.1.0 §4.2): each resolves to what the sub-area shows afterwards. */
+		refreshMultiComputer,
+		claimAutoWriter,
+		writeGitignore,
+		renameDevice,
+		openGitGuide,
 
 		resetUsage() {
 			let bridge = Zotero.ZoteroBridge;

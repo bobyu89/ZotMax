@@ -75,6 +75,20 @@
 	font-weight: 600;
 	margin: 0 0 var(--zb-space-2);
 }
+/* 筆記資料夾 → 在兩台電腦用同一個筆記資料夾 (design 1.1.0 §4): the auto-writer line reads as a fact, not a hint */
+.zotero-bridge-prefs #zb-multi {
+	max-width: var(--zb-measure);
+}
+.zotero-bridge-prefs #zb-auto-writer {
+	margin: var(--zb-space-2) 0;
+}
+.zotero-bridge-prefs #zb-sync-box {
+	margin-bottom: var(--zb-space-2);
+}
+/* Two messages after 建立 .gitignore (created, then 也接下了自動更新): one line */
+.zotero-bridge-prefs #zb-git-status > html|span + html|span {
+	margin-inline-start: var(--zb-space-1);
+}
 /* Expert options folded inside a section (資料庫順序, 標籤前綴, 筆記模板, 價格表) */
 .zotero-bridge-prefs .zb-more {
 	margin: var(--zb-space-2) 0 0;

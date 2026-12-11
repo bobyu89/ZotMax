@@ -503,6 +503,9 @@
 		return out;
 	}
 
+	// A stale card's day (staleSection): another day's run changes nothing else
+	const STALE_VOLATILE = { patterns: [core.stampPattern("目前沒有文獻筆記（", " 檢查）", { day: true })] };
+
 	/**
 	 * A card's text. New (existing null): frontmatter, # 缺口論證：<label>, the region, the user's template (unticked).
 	 * Existing: only the region and the managed frontmatter keys change (gap_status from the user's part, the PubMed
@@ -548,8 +551,9 @@
 		fm = setKeys(fm, { gap_status: cardStatus(existing, cur) });
 		let joined = fm2 => `---\n${fm2}\n---\n` + (newBody.startsWith("\n") ? newBody : "\n" + newBody);
 		let text = joined(fm);
-		if (text !== existing) text = joined(setKeys(fm, { updated: now.toISOString() }));
-		return text;
+		// A stale card's only change on another day is its 「（{day} 檢查）」: the card keeps its bytes and its `updated`
+		if (core.keepUnchanged(existing, text, STALE_VOLATILE) === existing) return existing;
+		return joined(setKeys(fm, { updated: now.toISOString() }));
 	}
 
 	// ---------- topic pages and seas (pure) ----------

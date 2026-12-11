@@ -212,6 +212,15 @@ test("buildCard: a new card is unticked; a refresh rewrites only the region and 
 	assert.match(stale, /%%\n\n> \[!warning\] Zotero 分類「碩論\/跌倒」目前沒有文獻筆記（2026-12-02 檢查）。\n\n> \[!warning\] 這個缺口是從/);
 	assert.equal(outside(stale), outside(edited));
 	assert.equal(G.buildCard(stale, PAIR, { stale: true }, { now: NOW }).split("目前沒有文獻筆記").length, 2, "said once");
+	// 1.1.0: the next day (and a week later) the stale card is the same text, its day and `updated` included
+	assert.equal(G.buildCard(stale, PAIR, { stale: true }, { now: new Date("2026-12-03T11:00:00") }), stale, "next day: unchanged");
+	assert.equal(G.buildCard(stale, PAIR, { stale: true }, { now: new Date("2026-12-09T08:00:00") }), stale, "a week later: unchanged");
+	// …but a change outside the day still writes, with the new day and `updated`
+	let ticked = stale.replace("- [x] 已確認不是漏找", "- [ ] 已確認不是漏找");
+	let moved = G.buildCard(ticked, PAIR, { stale: true }, { now: new Date("2026-12-03T11:00:00") });
+	assert.notEqual(moved, ticked);
+	assert.match(moved, /目前沒有文獻筆記（2026-12-03 檢查）/);
+	assert.match(moved, /\nupdated: "2026-12-03T/);
 	noBanned(fresh + again + stale, "buildCard");
 });
 

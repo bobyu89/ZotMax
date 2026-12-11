@@ -265,6 +265,13 @@
 				return null;
 			}
 			if (!featureOn("sync") || pref(REFRESH_PREF) === false) return null;
+			// Another computer does the notes folder's automatic updates (auto-writer.js): no rewrite here, and
+			// retraction.seen stays as it is, so this computer sweeps fully once it becomes the writer
+			let gate = ZB().autoWriter;
+			if (gate) {
+				let settings = await ZB().main.readSettings();
+				if (settings.vaultPath && !(await gate.allow(settings, "retraction"))) return null;
+			}
 			let current = await retractedRefs();
 			let seen = parseSeen(pref(SEEN_PREF));
 			let { added, removed } = diffRefs(current, seen);

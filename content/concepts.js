@@ -534,10 +534,10 @@
 		for (let [k, v] of Object.entries(defined)) fm = core.setFrontmatterValue(fm, k, v);
 		body = replaceManaged(body, block);
 		body = body.startsWith("\n") ? body : "\n" + body;
-		let make = u => `---\n${core.setFrontmatterValue(fm, "updated", u)}\n---\n` + body;
+		let text = `---\n${core.setFrontmatterValue(fm, "updated", now)}\n---\n` + body;
+		// Only `updated` would change: the note keeps its bytes (and its old `updated`); one without a time gets one
 		let kept = frontmatter === null ? "" : core.frontmatterScalar(frontmatter, "updated");
-		if (kept && make(kept) === existing) return existing;
-		return make(now);
+		return kept ? core.keepUnchanged(existing, text, { keys: ["updated"] }) : text;
 	}
 
 	/** Aliases for the frontmatter: the user's first, then the card's. */

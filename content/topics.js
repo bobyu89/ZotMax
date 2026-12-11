@@ -767,6 +767,12 @@
 		return (await IOUtils.exists(path)) ? IOUtils.readUTF8(path) : null;
 	}
 
+	// What changes on every run without anything new (design 1.1.0 §3.2): a page whose only differences are these keeps
+	// its bytes, so another hour or another computer does not rewrite it (git sees no change)
+	const TOPIC_VOLATILE = { keys: ["updated"], patterns: [core.stampPattern(" · ", " 更新"), core.stampPattern("於 ", " 產生")] };
+	const HOME_VOLATILE = { keys: ["updated"], patterns: [core.stampPattern(" · ", " 更新"), core.stampPattern("（", " 更新）")] };
+	const STALE_VOLATILE = { patterns: [core.stampPattern("（", " 檢查）")] };
+
 	async function writeIfChanged(path, text, existing) {
 		if (text === existing) return false;
 		await IOUtils.writeUTF8(path, text);
@@ -939,9 +945,9 @@
 				}
 			}
 			let existing = await readIfExists(path);
-			let text = buildPage(existing, topicSection(topic, stats, Object.assign({ now, layout: ctx.layout, homeLink, dashboardLink, organized, canvasLink, bot: botFor(topic.path), planet: planetMd, backLink },
+			let text = core.keepUnchanged(existing, buildPage(existing, topicSection(topic, stats, Object.assign({ now, layout: ctx.layout, homeLink, dashboardLink, organized, canvasLink, bot: botFor(topic.path), planet: planetMd, backLink },
 				gapCards ? { gapCards } : {}, project && project.block ? { project: project.block } : {})), topic.name,
-				{ type: "topic", zotero_collection: topic.path, studies: stats.total, updated: now.toISOString() });
+				{ type: "topic", zotero_collection: topic.path, studies: stats.total, updated: now.toISOString() }), TOPIC_VOLATILE);
 			if (await writeIfChanged(path, text, existing)) written++;
 		}
 		// Topic pages left from collections that have no notes now: their block says so
@@ -951,7 +957,7 @@
 				let existing = await IOUtils.readUTF8(child);
 				let fm = dashboard.parseFrontmatter(core.splitFrontmatter(existing).frontmatter || "");
 				if (fm.type !== "topic") continue;
-				let text = buildPage(existing, staleSection(String(fm.zotero_collection || ""), { now }), "", { studies: 0 });
+				let text = core.keepUnchanged(existing, buildPage(existing, staleSection(String(fm.zotero_collection || ""), { now }), "", { studies: 0 }), STALE_VOLATILE);
 				if (await writeIfChanged(child, text, existing)) written++;
 			}
 			catch (e) {
@@ -968,7 +974,7 @@
 		});
 		let homePath = PathUtils.join(settings.vaultPath, ...folderParts, homeName + ".md");
 		let existing = await readIfExists(homePath);
-		let text = buildPage(existing, section, HOME_NAME, { type: "home", updated: now.toISOString() });
+		let text = core.keepUnchanged(existing, buildPage(existing, section, HOME_NAME, { type: "home", updated: now.toISOString() }), HOME_VOLATILE);
 		if (await writeIfChanged(homePath, text, existing)) written++;
 		return { home: rel(homeName + ".md"), topics: entries.length, written, organized, planets: maps };
 	}

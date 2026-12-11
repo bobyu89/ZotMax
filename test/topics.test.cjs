@@ -323,10 +323,20 @@ function splitRecords() {
 }
 
 /**
+ * Since 1.1.0 a page (.md) whose second run changed only its times keeps the first run's bytes (design 1.1.0 §3.2);
+ * the fixtures were written when every page was rewritten (Canvas files already kept theirs). Read the first run's times as the second's, so the rest of a
+ * kept page still has to match the fixture byte for byte (a page that really changed has the second run's times anyway).
+ */
+function dayTwo(text) {
+	return text.split("2026-10-21T09:00:00.000Z").join("2026-10-22T09:00:00.000Z").split("2026-10-21 09:00").join("2026-10-22 09:00");
+}
+
+/**
  * Run writeAll twice (a day apart) over a fresh vault with these prefs and switches; every file written (vault path
  * replaced) and the planet prefs. switches: feature id → on; an id not listed throws like an unknown feature.
  */
-async function runSplit({ prefs = {}, switches = {}, structure = "organized", layout = "board", zb = {}, app, seed } = {}) {
+async function runSplit({ prefs = {}, switches = {}, structure = "organized", layout = "board", zb = {}, app, seed,
+	days = ["2026-10-21T09:00:00Z", "2026-10-22T09:00:00Z"], recordsFor = () => splitRecords(), after = () => {} } = {}) {
 	let vault = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-split-"));
 	if (seed) seed(vault);
 	// The fixture was written in UTC (the pages show local times)
@@ -361,10 +371,11 @@ async function runSplit({ prefs = {}, switches = {}, structure = "organized", la
 	let settings = Object.assign({ vaultPath: vault, structure, defaults: { obsidianFolder: "Zotero" } }, app ? { app } : {});
 	let results = [];
 	try {
-		for (let day of ["2026-10-21T09:00:00Z", "2026-10-22T09:00:00Z"]) {
-			let records = splitRecords();
+		for (let [k, day] of days.entries()) {
+			let records = recordsFor(k);
 			let now = new Date(day);
 			results.push(await T.writeAll(settings, { records, stats: d.aggregate(records, now), reviews: [], latestReport: "", layout, aliases: new Map(), now }));
+			after(vault, k);
 		}
 	}
 	finally {
@@ -378,7 +389,10 @@ async function runSplit({ prefs = {}, switches = {}, structure = "organized", la
 		for (let name of fs.readdirSync(dir).sort()) {
 			let p = path.join(dir, name);
 			if (fs.statSync(p).isDirectory()) walk(p);
-			else files[path.relative(vault, p)] = fs.readFileSync(p, "utf8").split(vault).join("<VAULT>").split(path.basename(vault)).join("<VAULT_NAME>");
+			else {
+				let text = fs.readFileSync(p, "utf8").split(vault).join("<VAULT>").split(path.basename(vault)).join("<VAULT_NAME>");
+				files[path.relative(vault, p)] = /\.md$/.test(p) ? dayTwo(text) : text;
+			}
 		}
 	};
 	walk(vault);
@@ -615,5 +629,56 @@ test("a plain notes folder (settings.app \"folder\"): no 證據地圖 or 星球 
 		assert.equal(r.files[mine], "{\"nodes\":[{\"id\":\"zm-info\"}]}", "left alone (even one of ours)");
 		assert.deepEqual(Object.keys(r.files).filter(f => !f.endsWith(".canvas")), Object.keys(old).filter(f => !f.endsWith(".canvas")), "the pages and the map");
 		for (let f of Object.keys(r.files).filter(f => f.endsWith(".md"))) assert.doesNotMatch(r.files[f], /\.canvas[|\]]/, `${c.name}: ${f} links no Canvas`);
+	}
+});
+
+test("1.1.0: writeAll a day and an hour later with no change rewrites no page (topic pages, 首頁, a stale page keep their bytes and mtime); a changed note → its page and 首頁 with the new time", async () => {
+	let OLD = new Date("2000-01-01T00:00:00Z");
+	for (let c of SPLIT_CASES) {
+		let stalePage = c.structure === "flat" ? "Zotero/主題/舊分類.md" : "Zotero/10 文獻/舊分類/00 舊分類 總覽.md";
+		let snaps = [];
+		let r = await runSplit({
+			switches: ON, structure: c.structure, layout: c.layout,
+			days: ["2026-10-21T09:00:00Z", "2026-10-22T10:30:00Z", "2026-10-23T11:00:00Z"],
+			seed: (vault) => {
+				fs.mkdirSync(path.dirname(path.join(vault, stalePage)), { recursive: true });
+				fs.writeFileSync(path.join(vault, stalePage), "---\ntype: \"topic\"\nzotero_collection: \"舊分類\"\nstudies: 3\n---\n\n# 舊分類\n\n%% zotero-bridge:start %%\n\nold\n\n%% zotero-bridge:end %%\n\n## ✍️ 我的筆記\n\n心得。\n");
+			},
+			// The third run: B in 碩論/跌倒 is read now
+			recordsFor: k => (k < 2 ? splitRecords() : splitRecords().map(r => (r.title === "B" ? Object.assign({}, r, { status: "已讀" }) : r))),
+			after: (vault, k) => {
+				let snap = {};
+				for (let f of fs.readdirSync(vault, { recursive: true }).map(String).filter(f => f.endsWith(".md")).sort()) {
+					let p = path.join(vault, f);
+					snap[f.split(path.sep).join("/")] = { text: fs.readFileSync(p, "utf8"), mtime: fs.statSync(p).mtimeMs };
+					// Old enough that any write shows
+					if (k === 0) fs.utimesSync(p, OLD, OLD);
+				}
+				snaps.push(snap);
+			},
+		});
+		assert.deepEqual(r.errors, []);
+		let [one, two, three] = snaps;
+		assert.match(one[stalePage].text, /目前沒有文獻筆記（2026-10-21 09:00 檢查）/, `${c.name}: the stale page`);
+		assert.match(one[c.island].text, /\nupdated: "2026-10-21T09:00:00.000Z"\n/);
+		// +1 day +1.5 h, nothing new: every page as it was, not even touched
+		assert.deepEqual(Object.keys(two), Object.keys(one), c.name);
+		for (let f of Object.keys(one)) {
+			assert.equal(two[f].text, one[f].text, `${c.name}: ${f} keeps its bytes`);
+			assert.equal(two[f].mtime, OLD.getTime(), `${c.name}: ${f} not written`);
+		}
+		assert.equal(r.results[1].written, 0, `${c.name}: nothing counted as written`);
+		// A real change: the island's page and 首頁 written with the new time; the other topic and the stale page kept
+		assert.notEqual(three[c.island].text, one[c.island].text, `${c.name}: 跌倒 changed`);
+		assert.match(three[c.island].text, /\nupdated: "2026-10-23T11:00:00.000Z"\n/);
+		assert.match(three[c.island].text, /2026-10-23 11:00/);
+		assert.notEqual(three[c.home].mtime, OLD.getTime(), `${c.name}: 首頁 written`);
+		assert.match(three[c.home].text, /\nupdated: "2026-10-23T11:00:00.000Z"\n/);
+		let ebp = Object.keys(one).find(f => /EBP 報告/.test(f) && !/證據地圖/.test(f));
+		assert.ok(ebp, c.name);
+		assert.equal(three[ebp].text, one[ebp].text, `${c.name}: ${ebp} kept`);
+		assert.equal(three[ebp].mtime, OLD.getTime());
+		assert.equal(three[stalePage].text, one[stalePage].text, `${c.name}: the stale page kept`);
+		assert.ok(r.results[2].written >= 2, `${c.name}: ${r.results[2].written}`);
 	}
 });

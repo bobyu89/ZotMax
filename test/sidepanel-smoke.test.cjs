@@ -624,6 +624,13 @@ test("links and the last sync time come from the literature note in the vault", 
 	render();
 	await until(() => !body.querySelector("[data-zb-links]").hidden, "the links again");
 	assert.equal(body.querySelectorAll("[data-zb-link]").length, 3);
+	// 1.1.0: last_synced is a local date; shown as it is (no time, no shift to UTC)
+	for (let line of ["last_synced: 2026-12-11", "last_synced: \"2026-12-11\""]) {
+		await fsp.writeFile(path.join(vault, "Zotero", "chen2024.md"), `---\nzotero_key: "library/${item.key}"\nnotion: "https://www.notion.so/page-1"\nfulltext: "[[Zotero/全文/chen2024]]"\n${line}\n---\n`);
+		render();
+		await until(() => sub(body, "status").querySelector("[data-zb-synced]").textContent.includes("2026-12-11"), `the date of ${line}`);
+		assert.equal(sub(body, "status").querySelector("[data-zb-synced]").textContent, "上次同步：2026-12-11", line);
+	}
 	assert.deepEqual(env.errors, []);
 });
 

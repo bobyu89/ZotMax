@@ -18,6 +18,8 @@
 
 **更新後 Obsidian 的筆記還是舊樣子，或卡片上下排、沒有排成格狀？** 版面在下次同步時才會換，先在 Zotero 同步一次（首頁、主題頁和研究儀表板可以按研究專案頁的「更新首頁與主題頁」，或快速指令 → 更新研究儀表板）。卡片要排成格狀需要 ZotMax 的 CSS 片段：Obsidian 開著時到 設定 → 外觀 → CSS 片段 按重新整理，確認 `zotmax` 是打開的；被關掉或刪掉的話，到 Zotero 設定 → 同步 → 筆記資料夾 按 **安裝看板樣式到 Obsidian**。
 
+**兩台電腦用同一個筆記資料夾？** 可以：放進你自己 GitHub 帳號的私人儲存庫，用 GitHub Desktop 和 Obsidian Git 同步（ZotMax 不連 GitHub）。兩台都開著 Zotero 時只有一台在背景自動更新，你按的指令兩台都能用。見[用 GitHub 同步筆記](sync-github.md)和[誰負責自動更新](sync-github.md#誰負責自動更新)。
+
 **可以在平板（iPad）上看嗎？** 可以。ZotMax 在電腦的 Zotero 裡產生筆記，平板負責看和劃線；要做的是把 Obsidian vault 同步到平板，三種方式擇一：
 
 ### Windows 電腦配 iPad：Obsidian Sync、iCloud、Notion 三種做法
@@ -45,6 +47,8 @@
 **在 iPad 讀 PDF、劃線**：裝 Zotero 官方 app、登入同一個帳號（PDF 要同步需要 Zotero 檔案同步：官方空間或 WebDAV），在 iPad 上用顏色劃線，劃線會同步回電腦；電腦的 Zotero 下次同步時，ZotMax 把新劃線寫進文獻筆記，iPad 的 Obsidian 也跟著更新。
 
 **還要知道**：看板在平板和手機上會自動改成兩欄或一欄，寬表格可以左右滑；文獻總表和研究儀表板的 Bases 檢視需要 iPad 的 Obsidian 也是 1.14 以上；筆記裡點回 PDF 的 `zotero://` 連結是給電腦用的，在 iPad 上可能打不開。Mac 配 iPad 時，直接把 vault 放在 iCloud Drive 最簡單。
+
+**筆記資料夾用 GitHub 同步時**：手機和平板沒有 ZotMax，Obsidian Git 在手機上不穩定，建議只看或用上面的 Obsidian Sync／iCloud，見[用 GitHub 同步筆記：手機（選用）](sync-github.md#手機選用)。
 
 **文獻筆記最上面的屬性區少了研究設計、PICO 等欄位？** 看板版預設只顯示閱讀狀態、標籤和你自己加的屬性，其他資料已經在卡片上；它們仍在 frontmatter，Bases、Dataview 和搜尋都讀得到。想全部顯示：設定 → 同步 → 筆記資料夾，取消「看板：文獻筆記最上面的屬性區只顯示…」，下次同步生效。
 

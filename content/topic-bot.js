@@ -1462,6 +1462,12 @@
 		let due = refreshOnly ? { pubmed: false, citations: false }
 			: opts.manual ? { pubmed: !!(bot.sources.pubmed && bot.query), citations: !!(bot.sources.citations && bot.core.length) } : dueSources(bot, now);
 		if (!refreshOnly && !due.pubmed && !due.citations) return null;
+		// Background: only the computer that does the notes folder's automatic updates runs the bot (auto-writer.js);
+		// no search, no note, the bot's dates, seen list and stats untouched. 「現在跑一次」 works on every computer
+		if (!opts.manual) {
+			let gate = ZB().autoWriter;
+			if (gate && !(await gate.allow(settings, "topicBot"))) return null;
+		}
 		busy = true;
 		let pw = opts.manual ? new Zotero.ProgressWindow({ closeOnClick: true }) : null;
 		let line = null;
@@ -1543,8 +1549,11 @@
 			// 已過期 (topicBot.expire): unticked lines older than the set weeks are folded
 			let expire = pref("topicBot.expire") === true ? { weeks: expireWeeks(pref("topicBot.expireWeeks")), restoredAt: bot.restoredAt, now: now.toISOString() } : null;
 			let { text, stats } = buildBotNote(target.existing, result, bot, { layout: core.layoutPref(), expire });
-			await IOUtils.makeDirectory(target.dir, { createAncestors: true, ignoreExisting: true });
-			await IOUtils.writeUTF8(target.path, text);
+			// Unchanged list (a refresh with nothing new): the file is left as it was
+			if (text !== target.existing) {
+				await IOUtils.makeDirectory(target.dir, { createAncestors: true, ignoreExisting: true });
+				await IOUtils.writeUTF8(target.path, text);
+			}
 			if (!refreshOnly) bot.seen = [...new Set([...bot.seen, ...stats.listed, ...stats.dropped])].slice(-SEEN_LIMIT);
 			bot.notePath = [...target.dirParts, target.name].join("/");
 			bot.stats = { pending: stats.pending, high: stats.highPending, expired: stats.expired, at: now.toISOString() };

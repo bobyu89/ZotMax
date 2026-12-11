@@ -909,6 +909,14 @@
 		].join("\n\n");
 	}
 
+	// What changes on every run without anything new (design 1.1.0 §3.2): `updated`, 「🔄 {stamp} 更新」 (看板), 「由 ZotMax 於
+	// {stamp} 依」 (classic), and 待讀最久's age, which grows by itself every day (「 · 已 N 天」, 「加入（已 N 天）」). A note
+	// that differs only there keeps its bytes: its ages then still match its own 更新 time
+	const VOLATILE = {
+		keys: ["updated"],
+		patterns: [core.stampPattern("🔄 ", " 更新"), core.stampPattern("由 ZotMax 於 ", " 依"), /(?<= · 已 )\d+(?= 天$)/gmu, /(?<=加入（已 )\d+(?= 天）)/gu],
+	};
+
 	/**
 	 * The dashboard note. With `existing`, only `type`/`updated` in the frontmatter and the
 	 * %% zotero-bridge:start/end %% block change; everything else is the user's.
@@ -1140,7 +1148,8 @@
 		let name = core.vaultPage(settings, "dashboard");
 		let path = PathUtils.join(dir, name + ".md");
 		let existing = (await IOUtils.exists(path)) ? await IOUtils.readUTF8(path) : null;
-		let text = buildDashboardNote(existing, section, { updated: now.toISOString() });
+		// Only the times differ (another hour, another computer): the file keeps its bytes, git sees no change
+		let text = core.keepUnchanged(existing, buildDashboardNote(existing, section, { updated: now.toISOString() }), VOLATILE);
 		if (text !== existing) await IOUtils.writeUTF8(path, text);
 		// 首頁 and 主題頁 (topics.js) from the same records; never throws
 		let topics = scope.ZB && scope.ZB.topics
@@ -1178,9 +1187,12 @@
 			try {
 				let result = await update(settings);
 				let s = result.stats;
-				ZB.main.notify(headline, `已更新 ${result.relPath}：${s.total} 篇文獻，已讀完成率 ${s.readPercent}%`
+				// Nothing new since the last run: no file rewritten (design 1.1.0 §3.2)
+				let same = !result.written && !(result.topics && result.topics.written);
+				ZB.main.notify(headline, (same ? `研究儀表板、首頁和主題頁都沒有變化，沒有改寫檔案：${s.total} 篇文獻，已讀完成率 ${s.readPercent}%`
+					: `已更新 ${result.relPath}：${s.total} 篇文獻，已讀完成率 ${s.readPercent}%`)
 					+ `，待讀 ${s.unread.length} 篇${s.issues.length ? `，${s.issues.length} 篇有資料品質問題` : ""}。`
-					+ (result.topics ? `也更新了 ${result.topics.home} 和 ${result.topics.topics} 個主題頁。` : ""));
+					+ (result.topics && !same ? `也更新了 ${result.topics.home} 和 ${result.topics.topics} 個主題頁。` : ""));
 				return result;
 			}
 			catch (e) {
