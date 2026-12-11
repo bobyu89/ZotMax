@@ -332,6 +332,16 @@ function dayTwo(text) {
 }
 
 /**
+ * Since 1.1.0 the map's island log holds dates ({"day":"2026-10-20"}) and the page labels them when it opens (今天／昨天／
+ * M/D, planet.js dayLabel); the fixtures hold the labels of the day they were built. The map as it shows on the day of
+ * the last run (lastRun: its ISO time, UTC like the fixtures). With dates in it the map no longer changes at midnight, so
+ * like a page it keeps the first run's time (generated, note): read through dayTwo too.
+ */
+function mapAsShown(text, lastRun) {
+	return text.replace(/\{"day":"(\d{4}-\d{2}-\d{2})"\}/g, (all, day) => JSON.stringify({ day: P.dayLabel(day, lastRun.slice(0, 10)) }));
+}
+
+/**
  * Run writeAll twice (a day apart) over a fresh vault with these prefs and switches; every file written (vault path
  * replaced) and the planet prefs. switches: feature id → on; an id not listed throws like an unknown feature.
  */
@@ -391,7 +401,7 @@ async function runSplit({ prefs = {}, switches = {}, structure = "organized", la
 			if (fs.statSync(p).isDirectory()) walk(p);
 			else {
 				let text = fs.readFileSync(p, "utf8").split(vault).join("<VAULT>").split(path.basename(vault)).join("<VAULT_NAME>");
-				files[path.relative(vault, p)] = /\.md$/.test(p) ? dayTwo(text) : text;
+				files[path.relative(vault, p)] = /\.md$/.test(p) ? dayTwo(text) : /\.html$/.test(p) ? mapAsShown(dayTwo(text), days[days.length - 1]) : text;
 			}
 		}
 	};

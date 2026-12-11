@@ -1217,6 +1217,8 @@ const TESTS = [
 			let notices = [];
 			let allow = A.allow;
 			let notify = A.runtime.notify;
+			// The notice waits while no main window can show it (canNotify): here one always can
+			let canNotify = A.runtime.canNotify;
 			let notified = Zotero.Prefs.get(ZB_PREF + "autoWriter.notified", true);
 			A.allow = async (settings, job) => {
 				let result = await allow.call(A, settings, job);
@@ -1226,6 +1228,7 @@ const TESTS = [
 			A.runtime.notify = (headline, text) => {
 				notices.push({ headline: String(headline), text: String(text) });
 			};
+			if (canNotify) A.runtime.canNotify = () => true;
 			Zotero.Prefs.clear(ZB_PREF + "autoWriter.notified", true);
 			let noteText = async () => ((await findNote(ctx.noteDir, ctx.book.key)) || { text: "" }).text;
 			try {
@@ -1267,6 +1270,7 @@ const TESTS = [
 				setPref("autoSync", false);
 				A.allow = allow;
 				A.runtime.notify = notify;
+				if (canNotify) A.runtime.canNotify = canNotify;
 				if (notified) setPref("autoWriter.notified", notified);
 				else Zotero.Prefs.clear(ZB_PREF + "autoWriter.notified", true);
 				// Whatever happened above, the later tests write as the writer

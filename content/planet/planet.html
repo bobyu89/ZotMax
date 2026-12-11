@@ -203,8 +203,17 @@ window.PLANET = /*ZOTMAX_DATA*/null;
   const K = D.kpis || {};
   $("kpis").innerHTML = [[K.papers, "文獻"], [K.islands, "座島"], [K.readPct + "%", "已讀"], [K.newWeek, "本週新增"], [K.gaps, "缺口"], ...(D.harbor ? [[D.harbor.pending, "港口待看", true]] : [])]
     .map(([v, l, hot]) => `<div class="kpi${hot ? " hot" : ""}"><b>${esc(v)}</b><span>${l}</span></div>`).join("");
+  // The log's days are dates (YYYY-MM-DD): 今天／昨天／M/D from the reader's own clock, so the file needn't change at
+  // midnight (the same as planet.js dayLabel)
+  const dayLabel = (day) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day == null ? "" : day));
+    if (!m) return String(day == null ? "" : day);
+    const n = new Date();
+    const diff = Math.round((Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - Date.UTC(+m[1], +m[2] - 1, +m[3])) / 86400000);
+    return diff === 0 ? "今天" : diff === 1 ? "昨天" : `${+m[2]}/${+m[3]}`;
+  };
   $("log").innerHTML = (D.log || []).length
-    ? D.log.map(e => e.day ? `<li class="day">${esc(e.day)}</li>` : `<li><time>${esc(e.t)}</time><span aria-hidden="true">${esc(e.i)}</span><span>${esc(e.s)}</span></li>`).join("")
+    ? D.log.map(e => e.day ? `<li class="day">${esc(dayLabel(e.day))}</li>` : `<li><time>${esc(e.t)}</time><span aria-hidden="true">${esc(e.i)}</span><span>${esc(e.s)}</span></li>`).join("")
     : `<li class="empty">最近 14 天還沒有紀錄。讀完文獻、核對評讀、匯入新文獻都會記在這裡。</li>`;
   const hub = { id: "hub", hub: true, name: "研究問題" };
   const islands = D.islands || [];

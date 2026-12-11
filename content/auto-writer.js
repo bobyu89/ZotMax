@@ -231,11 +231,15 @@
 		}
 	}
 
-	/** The nearest of vaultPath and up to 8 parents holding `.git` (a folder, or a file in a worktree); "" when none. */
+	/**
+	 * The nearest of vaultPath and up to 8 parents holding `.git` (a folder, or a file in a worktree); "" when none, and
+	 * when the folder itself is missing (a parent's repository says nothing about a folder that isn't there).
+	 */
 	async function gitRoot(vaultPath) {
 		let dir = String(vaultPath || "").trim();
 		if (!dir) return "";
 		try {
+			if (!(await exists(dir))) return "";
 			for (let i = 0; i <= GIT_PARENTS && dir; i++) {
 				if (await exists(PathUtils.join(dir, ".git"))) return dir;
 				let parent = PathUtils.parent(dir);
@@ -445,6 +449,8 @@
 	async function writeGitignore(vaultPath) {
 		vaultPath = String(vaultPath || "").trim();
 		if (!vaultPath) throw new Error("還沒有設定筆記資料夾");
+		// Never into a folder that isn't there (nothing is created)
+		if (!(await exists(vaultPath))) throw new Error("找不到筆記資料夾");
 		let path = PathUtils.join(vaultPath, ".gitignore");
 		let has = await exists(path);
 		let existing = has ? await IOUtils.readUTF8(path) : null;

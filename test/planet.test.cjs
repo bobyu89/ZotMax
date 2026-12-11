@@ -85,8 +85,8 @@ test("islandLog and nextHistory: notes added, AI notes and bot imports per day, 
 	let log = P.islandLog(pl, pl.islands, { imports: [{ at: "2026-10-24T07:00:00", n: 3 }, { at: "2026-01-01T00:00:00Z", n: 9 }],
 		levelUps: [{ at: "2026-10-23T22:00:00", island: "衛教", from: 20, to: 60 }] }, NOW);
 	assert.deepEqual(log, [
-		{ day: "今天" }, { t: "08:30", i: "📥", s: "1 篇文獻加入運動" }, { t: "07:00", i: "⛵", s: "從搜尋機器人匯入 3 篇" },
-		{ day: "昨天" }, { t: "22:00", i: "🏗️", s: "衛教升級：🌱 荒島 → 🏘️ 聚落" }, { t: "21:30", i: "🤖", s: "產生 1 篇 AI 文獻筆記（衛教）" }, { t: "21:00", i: "📥", s: "1 篇文獻加入衛教" },
+		{ day: "2026-10-24" }, { t: "08:30", i: "📥", s: "1 篇文獻加入運動" }, { t: "07:00", i: "⛵", s: "從搜尋機器人匯入 3 篇" },
+		{ day: "2026-10-23" }, { t: "22:00", i: "🏗️", s: "衛教升級：🌱 荒島 → 🏘️ 聚落" }, { t: "21:30", i: "🤖", s: "產生 1 篇 AI 文獻筆記（衛教）" }, { t: "21:00", i: "📥", s: "1 篇文獻加入衛教" },
 	], "older than 14 days left out");
 	let first = P.nextHistory({}, pl, [{ island: pl.islands[0], n: { dev: 20 } }], NOW);
 	assert.deepEqual(first, { islands: { "碩論/跌倒/運動": 20 }, events: [], series: { "碩論/跌倒/運動": [["2026-10-24", 20]] }, names: { "碩論/跌倒/運動": "運動" } }, "no level-up on the first run");
@@ -292,7 +292,7 @@ test("🎯 島嶼任務: this week's steps on the least developed islands, speci
 	assert.deepEqual(P.questsIn(h, "2026-11-02", "2026-11-08"), []);
 	assert.equal(P.questText(h.quests[0]), "讀完《F》");
 	let log = P.islandLog(pl, pl.islands, { quests: h.quests }, new Date("2026-10-28T21:00:00"));
-	assert.deepEqual(log.slice(0, 2), [{ day: "今天" }, { t: "20:00", i: "🎯", s: "完成任務：讀完《F》（用藥）" }]);
+	assert.deepEqual(log.slice(0, 2), [{ day: "2026-10-28" }, { t: "20:00", i: "🎯", s: "完成任務：讀完《F》（用藥）" }]);
 	// verify quests only pick papers with an appraisal filled in
 	assert.ok(P.pickQuests(pl).every(q => q.kind !== "verify" || records.find(r => r.link === q.link).appraisal));
 });

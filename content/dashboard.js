@@ -1226,9 +1226,11 @@
 				// Nothing new since the last run: no file rewritten (design 1.1.0 §3.2)
 				let t = result.topics;
 				let same = !result.written && !(t && t.written);
-				// Only what was really rewritten: an unchanged dashboard, 首頁 or topic page keeps its bytes
-				let also = t && !same ? [t.homeWritten ? t.home : "", t.pages ? `${t.pages} 個主題頁` : ""].filter(Boolean) : [];
-				ZB.main.notify(headline, (same ? "研究儀表板、首頁和主題頁都沒有變化，沒有改寫檔案："
+				// Only what was really rewritten: an unchanged dashboard, 首頁, topic page or 群島地圖 keeps its bytes
+				let also = t && !same ? [t.homeWritten ? t.home : "", t.pages ? `${t.pages} 個主題頁` : "", t.maps ? `${t.maps} 張群島地圖` : ""].filter(Boolean) : [];
+				// Topic pages off (pref dashboard.topicPages): only the dashboard was built, so the notice names it alone
+				let pagesOn = pref("dashboard.topicPages") !== false;
+				ZB.main.notify(headline, (same ? (pagesOn ? "研究儀表板、首頁和主題頁都沒有變化，沒有改寫檔案：" : "研究儀表板沒有變化，沒有改寫檔案：")
 					: result.written ? `已更新 ${result.relPath}：` : "研究儀表板沒有變化：")
 					+ `${s.total} 篇文獻，已讀完成率 ${s.readPercent}%，待讀 ${s.unread.length} 篇${s.issues.length ? `，${s.issues.length} 篇有資料品質問題` : ""}。`
 					+ (also.length ? `也更新了 ${also.join(" 和 ")}。` : ""));

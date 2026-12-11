@@ -768,10 +768,25 @@
 	}
 
 	// What changes on every run without anything new (design 1.1.0 §3.2): a page whose only differences are these keeps
-	// its bytes, so another hour or another computer does not rewrite it (git sees no change)
-	const TOPIC_VOLATILE = { keys: ["updated"], patterns: [core.stampPattern(" · ", " 更新"), core.stampPattern("於 ", " 產生")] };
-	const HOME_VOLATILE = { keys: ["updated"], patterns: [core.stampPattern(" · ", " 更新"), core.stampPattern("（", " 更新）")] };
-	const STALE_VOLATILE = { patterns: [core.stampPattern("（", " 檢查）")] };
+	// its bytes, so another hour or another computer does not rewrite it (git sees no change). Each pattern is anchored
+	// to the line the stamp is written on (boardTopic / topicSection, boardHome / homeSection, staleSection), so the same
+	// words in a paper's title elsewhere on the page are no stamp
+	const STAMP_AT = "\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}";
+	const stampLine = (before, after) => new RegExp(`(?<=${before})${STAMP_AT}(?=${after})`, "gmu");
+	const TOPIC_VOLATILE = { keys: ["updated"], patterns: [
+		// 看板: 「> [!zm-meta]- 🧭 <path> · <n> 篇 · <stamp> 更新」
+		stampLine("^> \\[!zm-meta\\]-? 🧭 [^\\n]* · \\d+ 篇 · ", " 更新$"),
+		// classic: 「> [!info] 由 ZotMax 依 Zotero 分類「<path>」的 <n> 篇文獻筆記於 <stamp> 產生；只讀筆記的 frontmatter…」
+		stampLine("^> \\[!info\\] 由 ZotMax 依 Zotero 分類「[^\\n]*」的 \\d+ 篇文獻筆記於 ", " 產生；只讀筆記的 frontmatter"),
+	] };
+	const HOME_VOLATILE = { keys: ["updated"], patterns: [
+		// 看板: 「> [!zm-meta]- 🏠 <n> 篇文獻筆記 · <stamp> 更新」
+		stampLine("^> \\[!zm-meta\\]-? 🏠 \\d+ 篇文獻筆記 · ", " 更新$"),
+		// classic: 「> [!info] ZotMax 首頁：依 Zotero 分類整理 vault 裡的 <n> 篇文獻筆記（<stamp> 更新）。」
+		stampLine("^> \\[!info\\] ZotMax 首頁：依 Zotero 分類整理 vault 裡的 \\d+ 篇文獻筆記（", " 更新）。"),
+	] };
+	// 「> [!warning] Zotero 分類「<path>」目前沒有文獻筆記（<stamp> 檢查）」
+	const STALE_VOLATILE = { patterns: [stampLine("^> \\[!warning\\] Zotero 分類「[^\\n]*」目前沒有文獻筆記（", " 檢查）$")] };
 
 	async function writeIfChanged(path, text, existing) {
 		if (text === existing) return false;
@@ -796,7 +811,8 @@
 	 * Write 首頁.md and the topic pages: 主題/*.md (flat) or "00 <name> 總覽.md" in each collection's folder under
 	 * 10 文獻 (organized, core.js LAYOUTS). ctx (from dashboard.update): { records, stats, reviews, latestReport,
 	 * layout, aliases, now }. Returns { home: relPath, topics: n, written: n (every file rewritten: pages, evidence maps,
-	 * 缺口論證卡), pages: n (topic pages rewritten, stale ones too), homeWritten, organized, planets }.
+	 * 星球 Canvas, 群島地圖, 缺口論證卡), pages: n (topic pages rewritten, stale ones too), maps: n (群島地圖 rewritten),
+	 * homeWritten, organized, planets }.
 	 */
 	async function writeAll(settings, ctx) {
 		let now = ctx.now || new Date();
@@ -810,6 +826,8 @@
 		let written = 0;
 		// What was really rewritten (design 1.1.0 §3.2: a page that only got another time keeps its bytes)
 		let pagesWritten = 0;
+		// 群島地圖 files rewritten (an HTML file, not a page)
+		let mapsWritten = 0;
 		let done = new Set();
 		let bots = topicBots();
 		let botFor = path => bots.find(b => b.path === path) || null;
@@ -918,12 +936,16 @@
 				try {
 					world.data.note = P.mapNote(now);
 					let map = await P.writeMap(dir, page.name, world.data);
+					if (map.written) {
+						written++;
+						mapsWritten++;
+					}
 					maps.push({ path: topic.path, file: map.path });
 					let links = Object.fromEntries(world.planet.islands.map(is => [is.path, linkOf(is.path)]));
 					let botLink = world.data.harbor ? botFor(topic.path).link : "";
 					// 🪐 星球 Canvas: the same planet inside Obsidian (phones too)
 					let planetCanvasLink = canvases ? await P.writeCanvas(dir, page.dirParts, page.name,
-						P.planetCanvas(world.planet, world.data, { links, pageLink: topic.link, botLink, now })) : "";
+						P.planetCanvas(world.planet, world.data, { links, pageLink: topic.link, botLink, now }), () => written++) : "";
 					planetMd = P.planetSection(world.planet, world.data, Object.assign({ layout: ctx.layout, links, mapURL: map.url, canvasLink: planetCanvasLink, botLink, quests: world.quests },
 						outlineOn ? {} : { outline: false }, G ? { gapIndex: G.gapIndexFor(gapIndex, topic.path) } : {}));
 					homePlanets.push({ name: topic.name, link: topic.link, canvasLink: planetCanvasLink, mapURL: map.url, data: world.data });
@@ -986,7 +1008,7 @@
 		let text = core.keepUnchanged(existing, buildPage(existing, section, HOME_NAME, { type: "home", updated: now.toISOString() }), HOME_VOLATILE);
 		let homeWritten = await writeIfChanged(homePath, text, existing);
 		if (homeWritten) written++;
-		return { home: rel(homeName + ".md"), topics: entries.length, written, pages: pagesWritten, homeWritten, organized, planets: maps };
+		return { home: rel(homeName + ".md"), topics: entries.length, written, pages: pagesWritten, maps: mapsWritten, homeWritten, organized, planets: maps };
 	}
 
 	/**
