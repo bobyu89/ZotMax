@@ -15,7 +15,9 @@
  *
  * Output: <out>/report.md (also appended to $GITHUB_STEP_SUMMARY) and <out>/report.json.
  * Exit code 1 only on clear breakage: HTTP 404/410, malformed URL, unknown host, or a field/param
- * mismatch in NCBI/OpenAlex. Sites that block datacenter IPs are "blocked from CI (inconclusive)".
+ * mismatch in NCBI/OpenAlex. Sites that block datacenter IPs are "blocked from CI (inconclusive)";
+ * an API that answers HTTP 429 after retries is "rate-limited (inconclusive)" and the rest of that
+ * suite is skipped for the run.
  *
  *   node test/live/check-links.mjs [--out dir] [--only id,id] [--no-browser] [--no-alt] [--skip-catalog] [--skip-api]
  */
@@ -703,26 +705,48 @@ async function runExtraLinks(report) {
 // API checks
 // ---------------------------------------------------------------------------------------------
 
-function makeSuite(name) {
-	let suite = { name, checks: [] };
+// HTTP 429 means the service is rate-limiting this runner (shared GitHub IPs, OpenAlex's daily
+// quota), not that ZotMax's URLs or parsing broke. getJSON and OpenAlexClient have already retried.
+// Matches "HTTP 429 …" (the checks' own messages) and "OpenAlex 回應 429" (citation-chase.js).
+const RATE_LIMIT_RE = /\bHTTP 429\b|回應 429/;
+
+function makeSuite(name, { pause = 400 } = {}) {
+	let suite = { name, checks: [], limited: "" };
 	suite.check = async (title, fn) => {
-		let rec = { title, ok: false, warn: false, details: [] };
+		let rec = { title, ok: false, warn: false, inconclusive: false, details: [] };
 		let note = s => rec.details.push(String(s));
 		let warn = (s) => {
 			rec.warn = true;
 			rec.details.push("⚠️ " + s);
 		};
-		try {
-			await fn({ note, warn });
+		if (suite.limited) {
+			// Once rate-limited, more requests only dig deeper into the quota: skip the rest
 			rec.ok = true;
+			rec.inconclusive = true;
+			rec.details.push(`🚧 not run: ${name} rate-limited this run (${suite.limited})`);
 		}
-		catch (e) {
-			rec.ok = false;
-			rec.details.push("❌ " + (e.message || e));
+		else {
+			try {
+				await fn({ note, warn });
+				rec.ok = true;
+			}
+			catch (e) {
+				let msg = String((e && e.message) || e);
+				if (RATE_LIMIT_RE.test(msg)) {
+					rec.ok = true;
+					rec.inconclusive = true;
+					suite.limited = title;
+					rec.details.push("🚧 rate-limited (inconclusive): " + msg);
+				}
+				else {
+					rec.ok = false;
+					rec.details.push("❌ " + msg);
+				}
+			}
 		}
 		suite.checks.push(rec);
-		log(`[${name}] ${rec.ok ? (rec.warn ? "WARN" : "OK") : "FAIL"} ${title}${rec.details.length ? "\n      " + rec.details.join("\n      ") : ""}`);
-		await sleep(400);
+		log(`[${name}] ${rec.inconclusive ? "RATE-LIMITED" : rec.ok ? (rec.warn ? "WARN" : "OK") : "FAIL"} ${title}${rec.details.length ? "\n      " + rec.details.join("\n      ") : ""}`);
+		if (pause) await sleep(pause);
 	};
 	return suite;
 }
@@ -1065,6 +1089,8 @@ function renderReport(report) {
 	out.push(`Queries: \`${QUERY_EN}\` (English sources), \`${QUERY_ZH}\` (Chinese sources). Browser render: ${report.browser || "no (fetch only)"}. Runner: ${process.env.RUNNER_OS || process.platform} ${process.env.GITHUB_RUN_ID ? `run ${process.env.GITHUB_RUN_ID}` : ""}`, "");
 	let fails = report.failures;
 	out.push(fails.length ? `**${fails.length} failure(s):**\n\n${fails.map(f => `- ${f}`).join("\n")}` : "**No clear breakage.**", "");
+	let limited = report.api.filter(s => s.limited).map(s => `${s.name} (${s.checks.filter(c => c.inconclusive).length} checks)`);
+	if (limited.length) out.push(`**Rate-limited, not checked this run:** ${limited.join(", ")}. Re-run later, or check by hand.`, "");
 	let counts = {};
 	for (let r of report.catalog) counts[r.code] = (counts[r.code] || 0) + 1;
 	if (report.catalog.length) out.push("Verdicts: " + Object.entries(counts).map(([k, n]) => `${VERDICTS[k].label} × ${n}`).join(" · "), "");
@@ -1080,10 +1106,10 @@ function renderReport(report) {
 	}
 	for (let s of report.api) {
 		out.push(`## ${s.name}`, "", "| Check | Result | Details |", "|---|---|---|");
-		for (let c of s.checks) out.push(`| ${cell(c.title)} | ${c.ok ? (c.warn ? "⚠️ OK with warnings" : "✅ OK") : "❌ FAIL"} | ${cell(c.details.join("<br>"))} |`);
+		for (let c of s.checks) out.push(`| ${cell(c.title)} | ${c.inconclusive ? "🚧 rate-limited (inconclusive)" : c.ok ? (c.warn ? "⚠️ OK with warnings" : "✅ OK") : "❌ FAIL"} | ${cell(c.details.join("<br>"))} |`);
 		out.push("");
 	}
-	out.push("Legend: ✅ OK · 🔐 needs login (expected for subscription databases) · 🚧 blocked from CI (datacenter IP / bot wall — inconclusive, check by hand) · ⚠️ needs a look · ❌ clear breakage (fails the job).");
+	out.push("Legend: ✅ OK · 🔐 needs login (expected for subscription databases) · 🚧 blocked from CI (datacenter IP / bot wall) or rate-limited (HTTP 429) — inconclusive, check by hand · ⚠️ needs a look · ❌ clear breakage (fails the job).");
 	return out.join("\n");
 }
 
@@ -1120,7 +1146,12 @@ async function main() {
 	}
 }
 
-main().catch((e) => {
-	console.error(e);
-	process.exitCode = 2;
-});
+export { makeSuite, renderReport, RATE_LIMIT_RE };
+
+// Run only as a script (the unit test imports makeSuite/renderReport without touching the network)
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+	main().catch((e) => {
+		console.error(e);
+		process.exitCode = 2;
+	});
+}
