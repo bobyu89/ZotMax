@@ -292,6 +292,92 @@ const COMPLETE = {
 
 const count = entries => Object.values(entries).reduce((n, list) => n + list.length, 0);
 
+// ---------- Zotero 11: library views (tabs), each with its own toolbar ----------
+
+/** A library view as Zotero 11 builds it: the window's first keeps the plain IDs, others append their tab's ID; the plain ID is also a class. */
+function addLibraryView(win, tabID) {
+	let doc = win.document;
+	let suffix = win.ZoteroPane.libraryViews.length ? "-" + tabID : "";
+	let view = doc.createElement("library-view");
+	view.innerHTML = new JSDOM(MAIN_WINDOW).window.document.body.innerHTML;
+	for (let el of view.querySelectorAll("[id]")) {
+		el.classList.add(el.id);
+		el.id += suffix;
+	}
+	view.getElement = id => view.querySelector("#" + id + suffix);
+	doc.body.append(view);
+	win.ZoteroPane.libraryViews.push(view);
+	return view;
+}
+
+test("Zotero 11: a window without a library view yet, then one button per library view; closing a tab takes its button's observers", async () => {
+	let env = await setup();
+	let { context } = env;
+	let hook = (name, params) => {
+		context.__params = params;
+		vm.runInContext(`${name}(this.__params)`, context);
+	};
+	let base = env.observersOf(P + "feature.toolbarButton");
+	let win = makeWindow({ items: [], collection: null });
+	let doc = win.document;
+	doc.body.innerHTML = "";
+	win.ZoteroPane.libraryViews = [];
+	let buttons = () => [...doc.querySelectorAll(".zotero-bridge-tb-button")];
+
+	// Zotero 11 calls onMainWindowLoad before any view exists
+	hook("onMainWindowLoad", { window: win });
+	assert.equal(buttons().length, 0);
+	let first = addLibraryView(win, "tab-a");
+	hook("onLibraryViewLoad", { window: win, libraryView: first });
+	let second = addLibraryView(win, "tab-b");
+	hook("onLibraryViewLoad", { window: win, libraryView: second });
+	hook("onLibraryViewLoad", { window: win, libraryView: second });
+	assert.deepEqual(buttons().map(b => b.id), ["zotero-bridge-tb-button", "zotero-bridge-tb-button-zotero-items-toolbar-tab-b"]);
+	for (let view of [first, second]) {
+		let button = view.querySelector(".zotero-bridge-tb-button");
+		assert.equal(button.parentNode, view.getElement("zotero-items-toolbar"));
+		assert.equal(button.previousElementSibling, view.getElement("zotero-tb-note-add"), "right after 新增筆記 in its own toolbar");
+	}
+	let ids = [...doc.querySelectorAll("[id]")].map(el => el.id);
+	assert.equal(new Set(ids).size, ids.length, "no duplicate ID in the window");
+	assert.equal(doc.querySelectorAll("#zotero-bridge-toolbar-css").length, 1);
+	assert.equal(env.observersOf(P + "feature.toolbarButton"), base + 2);
+
+	// Keyboard: the second view's row stays in the second view
+	let press = (el, key) => el.dispatchEvent(new win.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+	let note = second.getElement("zotero-tb-note-add");
+	note.focus();
+	press(note, "ArrowRight");
+	assert.equal(doc.activeElement, buttons()[1]);
+	press(buttons()[1], "ArrowLeft");
+	assert.equal(doc.activeElement, note);
+	buttons()[1].focus();
+	press(buttons()[1], "Tab");
+	assert.equal(doc.activeElement, second.getElement("zotero-tb-search"));
+
+	// The plugin enabled while two tabs are open: both get it
+	env.ZB.toolbar.remove(win);
+	assert.equal(buttons().length, 0);
+	assert.equal(env.observersOf(P + "feature.toolbarButton"), base);
+	hook("onMainWindowLoad", { window: win });
+	assert.equal(buttons().length, 2);
+
+	// A tab closed: only its button goes, with its observers
+	hook("onLibraryViewUnload", { window: win, libraryView: second });
+	second.remove();
+	win.ZoteroPane.libraryViews.pop();
+	assert.deepEqual(buttons().map(b => b.id), ["zotero-bridge-tb-button"]);
+	assert.equal(env.observersOf(P + "feature.toolbarButton"), base + 1);
+	hook("onLibraryViewUnload", { window: win, libraryView: first });
+	hook("onMainWindowUnload", { window: win });
+	assert.equal(env.observersOf(P + "feature.toolbarButton"), base);
+	assert.equal(doc.getElementById("zotero-bridge-toolbar-css"), null);
+	// After the shutdown a late hook does nothing
+	await vm.runInContext("shutdown()", context);
+	assert.doesNotThrow(() => hook("onLibraryViewLoad", { window: win, libraryView: first }));
+	assert.equal(buttons().length, 0);
+});
+
 test("the button is added to the items toolbar at startup, removed on unload and shutdown, leaving nothing behind", async () => {
 	let env = await setup();
 	let { doc, win } = env;
@@ -299,7 +385,7 @@ test("the button is added to the items toolbar at startup, removed on unload and
 	assert.ok(button, "button added for the window open at startup");
 	assert.equal(button.parentNode.id, "zotero-items-toolbar");
 	assert.equal(button.previousElementSibling.id, "zotero-tb-note-add", "right after Zotero's 新增筆記, before the search box");
-	assert.equal(button.className, "zotero-tb-button", "Zotero's own toolbar button class: same size and states");
+	assert.equal(button.className, "zotero-tb-button zotero-bridge-tb-button", "Zotero's own toolbar button class: same size and states; ours for toolbar.css");
 	assert.equal(button.getAttribute("type"), "menu");
 	assert.equal(button.getAttribute("wantdropmarker"), "true");
 	assert.equal(button.getAttribute("tabindex"), "-1", "in Zotero's arrow-key row like its neighbours");

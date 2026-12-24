@@ -19,11 +19,15 @@
  * an identity or switch change shows on the next open without a restart.
  *
  * Lifecycle (bootstrap.js): add(window) on every main window load and for the windows open at
- * startup, remove(window) on unload and at shutdown. The feature switch 「工具列按鈕」 hides the button
- * live; a change of identity rebuilds the menu at once.
+ * startup, remove(window) on unload and at shutdown. Zotero 11 has any number of library views (tabs)
+ * per window, each with its own items toolbar, and creates them after onMainWindowLoad: addView() /
+ * removeView() put the button into each one (onLibraryViewLoad / onLibraryViewUnload), and add(window)
+ * covers the views that are already there. Zotero 10 has one toolbar per window and only calls add().
+ * The feature switch 「工具列按鈕」 hides the buttons live; a change of identity rebuilds the menus at once.
  */
 (function (root) {
 	const BUTTON_ID = "zotero-bridge-tb-button";
+	const BUTTON_CLASS = "zotero-bridge-tb-button";
 	const POPUP_ID = "zotero-bridge-tb-popup";
 	const STYLE_ID = "zotero-bridge-toolbar-css";
 	const HTML_NS = "http://www.w3.org/1999/xhtml";
@@ -34,7 +38,7 @@
 
 	let rootURI = "";
 	let chromeRegistered = false;
-	// window → { observers (the 工具列按鈕 switch, the identity), onKeyDown, toolbar }
+	// window → Map(toolbar element → { button, observers (the 工具列按鈕 switch, the identity), onKeyDown })
 	let windows = new Map();
 
 	function ZB() {
@@ -278,24 +282,26 @@
 	}
 
 	/** Keyboard: Zotero moves focus across its toolbar with the arrow keys; take the button into that row. */
-	function keyHandler(doc, button) {
+	function keyHandler(toolbar, button) {
+		let doc = button.ownerDocument;
 		return (ev) => {
 			let next = (typeof Zotero.arrowNextKey === "string" && Zotero.arrowNextKey) || "ArrowRight";
 			let previous = (typeof Zotero.arrowPreviousKey === "string" && Zotero.arrowPreviousKey) || "ArrowLeft";
 			// Ctrl/Alt/Cmd+Tab belong to the window, as in Zotero's own handler
 			if (ev.key === "Tab" && (ev.ctrlKey || ev.altKey || ev.metaKey)) return;
 			let target = null;
-			if (ev.target && ev.target.id === AFTER_ID) {
+			let after = part(toolbar, AFTER_ID);
+			if (after && ev.target === after) {
 				// Zotero ends the row at 新增筆記; the button continues it
 				if (ev.key !== next || button.hidden) return;
 				target = button;
 			}
 			else if (ev.target === button) {
-				if (ev.key === previous) target = doc.getElementById(AFTER_ID);
-				else if (ev.key === "Tab" && !ev.shiftKey) target = doc.getElementById("zotero-tb-search");
+				if (ev.key === previous) target = after;
+				else if (ev.key === "Tab" && !ev.shiftKey) target = part(toolbar, "zotero-tb-search") || doc.getElementById("zotero-tb-search");
 				else if (ev.key === "Tab") {
 					// Shift+Tab as from Zotero's own buttons in this row: to the collection search
-					let search = doc.getElementById("zotero-tb-collections-search");
+					let search = part(toolbar.closest("library-view"), "zotero-tb-collections-search") || doc.getElementById("zotero-tb-collections-search");
 					if (search) search.click();
 				}
 				// The last button in the row: ArrowNext stays; anything else (Enter, Space, ArrowDown opens the menu) is the button's own
@@ -317,26 +323,47 @@
 		chromeRegistered = !!opts.chrome;
 	}
 
-	/** Add the button to a main window (once; again after remove()). Returns the button or null. */
-	function add(win) {
-		if (!win || !win.document) return null;
+	/**
+	 * One of Zotero's elements inside a toolbar or library view. Only a window's first view keeps the plain
+	 * IDs; the others append their tab's ID, and in Zotero 11 every one has its plain ID as a class.
+	 */
+	function part(parent, id) {
+		return (parent && parent.querySelector(`#${id}, .${id}`)) || null;
+	}
+
+	/** The items toolbar of every library view in a window: Zotero 11's views, else Zotero 10's only one. */
+	function toolbarsOf(win) {
+		let views = win.ZoteroPane && win.ZoteroPane.libraryViews;
+		let found = views ? [...views].map(viewToolbar) : [];
+		found.push(win.document.getElementById(TOOLBAR_ID));
+		return [...new Set(found.filter(Boolean))];
+	}
+
+	function viewToolbar(view) {
+		return (view && view.getElement && view.getElement(TOOLBAR_ID)) || null;
+	}
+
+	function addStylesheet(doc) {
+		if (doc.getElementById(STYLE_ID)) return;
+		let link = doc.createElementNS(HTML_NS, "link");
+		link.id = STYLE_ID;
+		link.setAttribute("rel", "stylesheet");
+		link.setAttribute("href", stylesheetURL());
+		doc.documentElement.append(link);
+	}
+
+	/** Add the button to one items toolbar (once; again after a removal). */
+	function addTo(win, toolbar) {
 		let doc = win.document;
-		let toolbar = doc.getElementById(TOOLBAR_ID);
-		if (!toolbar) {
-			Zotero.debug(`ZotMax: no #${TOOLBAR_ID} in this window; toolbar button not added`);
-			return null;
-		}
-		remove(win);
-		if (!doc.getElementById(STYLE_ID)) {
-			let link = doc.createElementNS(HTML_NS, "link");
-			link.id = STYLE_ID;
-			link.setAttribute("rel", "stylesheet");
-			link.setAttribute("href", stylesheetURL());
-			doc.documentElement.append(link);
-		}
+		removeFrom(win, toolbar);
+		// Left by an earlier copy of the plugin that is no longer running
+		for (let old of toolbar.querySelectorAll(`#${BUTTON_ID}, .${BUTTON_CLASS}`)) old.remove();
+		addStylesheet(doc);
 		let button = xul(doc, "toolbarbutton");
-		button.id = BUTTON_ID;
-		button.className = "zotero-tb-button";
+		// Zotero's own rule for IDs: plain in the window's first toolbar, with a suffix in the others
+		let suffix = doc.getElementById(BUTTON_ID) ? "-" + toolbar.id : "";
+		button.id = BUTTON_ID + suffix;
+		button.className = `zotero-tb-button ${BUTTON_CLASS}`;
 		// Like Zotero's buttons in this row: focus moves with the arrow keys (keyHandler), not Tab
 		button.setAttribute("tabindex", "-1");
 		button.setAttribute("type", "menu");
@@ -344,18 +371,19 @@
 		// The product name, the same in every language
 		button.setAttribute("tooltiptext", "ZotMax");
 		button.setAttribute("aria-label", "ZotMax");
-		button.append(buildPopup(doc, win));
-		let after = doc.getElementById(AFTER_ID);
+		let popup = buildPopup(doc, win);
+		popup.id = POPUP_ID + suffix;
+		button.append(popup);
+		let after = part(toolbar, AFTER_ID);
 		if (after && after.parentNode === toolbar) after.after(button);
 		else toolbar.append(button);
 		applySwitch(button);
 
-		let onKeyDown = keyHandler(doc, button);
+		let onKeyDown = keyHandler(toolbar, button);
 		toolbar.addEventListener("keydown", onKeyDown);
 		let observers = [];
 		if (Zotero.Prefs.registerObserver) {
 			observers.push(Zotero.Prefs.registerObserver(SWITCH_PREF, () => applySwitch(button), true));
-			let popup = button.querySelector("menupopup");
 			// Another identity: the menu is rebuilt now (it is also rebuilt on every open)
 			observers.push(Zotero.Prefs.registerObserver(identityPref(), () => {
 				try {
@@ -366,25 +394,68 @@
 				}
 			}, true));
 		}
-		windows.set(win, { toolbar, onKeyDown, observers });
+		if (!windows.has(win)) windows.set(win, new Map());
+		windows.get(win).set(toolbar, { button, onKeyDown, observers });
 		return button;
 	}
 
-	/** Take the button, its stylesheet, key handler and pref observers out of a window. */
+	/** Take the button, its key handler and pref observers out of one toolbar. */
+	function removeFrom(win, toolbar) {
+		let toolbars = windows.get(win);
+		let state = toolbars && toolbars.get(toolbar);
+		if (!state) return;
+		toolbar.removeEventListener("keydown", state.onKeyDown);
+		if (Zotero.Prefs.unregisterObserver) {
+			for (let o of state.observers) Zotero.Prefs.unregisterObserver(o);
+		}
+		state.button.remove();
+		toolbars.delete(toolbar);
+		if (!toolbars.size) windows.delete(win);
+	}
+
+	/**
+	 * Add the button to every items toolbar a main window has now (once each; again after remove()).
+	 * Returns the first button, or null while the window has no library view yet (Zotero 11: addView follows).
+	 */
+	function add(win) {
+		if (!win || !win.document) return null;
+		let toolbars = toolbarsOf(win);
+		if (!toolbars.length) {
+			Zotero.debug(`ZotMax: no #${TOOLBAR_ID} in this window yet; the button comes with its library view`);
+			return null;
+		}
+		remove(win);
+		return toolbars.map(toolbar => addTo(win, toolbar))[0];
+	}
+
+	/** Zotero 11: a library view finished loading (a new tab, a new window, or a tab loaded again). */
+	function addView(win, view) {
+		let toolbar = win && win.document && viewToolbar(view);
+		if (!toolbar) return null;
+		// startup() and the hook can both see the same view
+		let state = windows.has(win) && windows.get(win).get(toolbar);
+		return state && toolbar.contains(state.button) ? state.button : addTo(win, toolbar);
+	}
+
+	/** Zotero 11: a library view goes away (its elements with it). */
+	function removeView(win, view) {
+		let toolbars = windows.get(win);
+		if (!toolbars) return;
+		let toolbar = viewToolbar(view);
+		if (toolbar) removeFrom(win, toolbar);
+		// The view may already be out of the document: drop what is no longer in it
+		for (let known of [...(windows.get(win) || new Map()).keys()]) {
+			if (!known.isConnected) removeFrom(win, known);
+		}
+	}
+
+	/** Take the buttons, the stylesheet, key handlers and pref observers out of a window. */
 	function remove(win) {
 		if (!win) return;
-		let state = windows.get(win);
-		if (state) {
-			state.toolbar.removeEventListener("keydown", state.onKeyDown);
-			if (Zotero.Prefs.unregisterObserver) {
-				for (let o of state.observers) Zotero.Prefs.unregisterObserver(o);
-			}
-			windows.delete(win);
-		}
+		for (let toolbar of [...(windows.get(win) || new Map()).keys()]) removeFrom(win, toolbar);
 		let doc = win.document;
 		if (!doc) return;
-		let button = doc.getElementById(BUTTON_ID);
-		if (button) button.remove();
+		for (let button of doc.querySelectorAll(`#${BUTTON_ID}, .${BUTTON_CLASS}`)) button.remove();
 		let link = doc.getElementById(STYLE_ID);
 		if (link) link.remove();
 	}
@@ -395,8 +466,8 @@
 	}
 
 	(root.ZB = root.ZB || {}).toolbar = {
-		BUTTON_ID, POPUP_ID, STYLE_ID, SWITCH_PREF, identityPref,
-		init, add, remove, shutdown, update, selection,
+		BUTTON_ID, BUTTON_CLASS, POPUP_ID, STYLE_ID, SWITCH_PREF, identityPref,
+		init, add, addView, removeView, remove, shutdown, update, selection,
 		get windowCount() { return windows.size; },
 	};
 })(this);

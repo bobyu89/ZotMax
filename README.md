@@ -1,12 +1,12 @@
 # ZotMax
 
-**研究生寫論文的實證教練**：一個 Zotero 10 外掛，陪你從研究問題一路走到寫作。它把文獻、PDF 劃線、評讀和 AI 筆記整理好，告訴你研究走到哪一個階段、下一步做什麼；**論文由你寫，AI 只當教練**。
+**研究生寫論文的實證教練**：一個 Zotero 10／11 外掛，陪你從研究問題一路走到寫作。它把文獻、PDF 劃線、評讀和 AI 筆記整理好，告訴你研究走到哪一個階段、下一步做什麼；**論文由你寫，AI 只當教練**。
 
 <p align="center"><img src="docs/images/note.png" width="760" alt="一篇文獻筆記：最上面是導覽列（首頁 › 碩論 › 跌倒，跳到劃線、評讀表、AI 筆記…），接著是「重點」看板：研究設計、樣本數、場域、證據等級的數字方塊，一句話、PICO、評讀燈號、主要發現、劃線色塊和下一步；下面只有四個摺疊區塊"></p>
 
 **[⬇️ 下載最新版](https://github.com/bobyu89/ZotMax/releases/latest)** · **[🧭 安裝精靈](https://bobyu89.github.io/ZotMax/)** · [📖 使用說明](docs/guide/README.md) · [醫學文獻快速搜尋](https://bobyu89.github.io/ZotMax/search.html) · [文獻評讀表](https://bobyu89.github.io/ZotMax/appraisal.html)
 
-需要 Zotero 10。**Obsidian 不是必要的**：筆記可以放在 Obsidian、電腦裡的一般資料夾、Notion，或先只存在 Zotero。快速搜尋和評讀表是網頁，不用安裝，手機也能用。
+需要 Zotero 10 或 11。**Obsidian 不是必要的**：筆記可以放在 Obsidian、電腦裡的一般資料夾、Notion，或先只存在 Zotero。快速搜尋和評讀表是網頁，不用安裝，手機也能用。
 
 ## 它是什麼
 

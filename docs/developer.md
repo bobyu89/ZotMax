@@ -11,7 +11,8 @@ npm run build    # 產生 dist/zotero-bridge-<version>.xpi，並更新 updates.j
 - **名稱**：ZotMax 舊名 Zotero Bridge（0.10 以前）。改的只是顯示名稱：外掛 ID `zotero-bridge@bobyu89.github.io`、偏好設定 `extensions.zotero-bridge.*`、儲存 API key 的登入資料、`chrome://zotero-bridge/`、Fluent 檔名與訊息 ID、repo 與網址、`.xpi` 檔名都沒變，所以舊版會自動更新並保留設定；舊版寫的筆記標記（例如 Notion 頁面上「Zotero Bridge｜…」的區塊）仍會被認得並就地更新。
 - **產品與設計**：[PRODUCT.md](../PRODUCT.md)（使用者、定位、原則）、[DESIGN.md](../DESIGN.md)（設定頁與網站的視覺規範）。功能開關的目錄在 `content/features.js`，字串在 `locale/*/zotero-bridge.ftl`，預設值在 `prefs.js`。
 - **發布新版本**：改 `manifest.json` 的 `version` → `npm run build`（`.xpi` 與 `updates.json` 都要提交；`test/release.test.cjs` 會檢查兩者一致）→ 推送到 `main`，GitHub Actions（`release.yml`）建立 Release，Zotero 自動更新。已發布版本在 `updates.json` 的項目不可更動。
-- **Zotero 出新的大版本**：在新版 beta 上安裝外掛，照[安裝精靈](https://bobyu89.github.io/ZotMax/)第 7 步試跑一篇文獻、一次文獻比較表；沒問題就執行 `npm run compat -- 11.*`，把 `manifest.json` 與 `updates.json` 推到 `main`，已安裝的使用者會自動恢復啟用，不用發新版。有問題就修正後發新版。依 Zotero 規定，相容版本只能宣告到目前已測試的大版本。
+- **Zotero 11 的文獻庫分頁**：一個視窗可以有好幾個文獻庫分頁，各有自己的工具列，而且比 `onMainWindowLoad` 晚出現。要改文獻庫畫面的東西放在 `bootstrap.js` 的 `onLibraryViewLoad`／`onLibraryViewUnload`；只有第一個分頁保留原本的元素 ID，其他的 ID 後面會加分頁 ID（class 相同），所以找元素用 `libraryView.getElement(id)`，CSS 用 class。Zotero 10 不會呼叫這兩個 hook。
+- **Zotero 出新的大版本**：在新版 beta 上安裝外掛，照[安裝精靈](https://bobyu89.github.io/ZotMax/)第 7 步試跑一篇文獻、一次文獻比較表；沒問題就執行 `npm run compat -- 12.*`（以 Zotero 12 為例；`test/e2e/harness/manifest.json` 和 `e2e.yml` 的版本範圍也要一起改），把 `manifest.json` 與 `updates.json` 推到 `main`，已安裝的使用者檢查更新後就會恢復啟用，不用發新版。有問題就修正後發新版。依 Zotero 規定，相容版本只能宣告到目前已測試的大版本。
 
 ## 檔案地圖
 
@@ -83,7 +84,7 @@ npm run build    # 產生 dist/zotero-bridge-<version>.xpi，並更新 updates.j
 
 ## 真實 Zotero 測試（e2e）
 
-`npm test` 用模擬的 Zotero；`.github/workflows/e2e.yml` 則把建置好的 `.xpi` 裝進**真正的 Zotero 10**（Linux 版、當下最新的正式版）跑一次。每次 push、PR 自動執行，也可以在 GitHub → Actions → **e2e** → **Run workflow** 手動跑。不連 Notion 或任何 AI 服務。
+`npm test` 用模擬的 Zotero；`.github/workflows/e2e.yml` 則把建置好的 `.xpi` 裝進**真正的 Zotero**（Linux 版）跑：當下最新的正式版和 Zotero 10 的最後一版各一次。每次 push、PR 自動執行，也可以在 GitHub → Actions → **e2e** → **Run workflow** 手動跑。不連 Notion 或任何 AI 服務。
 
 ### e2e 怎麼跑、檢查哪些項目
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ZotMax｜整理、追蹤、評讀文獻的 Zotero 外掛</title>
-<meta name="description" content="ZotMax 是 Zotero 10 的外掛：把文獻、劃線與評讀整理進你的 Obsidian、Notion 或電腦裡的一般資料夾，記下讀到哪、評到哪。找文獻和寫作留給你。附一步一步的安裝精靈。">
+<meta name="description" content="ZotMax 是 Zotero 10／11 的外掛：把文獻、劃線與評讀整理進你的 Obsidian、Notion 或電腦裡的一般資料夾，記下讀到哪、評到哪。找文獻和寫作留給你。附一步一步的安裝精靈。">
 <meta name="theme-color" content="#16233F">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -314,7 +314,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
 
   <!-- 交班單：這個工具接手什麼、留給你什麼 -->
   <article class="sheet" aria-labelledby="h-hero">
-    <div class="sheet-bar"><b>交班單</b><span>Zotero 10 外掛 · 筆記到 Obsidian／Notion／一般資料夾</span></div>
+    <div class="sheet-bar"><b>交班單</b><span>Zotero 10／11 外掛 · 筆記到 Obsidian／Notion／一般資料夾</span></div>
     <div class="sheet-head">
       <h1 id="h-hero">雜事交班給它，<br><span class="keep">找文獻和寫作留給你。</span></h1>
       <p class="lede">ZotMax 把你在 Zotero 收的文獻、劃線和評讀，整理進你自己的 Obsidian、Notion 或電腦裡的一般資料夾（沒有 Obsidian 也能用），順手記下讀到哪、評到哪，研究專案頁告訴你六個階段走到哪裡。要讀哪幾篇、每一題怎麼評、論文怎麼寫，還是你決定。</p>
@@ -347,7 +347,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
     <div class="sheet-foot">
       <a class="btn" href="#install" id="heroCta">開始安裝（約 15 分鐘）<svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
       <a class="btn ghost" href="https://github.com/bobyu89/ZotMax/releases/latest" target="_blank" rel="noopener">下載最新版 .xpi</a>
-      <p class="spec">Zotero 10（Windows／macOS）· Obsidian 1.14 以上、Notion 免費版，或都不用（一般資料夾）· AI 功能要自備 API 金鑰，依用量付費</p>
+      <p class="spec">Zotero 10 或 11（Windows／macOS）· Obsidian 1.14 以上、Notion 免費版，或都不用（一般資料夾）· AI 功能要自備 API 金鑰，依用量付費</p>
     </div>
   </article>
 
@@ -394,7 +394,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
   <section class="sec" aria-labelledby="h-proof">
     <h2 id="h-proof">怎麼確認它真的能用</h2>
     <div class="proof">
-      <p><b>每次改程式，</b>GitHub Actions 都會把外掛裝進真正的 Zotero 10，檢查選單、設定頁、同步到 Obsidian、閱讀狀態、PRISMA 篩選等（不連 Notion、不呼叫真的 AI）：<a href="https://github.com/bobyu89/ZotMax/actions/workflows/e2e.yml" target="_blank" rel="noopener">e2e 紀錄</a>。</p>
+      <p><b>每次改程式，</b>GitHub Actions 都會把外掛裝進真正的 Zotero 10 和 11，檢查選單、設定頁、同步到 Obsidian、閱讀狀態、PRISMA 篩選等（不連 Notion、不呼叫真的 AI）：<a href="https://github.com/bobyu89/ZotMax/actions/workflows/e2e.yml" target="_blank" rel="noopener">e2e 紀錄</a>。</p>
       <p><b>搜尋頁的資料庫網址</b>每週一自動實際連線一次：<a href="https://github.com/bobyu89/ZotMax/actions/workflows/link-check.yml" target="_blank" rel="noopener">link-check 紀錄</a>。遇到問題請到 <a href="https://github.com/bobyu89/ZotMax/issues" target="_blank" rel="noopener">GitHub Issues</a> 回報。</p>
     </div>
   </section>
@@ -457,7 +457,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
 
         <fieldset class="check">
           <legend>打勾確認</legend>
-          <label><input type="checkbox" id="k-zotero"><span class="box"></span><span>電腦上有 <b>Zotero 10</b> 桌面版。確認方式：<span class="only-win"><span class="menu"><kbd>Help</kbd><span class="gt">›</span><kbd>About Zotero</kbd></span></span><span class="only-mac"><span class="menu"><kbd>Zotero</kbd><span class="gt">›</span><kbd>About Zotero</kbd></span></span>，版本號要是 10 開頭。還沒有請到 <a href="https://www.zotero.org/download/" target="_blank" rel="noopener">zotero.org/download</a> 下載。</span></label>
+          <label><input type="checkbox" id="k-zotero"><span class="box"></span><span>電腦上有 <b>Zotero 10 或 11</b> 桌面版。確認方式：<span class="only-win"><span class="menu"><kbd>Help</kbd><span class="gt">›</span><kbd>About Zotero</kbd></span></span><span class="only-mac"><span class="menu"><kbd>Zotero</kbd><span class="gt">›</span><kbd>About Zotero</kbd></span></span>，版本號要是 10 或 11 開頭。還沒有請到 <a href="https://www.zotero.org/download/" target="_blank" rel="noopener">zotero.org/download</a> 下載。</span></label>
         </fieldset>
       </section>
 

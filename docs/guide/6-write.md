@@ -320,7 +320,7 @@ ZotMax 按鈕或快速指令 → **產生進度報告（給指導教授）** →
 - 要 BibTeX（例如寫 LaTeX）就勾「同時匯出 references.bib」，用 Zotero 內建匯出器，citekey 一樣。
 
 **citekey 從哪裡來**（和文獻筆記 frontmatter 的 `citekey` 相同）：
-1. Zotero 10 的 **Citation Key** 欄位
+1. Zotero 10 起內建的 **Citation Key** 欄位
 2. Better BibTeX 的 citekey（有安裝時）
 3. 都沒有時自動產生：第一作者姓氏 + 年份 + 標題第一個字（略過 the、a、of 等），例如 `chen2024effects`；中文取標題前四個字，例如 `陳2023護理人員`。撞名時較晚加入的加 a、b、c。
 

@@ -1,6 +1,6 @@
 ---
 name: ZotMax
-description: Zotero 10 外掛的設定頁、項目窗格的 ZotMax 面板與工具列按鈕：在 Zotero 自己的視窗裡，像學長姐的提點一樣安靜、清楚。
+description: Zotero 10／11 外掛的設定頁、項目窗格的 ZotMax 面板與工具列按鈕：在 Zotero 自己的視窗裡，像學長姐的提點一樣安靜、清楚。
 colors:
   # The plugin defines no colors of its own: every value is one of Zotero's theme variables, so light
   # and dark themes come for free. Hex values are Zotero's light theme, for reference only.
