@@ -57,10 +57,20 @@ function onMainWindowLoad({ window }) {
 	window.MozXULElement.insertFTLIfNeeded("zotero-bridge.ftl");
 	// The ZotMax panel's stylesheet (item pane and the reader's side pane)
 	if (ZB && ZB.sidepanel) ZB.sidepanel.addStylesheet(window);
-	// The ZotMax button in the items toolbar
+	// The ZotMax button in the items toolbar (Zotero 11: of the library views there are; see onLibraryViewLoad)
 	if (ZB && ZB.toolbar) ZB.toolbar.add(window);
 	// Ctrl+Shift+P (⇧⌘P) opens 快速指令
 	if (ZB && ZB.palette) ZB.palette.attach(window);
+}
+
+// Zotero 11: a window can have several library views (tabs), created after onMainWindowLoad; each has its own
+// items toolbar. Zotero 10 never calls these two.
+function onLibraryViewLoad({ window, libraryView }) {
+	if (ZB && ZB.toolbar) ZB.toolbar.addView(window, libraryView);
+}
+
+function onLibraryViewUnload({ window, libraryView }) {
+	if (ZB && ZB.toolbar) ZB.toolbar.removeView(window, libraryView);
 }
 
 function onMainWindowUnload({ window }) {

@@ -1,7 +1,7 @@
 name: e2e
 
-# Runs the built plugin inside a real Zotero 10 (Linux, under Xvfb) with the test harness in
-# test/e2e/harness. See test/e2e/run.sh and docs/developer.md「真實 Zotero 測試（e2e）」.
+# Runs the built plugin inside real Zotero (Linux, under Xvfb), the current release and the last Zotero 10,
+# with the test harness in test/e2e/harness. See test/e2e/run.sh and docs/developer.md「真實 Zotero 測試（e2e）」.
 on:
   push:
   pull_request:
@@ -11,6 +11,11 @@ jobs:
   zotero:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # current: whatever zotero.org offers today; the other is pinned
+        zotero: [current, 10.0.11]
     steps:
       - uses: actions/checkout@v4
       - name: Paths
@@ -22,11 +27,14 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Find the current Zotero release for Linux
+      - name: Find the Zotero release for Linux (${{ matrix.zotero }})
         id: zotero
+        env:
+          WANTED: ${{ matrix.zotero }}
         run: |
           set -euo pipefail
           DL="https://www.zotero.org/download/client/dl?channel=release&platform=linux-x86_64"
+          if [ "$WANTED" != current ]; then DL="$DL&version=$WANTED"; fi
           URL=$(curl -fsSIL -o /dev/null -w '%{url_effective}' "$DL" || true)
           case "$URL" in
             *download.zotero.org*) ;;
@@ -37,8 +45,8 @@ jobs:
           echo "Zotero version: $VERSION"
           test -n "$VERSION" || { echo "::error::could not read the Zotero version from $URL"; exit 1; }
           case "$VERSION" in
-            10.*) ;;
-            *) echo "::error::the current Zotero release is $VERSION, but the plugin targets Zotero 10 (manifest strict_min/max_version)"; exit 1 ;;
+            10.*|11.*) ;;
+            *) echo "::error::the Zotero release is $VERSION, but the plugin targets Zotero 10 and 11 (manifest strict_min/max_version)"; exit 1 ;;
           esac
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"

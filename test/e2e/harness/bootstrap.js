@@ -305,7 +305,8 @@ async function readAutoWriterMarker(vault) {
  * IDs and translated labels), close it again.
  */
 async function openToolbarMenu(button) {
-	let win = button.ownerGlobal;
+	// Not ownerGlobal: a plugin's scope no longer sees it in Zotero 11 (Firefox 153)
+	let win = button.ownerDocument.defaultView;
 	let popup = button.querySelector("menupopup");
 	check(popup, "the toolbar button has no menupopup");
 	popup.openPopup(button, "after_start", 0, 0, false, false);
@@ -752,6 +753,55 @@ const TESTS = [
 				Zotero.Prefs.clear(ZB_PREF + "feature.toolbarButton", true);
 			}
 			await waitFor(() => !button.hidden, "the button to come back with 工具列按鈕 on", 5000);
+		},
+	},
+	{
+		name: "Zotero 11: a second library tab and a second main window each get the toolbar button; closing the tab removes it (Zotero 10 has neither)",
+		needs: ["Zotero.ZoteroBridge is set and has every module"],
+		timeout: 90000,
+		async fn(d) {
+			let win = mainWindow();
+			let T = zb().toolbar;
+			let tabs = win.Zotero_Tabs;
+			d.libraryTabs = !!tabs.addLibraryTab;
+			if (!tabs.addLibraryTab) {
+				check(!/^1[1-9]\./.test(Zotero.version), "no Zotero_Tabs.addLibraryTab in Zotero 11 or later");
+				return;
+			}
+			let count = w => w.document.querySelectorAll("." + T.BUTTON_CLASS).length;
+			let views = win.ZoteroPane.libraryViews.length;
+			let selected = tabs.selectedID;
+			let second = null;
+			let tabID = tabs.addLibraryTab({ select: true });
+			try {
+				await waitFor(() => win.ZoteroPane.libraryViews.length === views + 1 && count(win) === views + 1, "a button in the second library tab", 15000);
+				let view = win.ZoteroPane.libraryView;
+				let toolbar = view.getElement("zotero-items-toolbar");
+				d.toolbar = toolbar.id;
+				check(toolbar.id !== "zotero-items-toolbar", "the new tab is not the active library view");
+				let button = toolbar.querySelector("." + T.BUTTON_CLASS);
+				check(button, "no button in the active tab's toolbar");
+				eq(button.previousElementSibling, view.getElement("zotero-tb-note-add"), "the button's neighbour on the left");
+				check(/bridge\.svg/.test(win.getComputedStyle(button).listStyleImage), "toolbar.css does not reach the second button");
+				let box = button.getBoundingClientRect();
+				let note = view.getElement("zotero-tb-note-add").getBoundingClientRect();
+				eq(`${Math.round(box.width)}x${Math.round(box.height)}`, `${Math.round(note.width)}x${Math.round(note.height)}`, "button size compared with 新增筆記");
+				let menu = await openToolbarMenu(button);
+				check(menu.groups.length > 0 && !menu.untranslated.length, "the second button's menu is empty or untranslated");
+
+				second = Zotero.openMainWindow();
+				if (second && second.then) second = await second;
+				second = await waitFor(() => Zotero.getMainWindows().find(w => w !== win), "a second main window", 15000);
+				await waitFor(() => count(second) === 1, "a button in the second main window", 20000);
+			}
+			finally {
+				if (second && !second.closed) second.close();
+				tabs.close(tabID);
+				tabs.select(selected);
+			}
+			await waitFor(() => Zotero.getMainWindows().length === 1, "the second main window to close", 15000);
+			await waitFor(() => count(win) === views, "the closed tab's button to go", 15000);
+			await waitFor(() => T.windowCount === 1, "the closed window to be forgotten", 15000);
 		},
 	},
 	{
@@ -2659,7 +2709,10 @@ const TESTS = [
 				check(!tabProblems.length, `tabs: ${tabProblems.join("; ")}`);
 				eq(selectedTab(), "features", "tab selected in a fresh profile");
 				check(display(c.querySelector("#zb-panel-features")) !== "none", "the 功能 panel should show");
-				eq(display(c.querySelector("#zb-panel-sync")), "none", "display of a panel that isn't selected (is preferences.css loaded?)");
+				// Zotero 11 (Firefox 153) applies the pane's stylesheet a moment after the pane is in the window
+				let cssWait = Date.now();
+				await waitFor(() => display(c.querySelector("#zb-panel-sync")) === "none", "a panel that isn't selected to be hidden (is preferences.css loaded?)", 3000);
+				d.cssWaitMs = Date.now() - cssWait;
 				check(typeof api.showSection === "function", "ZoteroBridgePrefs.showSection missing");
 
 				// showSection: every section that is on can be reached, in its tab, on screen
@@ -3315,6 +3368,10 @@ function startup({ id, version }) {
 	if (mode === "baseline") baseline();
 	else main();
 }
+
+// A window opened by a test: Zotero logs an error for a plugin without these two
+function onMainWindowLoad() {}
+function onMainWindowUnload() {}
 
 function shutdown() {
 	stopCapture();

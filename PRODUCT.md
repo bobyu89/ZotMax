@@ -6,7 +6,7 @@
 
 web
 
-ZotMax 是 Zotero 10 的外掛（bootstrap plugin），介面跑在 Zotero 內建的 Gecko（Firefox 140）裡：設定頁（preferences.xhtml）、項目窗格區塊（Item Pane section）、右鍵／工具選單與對話框。另有一個 GitHub Pages 靜態網站（`site/`：首頁、醫學文獻快速搜尋、文獻評讀表），可在一般瀏覽器與手機上使用。
+ZotMax 是 Zotero 10／11 的外掛（bootstrap plugin），介面跑在 Zotero 內建的 Gecko（Zotero 10 是 Firefox 140，Zotero 11 是 Firefox 153）裡：設定頁（preferences.xhtml）、項目窗格區塊（Item Pane section）、右鍵／工具選單與對話框。另有一個 GitHub Pages 靜態網站（`site/`：首頁、醫學文獻快速搜尋、文獻評讀表），可在一般瀏覽器與手機上使用。
 
 ## Users
 
@@ -29,7 +29,7 @@ ZotMax 是 Zotero 10 的外掛（bootstrap plugin），介面跑在 Zotero 內�
 
 ## Operating Context
 
-- Zotero 10 桌面版（Windows / macOS），設定頁在 Zotero 設定視窗裡，跟 Zotero 自己的設定頁並列；外觀要跟著 Zotero 的淺色／深色主題。
+- Zotero 10 或 11 桌面版（Windows / macOS），設定頁在 Zotero 設定視窗裡，跟 Zotero 自己的設定頁並列；外觀要跟著 Zotero 的淺色／深色主題。
 - 筆記端：Obsidian vault（Markdown、frontmatter、Bases）或 Notion 資料庫。
 - 研究流程：PICO 問題 → 搜尋（PubMed、CINAHL、Cochrane、華藝等）→ 篩選（PRISMA 2020）→ 評讀（CASP / JBI）→ 整合 → 寫作 → 指導教授會議。
 - AI 使用者自備 API key（Claude 或 OpenAI），要花錢，所以費用要透明。

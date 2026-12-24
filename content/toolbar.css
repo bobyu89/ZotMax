@@ -5,14 +5,14 @@
  * stage captions (bundles and 「更多…」 are plain XUL submenus). No colors of its own: the icon is drawn in
  * the button's text color, so it follows light, dark and high-contrast themes like Zotero's icons.
  */
-#zotero-bridge-tb-button {
+.zotero-bridge-tb-button {
 	list-style-image: url("icons/bridge.svg");
 	-moz-context-properties: fill, fill-opacity;
 	fill: currentColor;
 }
 
 /* Zotero's toolbar icons are 20px; the plugin's 16px glyph is drawn at the same size */
-#zotero-bridge-tb-button .toolbarbutton-icon {
+.zotero-bridge-tb-button .toolbarbutton-icon {
 	width: 20px;
 	height: 20px;
 }
