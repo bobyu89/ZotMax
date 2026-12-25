@@ -338,13 +338,14 @@ test("a sync before Zotero has loaded its citation styles waits for them", async
 	let { english } = addItems(env);
 	let styles = env.context.Zotero.Styles;
 	let get = styles.get;
-	styles.initialized = false;
+	let loaded = false;
+	styles.initialized = () => loaded; // a function, as in Zotero
 	styles.init = async () => {
 		await new Promise(resolve => setTimeout(resolve, 20));
-		styles.initialized = true;
+		loaded = true;
 	};
 	styles.get = id => {
-		if (!styles.initialized) throw new Error("Styles not yet loaded");
+		if (!loaded) throw new Error("Styles not yet loaded");
 		return get(id);
 	};
 	await env.context.ZB.main.run([english], { targets: ["obsidian"], ai: "none" });

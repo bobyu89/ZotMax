@@ -71,9 +71,9 @@
 
 	async function apaReference(item) {
 		try {
-			// Zotero loads its styles some seconds after it opens; a sync before that would write no reference
-			let styles = Zotero.Styles;
-			if (styles && !styles.initialized && typeof styles.init === "function") await styles.init();
+			// Zotero loads its styles some seconds after it opens; a sync before that would write no reference.
+			// init() can be called any number of times: it returns the promise of the first
+			if (typeof Zotero.Styles.init === "function") await Zotero.Styles.init();
 			let style = Zotero.Styles.get("http://www.zotero.org/styles/apa");
 			if (!style) return "";
 			let engine = style.getCiteProc("en-US", "text");

@@ -86,7 +86,7 @@
 	}
 
 	async function ready() {
-		if (Zotero.Styles && !Zotero.Styles.initialized && typeof Zotero.Styles.init === "function") await Zotero.Styles.init();
+		if (Zotero.Styles && typeof Zotero.Styles.init === "function") await Zotero.Styles.init();
 	}
 
 	/** The installed Zotero.Style for one of ours, or null. */

@@ -3278,6 +3278,10 @@ const ENGLISH_TESTS = [
 			let note = await findNoteDeep(ctx.vault, ctx.english.key);
 			check(note, "no literature note");
 			d.note = note.path.slice(ctx.vault.length);
+			// The first sync comes soon after the start: it has to wait for Zotero's citation styles
+			let apa = (await IOUtils.readUTF8(note.path)).split("\n").find(l => l.includes("**APA 7**"));
+			d.apa = apa;
+			check(apa && apa.includes("Chen, M. (2024)"), `APA reference in the note: ${apa}`);
 			await ZB.dashboard.update(ZB.main.readSettings());
 			let files = await filesUnder(ctx.vault);
 			d.files = files.map(p => p.slice(ctx.vault.length + 1));
