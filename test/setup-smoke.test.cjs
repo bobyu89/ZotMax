@@ -157,6 +157,9 @@ function makeEnv({ prefs = {}, files = {}, logins = [] } = {}) {
 		},
 		launchURL: (url) => { launched.push(url); },
 		launchFile: (file) => { launchedFiles.push(file); },
+		File: {
+			getResourceAsync: async url => fs.promises.readFile(url.replace("file://", ""), "utf8"),
+		},
 		logError: (e) => { errors.push(e); },
 		debug: (t) => { debug.push(String(t)); },
 	};
@@ -1579,4 +1582,176 @@ test("shutdown: the wizard window closes, nothing is marked, late callbacks touc
 	await tick(1800);
 	assert.equal(late.dialogs.length, 0);
 	assert.deepEqual([...env.errors, ...late.errors], []);
+});
+
+// ---------- the wizard's own language ----------
+
+const LANGUAGE = P + "setup.language";
+const HAN = /[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]/;
+
+const titleOf = doc => doc.documentElement.getAttribute("title");
+
+/** What the window says, without the names that stay Chinese (the 中文 button, the default folder and database). */
+function said(doc) {
+	let root = doc.getElementById("zb-setup").cloneNode(true);
+	root.querySelector("#zb-su-languages").remove();
+	let attrs = [...root.querySelectorAll("*")].flatMap(el => ["aria-label", "placeholder", "title"].map(a => el.getAttribute(a) || ""));
+	return `${titleOf(doc)} ${root.textContent} ${attrs.join(" ")}`.replace(/ZotMax (筆記|文獻)/g, "");
+}
+
+test("language: every wizard message has a one-line English text, and Notion's errors are notion.js's words", async () => {
+	let env = await setup();
+	let S = env.ZB.setup;
+	let zh = ftl("zh-TW");
+	let en = ftl("en-US");
+	let all = Object.entries(S.STRINGS).concat(env.ZB.features.FEATURES.map(f => [`feature_${f.id}`, [f.l10n.name, f.label]]));
+	let args = text => [...text.matchAll(/\{([^}]*)\}/g)].map(m => m[1]).sort();
+	for (let [name, [id, text]] of all) {
+		let one = lang => (new RegExp(`^${id} = (.+)\\n(?! )`, "m").exec(lang) || [])[1];
+		assert.equal(one(zh), text, `${name}: zh-TW`);
+		assert.ok(one(en), `${name}: no single-line English text`);
+		assert.deepEqual(args(one(en)), args(text), `${name}: the same arguments`);
+		assert.ok(args(text).every(a => /^ \$\w+ $/.test(a)), `${name}: only { $name } arguments`);
+	}
+	for (let [reason, words] of Object.entries(env.ZB.notion.ERROR_WORDS)) {
+		assert.equal(S.STRINGS[`notionError_${reason}`][1], words, reason);
+	}
+});
+
+test("language: English in a Chinese Zotero, every step without Chinese; remembered; back to 中文; nothing else written", async () => {
+	let env = await setup();
+	let { view, doc } = await openWizard(env);
+	let before = Object.assign({}, env.prefStore);
+	let $ = id => doc.getElementById(id);
+	assert.equal(view.language(), "zh-TW");
+	assert.equal($("zb-su-language-zh-TW").getAttribute("aria-pressed"), "true");
+	assert.equal($("zb-su-language-en-US").textContent, "English");
+	$("zb-su-language-en-US").click();
+	await waitFor(() => view.language() === "en-US", "English");
+	assert.equal(titleOf(doc), "ZotMax Setup");
+	assert.equal(doc.getElementById("zb-setup").getAttribute("lang"), "en-US");
+	assert.equal($("zb-su-language-en-US").getAttribute("aria-pressed"), "true");
+	assert.equal(doc.activeElement, $("zb-su-language-en-US"), "the focus stays on the switch");
+	assert.equal($("zb-su-count").textContent, "Step 1 of 5");
+	assert.equal($("zb-su-next").textContent, "Start using ZotMax");
+	assert.deepEqual(env.prefStore, Object.assign(before, { [LANGUAGE]: "en-US" }), "only the language is written");
+	// Another identity: the lists of features that would change, joined the English way
+	choose(doc, "zb-su-identity-clinical");
+	assert.match($("zb-su-identity-diff").textContent, /Turns off: [^、]+, [^、]+ \(notes and data are kept/);
+	for (let step of env.ZB.setup.STEPS) {
+		await view.go(step);
+		await view.view().ready;
+		assert.doesNotMatch(said(doc), HAN, `${step} in English`);
+		assert.doesNotMatch(said(doc), /\{ ?\$|undefined/, step);
+	}
+	env.ZB.setup.close();
+	// Remembered, also by the upgrade window's texts
+	let again = await openWizard(env);
+	assert.equal(again.view.language(), "en-US");
+	assert.equal(titleOf(again.doc), "ZotMax Setup");
+	await again.view.setLanguage("zh-TW");
+	assert.equal(titleOf(again.doc), "ZotMax 設定精靈");
+	assert.equal(again.doc.getElementById("zb-su-next").textContent, "開始使用");
+	assert.equal(env.prefStore[LANGUAGE], "zh-TW");
+	env.ZB.setup.close();
+	assert.deepEqual(env.errors, []);
+});
+
+test("language: switching keeps the step, the way back and what is typed or chosen; a finished 試一次 stays", async () => {
+	let env = await setup();
+	Object.assign(env.files, { "/vault": "directory", "/vault/.obsidian": "directory" });
+	let { view, doc } = await openWizard(env);
+	let $ = id => doc.getElementById(id);
+	choose(doc, "zb-su-identity-complete");
+	await view.setLanguage("en-US");
+	assert.equal($("zb-su-identity-complete").checked, true);
+	await view.skip();
+	choose(doc, "zb-su-notes-both");
+	type(doc, "zb-su-vault", "/vault");
+	type(doc, "zb-su-notion-token", NOTION_TOKEN);
+	await view.setLanguage("zh-TW");
+	assert.equal(view.step(), "notes");
+	assert.equal($("zb-su-notes-both").checked, true);
+	assert.equal(doc.querySelector('[data-zb-box="obsidian"]').hidden, false);
+	assert.equal(doc.querySelector('[data-zb-box="notion"]').hidden, false);
+	assert.equal(doc.querySelector('[data-zb-box="folder"]').hidden, true);
+	assert.equal($("zb-su-vault").value, "/vault");
+	assert.equal($("zb-su-notion-token").value, NOTION_TOKEN);
+	assert.equal($("zb-su-notion-create").hidden, false, "the offer to create a database, for the typed token");
+	await waitFor(() => $("zb-su-vault-check").getAttribute("data-zb-state") === "vault", "the vault check again");
+	assert.deepEqual(prefsHolding(env, "/vault"), [], "nothing saved by switching");
+	assert.deepEqual(stored(env, "notionToken"), []);
+	await view.back();
+	assert.equal(view.step(), "identity");
+	// A typed key keeps 儲存並繼續 enabled
+	await view.go("ai");
+	choose(doc, "zb-su-provider-openai");
+	type(doc, "zb-su-ai-key", "sk-abcdefghijklmnopqrstuvwxyz0123456789");
+	await view.setLanguage("en-US");
+	assert.equal($("zb-su-provider-openai").checked, true);
+	assert.equal($("zb-su-ai-key").value, "sk-abcdefghijklmnopqrstuvwxyz0123456789");
+	assert.equal($("zb-su-next").disabled, false);
+	assert.equal($("zb-su-next").textContent, "Save and Continue");
+	env.ZB.setup.close();
+	// 試一次: the result line and its button, in the other language
+	env.prefStore[P + "obsidian.vaultPath"] = "/vault";
+	env.selection.items = [new env.MockItem("journalArticle", { title: "A trial" })];
+	let shown = null;
+	let runs = 0;
+	await env.ZB.setup.open(env.win, { onOpen: (w, v) => { shown = { view: v, doc: w.document }; }, deps: {
+		runSync: async () => { runs++; },
+		literatureNote: async () => ({ relPath: "Zotero/a.md" }),
+		noteLinks: async () => ({ obsidian: "obsidian://open?x" }),
+	} });
+	await shown.view.go("try");
+	shown.doc.getElementById("zb-su-try-run").click();
+	await waitFor(() => shown.doc.getElementById("zb-su-try-open-obsidian"), "the result");
+	assert.equal(shown.doc.getElementById("zb-su-try-result").textContent, "Written to Obsidian: Zotero/a.md");
+	await waitFor(() => !shown.view.busy(), "the sync to finish");
+	await shown.view.setLanguage("zh-TW");
+	assert.equal(shown.doc.getElementById("zb-su-try-result").textContent, "已寫入 Obsidian：Zotero/a.md");
+	assert.equal(shown.doc.querySelectorAll("#zb-su-try-open-obsidian").length, 1);
+	assert.equal(runs, 1);
+	env.ZB.setup.close();
+	assert.deepEqual(env.errors, []);
+});
+
+test("language: 測試連線 and Notion's errors are in the wizard's language; an unreadable locale file changes nothing", async () => {
+	let env = await setup();
+	let { view, doc } = await openWizard(env);
+	let $ = id => doc.getElementById(id);
+	let read = env.Zotero.File.getResourceAsync;
+	env.Zotero.File.getResourceAsync = async () => { throw new Error("no file"); };
+	assert.equal(await view.setLanguage("en-US"), false);
+	assert.equal(view.language(), "zh-TW");
+	assert.equal(view.status(), "沒有換成功：no file");
+	assert.equal(env.prefStore[LANGUAGE], undefined);
+	assert.equal(env.errors.length, 1);
+	assert.equal($("zb-su-next").disabled, false);
+	env.Zotero.File.getResourceAsync = read;
+	await view.setLanguage("en-US");
+	let api = fakeNotion(() => [SHARED_PAGE]);
+	env.context.fetch = api.fetch;
+	await view.go("notes");
+	choose(doc, "zb-su-notes-notion");
+	type(doc, "zb-su-notion-token", NOTION_TOKEN);
+	type(doc, "zb-su-notion-database", NOTION_DB);
+	$("zb-su-notion-test").click();
+	await waitFor(() => /^❌/.test($("zb-su-notion-result").textContent), "the failed test");
+	assert.match($("zb-su-notion-result").textContent, /^❌ Default: This Notion database was not found/);
+	assert.doesNotMatch($("zb-su-notion-result").textContent, HAN);
+	await waitFor(() => !view.busy(), "the test to finish");
+	type(doc, "zb-su-notion-database", "");
+	$("zb-su-notion-find").click();
+	await waitFor(() => $("zb-su-notion-page-0"), "the page list");
+	await waitFor(() => !view.busy(), "the list to finish");
+	await view.setLanguage("zh-TW");
+	assert.ok($("zb-su-notion-page-0"), "the page list stays");
+	await view.setLanguage("en-US");
+	choose(doc, "zb-su-notion-page-0");
+	$("zb-su-notion-create-run").click();
+	await waitFor(() => /^✅/.test($("zb-su-notion-result").textContent), "the automatic test");
+	assert.equal($("zb-su-notion-result").textContent, "✅ Default: connected, all columns are there");
+	env.ZB.setup.close();
+	assert.equal(env.errors.length, 1);
 });

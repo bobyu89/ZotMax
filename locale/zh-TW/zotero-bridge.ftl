@@ -714,6 +714,20 @@ zotero-bridge-setup-upgrade-removed = 「概念卡片 AI 綜整」和「匯出�
 zotero-bridge-setup-upgrade-apply = 套用
 zotero-bridge-setup-upgrade-keep = 維持現在的樣子
 zotero-bridge-setup-upgrade-saved = 已選「{ $name }」。之後在 設定 → ZotMax → 功能 隨時換。
+## 1.2.0: the setup wizard's own language switch, and the Notion messages it shows
+zotero-bridge-setup-language-label = 設定精靈的語言
+zotero-bridge-setup-language-hint = 只換這個視窗的語言。
+zotero-bridge-setup-language-failed = 沒有換成功：{ $error }
+zotero-bridge-setup-no-window = 設定精靈視窗沒有開啟
+zotero-bridge-setup-notion-default = 預設
+zotero-bridge-setup-notion-test-ok = ✅ { $name }：連線成功，欄位齊全
+zotero-bridge-setup-notion-test-added = ✅ { $name }：連線成功，已新增欄位 { $list }
+zotero-bridge-setup-notion-test-failed = ❌ { $name }：{ $error }
+zotero-bridge-setup-notion-error-token = Notion 不接受這個 token：到 notion.so/profile/integrations 打開你的 integration，重新複製 token（ntn_ 開頭）貼上。
+zotero-bridge-setup-notion-error-page = 這個頁面還沒分享給 integration，或 integration 沒有「Insert content」權限：在 Notion 打開頁面，右上角 ⋯ → Connections → 選你的 integration；integration 的 Capabilities 要勾 Insert content。
+zotero-bridge-setup-notion-error-database = 找不到這個 Notion 資料庫：可能被刪除、移到垃圾桶，或沒有分享給 integration（資料庫右上角 ⋯ → Connections → 選你的 integration）。如果資料庫已經不在了，可以到 設定 → ZotMax → Notion 按「建立新的資料庫…」，或打開設定精靈讓 ZotMax 重新建立。
+zotero-bridge-setup-notion-error-permission = integration 沒有權限做這件事：到 notion.so/profile/integrations 打開你的 integration，確認 Capabilities 有勾 Read content 和 Insert content。
+zotero-bridge-setup-notion-error-trash = 這個 Notion 資料庫在垃圾桶裡：到 Notion 的垃圾桶還原它。如果資料庫已經不在了，可以到 設定 → ZotMax → Notion 按「建立新的資料庫…」，或打開設定精靈讓 ZotMax 重新建立。
 ## 1.1.0: 設定 → 同步 → 筆記資料夾 → 在兩台電腦用同一個筆記資料夾 (preferences.xhtml, preferences.js; content/auto-writer.js)
 zotero-bridge-prefs-multi-heading = 在兩台電腦用同一個筆記資料夾
 zotero-bridge-prefs-multi-hint = 要用 GitHub 在兩台電腦同步這個資料夾：先按「建立 .gitignore」，再照教學做。ZotMax 不會連到 GitHub，也不會存你的 GitHub 密碼。

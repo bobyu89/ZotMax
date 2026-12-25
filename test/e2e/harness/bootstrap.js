@@ -2340,6 +2340,22 @@ const TESTS = [
 				};
 				d.steps = [step()];
 				eq(step(), "identity", "first step");
+				// 中文／English: read from the add-on's own locale file, whatever language Zotero is in
+				let inLanguage = async (id) => {
+					$(`zb-su-language-${id}`).click();
+					await waitFor(() => root.getAttribute("lang") === id && !$("zb-su-next").disabled, `the wizard in ${id} (${$("zb-su-status").textContent})`, 10000);
+					eq(Zotero.Prefs.get(ZB_PREF + "setup.language", true), id, "setup.language");
+					return $("zb-su-next").textContent;
+				};
+				d.languages = [root.getAttribute("lang")];
+				if (d.languages[0] === "en-US") d.languages.push(await inLanguage("zh-TW"));
+				d.languages.push(await inLanguage("en-US"));
+				eq(d.languages.at(-1), "Start using ZotMax", "the main button in English");
+				eq(String(doc.title), "ZotMax Setup", "the window title in English");
+				check(!/[\u4e00-\u9fff]/.test(root.textContent.replace("中文", "")), `Chinese in the English wizard: ${root.textContent.slice(0, 300)}`);
+				d.languages.push(await inLanguage("zh-TW"));
+				eq(d.languages.at(-1), "開始使用", "the main button in Chinese");
+				eq(step(), "identity", "the step after changing the language");
 				// Keep the profile's identity and switches: 略過 writes nothing (開始使用 would jump to 完成,
 				// the second button would apply the identity's switches)
 				await advance("zb-su-skip", "notes");
@@ -2390,6 +2406,7 @@ const TESTS = [
 				if (before.vaultPath) setPref("obsidian.vaultPath", before.vaultPath);
 				else Zotero.Prefs.clear(ZB_PREF + "obsidian.vaultPath", true);
 				setPref("setup.done", true);
+				Zotero.Prefs.clear(ZB_PREF + "setup.language", true);
 				ZBm.features.restore(before.features);
 			}
 		},
@@ -2476,9 +2493,10 @@ const TESTS = [
 				eq(created, null, "a database created before 在這個頁面建立資料庫");
 				$("zb-su-notion-page-0").click();
 				$("zb-su-notion-create-run").click();
-				d.result = await waitFor(() => /連線成功|❌|連線失敗/.test($("zb-su-notion-result").textContent) && $("zb-su-notion-result").textContent,
+				d.result = await waitFor(() => /✅|❌|連線失敗|Connection failed/.test($("zb-su-notion-result").textContent) && $("zb-su-notion-result").textContent,
 					`the automatic 測試連線 (create status: ${$("zb-su-notion-create-status").textContent})`, 60000);
-				check(/連線成功/.test(d.result), `測試連線 after creating: ${d.result}`);
+				// In the wizard's language, as the rest of the window
+				check(doc.getElementById(S.DIALOG_ROOT).getAttribute("lang") === "en-US" ? /^✅ Default: connected, /.test(d.result) : /^✅ 預設：連線成功/.test(d.result), `測試連線 after creating: ${d.result}`);
 				let creates = calls.filter(c => c.method === "POST" && c.path === "databases");
 				eq(creates.length, 1, "POST /v1/databases requests");
 				let body = creates[0].body;

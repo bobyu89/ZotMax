@@ -1804,9 +1804,9 @@
 	}
 
 	/** The configured databases: Map input → label. */
-	function notionTargets(settings) {
+	function notionTargets(settings, defaultName = "預設") {
 		let targets = new Map();
-		if (settings.defaults.notionDatabase) targets.set(settings.defaults.notionDatabase, "預設");
+		if (settings.defaults.notionDatabase) targets.set(settings.defaults.notionDatabase, defaultName);
 		for (let rule of settings.rules) {
 			if (rule.notionDatabase && !targets.has(rule.notionDatabase)) targets.set(rule.notionDatabase, rule.name || "規則");
 		}
@@ -1859,21 +1859,28 @@
 	}
 
 	/** Check the token and every configured database; add missing columns. Returns report lines. */
-	async function testNotion() {
+	// testNotion's report lines; the setup wizard passes its own, in the language it is shown in
+	const NOTION_TEST_WORDS = {
+		defaultName: "預設",
+		ok: (name, added) => `✅ ${name}：連線成功${added.length ? `，已新增欄位 ${added.join("、")}` : "，欄位齊全"}`,
+		failed: (name, e) => `❌ ${name}：${e.message || e}`,
+	};
+
+	async function testNotion(words = NOTION_TEST_WORDS) {
 		let settings = await readSettings();
 		if (!settings.notionToken) throw new Error("請先填入 Notion integration token");
 		let client = notionClient(settings.notionToken);
-		let targets = notionTargets(settings);
+		let targets = notionTargets(settings, words.defaultName);
 		if (!targets.size) throw new Error("請先填入至少一個 Notion database 連結");
 		let lines = [];
 		for (let [db, label] of targets) {
 			try {
 				let dsId = await client.resolveDataSourceId(db);
 				let added = await client.ensureSchema(dsId);
-				lines.push(`✅ ${label}：連線成功${added.length ? `，已新增欄位 ${added.join("、")}` : "，欄位齊全"}`);
+				lines.push(words.ok(label, added));
 			}
 			catch (e) {
-				lines.push(`❌ ${label}：${e.message || e}`);
+				lines.push(words.failed(label, e));
 			}
 		}
 		return lines;
@@ -2069,7 +2076,7 @@
 		// 讀懂統計: the button in the PDF reader's text-selection popup (stats-explainer.js)
 		ZB.statsExplainer.init({ pluginID });
 		// 設定精靈 (setup.js): opens by itself once on a fresh profile, after the main window is ready
-		ZB.setup.init({ reason: opts.reason });
+		ZB.setup.init({ reason: opts.reason, rootURI });
 		// 群島地圖 (planet.js): reads its HTML template from the add-on
 		ZB.planet.init({ rootURI, chrome: !!opts.chrome });
 		// Word 中文 APA 樣式 (word-style.js): refreshes the styles installed earlier when this version bundles newer ones

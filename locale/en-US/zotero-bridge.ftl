@@ -721,6 +721,20 @@ zotero-bridge-setup-upgrade-removed = “AI synthesis for concept cards” and �
 zotero-bridge-setup-upgrade-apply = Apply
 zotero-bridge-setup-upgrade-keep = Keep it as it is
 zotero-bridge-setup-upgrade-saved = Chose “{ $name }”. Change it any time in Settings → ZotMax → Features.
+## 1.2.0: the setup wizard's own language switch, and the Notion messages it shows
+zotero-bridge-setup-language-label = Language of this setup wizard
+zotero-bridge-setup-language-hint = Changes the language of this window only.
+zotero-bridge-setup-language-failed = The language was not changed: { $error }
+zotero-bridge-setup-no-window = the wizard’s window did not open
+zotero-bridge-setup-notion-default = Default
+zotero-bridge-setup-notion-test-ok = ✅ { $name }: connected, all columns are there
+zotero-bridge-setup-notion-test-added = ✅ { $name }: connected, added the columns { $list }
+zotero-bridge-setup-notion-test-failed = ❌ { $name }: { $error }
+zotero-bridge-setup-notion-error-token = Notion does not accept this token: open your integration at notion.so/profile/integrations, copy the token again (starts with ntn_) and paste it.
+zotero-bridge-setup-notion-error-page = This page is not shared with the integration, or the integration lacks “Insert content”: open the page in Notion, ⋯ at the top right → Connections → pick your integration; under the integration’s Capabilities, tick Insert content.
+zotero-bridge-setup-notion-error-database = This Notion database was not found: it may be deleted, in the trash, or not shared with the integration (⋯ at the top right of the database → Connections → pick your integration). If it is gone for good, clear the database link here and let ZotMax create a new one.
+zotero-bridge-setup-notion-error-permission = The integration is not allowed to do this: open it at notion.so/profile/integrations and check that Read content and Insert content are ticked under Capabilities.
+zotero-bridge-setup-notion-error-trash = This Notion database is in the trash: restore it from Notion’s trash. If it is gone for good, clear the database link here and let ZotMax create a new one.
 ## 1.1.0: Settings → Sync → Notes folder → One notes folder on two computers (preferences.xhtml, preferences.js; content/auto-writer.js)
 zotero-bridge-prefs-multi-heading = One notes folder on two computers
 zotero-bridge-prefs-multi-hint = To sync this folder between computers with GitHub: press “Create .gitignore” first, then follow the guide. ZotMax never connects to GitHub or stores your GitHub password.

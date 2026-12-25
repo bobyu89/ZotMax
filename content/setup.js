@@ -41,7 +41,11 @@
  * the close button store nothing else; both set the notice to "done". A profile that gets the wizard
  * has the notice set to "done" when the wizard opens (its identity step asks the same question).
  *
- * Lifecycle: init({ reason }) from main.init, shutdown() from bootstrap.js closes the window without
+ * Language: Zotero's interface language, until the user picks 中文 or English at the top right of the
+ * wizard (setLanguage): the window is redrawn in place and the choice kept in setup.language. Only this
+ * window (and the upgrade window) follows it; menus, the panel and the settings pane follow Zotero.
+ *
+ * Lifecycle: init({ reason, rootURI }) from main.init, shutdown() from bootstrap.js closes the window without
  * writing anything; the window closing because Zotero quits writes nothing either (quitting()), so the
  * upgrade window shows again next time; after shutdown no callback touches the plugin (alive()).
  */
@@ -51,6 +55,9 @@
 	const DIALOG_NAME = "zotero-bridge-setup";
 	const PREF = "extensions.zotero-bridge.";
 	const DONE_PREF = "setup.done";
+	// The wizard's own language: "" as Zotero's interface, else one of LANGUAGES (each named in itself)
+	const LANGUAGE_PREF = "setup.language";
+	const LANGUAGES = [["zh-TW", "中文"], ["en-US", "English"]];
 	// Bootstrap reasons (Firefox's BOOTSTRAP_REASONS); only ADDON_INSTALL is named in decide()
 	const ADDON_INSTALL = 5;
 	// After the main window is ready: let Zotero finish drawing before a window of ours appears
@@ -231,9 +238,24 @@
 		upgradeApply: ["zotero-bridge-setup-upgrade-apply", "套用"],
 		upgradeKeep: ["zotero-bridge-setup-upgrade-keep", "維持現在的樣子"],
 		upgradeSaved: ["zotero-bridge-setup-upgrade-saved", "已選「{ $name }」。之後在 設定 → ZotMax → 功能 隨時換。"],
+		// The wizard's language switch, and what 測試連線 and Notion's errors say (main.js, notion.js ERROR_WORDS)
+		languageLabel: ["zotero-bridge-setup-language-label", "設定精靈的語言"],
+		languageHint: ["zotero-bridge-setup-language-hint", "只換這個視窗的語言。"],
+		languageFailed: ["zotero-bridge-setup-language-failed", "沒有換成功：{ $error }"],
+		noWindow: ["zotero-bridge-setup-no-window", "設定精靈視窗沒有開啟"],
+		notionDefault: ["zotero-bridge-setup-notion-default", "預設"],
+		notionTestOK: ["zotero-bridge-setup-notion-test-ok", "✅ { $name }：連線成功，欄位齊全"],
+		notionTestAdded: ["zotero-bridge-setup-notion-test-added", "✅ { $name }：連線成功，已新增欄位 { $list }"],
+		notionTestFailed: ["zotero-bridge-setup-notion-test-failed", "❌ { $name }：{ $error }"],
+		notionError_token: ["zotero-bridge-setup-notion-error-token", "Notion 不接受這個 token：到 notion.so/profile/integrations 打開你的 integration，重新複製 token（ntn_ 開頭）貼上。"],
+		notionError_page: ["zotero-bridge-setup-notion-error-page", "這個頁面還沒分享給 integration，或 integration 沒有「Insert content」權限：在 Notion 打開頁面，右上角 ⋯ → Connections → 選你的 integration；integration 的 Capabilities 要勾 Insert content。"],
+		notionError_database: ["zotero-bridge-setup-notion-error-database", "找不到這個 Notion 資料庫：可能被刪除、移到垃圾桶，或沒有分享給 integration（資料庫右上角 ⋯ → Connections → 選你的 integration）。如果資料庫已經不在了，可以到 設定 → ZotMax → Notion 按「建立新的資料庫…」，或打開設定精靈讓 ZotMax 重新建立。"],
+		notionError_permission: ["zotero-bridge-setup-notion-error-permission", "integration 沒有權限做這件事：到 notion.so/profile/integrations 打開你的 integration，確認 Capabilities 有勾 Read content 和 Insert content。"],
+		notionError_trash: ["zotero-bridge-setup-notion-error-trash", "這個 Notion 資料庫在垃圾桶裡：到 Notion 的垃圾桶還原它。如果資料庫已經不在了，可以到 設定 → ZotMax → Notion 按「建立新的資料庫…」，或打開設定精靈讓 ZotMax 重新建立。"],
 	};
 
 	let live = false;
+	let rootURI = "";
 	let current = null;
 	// "wizard" | "upgrade": what the open window is, so closing it writes the right pref
 	let currentMode = null;
@@ -383,6 +405,7 @@
 	 */
 	function init(opts = {}) {
 		live = true;
+		rootURI = opts.rootURI || rootURI;
 		autoTried = false;
 		let reason = opts.reason;
 		if (typeof reason !== "number") return null;
@@ -480,7 +503,7 @@
 			defaultFolder: () => ZB().main.defaultNotesFolder(),
 			makeDirectory: path => IOUtils.makeDirectory(path, { createAncestors: true, ignoreExisting: true }),
 			secrets: ZB().secrets,
-			testNotion: () => ZB().main.testNotion(),
+			testNotion: words => ZB().main.testNotion(words),
 			// 「幫我建立 Notion 資料庫」: the pages the stored token sees, and one database under a page
 			listPages: () => ZB().main.listNotionPages(),
 			createDatabase: parentPageId => ZB().main.createNotionDatabase({ parentPageId }),
@@ -559,14 +582,54 @@
 		return out;
 	}
 
-	/** string(name, args): the main window's Fluent (it carries zotero-bridge.ftl), else the zh-TW text. */
+	function fill(text, args) {
+		return String(text).replace(/\{ \$(\w+) \}/g, (m, k) => (args && args[k] !== undefined ? String(args[k]) : m));
+	}
+
+	/**
+	 * string(name, args) in Zotero's interface language: the main window's Fluent (it carries
+	 * zotero-bridge.ftl), else the zh-TW text.
+	 */
 	async function localize(doc) {
 		return ZB().palette.localizeStrings(doc, allStrings());
 	}
 
+	/**
+	 * string(name, args) in one of LANGUAGES, whatever language Zotero is in. zh-TW is the text in this
+	 * file (the tests keep it identical to locale/zh-TW); en-US is read from the add-on's own locale
+	 * file, whose messages for the wizard are all single lines with { $name } placeholders (tested).
+	 */
+	async function stringsIn(language) {
+		if (language === "zh-TW") return fallbackString;
+		let text = await Zotero.File.getResourceAsync(`${rootURI}locale/${language}/zotero-bridge.ftl`);
+		let messages = new Map();
+		for (let m of String(text).matchAll(/^([a-z][\w-]*) = (.+)$/gm)) messages.set(m[1], m[2].trim());
+		let all = allStrings();
+		if (!messages.has(all.title[0])) throw new Error(`locale/${language}/zotero-bridge.ftl`);
+		return (name, args) => fill(messages.get(all[name][0]) || all[name][1], args);
+	}
+
+	/** The texts for a new window: in the language chosen in the wizard, else (or unreadable) in Zotero's. */
+	async function chosenStrings(doc) {
+		let language = pref(LANGUAGE_PREF);
+		if (LANGUAGES.some(([id]) => id === language)) {
+			try {
+				return await stringsIn(language);
+			}
+			catch (e) {
+				log(e);
+			}
+		}
+		return localize(doc);
+	}
+
+	/** Which of LANGUAGES these texts are in (Zotero in any language but Chinese gets the English ones). */
+	function languageOf(string) {
+		return string("title") === STRINGS.title[1] ? "zh-TW" : "en-US";
+	}
+
 	function fallbackString(name, args) {
-		let entry = STRINGS[name] || allStrings()[name];
-		return String(entry[1]).replace(/\{ \$(\w+) \}/g, (m, k) => (args && args[k] !== undefined ? String(args[k]) : m));
+		return fill((STRINGS[name] || allStrings()[name])[1], args);
 	}
 
 	// ---------- rendering ----------
@@ -582,6 +645,7 @@
 		let upgradeMode = opts.mode === "upgrade";
 		let steps = upgradeMode ? ["upgrade"] : STEPS;
 		let string = opts.string || fallbackString;
+		let language = languageOf(string);
 		let deps = Object.assign(defaultDeps(), opts.deps || {});
 		let win = opts.win || null;
 		let F = ZB().features;
@@ -609,45 +673,123 @@
 			});
 		};
 
+		/** An error in words: Notion's known ones in the wizard's language, else its own message. */
+		let why = e => (e && e.reason && STRINGS[`notionError_${e.reason}`] ? t(`notionError_${e.reason}`) : (e && e.message) || e);
+		let listed = names => names.join(language === "zh-TW" ? "、" : ", ");
+
 		rootEl.replaceChildren();
-		try {
-			let title = t(upgradeMode ? "upgradeTitle" : "title");
-			doc.title = title;
-			if (doc.documentElement) doc.documentElement.setAttribute("title", title);
-		}
-		catch (e) {}
 
-		// ---------- frame: head (title, step count, step list), body, bottom (status, buttons, keys) ----------
+		// ---------- frame: head (title, step count, language, step list), body, bottom (status, buttons, keys) ----------
+		// Its texts are set in frameTexts(), again when the language changes
 
+		let title = h("p", { class: "zb-su-title" });
 		let count = h("p", { class: "zb-su-count", id: "zb-su-count" });
-		let stepList = h("ol", { class: "zb-su-steps", "aria-label": t("stepsLabel") });
+		let languages = h("div", { class: "zb-su-languages", id: "zb-su-languages", role: "group" });
+		let languageButtons = LANGUAGES.map(([id, name]) => {
+			let b = h("button", { type: "button", id: `zb-su-language-${id}`, class: "zb-su-language", lang: id, value: id }, name);
+			listen(b, "click", () => setLanguage(id));
+			languages.append(b);
+			return b;
+		});
+		let stepList = h("ol", { class: "zb-su-steps" });
 		let stepItems = new Map();
 		STEPS.forEach((name, i) => {
 			let li = h("li", { class: "zb-su-steps-item", "data-zb-step": name },
-				h("span", { class: "zb-su-steps-num", "aria-hidden": "true" }, String(i + 1)), " ", t(`step_${name}`));
+				h("span", { class: "zb-su-steps-num", "aria-hidden": "true" }, String(i + 1)), " ", h("span", { class: "zb-su-steps-name" }));
 			stepItems.set(name, li);
 			stepList.append(li);
 		});
 		let head = h("div", { class: "zb-su-head" },
-			h("div", { class: "zb-su-head-line" }, h("p", { class: "zb-su-title" }, t("title")), count),
+			h("div", { class: "zb-su-head-line" }, title, count, languages),
 			stepList);
 		// The upgrade window is one screen: no step list, no 上一步; its heading says what it is
 		head.hidden = upgradeMode;
 		let body = h("div", { class: "zb-su-body" });
 		let status = h("p", { id: "zb-su-status", class: "zb-su-status", role: "status", "aria-live": "polite" });
-		let backButton = h("button", { type: "button", id: "zb-su-back", class: "zb-su-back" }, t("back"));
-		let skipButton = h("button", { type: "button", id: "zb-su-skip", class: "zb-su-skip" }, t("skip"));
+		let backButton = h("button", { type: "button", id: "zb-su-back", class: "zb-su-back" });
+		let skipButton = h("button", { type: "button", id: "zb-su-skip", class: "zb-su-skip" });
 		// A second way on, shown only when a step defines one (the identity step's 「套用，再接上…」)
 		let altButton = h("button", { type: "button", id: "zb-su-alt", class: "zb-su-alt" }, "");
 		altButton.hidden = true;
-		let nextButton = h("button", { type: "button", id: "zb-su-next", class: "zb-su-next zb-su-primary" }, t("next"));
+		let nextButton = h("button", { type: "button", id: "zb-su-next", class: "zb-su-next zb-su-primary" });
 		let actions = h("div", { class: "zb-su-actions" }, backButton, h("span", { class: "zb-su-spacer" }), skipButton, altButton, nextButton);
-		let foot = h("p", { class: "zb-su-foot" }, t("foot"));
+		let foot = h("p", { class: "zb-su-foot" });
 		foot.hidden = upgradeMode;
 		rootEl.append(head, body, h("div", { class: "zb-su-bottom" }, status, actions, foot));
 
-		// trail: the steps the user came through, for 上一步 (開始使用 jumps from 身分 straight to 完成)
-		let state = { index: 0, busy: false, view: null, trail: [] };
+		// trail: the steps the user came through, for 上一步 (開始使用 jumps from 身分 straight to 完成).
+		// kept: what the step on screen found (Notion pages, the 試一次 result), drawn again in another language
+		let state = { index: 0, busy: false, view: null, trail: [], kept: {} };
+
+		/** The texts around the steps, and the window's title. */
+		function frameTexts() {
+			rootEl.setAttribute("lang", language);
+			try {
+				let windowTitle = t(upgradeMode ? "upgradeTitle" : "title");
+				doc.title = windowTitle;
+				if (doc.documentElement) doc.documentElement.setAttribute("title", windowTitle);
+			}
+			catch (e) {}
+			title.textContent = t("title");
+			languages.setAttribute("aria-label", t("languageLabel"));
+			for (let b of languageButtons) {
+				b.setAttribute("aria-pressed", String(b.value === language));
+				b.setAttribute("title", t("languageHint"));
+			}
+			stepList.setAttribute("aria-label", t("stepsLabel"));
+			for (let [name, li] of stepItems) li.querySelector(".zb-su-steps-name").textContent = t(`step_${name}`);
+			backButton.textContent = t("back");
+			foot.textContent = t("foot");
+		}
+
+		/**
+		 * 中文／English: the whole window in that language, remembered for the next time. The step, the way
+		 * back and what is typed or chosen stay; no setting but the language is written.
+		 */
+		async function setLanguage(id) {
+			if (state.busy || id === language) return false;
+			let texts;
+			setBusy(true);
+			try {
+				texts = await stringsIn(id);
+			}
+			catch (e) {
+				log(e);
+				if (alive()) say(t("languageFailed", { error: e.message || e }), "error");
+				return false;
+			}
+			finally {
+				if (alive()) setBusy(false);
+			}
+			if (!alive()) return false;
+			string = texts;
+			language = id;
+			setPref(LANGUAGE_PREF, id);
+			frameTexts();
+			let top = body.scrollTop;
+			let inputs = [...body.querySelectorAll("input")].map(el => ({ id: el.id, value: el.value, checked: el.checked }));
+			let ready = show(state.index, { redraw: true });
+			let win2 = doc.defaultView;
+			for (let kind of ["radio", "checkbox", "text"]) {
+				for (let was of inputs) {
+					let el = was.id && doc.getElementById(was.id);
+					let toggle = el && (el.type === "radio" || el.type === "checkbox");
+					if (!el || (kind === "text" ? toggle : el.type !== kind)) continue;
+					if (toggle ? el.checked === was.checked : el.value === was.value) continue;
+					if (toggle) el.checked = was.checked;
+					else el.value = was.value;
+					// As if the user had done it, so the step shows the right boxes, checks and buttons
+					if (toggle && !was.checked) continue;
+					if (!toggle) el.dispatchEvent(new win2.Event("input"));
+					el.dispatchEvent(new win2.Event("change"));
+				}
+			}
+			body.scrollTop = top;
+			let button = languageButtons.find(b => b.value === id);
+			if (button) button.focus();
+			await ready;
+			return true;
+		}
 
 		function say(text, kind) {
 			status.textContent = text || "";
@@ -656,12 +798,13 @@
 
 		function setBusy(on) {
 			state.busy = on;
-			for (let b of [backButton, skipButton, altButton, nextButton]) {
+			for (let b of [backButton, skipButton, altButton, nextButton, ...languageButtons]) {
 				if (on) b.setAttribute("aria-busy", "true");
 				else b.removeAttribute("aria-busy");
 			}
 			backButton.disabled = on || state.index === 0;
 			skipButton.disabled = on;
+			for (let b of languageButtons) b.disabled = on;
 			altButton.disabled = on;
 			nextButton.disabled = on || !!(state.view && state.view.nextDisabled && state.view.nextDisabled());
 			// A step whose main button depends on a choice (the AI step: 儲存並繼續 or 用網頁版 AI)
@@ -722,7 +865,7 @@
 		function diffLines(name) {
 			if (!name) return [];
 			let d = F.identityDiff(name);
-			let list = ids => ids.map(id => t(`feature_${id}`)).join("、");
+			let list = ids => listed(ids.map(id => t(`feature_${id}`)));
 			let lines = [];
 			if (d.on.length) lines.push(t("identityWillOn", { list: list(d.on) }));
 			if (d.off.length) lines.push(t("identityWillOff", { list: list(d.off) }));
@@ -927,6 +1070,7 @@
 					createBox,
 					h("div", { class: "zb-su-row" }, test, h("span", { class: "zb-su-hint" }, t("notionTestHint"))),
 					testResult);
+				if (state.kept.pages) renderPages(state.kept.pages);
 				showCreate();
 
 				let show = () => {
@@ -970,13 +1114,17 @@
 							return;
 						}
 						say("");
-						let lines = await deps.testNotion();
+						let lines = await deps.testNotion({
+							defaultName: t("notionDefault"),
+							ok: (name, added) => (added.length ? t("notionTestAdded", { name, list: listed(added) }) : t("notionTestOK", { name })),
+							failed: (name, e) => t("notionTestFailed", { name, error: why(e) }),
+						});
 						if (!alive()) return;
 						testResult.textContent = (lines || []).join("\n");
 					}
 					catch (e) {
 						if (!alive()) return;
-						testResult.textContent = t("notionFailed", { error: e.message || e });
+						testResult.textContent = t("notionFailed", { error: why(e) });
 					}
 					finally {
 						if (alive()) {
@@ -999,6 +1147,7 @@
 
 				function renderPages(pages) {
 					foundPages = pages || [];
+					state.kept.pages = pages;
 					pagesList.replaceChildren();
 					for (let [i, page] of foundPages.entries()) {
 						let id = `zb-su-notion-page-${i}`;
@@ -1045,7 +1194,7 @@
 						renderPages([]);
 						noPages.hidden = true;
 						createStatus.classList.add("is-error");
-						createStatus.textContent = t("notionFindFailed", { error: e.message || e });
+						createStatus.textContent = t("notionFindFailed", { error: why(e) });
 					}
 					finally {
 						if (alive()) {
@@ -1089,7 +1238,7 @@
 					catch (e) {
 						if (!alive()) return;
 						createStatus.classList.add("is-error");
-						createStatus.textContent = t("notionCreateFailed", { error: e.message || e });
+						createStatus.textContent = t("notionCreateFailed", { error: why(e) });
 					}
 					finally {
 						if (alive()) {
@@ -1249,6 +1398,32 @@
 					}
 					run.disabled = !picked || !anywhere();
 				};
+				/** Where the note went, and the buttons that open it. */
+				let showResult = ({ note, found, folder }) => {
+					let lines = [];
+					if (note) lines.push(t(folder ? "tryWroteFolder" : "tryWroteObsidian", { name: note.relPath || note.path }));
+					if (found && found.notion) lines.push(t("tryWroteNotion"));
+					result.textContent = lines.length ? lines.join("\n") : t("tryNothing");
+					result.setAttribute("data-zb-result", lines.length ? "ok" : "none");
+					// A plain folder: the file itself in the system's Markdown app (main.openNote)
+					let file = folder ? (note && note.relPath) || (found && found.file) || "" : "";
+					if (file) {
+						let b = h("button", { type: "button", id: "zb-su-try-open-file" }, t("tryOpenFile"));
+						listen(b, "click", () => (note && note.relPath ? deps.openNote(note.relPath) : deps.launchFile(found.file)));
+						links.append(b);
+					}
+					else if (found && found.obsidian) {
+						let b = h("button", { type: "button", id: "zb-su-try-open-obsidian" }, t("tryOpenObsidian"));
+						listen(b, "click", () => deps.launch(found.obsidian));
+						links.append(b);
+					}
+					if (found && found.notion) {
+						let b = h("button", { type: "button", id: "zb-su-try-open-notion" }, t("tryOpenNotion"));
+						listen(b, "click", () => deps.launch(found.notion));
+						links.append(b);
+					}
+				};
+				if (state.kept.tried) showResult(state.kept.tried);
 				listen(refreshButton, "click", pickItem);
 				listen(run, "click", async () => {
 					if (!picked || state.busy) return;
@@ -1257,36 +1432,17 @@
 					run.disabled = true;
 					run.setAttribute("aria-busy", "true");
 					links.replaceChildren();
+					state.kept.tried = null;
 					result.classList.remove("is-error");
 					result.textContent = t("tryRunning");
 					try {
 						await deps.runSync(item);
 						if (!alive()) return;
-						let lines = [];
 						let note = where.obsidian || where.folder ? await deps.literatureNote(item) : null;
 						let found = await deps.noteLinks(item);
 						if (!alive()) return;
-						if (note) lines.push(t(where.folder ? "tryWroteFolder" : "tryWroteObsidian", { name: note.relPath || note.path }));
-						if (found && found.notion) lines.push(t("tryWroteNotion"));
-						result.textContent = lines.length ? lines.join("\n") : t("tryNothing");
-						result.setAttribute("data-zb-result", lines.length ? "ok" : "none");
-						// A plain folder: the file itself in the system's Markdown app (main.openNote)
-						let file = where.folder ? (note && note.relPath) || (found && found.file) || "" : "";
-						if (file) {
-							let b = h("button", { type: "button", id: "zb-su-try-open-file" }, t("tryOpenFile"));
-							listen(b, "click", () => (note && note.relPath ? deps.openNote(note.relPath) : deps.launchFile(found.file)));
-							links.append(b);
-						}
-						else if (found && found.obsidian) {
-							let b = h("button", { type: "button", id: "zb-su-try-open-obsidian" }, t("tryOpenObsidian"));
-							listen(b, "click", () => deps.launch(found.obsidian));
-							links.append(b);
-						}
-						if (found && found.notion) {
-							let b = h("button", { type: "button", id: "zb-su-try-open-notion" }, t("tryOpenNotion"));
-							listen(b, "click", () => deps.launch(found.notion));
-							links.append(b);
-						}
+						state.kept.tried = { note, found, folder: where.folder };
+						showResult(state.kept.tried);
 					}
 					catch (e) {
 						if (!alive()) return;
@@ -1422,8 +1578,9 @@
 			},
 		};
 
-		function show(index) {
+		function show(index, { redraw = false } = {}) {
 			state.index = index;
+			if (!redraw) state.kept = {};
 			let name = steps[index];
 			let view = views[name]();
 			state.view = view;
@@ -1540,11 +1697,13 @@
 			}
 		});
 
+		frameTexts();
 		let first = show(0);
 		return {
 			step: () => steps[state.index],
 			go,
 			next, alt, skip, back,
+			setLanguage, language: () => language,
 			ready: () => first,
 			view: () => state.view,
 			status: () => status.textContent,
@@ -1587,7 +1746,7 @@
 			return current;
 		}
 		let mode = opts.mode === "upgrade" ? "upgrade" : "wizard";
-		let string = await localize(win && win.document);
+		let string = await chosenStrings(win && win.document);
 		if (!alive()) return null;
 		let dialog;
 		try {
@@ -1595,7 +1754,7 @@
 			dialog = win.openDialog(DIALOG_URL, `${DIALOG_NAME}-${++openCount}`, "chrome,dialog=no,resizable,centerscreen");
 			current = dialog;
 			currentMode = mode;
-			let rootEl = await ZB().palette.waitForDialog(dialog, { root: DIALOG_ROOT, what: "設定精靈視窗沒有開啟" });
+			let rootEl = await ZB().palette.waitForDialog(dialog, { root: DIALOG_ROOT, what: string("noWindow") });
 			if (current !== dialog || !alive()) return null;
 			// The window's own close button: closed means done (the wizard can be opened again any time;
 			// the upgrade window is answered). Closed by Zotero quitting: nothing, as shutdown()
@@ -1648,7 +1807,7 @@
 	}
 
 	(root.ZB = root.ZB || {}).setup = {
-		DIALOG_URL, DIALOG_ROOT, DONE_PREF, STEPS, STRINGS, ADDON_INSTALL, SITE_URL,
+		DIALOG_URL, DIALOG_ROOT, DONE_PREF, LANGUAGE_PREF, LANGUAGES, STEPS, STRINGS, ADDON_INSTALL, SITE_URL,
 		init, shutdown, open, close, render, decide, evidence, checkVault, checkNotion, checkKey, findItem,
 		get isOpen() { return !!(current && !current.closed); },
 		get openMode() { return current && !current.closed ? currentMode : null; },
