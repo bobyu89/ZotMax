@@ -172,7 +172,7 @@
 		let out = [];
 		for (let m of s.matchAll(NUMBER_RE)) {
 			let after = s.slice(m.index + m[0].length, m.index + m[0].length + 16);
-			out.push({ raw: m[0], value: canonicalNumber(m[0]), percent: /^\s*%/.test(after), after });
+			out.push({ raw: m[0], value: canonicalNumber(m[0]), percent: /^\s*%/.test(after), before: s.slice(Math.max(0, m.index - 12), m.index), after });
 		}
 		return out;
 	}
@@ -184,6 +184,8 @@
 			if (n.percent && /^\s*%\s*(?:ci\b|信賴區間|confidence)/.test(n.after)) return false;
 			if (integer && !n.percent) {
 				if (Number(n.value) < 10) return false;
+				// "in 2020", "from 2015 to 2020"
+				if (/^(?:19|20)\d\d$/.test(n.value) && /\b(?:in|since|from|until|by|before|after|between|and|to|during)\s$/i.test(n.before)) return false;
 				if (/^\s*(?:年|個?年代|篇|項研究|個研究|個主題|節|章)/.test(n.after)) return false;
 			}
 			return true;

@@ -844,13 +844,13 @@ terms 依在原文出現的順序，只列原文真的有的統計量或術語�
 		let button = doc.createElement("button");
 		button.className = "toolbar-button wide-button";
 		button.setAttribute("data-zb-stats", "explain");
-		button.setAttribute("data-l10n-id", id);
+		ZB().languages.mark(button, id);
 		button.textContent = label;
 		listen(button, "click", () => explain(selection));
 		append(button);
 		// The reader's document has no ZotMax strings: the main window translates the label
 		try {
-			let l10n = Zotero.getMainWindow().document.l10n;
+			let l10n = ZB().languages.fluent(Zotero.getMainWindow().document);
 			if (l10n && l10n.formatValue) {
 				Promise.resolve(l10n.formatValue(id)).then((v) => {
 					if (alive() && v) button.textContent = v;
@@ -1228,8 +1228,7 @@ terms 依在原文出現的順序，只列原文真的有的統計量或術語�
 	function t(doc, tag, name, args, attrs = {}) {
 		let [id, text] = STRINGS[name];
 		let el = h(doc, tag, attrs, fill(text, args));
-		el.setAttribute("data-l10n-id", id);
-		if (args) el.setAttribute("data-l10n-args", JSON.stringify(args));
+		ZB().languages.mark(el, id, args);
 		return el;
 	}
 

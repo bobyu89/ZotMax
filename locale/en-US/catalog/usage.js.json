@@ -1,0 +1,19 @@
+{
+	"價格表不是有效的 JSON：{0}": "The price table isn't valid JSON: {0}",
+	"價格表必須是 { \"模型\": { \"input\": 數字, \"output\": 數字 } }": "The price table must look like { \"model\": { \"input\": number, \"output\": number } }",
+	"AI 用量：{0} 次呼叫，輸入 {1}／輸出 {2} tokens": "AI usage: {0} {0:call|calls}, input {1} / output {2} tokens",
+	"，約 {0}{1}": ", about {0}{1}",
+	"（部分模型未定價）": " (some models have no price)",
+	"本月尚未呼叫 AI。": "No AI calls this month.",
+	"呼叫次數：{0}": "Calls: {0}",
+	"Tokens：輸入 {0}{1}／輸出 {2}": "Tokens: input {0}{1} / output {2}",
+	"（另有快取讀取 {0}、快取寫入 {1}）": " (plus cache reads {0}, cache writes {1})",
+	"估計費用：{0}{1}": "Estimated cost: {0}{1}",
+	"（不含未定價模型 {0} 的 {1} 次呼叫）": " (without the {1} {1:call|calls} to models that have no price: {0})",
+	"批次 API：{0} 次呼叫，比一般模式省下約 {1}": "Batch API: {0} {0:call|calls}, about {1} cheaper than normal calls",
+	"提示快取：省下約 {0}": "Prompt caching: saved about {0}",
+	"提示快取：快取寫入比節省的多 {0}（之後的呼叫讀取快取才會回本）": "Prompt caching: writing the cache cost {0} more than it saved (it pays off once later calls read it)",
+	"估計費用：模型 {0} 未定價，只顯示 tokens": "Estimated cost: {0} has no price, so only tokens are shown",
+	"{0}（批次）": "{0} (batch)",
+	"　{0}：{1} 次，{2} tokens{3}": "  {0}: {1} {1:call|calls}, {2} tokens{3}"
+}

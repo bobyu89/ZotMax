@@ -394,6 +394,8 @@ zotero-bridge-setup-open-settings = 打開 ZotMax 設定
 
 ## Settings → 功能: presets and feature switches (content/features.js, preferences.js)
 zotero-bridge-features-heading = 功能
+zotero-bridge-prefs-language = 語言（Language）：
+zotero-bridge-prefs-language-hint = 視窗、筆記和 AI 回答用這個語言，ZotMax 會重新啟動一下。選單跟著 Zotero 的語言。
 zotero-bridge-prefs-open-setup = 開啟設定精靈
 zotero-bridge-prefs-open-setup-hint = 第一次用？精靈會帶你選筆記位置（Obsidian、一般資料夾或 Notion），再同步一篇看看。
 ## 回報問題 and 試用回饋 (content/report.js; the GitHub issue forms in .github/ISSUE_TEMPLATE)
@@ -715,8 +717,8 @@ zotero-bridge-setup-upgrade-apply = 套用
 zotero-bridge-setup-upgrade-keep = 維持現在的樣子
 zotero-bridge-setup-upgrade-saved = 已選「{ $name }」。之後在 設定 → ZotMax → 功能 隨時換。
 ## 1.2.0: the setup wizard's own language switch, and the Notion messages it shows
-zotero-bridge-setup-language-label = 設定精靈的語言
-zotero-bridge-setup-language-hint = 只換這個視窗的語言。
+zotero-bridge-setup-language-label = ZotMax 的語言
+zotero-bridge-setup-language-hint = 整個 ZotMax 用這個語言，包括筆記和 AI 回答。
 zotero-bridge-setup-language-failed = 沒有換成功：{ $error }
 zotero-bridge-setup-no-window = 設定精靈視窗沒有開啟
 zotero-bridge-setup-notion-default = 預設

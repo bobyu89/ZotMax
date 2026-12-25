@@ -376,7 +376,8 @@
 		let weak = weakItems(entries).slice(0, 5);
 		if (weak.length) {
 			cards.push(core.chartCard("常見弱點（否／不清楚）", weak.map(w => {
-				let text = w.item.text.length > 22 ? w.item.text.slice(0, 21) + "…" : w.item.text;
+				let max = core.languages.wide(22);
+				let text = w.item.text.length > max ? w.item.text.slice(0, max - 1) + "…" : w.item.text;
 				return `${groups.length > 1 ? `${short(w.tool)} ` : ""}${w.item.id}. ${text} ${core.bar(w.weak, w.answered, 6)} ${w.weak}／${w.answered}`;
 			}), true));
 		}

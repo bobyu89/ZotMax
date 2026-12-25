@@ -128,6 +128,13 @@
 		return cfg.reasonPrefix + reason;
 	}
 
+	/** A tag of this profile's in this edition's words (content/languages.js: only after a change of language). */
+	function ownTag(tag, cfg) {
+		tag = String(tag);
+		let prefix = [cfg.prefix, cfg.reasonPrefix, cfg.sourcePrefix].find(p => tag.startsWith(p));
+		return core.languages.ownTag(tag, prefix);
+	}
+
 	function tagValue(tag, prefix) {
 		return prefix && tag.startsWith(prefix) ? tag.slice(prefix.length).trim() : "";
 	}
@@ -154,7 +161,7 @@
 			for (let d of STAGE_DECISIONS[stage]) stageTags.set(stageTag(cfg, stage, d), [stage, d]);
 		}
 		for (let tag of tags || []) {
-			tag = String(tag);
+			tag = ownTag(tag, cfg);
 			let hit = stageTags.get(tag);
 			if (hit) {
 				let list = state[hit[0] + "All"];
@@ -180,7 +187,8 @@
 
 	function isScreeningTag(tag, cfg) {
 		cfg = normalizeConfig(cfg);
-		return decisionTags(cfg).includes(tag) || !!tagValue(String(tag), cfg.reasonPrefix);
+		tag = ownTag(tag, cfg);
+		return decisionTags(cfg).includes(tag) || !!tagValue(tag, cfg.reasonPrefix);
 	}
 
 	function hasDecision(state) {
@@ -204,14 +212,14 @@
 				if (pred(t)) want.delete(t);
 			}
 		};
-		let isStage = stage => t => STAGE_DECISIONS[stage].some(d => stageTag(cfg, stage, d) === t);
-		let isReason = t => !!tagValue(t, cfg.reasonPrefix);
+		let isStage = stage => t => STAGE_DECISIONS[stage].some(d => stageTag(cfg, stage, d) === ownTag(t, cfg));
+		let isReason = t => !!tagValue(ownTag(t, cfg), cfg.reasonPrefix);
 		if (change.clear) {
 			drop(t => isScreeningTag(t, cfg));
 		}
 		else if (change.duplicate !== undefined) {
 			if (change.duplicate) want.add(duplicateTag(cfg));
-			else want.delete(duplicateTag(cfg));
+			else drop(t => ownTag(t, cfg) === duplicateTag(cfg));
 		}
 		else if (change.stage === "ta" && STAGE_DECISIONS.ta.includes(change.decision)) {
 			drop(isStage("ta"));

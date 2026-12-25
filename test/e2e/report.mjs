@@ -1,12 +1,14 @@
 // Prints the e2e results (<work-dir>/results.json, written by the harness inside Zotero) and exits
 // non-zero unless every check passed. Adds a Markdown table to the GitHub job summary when run in CI.
-// Usage: node test/e2e/report.mjs <work-dir>
+// Usage: node test/e2e/report.mjs <work-dir> [english]
 import { readFileSync, existsSync, appendFileSync } from "node:fs";
 import { join } from "node:path";
 
 const work = process.argv[2];
-const resultsPath = join(work, "results.json");
-const logPath = join(work, "zotero.log");
+// "english": the third run, a new profile with the English edition
+const name = process.argv[3] ? `-${process.argv[3]}` : "";
+const resultsPath = join(work, `results${name}.json`);
+const logPath = join(work, `zotero${name}.log`);
 
 function tail(path, n) {
 	if (!existsSync(path)) return `(no ${path})`;
@@ -19,7 +21,7 @@ function summary(md) {
 
 // Add-on state as the add-on manager stored it, and the lines of zotero.log about add-ons and errors
 function diagnostics() {
-	let ext = join(work, "profile", "extensions.json");
+	let ext = join(work, `profile${name}`, "extensions.json");
 	if (existsSync(ext)) {
 		try {
 			let addons = JSON.parse(readFileSync(ext, "utf8")).addons || [];
@@ -74,5 +76,5 @@ for (let t of results.tests) {
 }
 let failed = results.tests.filter(t => !t.ok).length;
 console.log(`\n${results.tests.length - failed}/${results.tests.length} passed`);
-summary(`## Zotero e2e — Zotero ${results.zoteroVersion}\n\n| | Check | Error |\n|---|---|---|\n${rows.join("\n")}\n`);
+summary(`## Zotero e2e${name && " (English)"} — Zotero ${results.zoteroVersion}\n\n| | Check | Error |\n|---|---|---|\n${rows.join("\n")}\n`);
 process.exit(results.ok && !failed ? 0 : 1);

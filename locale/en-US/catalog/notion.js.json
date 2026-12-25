@@ -1,0 +1,23 @@
+{
+	"網址": "URL",
+	"Zotero 連結": "Zotero",
+	"Obsidian 連結": "Obsidian",
+	"引用鍵": "Citation Key",
+	"Zotero 識別碼": "Zotero Key",
+	"全文狀態": "Full Text",
+	"I 介入措施": "I Intervention",
+	"O 結果指標": "O Outcomes",
+	"研究場域": "Setting",
+	"加入日期": "Date Added",
+	"最後同步": "Last Synced",
+	"ZotMax 文獻": "ZotMax Literature",
+	"在 Notion 打開要放資料庫的頁面（沒有的話先新增一個），右上角 ⋯ → Connections（連結）→ 選你的 integration，再回來按一次。": "In Notion, open the page that should hold the database (add one if you have none), then ⋯ at the top right → Connections → choose your integration, and come back and click again.",
+	"如果資料庫已經不在了，可以到 設定 → ZotMax → Notion 按「建立新的資料庫…」，或打開設定精靈讓 ZotMax 重新建立。": "If the database is gone, go to Settings → ZotMax → Notion and click “Create a new database…”, or open the setup wizard and let ZotMax make a new one.",
+	"找不到這個 Notion 資料庫：可能被刪除、移到垃圾桶，或沒有分享給 integration（資料庫右上角 ⋯ → Connections → 選你的 integration）。{0}": "This Notion database wasn't found. It may have been deleted, moved to the trash, or not shared with your integration (⋯ at the top right of the database → Connections → choose your integration). {0}",
+	"這個 Notion 資料庫在垃圾桶裡：到 Notion 的垃圾桶還原它。{0}": "This Notion database is in the trash: restore it from Notion's trash. {0}",
+	"無法從「{0}」解析出 Notion database ID": "No Notion database ID could be read from “{0}”",
+	"這個 Notion database 沒有 data source": "This Notion database has no data source",
+	"無法從「{0}」解析出 Notion 頁面 ID": "No Notion page ID could be read from “{0}”",
+	"新的 Notion 資料庫沒有 data source": "The new Notion database has no data source",
+	"，": ";"
+}

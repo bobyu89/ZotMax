@@ -1,0 +1,10 @@
+{
+	"BibTeX 匯出筆數不符（{0} / {1}），已略過 .bib": "The number of BibTeX records doesn't match ({0} / {1}), so the .bib file was skipped",
+	"BibTeX 匯出失敗": "BibTeX export failed",
+	"Zotero 裡有重複的 Citation key，後來加入的已加上 a/b/c 後綴：{0}": "Some citation keys are used twice in Zotero, so the items added later got an a/b/c suffix: {0}",
+	"{0} 筆無法轉換（詳見 說明 → 除錯輸出記錄）": "{0} {0:item|items} couldn't be converted (see Help → Debug Output Logging)",
+	"ZotMax：參考文獻": "ZotMax: Bibliography",
+	"參考文獻檔（references.json）": "the bibliography file (references.json)",
+	"已匯出 {0} 筆參考文獻到 {1}": "Exported {0} {0:reference|references} to {1}",
+	"ZotMax：參考文獻匯出失敗": "ZotMax: Bibliography export failed"
+}

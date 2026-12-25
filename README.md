@@ -8,6 +8,16 @@
 
 需要 Zotero 10 或 11。**Obsidian 不是必要的**：筆記可以放在 Obsidian、電腦裡的一般資料夾、Notion，或先只存在 Zotero。快速搜尋和評讀表是網頁，不用安裝，手機也能用。
 
+## English
+
+ZotMax also works fully in English: windows, settings, notes, folders, tags and AI answers. It is a Zotero 10/11 plugin that coaches you from research question to writing: PICO, searching, daily new papers, screening and PRISMA, appraisal (CASP, JBI), GRADE, evidence tables and draft checks. You write the thesis; AI is optional and only coaches.
+
+1. Download `zotero-bridge-x.y.z.xpi` from the [latest release](https://github.com/bobyu89/ZotMax/releases/latest) (in Firefox: right-click → Save Link As).
+2. Zotero → Tools → Plugins → gear icon → **Install Plugin From File…**
+3. The setup wizard opens. If it isn't in English, click **English** in its top right corner, or change it later in Settings → ZotMax → Features → **Language**.
+
+Menus follow Zotero's own language. The user guide is in Chinese only for now.
+
 ## 它是什麼
 
 - **給誰**：寫碩博士論文的研究所學生（主要），和寫實證讀書報告、案例分析、臨床 EBP 報告的人。

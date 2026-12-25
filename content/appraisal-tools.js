@@ -544,6 +544,12 @@
 		[/^(不適用|n\/?a|not applicable|na)$/i, "不適用"],
 	];
 
+	const VERDICT_ALIASES = [
+		[/^(納入|include)$/i, "納入"],
+		[/^(排除|exclude)$/i, "排除"],
+		[/^(需更多資訊|seek further info)$/i, "需更多資訊"],
+	];
+
 	/** One of ANSWERS for a loose answer word ("Yes", "Can't tell", "不明確"…), or "". */
 	function normalizeAnswer(v) {
 		let s = String(v === undefined || v === null ? "" : v).trim().replace(/^\*+|\*+$/g, "").trim();
@@ -554,7 +560,9 @@
 
 	function normalizeVerdict(v) {
 		let s = String(v || "").trim();
-		return VERDICTS.includes(s) ? s : "";
+		if (VERDICTS.includes(s)) return s;
+		for (let [re, verdict] of VERDICT_ALIASES) if (re.test(s)) return verdict;
+		return "";
 	}
 
 	/**

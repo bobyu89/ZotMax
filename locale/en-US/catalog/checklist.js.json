@@ -1,0 +1,15 @@
+{
+	"勾選想讀的；沒勾的不會進文獻庫。": "Tick the ones you want to read. Unticked papers don't go into your library.",
+	"勾選了 {0} 篇（共 {1} 篇）。": "{0} of {1} {1:paper|papers} ticked.",
+	"還沒有勾選（共 {0} 篇）。": "Nothing ticked yet ({0} {0:paper|papers}).",
+	"匯入勾選的 {0} 篇": "Import {0} Ticked {0:Paper|Papers}",
+	"匯入勾選的文獻": "Import Ticked Papers",
+	"勾選清單": "Checklist",
+	"清單筆記：{0}": "List note: {0}",
+	"全部勾選": "Tick all",
+	"清單裡沒有還沒匯入的文獻。": "Every paper in the list is already imported.",
+	"開啟清單筆記": "Open the List Note",
+	"只儲存勾選": "Only Save the Ticks",
+	"勾選清單的視窗沒有開啟": "the checklist window didn't open",
+	"清單筆記一直在變動，勾選沒有存下：請稍後再試一次。": "The list note keeps changing, so your ticks weren't saved. Try again in a moment."
+}

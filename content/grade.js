@@ -267,6 +267,11 @@
 		return (studies || []).filter(s => keys.has(s.key));
 	}
 
+	/** 「高（High）」; once in the English edition, where both are the same word. */
+	function withEnglish(o) {
+		return o.label === o.en ? o.label : `${o.label}（${o.en}）`;
+	}
+
 	/** "3 RCT、1 世代研究" */
 	function designCount(picked) {
 		let names = { rct: "RCT", obs: "觀察性研究", qual: "質性研究", "": "設計未知" };
@@ -434,7 +439,7 @@
 		let lines = [`| ${SOF_HEAD.join(" | ")} |`, `|${SOF_HEAD.map(() => "---").join("|")}|`, ...s.rows.map(r => `| ${sofCells(r).map(cell).join(" | ")} |`)];
 		let out = [lines.join("\n")];
 		if (s.notes.length) out.push(s.notes.map(n => `${n.mark}. ${cell(n.text)}`).join("  \n"));
-		out.push(LEVELS.map(l => `${l.symbol} ${l.label}（${l.en}）：${l.meaning}`).join("  \n"));
+		out.push(LEVELS.map(l => `${l.symbol} ${withEnglish(l)}：${l.meaning}`).join("  \n"));
 		return out.join("\n\n");
 	}
 
@@ -487,7 +492,7 @@
 				o.design === "obs" ? "低（觀察性）" : "高（隨機）",
 				...DOMAINS.flatMap(d => [(DOWN.find(x => x.value === o.domains[d.id].level) || DOWN[0]).label, o.domains[d.id].reason]),
 				o.design === "obs" ? UPGRADES.filter(u => o.upgrades[u.id].level).map(u => `${u.label} +${o.upgrades[u.id].level}（${o.upgrades[u.id].reason}）`).join("；") : "",
-				`${c.level.label}（${c.level.en}）`, o.notes,
+				withEnglish(c.level), o.notes,
 			]);
 		}
 		return "﻿" + lines.map(l => l.map(screening.csvCell).join(",")).join("\r\n") + "\r\n";
@@ -502,7 +507,7 @@
 		out.push("<table border=\"1\" cellpadding=\"4\" cellspacing=\"0\"><tr>" + SOF_HEAD.map(h => `<th>${escapeHTML(h)}</th>`).join("") + "</tr>"
 			+ s.rows.map(r => "<tr>" + sofCells(r).map(v => `<td>${escapeHTML(v)}</td>`).join("") + "</tr>").join("") + "</table>");
 		if (s.notes.length) out.push("<p>" + s.notes.map(n => `${escapeHTML(n.mark)}. ${escapeHTML(n.text)}`).join("<br>") + "</p>");
-		out.push("<p>" + LEVELS.map(l => escapeHTML(`${l.symbol} ${l.label}（${l.en}）：${l.meaning}`)).join("<br>") + "</p>");
+		out.push("<p>" + LEVELS.map(l => escapeHTML(`${l.symbol} ${withEnglish(l)}：${l.meaning}`)).join("<br>") + "</p>");
 		return out.join("\n");
 	}
 
@@ -521,7 +526,7 @@
 		})() : "";
 		return [
 			"<!DOCTYPE html>",
-			"<html lang=\"zh-TW\">",
+			`<html lang="${core.languages.language}">`,
 			"<head>",
 			"<meta charset=\"utf-8\">",
 			`<title>${escapeHTML(meta.title)}</title>`,
@@ -830,7 +835,7 @@
 				let q = el(doc, "p", { class: "zb-cl-why" }, d.question);
 				let hint = el(doc, "p", { class: "zb-cl-why zb-gr-hint", "data-zb-hint": d.id });
 				hintEls[d.id] = hint;
-				row.append(el(doc, "label", { for: `zb-gr-${id}-${d.id}`, class: "zb-pc-label" }, `${d.label}（${d.en}）`), lvl, reason, q, hint);
+				row.append(el(doc, "label", { for: `zb-gr-${id}-${d.id}`, class: "zb-pc-label" }, withEnglish(d)), lvl, reason, q, hint);
 				domainBox.append(row);
 				lvl.addEventListener("change", () => {
 					o.domains[d.id].level = Number(lvl.value);
@@ -854,7 +859,7 @@
 				let lvl = select(`zb-gr-${id}-${u.id}`, options, o.upgrades[u.id].level, u.label);
 				let reason = el(doc, "input", { type: "text", id: `zb-gr-${id}-${u.id}-reason`, placeholder: "理由", "aria-label": `${u.label}的理由` });
 				reason.value = o.upgrades[u.id].reason;
-				row.append(el(doc, "label", { for: `zb-gr-${id}-${u.id}`, class: "zb-pc-label" }, `${u.label}（${u.en}）`), lvl, reason, el(doc, "p", { class: "zb-cl-why" }, u.question));
+				row.append(el(doc, "label", { for: `zb-gr-${id}-${u.id}`, class: "zb-pc-label" }, withEnglish(u)), lvl, reason, el(doc, "p", { class: "zb-cl-why" }, u.question));
 				upBox.append(row);
 				lvl.addEventListener("change", () => {
 					o.upgrades[u.id].level = Number(lvl.value);

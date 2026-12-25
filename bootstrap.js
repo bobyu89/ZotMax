@@ -11,6 +11,35 @@ const SCRIPTS = ["apa-zh.js", "appraisal-tools.js", "core.js", "query-check.js",
 
 function install() {}
 
+/**
+ * Which of ZotMax's two languages this start is in (content/languages.js edition()): the folder its files come
+ * from is content/ (zh-TW) or content/en/ (English, made by scripts/english.mjs). English has its own defaults
+ * for the names ZotMax writes (folders, tag prefixes): content/en/prefs.js, over those of prefs.js.
+ */
+function chooseEdition(id, rootURI) {
+	let PREF = "extensions.zotero-bridge.";
+	let get = key => Zotero.Prefs.get(PREF + key, true);
+	Services.scriptloader.loadSubScript(rootURI + "content/languages.js");
+	let L = ZB.languages;
+	let used = () => Services.prefs.getBranch(PREF).getChildList("").some(key => Services.prefs.prefHasUserValue(PREF + key));
+	let edition = L.edition({ pref: get(L.LANGUAGE_PREF), locale: Zotero.locale, used });
+	if (edition.keep) Zotero.Prefs.set(PREF + L.LANGUAGE_PREF, edition.language, true);
+	L.init(Object.assign(edition, { switched: get(L.SWITCHED_PREF) === true, pluginID: id }));
+	if (edition.language === L.ZH) return "content/";
+	let defaults = Services.prefs.getDefaultBranch("");
+	Services.scriptloader.loadSubScriptWithOptions(rootURI + "content/en/prefs.js", {
+		target: {
+			pref(name, value) {
+				if (typeof value === "string") defaults.setStringPref(name, value);
+				else if (typeof value === "boolean") defaults.setBoolPref(name, value);
+				else defaults.setIntPref(name, value);
+			},
+		},
+		ignoreCache: true,
+	});
+	return "content/en/";
+}
+
 function registerChrome(rootURI) {
 	try {
 		let aomStartup = Components.classes["@mozilla.org/addons/addon-manager-startup;1"]
@@ -29,8 +58,9 @@ function registerChrome(rootURI) {
 // wizard (setup.js) decides from it and the profile whether to open by itself
 async function startup({ id, version, rootURI }, reason) {
 	registerChrome(rootURI);
+	let folder = chooseEdition(id, rootURI);
 	for (let file of SCRIPTS) {
-		Services.scriptloader.loadSubScript(rootURI + "content/" + file);
+		Services.scriptloader.loadSubScript(rootURI + folder + file);
 	}
 	// Exposed so the preferences pane (a separate scope) can call testNotion()
 	Zotero.ZoteroBridge = ZB;
@@ -44,8 +74,9 @@ async function startup({ id, version, rootURI }, reason) {
 		id: "zotero-bridge-prefs",
 		label: "ZotMax",
 		image: rootURI + "content/icons/bridge.svg",
-		src: rootURI + "content/preferences.xhtml",
-		scripts: [rootURI + "content/preferences.js"],
+		// The page without Fluent IDs when ZotMax speaks another language than Zotero (scripts/english.mjs)
+		src: rootURI + (folder === "content/" && !ZB.languages.followsZotero() ? "content/zh/" : folder) + "preferences.xhtml",
+		scripts: [rootURI + folder + "preferences.js"],
 		stylesheets: [rootURI + "content/preferences.css"],
 	});
 	for (let win of Zotero.getMainWindows()) {

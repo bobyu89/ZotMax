@@ -136,7 +136,7 @@
 	// ---------- status log (pure) ----------
 
 	function cleanStatus(v) {
-		return String(v === undefined || v === null ? "" : v).trim();
+		return core.languages.own(String(v === undefined || v === null ? "" : v).trim());
 	}
 
 	/** The log from its pref text: { key: [{ date, from, to }] }, anything malformed dropped. */
@@ -728,7 +728,7 @@
 			.filter(l => !/^#{1,6}\s/.test(l) && !/^\s*本期摘要[:：]?\s*$/.test(l))
 			.map(l => l.replace(/^\s*(?:[-*•]\s+|\d+[.)]\s+)/, "").replace(/\*\*([^*]+)\*\*/g, "$1").trim())
 			.filter(Boolean)
-			.join("");
+			.reduce((a, l) => a + (/[A-Za-z0-9.,;:]$/.test(a) ? " " : "") + l, "");
 		let known = new Set(numbersIn(factsText));
 		let unsupported = [...new Set(numbersIn(s).filter(n => !known.has(n)))];
 		return { text: s, unsupported, truncated };
@@ -1138,8 +1138,8 @@ end
 					key,
 					link: relPath.replace(/\.md$/i, ""),
 					title: text(f.title) || relPath.split("/").pop().replace(/\.md$/i, ""),
-					status: text(f.status),
-					deleted: text(f.status) === core.DELETED_STATUS || !!f.zotero_deleted,
+					status: cleanStatus(text(f.status)),
+					deleted: cleanStatus(text(f.status)) === core.DELETED_STATUS || !!f.zotero_deleted,
 					dateAdded: text(f.date_added),
 					aiGenerated: text(f.ai_generated),
 					appraisalVerified: text(f.appraisal_verified) === "true",

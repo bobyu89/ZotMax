@@ -37,8 +37,8 @@ ZotMax 是 Zotero 10／11 的外掛（bootstrap plugin），介面跑在 Zotero 
 
 ## Capabilities and Constraints
 
-- 介面語言：繁體中文為主（zh-TW），另有 en-US；醫學與方法學術語保留英文（PICO、MeSH、CASP、JBI、PRISMA）。
-- 字串在 Fluent（`locale/*/zotero-bridge.ftl`）；設定值在 Zotero prefs（`prefs.js`）；API key 存在登入管理員，不進 prefs。
+- 語言：繁體中文（zh-TW）和英文（en-US）兩個完整版本，介面、筆記、標籤和 AI 回答用同一種；原始碼的文字是 zh-TW，英文版在建置時由對照表產生；醫學與方法學術語保留英文（PICO、MeSH、CASP、JBI、PRISMA）。
+- 選單、設定精靈等字串在 Fluent（`locale/*/zotero-bridge.ftl`），其他文字在程式裡，英文在 `locale/en-US/catalog/`；設定值在 Zotero prefs（`prefs.js`）；API key 存在登入管理員，不進 prefs。
 - 設定頁必須用 Zotero 的設定頁機制（XHTML fragment + `preferences.js`），不能載入外部字型或 CDN。
 - 網站是純靜態 HTML/CSS/JS，不能放 API key。
 - 已發布版本的 `updates.json` 項目不可更動。

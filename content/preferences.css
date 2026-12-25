@@ -33,6 +33,8 @@
 }
 .zotero-bridge-prefs html|textarea {
 	width: 100%;
+	box-sizing: border-box;
+	margin-inline: 0;
 	font-family: monospace;
 }
 .zotero-bridge-prefs .zb-status {
@@ -667,4 +669,18 @@
 	align-items: center;
 	gap: var(--zb-space-1) var(--zb-space-2);
 	margin: var(--zb-space-1) 0 var(--zb-space-2);
+}
+
+/* A label with its field: on two lines when they don't fit side by side (longer labels in English) */
+#zotero-bridge-prefs hbox {
+	flex-wrap: wrap;
+}
+
+#zotero-bridge-prefs hbox > input:not([type="checkbox"], [type="radio"]) {
+	min-width: 6em;
+}
+
+#zotero-bridge-prefs hbox > menulist {
+	max-width: 100%;
+	min-width: 0;
 }

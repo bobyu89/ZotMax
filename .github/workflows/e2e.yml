@@ -89,9 +89,8 @@ jobs:
         with:
           name: zotero-e2e-${{ steps.zotero.outputs.version }}
           path: |
-            ${{ env.WORK }}/results.json
-            ${{ env.WORK }}/zotero.log
+            ${{ env.WORK }}/results*.json
+            ${{ env.WORK }}/zotero*.log
             ${{ env.WORK }}/baseline.json
-            ${{ env.WORK }}/zotero-baseline.log
-            ${{ env.WORK }}/vault/
+            ${{ env.WORK }}/vault*/
           if-no-files-found: warn

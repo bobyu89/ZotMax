@@ -76,8 +76,13 @@
 		return doc.createXULElement ? doc.createXULElement(tag) : doc.createElement(tag);
 	}
 
-	function setL10n(el, id, args) {
+	/** A label: Zotero's Fluent, or with ZotMax in another language than Zotero (languages.js) its own text. */
+	function setL10n(el, id, label, args) {
 		let doc = el.ownerDocument;
+		if (!ZB().languages.followsZotero()) {
+			el.setAttribute("label", C().fillLabel(label, args));
+			return;
+		}
 		if (doc.l10n && doc.l10n.setAttributes) doc.l10n.setAttributes(el, id, args);
 		else {
 			el.setAttribute("data-l10n-id", id);
@@ -85,10 +90,10 @@
 		}
 	}
 
-	function menuitem(doc, win, entry, l10nID = entry.l10n, args = null) {
+	function menuitem(doc, win, entry, args = null) {
 		let el = xul(doc, "menuitem");
 		el.setAttribute("data-zb-entry", entry.id);
-		setL10n(el, l10nID, args);
+		setL10n(el, entry.l10n, entry.label, args);
 		el.addEventListener("command", () => run(win, entry));
 		return el;
 	}
@@ -100,7 +105,7 @@
 		if (!hasCaption) el.setAttribute("disabled", "true");
 		el.classList.add("zotero-bridge-tb-caption", "zotero-bridge-caption");
 		el.setAttribute(attr, group.id);
-		setL10n(el, group.l10n);
+		setL10n(el, group.l10n, group.label);
 		return el;
 	}
 
@@ -111,7 +116,7 @@
 	function variantMenu(doc, win, cmd) {
 		let menu = xul(doc, "menu");
 		menu.setAttribute("data-zb-entry", cmd.id);
-		setL10n(menu, cmd.l10n);
+		setL10n(menu, cmd.l10n, cmd.label);
 		let popup = xul(doc, "menupopup");
 		let fill = () => {
 			popup.replaceChildren();
@@ -120,7 +125,7 @@
 					popup.append(xul(doc, "menuseparator"));
 					continue;
 				}
-				let el = menuitem(doc, win, v, v.l10n, v.args);
+				let el = menuitem(doc, win, v, v.args);
 				if (v.args) el.setAttribute("data-zb-variant", v.variant.id);
 				popup.append(el);
 			}
@@ -145,14 +150,14 @@
 				log(e);
 			}
 		}
-		return menuitem(doc, win, cmd, cmd.l10n, args);
+		return menuitem(doc, win, cmd, args);
 	}
 
 	/** A bundle (stages.js): a submenu holding its commands, each with its own label and data-zb-entry. */
 	function bundleMenu(doc, win, entry) {
 		let menu = xul(doc, "menu");
 		menu.setAttribute("data-zb-bundle", entry.id);
-		setL10n(menu, entry.l10n);
+		setL10n(menu, entry.l10n, entry.label);
 		let popup = xul(doc, "menupopup");
 		popup.append(...entry.items.map(i => commandEntry(doc, win, i.command)));
 		menu.append(popup);
@@ -163,7 +168,7 @@
 	function moreMenu(doc, win, stages) {
 		let menu = xul(doc, "menu");
 		menu.setAttribute("data-zb-more", "true");
-		setL10n(menu, S().MORE.l10n);
+		setL10n(menu, S().MORE.l10n, S().MORE.label);
 		let popup = xul(doc, "menupopup");
 		stages.forEach((stage, i) => {
 			if (i) {

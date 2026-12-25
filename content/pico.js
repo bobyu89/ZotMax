@@ -811,7 +811,7 @@
 	function tableHTML(rows, card, meta) {
 		return [
 			"<!DOCTYPE html>",
-			"<html lang=\"zh-TW\">",
+			`<html lang="${core.languages.language}">`,
 			"<head>",
 			"<meta charset=\"utf-8\">",
 			`<title>${escapeHTML(meta.title)}</title>`,

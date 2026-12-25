@@ -3,8 +3,9 @@
 # profile of a real Zotero, under Xvfb. The harness writes <work-dir>/results.json and quits Zotero;
 # Zotero's debug output goes to <work-dir>/zotero.log.
 #
-# Zotero is started twice: first without the plugin (baseline: which console errors Zotero itself
-# logs at startup, in baseline.json), then with it (the checks).
+# Zotero is started three times: without the plugin (baseline: which console errors Zotero itself logs at
+# startup, in baseline.json), with it in a profile that uses the Chinese ZotMax (the checks, results.json), and
+# in a new profile, which gets the English one (results-english.json).
 #
 # Usage: test/e2e/run.sh <zotero-dir> <work-dir>
 #   <zotero-dir>  unpacked Zotero for Linux (the folder with the `zotero` launcher)
@@ -60,14 +61,20 @@ user_pref("extensions.zotero.sync.autoSync", false);
 user_pref("extensions.zotero.automaticScraperUpdates", false);
 user_pref("extensions.zotero.firstRunGuidance", false);
 user_pref("extensions.zotero.reportTranslationFailure", false);
-// The ZotMax setup wizard (content/setup.js) opens by itself on a fresh install (ADDON_INSTALL here); the
-// tests open it themselves, so it must not pop up over them
-user_pref("extensions.zotero-bridge.setup.done", true);
 user_pref("extensions.zb-e2e.workDir", "$WORK");
 user_pref("extensions.zb-e2e.mode", "$2");
 user_pref("extensions.zb-e2e.expectedVersion", "$VERSION");
 user_pref("extensions.zb-e2e.expectKeyStore", $EXPECT_KEYSTORE);
 EOF
+	# A profile that used the Chinese ZotMax before: it stays Chinese in this English Zotero, the setup wizard
+	# (content/setup.js) doesn't open by itself over the tests, and English was offered already. Mode "english"
+	# goes without these: a new user
+	if [ "$2" != english ]; then
+		cat >> "$profile/user.js" <<EOF
+user_pref("extensions.zotero-bridge.setup.done", true);
+user_pref("extensions.zotero-bridge.language.notice", "done");
+EOF
+	fi
 }
 
 # launch <profile name> <log file>: runs Zotero until the harness quits it (or a timeout)
@@ -97,6 +104,24 @@ launch() {
 	local status=0
 	wait "$pid" || status=$?
 	echo "Zotero exited with status $status"
+	return "$status"
+}
+
+# run_tests <profile name> <harness mode> <log file> <results file>
+# Zotero 11.0 itself sometimes crashes (SIGSEGV, 139) when a second main window closes, also without this
+# plugin. A run that ended that way before writing its results is started once more, in a new profile.
+run_tests() {
+	local try status
+	for try in 1 2; do
+		rm -rf "$WORK/$1" "$WORK/$1-data"
+		make_profile "$1" "$2" "$XPI"
+		status=0
+		launch "$1" "$3" || status=$?
+		grep -a '\[zb-e2e\]' "$3" || true
+		if [ "$status" != 139 ] || [ -f "$4" ] || [ "$try" = 2 ]; then break; fi
+		echo "Zotero crashed (SIGSEGV) after: $(grep -a '\[zb-e2e\] RUN' "$3" | tail -1); once more"
+		cp "$3" "${3%.log}-crash.log"
+	done
 }
 
 echo "Zotero: $ZOTERO_DIR"
@@ -107,11 +132,16 @@ echo "Plugin: $PLUGIN_ID $VERSION; harness: $HARNESS_ID; work dir: $WORK"
 
 echo "--- Baseline: Zotero without the plugin"
 make_profile profile-baseline baseline
-launch profile-baseline "$WORK/zotero-baseline.log"
+launch profile-baseline "$WORK/zotero-baseline.log" || true
 grep -a '\[zb-e2e\]' "$WORK/zotero-baseline.log" || true
 
 echo "--- Zotero with the plugin"
-make_profile profile test "$XPI"
-launch profile "$WORK/zotero.log"
-grep -a '\[zb-e2e\]' "$WORK/zotero.log" || true
-node "$ROOT/test/e2e/report.mjs" "$WORK"
+run_tests profile test "$WORK/zotero.log" "$WORK/results.json"
+
+echo "--- Zotero with the plugin, a new user: the English edition"
+run_tests profile-english english "$WORK/zotero-english.log" "$WORK/results-english.json"
+
+STATUS=0
+node "$ROOT/test/e2e/report.mjs" "$WORK" || STATUS=1
+node "$ROOT/test/e2e/report.mjs" "$WORK" english || STATUS=1
+exit $STATUS

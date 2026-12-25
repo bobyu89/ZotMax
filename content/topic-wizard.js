@@ -552,7 +552,7 @@
 			// 「個 MeSH 主題詞」: a space before a Latin word
 			let what = (/^[A-Za-z]/.test(KIND_NAMES[g.kind]) ? " " : "") + KIND_NAMES[g.kind];
 			let label = (labels && labels[g.el]) || g.el.toUpperCase();
-			return `${label}最多勾 ${LIMITS[g.kind]} 個${what}（PICO 問題卡的檢索詞表也只放 ${LIMITS[g.kind]} 個）：${g.words.map(w => `「${w}」`).join("")}沒有勾上；要用的話，先取消勾選同一要素的另一個${what}。`;
+			return `${label}最多勾 ${LIMITS[g.kind]} 個${what}（PICO 問題卡的檢索詞表也只放 ${LIMITS[g.kind]} 個）：「${g.words.join("」「")}」沒有勾上；要用的話，先取消勾選同一要素的另一個${what}。`;
 		}).join(" ");
 	}
 
@@ -821,10 +821,10 @@
 			let label = `${(labels && labels[o.el]) || o.el.toUpperCase()}的${o.kind === "mesh" ? " " : ""}${KIND_NAMES[o.kind]}`;
 			let g = parts.find(x => x.label === label);
 			if (!g) parts.push(g = { label, words: [] });
-			g.words.push(`「${o.t}」`);
+			g.words.push(o.t);
 		}
 		return `PICO 問題卡的檢索詞表每個要素最多放 ${LIMITS.zh} 個中文詞、${LIMITS.en} 個英文詞、${LIMITS.mesh} 個 MeSH 主題詞，卡片原本的詞已經佔滿：`
-			+ `${parts.map(g => `${g.label}${g.words.join("")}`).join("；")}${done ? "沒有" : "不會"}加進卡片（檢索式和機器人照樣用它們）。`;
+			+ `${parts.map(g => `${g.label}「${g.words.join("」「")}」`).join("；")}${done ? "沒有" : "不會"}加進卡片（檢索式和機器人照樣用它們）。`;
 	}
 
 	/**
@@ -1195,7 +1195,7 @@
 						state.message = r.added ? `加入 ${r.added} 個詞（你自己輸入的${ticked ? "，已勾選" : ""}）。`
 							: r.again ? (ticked ? "這些詞已經在清單裡：已幫你勾選。" : "這些詞已經在清單裡。")
 								: r.noRoom.length ? "" : "沒有加入新詞：請輸入關鍵字（不是整句話），幾個詞用「;」分開。";
-						let noRoom = r.noRoom.length ? `${ctx.labels[a.el] || ctx.labels.p}的清單已經有 ${MAX_PER_ELEMENT} 個詞：${r.noRoom.map(w => `「${w}」`).join("")}沒有加入。` : "";
+						let noRoom = r.noRoom.length ? `${ctx.labels[a.el] || ctx.labels.p}的清單已經有 ${MAX_PER_ELEMENT} 個詞：「${r.noRoom.join("」「")}」沒有加入。` : "";
 						state.error = [state.error, capMessage(r.over, ctx.labels), noRoom].filter(Boolean).join(" ");
 					}
 					else if (a.action === "next") {

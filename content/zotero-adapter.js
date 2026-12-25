@@ -69,8 +69,11 @@
 		return "";
 	}
 
-	function apaReference(item) {
+	async function apaReference(item) {
 		try {
+			// Zotero loads its styles some seconds after it opens; a sync before that would write no reference
+			let styles = Zotero.Styles;
+			if (styles && !styles.initialized && typeof styles.init === "function") await styles.init();
 			let style = Zotero.Styles.get("http://www.zotero.org/styles/apa");
 			if (!style) return "";
 			let engine = style.getCiteProc("en-US", "text");
@@ -278,7 +281,7 @@
 			appraisalNote: null,
 			fullText: null,
 		};
-		if (!chineseAPA(item, data)) data.apa = apaReference(item);
+		if (!chineseAPA(item, data)) data.apa = await apaReference(item);
 		if (!data.citationKey && ZB.bibliography) {
 			// The key the bibliography export (export.js) uses, shown as the note's `citekey`
 			try {
