@@ -258,12 +258,28 @@
 		return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 	}
 
+	/**
+	 * The errors that come with what to do about them, by reason (NotionError.reason): the setup wizard
+	 * (setup.js) says them in the language it is shown in, everything else in these words.
+	 */
+	const ERROR_WORDS = {
+		token: "Notion 不接受這個 token：到 notion.so/profile/integrations 打開你的 integration，重新複製 token（ntn_ 開頭）貼上。",
+		page: "這個頁面還沒分享給 integration，或 integration 沒有「Insert content」權限：在 Notion 打開頁面，右上角 ⋯ → Connections → 選你的 integration；integration 的 Capabilities 要勾 Insert content。",
+		database: `找不到這個 Notion 資料庫：可能被刪除、移到垃圾桶，或沒有分享給 integration（資料庫右上角 ⋯ → Connections → 選你的 integration）。${RECREATE_HINT}`,
+		permission: "integration 沒有權限做這件事：到 notion.so/profile/integrations 打開你的 integration，確認 Capabilities 有勾 Read content 和 Insert content。",
+		trash: `這個 Notion 資料庫在垃圾桶裡：到 Notion 的垃圾桶還原它。${RECREATE_HINT}`,
+	};
+
 	class NotionError extends Error {
-		/** opts.plain: `message` is already a sentence for the user (no "Notion API 404 (…):" prefix). */
+		/**
+		 * opts.plain: `message` is already a sentence for the user (no "Notion API 404 (…):" prefix);
+		 * opts.reason: its key in ERROR_WORDS.
+		 */
 		constructor(status, code, message, opts) {
 			super(opts && opts.plain ? message : `Notion API ${status}${code ? ` (${code})` : ""}: ${message}`);
 			this.status = status;
 			this.code = code;
+			this.reason = (opts && opts.reason) || null;
 		}
 	}
 
@@ -274,19 +290,18 @@
 	 */
 	function friendlyError(e, what) {
 		if (!(e instanceof NotionError)) return e;
-		let say = text => new NotionError(e.status, e.code, text, { plain: true });
+		let say = reason => new NotionError(e.status, e.code, ERROR_WORDS[reason], { plain: true, reason });
 		if (e.status === 401 || e.code === "unauthorized") {
-			return say("Notion 不接受這個 token：到 notion.so/profile/integrations 打開你的 integration，重新複製 token（ntn_ 開頭）貼上。");
+			return say("token");
 		}
 		if (what === "page" && (e.status === 403 || e.status === 404 || e.code === "restricted_resource" || e.code === "object_not_found")) {
-			return say("這個頁面還沒分享給 integration，或 integration 沒有「Insert content」權限：在 Notion 打開頁面，右上角 ⋯ → Connections → 選你的 integration；"
-				+ "integration 的 Capabilities 要勾 Insert content。");
+			return say("page");
 		}
 		if (what === "database" && (e.status === 404 || e.code === "object_not_found")) {
-			return say(`找不到這個 Notion 資料庫：可能被刪除、移到垃圾桶，或沒有分享給 integration（資料庫右上角 ⋯ → Connections → 選你的 integration）。${RECREATE_HINT}`);
+			return say("database");
 		}
 		if (e.status === 403 || e.code === "restricted_resource") {
-			return say("integration 沒有權限做這件事：到 notion.so/profile/integrations 打開你的 integration，確認 Capabilities 有勾 Read content 和 Insert content。");
+			return say("permission");
 		}
 		return e;
 	}
@@ -382,7 +397,7 @@
 			try {
 				let db = await this.request("GET", `databases/${id}`);
 				if (db.in_trash || db.archived) {
-					throw new NotionError(400, "in_trash", `這個 Notion 資料庫在垃圾桶裡：到 Notion 的垃圾桶還原它。${RECREATE_HINT}`, { plain: true });
+					throw new NotionError(400, "in_trash", ERROR_WORDS.trash, { plain: true, reason: "trash" });
 				}
 				if (!db.data_sources || !db.data_sources.length) {
 					throw new Error("這個 Notion database 沒有 data source");
@@ -779,7 +794,7 @@
 	}
 
 	return {
-		NOTION_VERSION, PROPERTY_SCHEMA, PROPERTY_NAMES_ZH, TITLE_NAME_ZH, DEFAULT_DATABASE_TITLE, SHARE_PAGE_HOWTO, RECREATE_HINT,
+		NOTION_VERSION, PROPERTY_SCHEMA, PROPERTY_NAMES_ZH, TITLE_NAME_ZH, DEFAULT_DATABASE_TITLE, SHARE_PAGE_HOWTO, RECREATE_HINT, ERROR_WORDS,
 		newDatabaseProperties, friendlyError, pageSummary, isParentPage, CONTAINER_MARKER, LEGACY_CONTAINER_MARKERS, isContainerText, parseNotionId, NotionClient, NotionError, buildProperties,
 		resolveSchema, propertyName, pageProperty, renamePlan,
 	};
