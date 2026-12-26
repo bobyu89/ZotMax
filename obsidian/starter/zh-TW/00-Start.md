@@ -10,7 +10,7 @@ Obsidian 會自動存檔。關掉再打開，你寫的還在，今天就完成�
 
 > [!tip]- 之後想做自己的研究
 > - **存證據摘記、寫主張**：設定 → 第三方外掛程式 → 按「離開受限模式」，左邊那一排最下面就會多出 ZotMax 圖示。
-> - **接上自己的 PDF**：在電腦裝 Zotero 和 ZotMax，照[安裝精靈](https://bobyu89.github.io/ZotMax/#install)做。
+> - **接上自己的 PDF**：在電腦裝 Zotero 和 ZotMax，照[網站上的三個步驟](https://bobyu89.github.io/ZotMax/?lang=zh#install)做。
 > - **備份**：把整個資料夾複製一份。
 
 不要放病人資料和 API 金鑰。

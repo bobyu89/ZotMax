@@ -791,7 +791,7 @@ end
 			return;
 		}
 		if (!settings.llm.apiKey) {
-			notify("文獻探討草稿需要 LLM API key：請到 設定 → ZotMax 填入。");
+			ZB.setup.needAI(Zotero.getMainWindow(), { purpose: "other" });
 			return;
 		}
 		// Neither a notes folder nor a Notion parent: asks once for a plain folder (design 1.0.0 §2.2); cancelled → quietly

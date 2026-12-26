@@ -1,5 +1,5 @@
 // 回報問題… and 試用回饋… (content/report.js) through the real plugin in a mocked Zotero with jsdom windows:
-// both commands in the catalog (never switched off), in the toolbar menu above 設定精靈…, in 快速指令's 設定
+// both commands in the catalog (never switched off), in the toolbar menu above 開始使用 ZotMax…, in 快速指令's 設定
 // group and at the foot of 設定 → 功能; 回報問題 shows the environment text before anything happens
 // (複製 copies it, 取消 opens nothing) and opens the bug form with exactly that text, read from a
 // configured profile without its paths, names, IDs or keys; 試用回饋 opens the questionnaire with the
@@ -256,7 +256,7 @@ test("回報問題… and 試用回饋… are catalog commands, never switched o
 		assert.equal(ftlText(ftl("zh-TW"), c.l10n), zh);
 		assert.equal(ftlText(ftl("en-US"), c.l10n), en);
 		assert.ok(c.keywords.some(k => /[一-鿿]/.test(k)) && c.keywords.some(k => /^[\x20-\x7e]+$/.test(k)), `${id}: Chinese and English keywords`);
-		assert.equal(C.COMMANDS.includes(c), false, "outside the workflow groups, like 設定精靈…");
+		assert.equal(C.COMMANDS.includes(c), false, "outside the workflow groups, like 開始使用 ZotMax…");
 	}
 	// The dialogs' strings in both locales, zh-TW identical to the module
 	for (let [name, [id, text]] of Object.entries(env.ZB.report.STRINGS)) {
@@ -266,7 +266,7 @@ test("回報問題… and 試用回饋… are catalog commands, never switched o
 	assert.deepEqual(env.errors, []);
 });
 
-test("toolbar menu: 回報問題… and 試用回饋… above 設定精靈… and 設定…, shown with every switch off", async () => {
+test("toolbar menu: 回報問題… and 試用回饋… above 開始使用 ZotMax… and 設定…, shown with every switch off", async () => {
 	let env = await setup();
 	for (let f of env.ZB.features.FEATURES) env.ZB.features.setEnabled(f.id, false);
 	let popup = env.win.document.getElementById("zotero-bridge-tb-popup");
@@ -287,7 +287,7 @@ test("toolbar menu: 回報問題… and 試用回饋… above 設定精靈… an
 	assert.deepEqual(env.errors, []);
 });
 
-test("快速指令: both right after 設定精靈… in the 設定 group, runnable with every switch off, found in Chinese and English", async () => {
+test("快速指令: both right after 開始使用 ZotMax… in the 設定 group, runnable with every switch off, found in Chinese and English", async () => {
 	let env = await setup({ answers: [0] });
 	let C = env.ZB.commands;
 	for (let f of env.ZB.features.FEATURES) env.ZB.features.setEnabled(f.id, false);
@@ -372,7 +372,7 @@ test("回報問題: the dialog shows the exact environment text; 複製 copies i
 
 	let env1 = result.env;
 	for (let line of ["ZotMax：0.14.0", "Zotero：10.0.3", "系統：macOS 15.1", "語言：zh-TW", "身分：⚙️ 完整（另外打開 0 項、關掉 1 項）", "和身分不同的開關：關掉 evidenceNotes",
-		"筆記：Obsidian 有設定，Notion 有設定", "筆記資料夾同步：Git 無；自動更新：還沒指定", "AI：有設定（Claude）", "設定精靈：已完成", "文獻數：100–1000"]) {
+		"筆記：Obsidian 有設定，Notion 有設定", "筆記資料夾同步：Git 無；自動更新：還沒指定", "AI：有設定（Claude）", "開始視窗：已完成", "文獻數：100–1000"]) {
 		assert.ok(env1.split("\n").includes(line), `${line} in\n${env1}`);
 	}
 	// The three ZotMax errors, newest first, no warnings, no other add-on
@@ -397,7 +397,7 @@ test("回報問題: 取消 (or closing the dialog) opens and copies nothing; a f
 	assert.deepEqual(env.launched, []);
 	assert.deepEqual(env.copied, []);
 	let lines = result.env.split("\n");
-	for (let line of ["筆記：Obsidian 沒有，Notion 沒有", "AI：沒有設定", "設定精靈：沒完成", "文獻數：<100", "最近的 ZotMax 錯誤：沒有", "身分：🎓 研究生論文", "和身分不同的開關：無"]) {
+	for (let line of ["筆記：Obsidian 沒有，Notion 沒有", "AI：沒有設定", "開始視窗：沒完成", "文獻數：<100", "最近的 ZotMax 錯誤：沒有", "身分：🎓 研究生論文", "和身分不同的開關：無"]) {
 		assert.ok(lines.includes(line), `${line} in\n${result.env}`);
 	}
 	assert.ok(!result.env.includes("筆記資料夾同步"), "no folder: no sync line");

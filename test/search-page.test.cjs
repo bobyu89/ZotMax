@@ -299,9 +299,9 @@ test("works without localStorage (private mode): warns and keeps searches in mem
 	assert.equal(doc.querySelector("#savedList li .nm").textContent, "sleep");
 });
 
-test("install wizard links to the search page", () => {
+test("the home page links to the search page", () => {
 	const index = fs.readFileSync(path.join(SITE, "index.html"), "utf8");
-	assert.match(index, /<a [^>]*href="search\.html"[^>]*>🔎 醫學文獻快速搜尋<\/a>/);
+	assert.match(index, /<a [^>]*href="search\.html"[^>]*>醫學文獻快速搜尋<\/a>/);
 });
 
 test("shared sources use the plugin's URLs and live-check results", () => {

@@ -52,9 +52,12 @@
 	const SHOWN_PER_MEANING = 3;
 	const QUOTE_LENGTH = 120;
 	const REFRESH_DELAY_MS = 250;
+	// How often reveal() looks for the section, 100 ms apart
+	const REVEAL_TRIES = 80;
 	// Settings the panel shows (besides the feature switches): a change renders it again
 	const WATCHED_PREFS = ["annotations.colorMeanings", "classify.parentName", "searchLinks.paneLinks", "status.tagPrefix",
-		"obsidian.vaultPath", "obsidian.vaultName", "obsidian.folder", "obsidian.filenameFormat", "notes.app", "routing.rules", "advisor.quoteFlags"];
+		"obsidian.vaultPath", "obsidian.vaultName", "obsidian.folder", "obsidian.filenameFormat", "notes.app", "routing.rules", "advisor.quoteFlags",
+		"llm.provider"];
 
 	// zh-TW text of the panel's Fluent messages (identical to locale/zh-TW; tests check). Shown as is
 	// until Fluent translates the element (and in tests, where there is no Fluent)
@@ -69,7 +72,14 @@
 		fullNote: ["zotero-bridge-pane-full-note", "完整 AI 筆記"],
 		fullNoteMeta: ["zotero-bridge-pane-full-note-meta", "完整 AI 筆記（{ $name }）"],
 		noNote: ["zotero-bridge-pane-no-note", "這篇還沒有 AI 文獻筆記。"],
-		noNoteHint: ["zotero-bridge-pane-no-note-hint", "產生時會呼叫你設定的 AI 服務（要付費），完成後同步到 Notion／Obsidian。"],
+		noNoteHint: ["zotero-bridge-pane-no-note-hint", "產生時會把這篇的內容送到你設定的 AI 服務。免費模型不用錢，其他依用量計費。"],
+		// No key yet: the panel says what works without one, and offers 「同步」 only (aiConnected)
+		noAI: ["zotero-bridge-pane-no-ai", "還沒接上 AI，不接也能用。劃線以後按「同步」，劃線就會進筆記。"],
+		connectAI: ["zotero-bridge-pane-connect-ai", "接上 AI…"],
+		// A PDF without a reference (loosePDF)
+		loose: ["zotero-bridge-pane-loose", "這個 PDF 還沒有書目。ZotMax 可以查書目，做成一份筆記。"],
+		looseMake: ["zotero-bridge-pane-loose-make", "做成筆記"],
+		looseBusy: ["zotero-bridge-pane-loose-busy", "查書目、寫筆記中（最多 30 秒）…"],
 		generate: ["zotero-bridge-pane-generate", "產生 AI 筆記"],
 		aiOff: ["zotero-bridge-pane-ai-off", "AI 文獻筆記目前關閉，同步時只整理書目、劃線和你的筆記。要打開：設定 → 功能。"],
 		openFeatures: ["zotero-bridge-pane-open-features", "打開設定"],
@@ -141,8 +151,14 @@
 	let prefObservers = [];
 	let refreshTimer = null;
 	let pending = { all: false, ids: new Set() };
+	// Whether an AI service is set up, as last checked (checkAI). True until known: with a key, nothing flickers
+	let aiConnected = true;
 	// Windows holding the stylesheet
 	let windows = new Set();
+	// Reader tabs that were opened and not shown yet
+	let newReaders = new Set();
+	// PDFs without a reference whose note is being made
+	let making = new Set();
 
 	function ZB() {
 		return root.ZB;
@@ -225,6 +241,12 @@
 		}
 	}
 
+	/** A PDF that has no reference yet and can get one, else null. */
+	function loosePDF(item) {
+		let paper = item && ZB().firstPaper.paperOf(item);
+		return paper && !paper.isRegularItem() ? paper : null;
+	}
+
 	/** The selection a command gets from the panel: this item, as from its right-click menu. */
 	function selectionFor(item) {
 		return C().fromContext("item", { items: [item], collectionTreeRows: [] });
@@ -259,6 +281,21 @@
 		if (!iso || isNaN(d.getTime())) return String(iso || "");
 		let p = n => String(n).padStart(2, "0");
 		return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+	}
+
+	/** Is there an AI service to use: a key for the chosen one, or 網頁版 AI? The panels are drawn again when it changes. */
+	async function checkAI() {
+		let connected = true;
+		try {
+			let secret = ZB().llm.providerInfo(ZB().llm.normalizeProvider(Zotero.Prefs.get(PREF + "llm.provider", true))).secret;
+			connected = manualAI() || !secret || !!(await ZB().secrets.get(secret));
+		}
+		catch (e) {
+			// A key that can't be read now is still the user's key; the command that needs it says what is wrong
+		}
+		if (!alive() || connected === aiConnected) return;
+		aiConnected = connected;
+		refreshAll();
 	}
 
 	// ---------- open and closed parts ----------
@@ -323,8 +360,11 @@
 		body.replaceChildren();
 		if (!target) {
 			setSummary("");
+			let pdf = loosePDF(item);
+			if (pdf) renderLoose(doc, body, pdf);
 			return;
 		}
+		checkAI();
 		let data = ZB().adapter.paneData(target);
 		let ai = readAI(data);
 		let kp = ZB().core.keyPoints(data, {
@@ -344,6 +384,42 @@
 		renderSearch(ctx, panel);
 		fillLinks(ctx, links, synced);
 		if (focused) focusEvidence(body, focused);
+	}
+
+	/** A PDF without a reference: one button makes the reference and the note (first-paper.js), as the start window does. */
+	function renderLoose(doc, body, pdf) {
+		let make = t(doc, "button", "looseMake", null, { type: "button", "data-zb-action": "make-note" });
+		let text = h(doc, "div", { role: "status" });
+		// The panel can be drawn again in the half minute this takes
+		let show = () => {
+			make.disabled = making.has(pdf.id);
+			text.replaceChildren(t(doc, "p", make.disabled ? "looseBusy" : "loose", null, { class: "zb-sp-lead" }));
+		};
+		show();
+		listen(make, "click", async () => {
+			let win = doc.defaultView;
+			let tab = win.Zotero_Tabs && win.Zotero_Tabs.selectedID;
+			// Where notes go is still open: the start window shows the place before anything is written
+			if (!(await ZB().firstPaper.place()).stored) return ZB().setup.open(win, { screen: "start", item: pdf });
+			making.add(pdf.id);
+			show();
+			let said;
+			try {
+				let { item, remark } = await ZB().firstPaper.make(win, { item: pdf });
+				said = remark || `筆記做好了：${item.getDisplayTitle()}`;
+			}
+			catch (e) {
+				log(e);
+				said = `筆記沒有寫成：${e.message || e}`;
+			}
+			making.delete(pdf.id);
+			if (!alive()) return null;
+			ZB().main.notify("ZotMax", said);
+			await refreshAll();
+			// Zotero shows the new item from its top
+			return tab && tab === win.Zotero_Tabs.selectedID ? reveal(win) : null;
+		});
+		body.append(h(doc, "div", { class: "zb-sp", "data-zb-pane": "loose" }, text, h(doc, "div", { class: "zb-sp-actions" }, make)));
 	}
 
 	function summaryText(ctx, name) {
@@ -368,7 +444,8 @@
 			if (sentence) body.append(h(doc, "p", { class: "zb-sp-lead" }, sentence));
 		}
 		else if (featureOn("aiNotes")) {
-			summaryText(ctx, "summaryNone");
+			if (aiConnected) summaryText(ctx, "summaryNone");
+			else ctx.setSummary("");
 		}
 		else {
 			summaryText(ctx, "summaryOff");
@@ -393,8 +470,19 @@
 			let note = fullNote(ctx);
 			if (note) body.append(note);
 		}
+		else if (featureOn("aiNotes") && !aiConnected) {
+			let connect = t(doc, "button", "connectAI", null, { type: "button", "data-zb-action": "connect-ai" });
+			listen(connect, "click", () => ZB().setup.needAI(doc.defaultView, { purpose: "note", item: ctx.item }));
+			// 「同步」 is what the line speaks of: it is here while this part is open, else under 動作 (renderActions)
+			let sync = C().get("sync");
+			ctx.syncIn = details;
+			body.append(t(doc, "p", "noAI", null, { class: "zb-sp-lead" }),
+				h(doc, "div", { class: "zb-sp-actions" }, C().isVisible(sync) ? commandButton(ctx, sync, "cmd-sync") : null, connect));
+		}
 		else if (featureOn("aiNotes")) {
-			body.append(t(doc, "p", "noNote", null, { class: "zb-sp-lead" }), t(doc, "p", "noNoteHint", null, { class: "zb-sp-hint" }));
+			body.append(t(doc, "p", "noNote", null, { class: "zb-sp-lead" }));
+			// 網頁版 AI: nothing is sent and nothing is charged
+			if (!manualAI()) body.append(t(doc, "p", "noNoteHint", null, { class: "zb-sp-hint" }));
 			// 「同步」 from the catalog: it generates the note when there is none; 網頁版 AI: the copy-and-paste window
 			let cmd = C().get(manualAI() ? "manual-ai" : "sync");
 			if (C().isVisible(cmd)) {
@@ -874,6 +962,8 @@
 			let cmd = C().get(id);
 			// Switched off: hidden, as in the toolbar menu and the right-click menus
 			if (!cmd || !C().isVisible(cmd)) continue;
+			// Without a key every sync is one without AI
+			if (id === "sync-no-ai" && !aiConnected) continue;
 			// Nothing to regenerate yet: 「同步」 (and 重點's 「產生 AI 筆記」) make the first one
 			if (id === "regenerate" && !ctx.ai) continue;
 			// 網頁版 AI: a sync can't regenerate; the copy-and-paste window replaces it
@@ -882,7 +972,12 @@
 				if (manual && C().isVisible(manual)) row.append(commandButton(ctx, manual, "cmd-regenerate"));
 				continue;
 			}
-			row.append(commandButton(ctx, cmd, `cmd-${id}`));
+			let b = commandButton(ctx, cmd, `cmd-${id}`);
+			row.append(b);
+			if (id === "sync" && ctx.syncIn) {
+				b.hidden = ctx.syncIn.open;
+				listen(ctx.syncIn, "toggle", () => { b.hidden = ctx.syncIn.open; });
+			}
 		}
 		row.append(commandButton(ctx, C().PALETTE, "cmd-palette"));
 		body.append(row);
@@ -1133,7 +1228,14 @@
 		return target ? target.id : null;
 	}
 
-	function onNotify(event, type, ids) {
+	function onNotify(event, type, ids, extraData) {
+		if (type === "tab") {
+			for (let id of ids) {
+				if (event === "add" && /^reader/.test(((extraData || {})[id] || {}).type)) newReaders.add(id);
+				else if (event === "select" && newReaders.delete(id) && ZB().setup.readerOpened()) reveal();
+			}
+			return;
+		}
 		if (!bodies.size) return;
 		let affected = new Set();
 		let all = false;
@@ -1163,7 +1265,7 @@
 						log(e);
 					}
 				},
-			}, ["item", "item-tag", "collection-item", "collection"], "zotero-bridge-panel");
+			}, ["item", "item-tag", "collection-item", "collection", "tab"], "zotero-bridge-panel");
 		}
 		if (!prefObservers.length && Zotero.Prefs.registerObserver) {
 			let keys = [...ZB().features.prefKeys(), ...WATCHED_PREFS];
@@ -1202,6 +1304,8 @@
 		pluginID = opts.pluginID || pluginID;
 		rootURI = opts.rootURI || rootURI;
 		chromeRegistered = !!opts.chrome;
+		aiConnected = true;
+		checkAI();
 	}
 
 	/** The section in Zotero's item pane (and the reader's side pane); returns the key Zotero gave it. */
@@ -1238,7 +1342,7 @@
 			},
 			onItemChange: ({ item, setEnabled }) => {
 				if (!alive()) return true;
-				if (setEnabled) setEnabled(!!targetItem(item));
+				if (setEnabled) setEnabled(!!(targetItem(item) || loosePDF(item)));
 				return true;
 			},
 			onRender: (props) => {
@@ -1252,6 +1356,60 @@
 			},
 		}) || null;
 		return paneKey;
+	}
+
+	/** The <item-details> on show in a main window: the reader's side pane, or the library's item pane. Opens it when it is folded. */
+	function shownDetails(win) {
+		let tabs = win.Zotero_Tabs;
+		if (tabs && tabs.selectedID && !tabs.selectedIsLibrary && tabs.selectedType !== "library") {
+			let pane = win.ZoteroContextPane;
+			if (pane.collapsed) pane.collapsed = false;
+			// The pane can show the library's notes instead of the item
+			if (pane.context && pane.context.mode === "notes") pane.context.mode = "item";
+			return win.document.getElementById(`${tabs.selectedID}-context`);
+		}
+		let pane = win.ZoteroPane.itemPane;
+		if (pane.collapsed) pane.collapsed = false;
+		return pane.querySelector("item-details");
+	}
+
+	/**
+	 * Bring the ZotMax section into view with 我的劃線 open, in the reader or the library (first-paper.js, after it
+	 * has opened the PDF). Zotero fills the side pane a moment after the tab, so this waits for it, REVEAL_TRIES
+	 * times at most. Resolves to whether the section is there.
+	 */
+	async function reveal(win) {
+		win = win || Zotero.getMainWindow();
+		setOpen("highlights", true);
+		for (let i = 0; i < REVEAL_TRIES && alive() && win && !win.closed; i++) {
+			if (i) await new Promise(resolve => setTimeout(resolve, 100));
+			try {
+				let details = shownDetails(win);
+				let section = details && [...details.querySelectorAll("item-pane-custom-section")].find(s => s.dataset.pane === paneKey);
+				let part = section && section.querySelector("[data-zb-sub=highlights], [data-zb-pane=loose]");
+				if (!part) {
+					// A folded section is drawn when it opens
+					if (section && !section.open) section.open = true;
+					continue;
+				}
+				section.open = true;
+				if (part.localName === "details") part.open = true;
+				// What is above can still change its height (Zotero draws a PDF's own part in steps): again until it stays
+				for (let last = null, n = 0; n < 10; n++) {
+					await details.scrollToPane(paneKey, "instant");
+					let { top } = section.getBoundingClientRect();
+					if (top === last) break;
+					last = top;
+					await new Promise(resolve => setTimeout(resolve, 100));
+				}
+				return true;
+			}
+			catch (e) {
+				log(e);
+				return false;
+			}
+		}
+		return false;
 	}
 
 	function stylesheetURL() {
@@ -1298,6 +1456,8 @@
 		unobserve();
 		bodies.clear();
 		expanded.clear();
+		newReaders.clear();
+		making.clear();
 		drafts.clear();
 		saved = new Map();
 		for (let win of [...windows]) removeStylesheet(win);
@@ -1305,7 +1465,7 @@
 
 	(root.ZB = root.ZB || {}).sidepanel = {
 		PANE_ID, STYLE_ID, OPEN_PREF, SUBSECTIONS, ACTIONS, STRINGS,
-		init, register, render, refreshAll, addStylesheet, removeStylesheet, shutdown, targetItem, openMoreMenu,
+		init, register, render, refreshAll, reveal, addStylesheet, removeStylesheet, shutdown, targetItem, openMoreMenu,
 		get paneKey() { return paneKey; },
 		get observing() { return { notifier: notifierID, prefs: prefObservers.length, bodies: bodies.size }; },
 		get windowCount() { return windows.size; },

@@ -6,20 +6,20 @@
 
 ## Where the commands are
 
-| Command | 🎓 Thesis (graduate student) | 🩺 Clinical EBP report | ⚙️ Complete | Right-click, ZotMax ▸ |
-|---|---|---|---|---|
-| Screen Selected Items ▸ (include or exclude by title/abstract and by full text) | 4 Screening | 4 Screening | 4 Screening | item; the side panel also has buttons under “Status” |
-| Find Likely Duplicates in Selected Collection | 4 Screening | More… | 4 Screening | collection |
-| Create PRISMA Flow Diagram and Evidence Table (Selected Collection) | 4 Screening | 4 Screening | 4 Screening | collection |
+| Command | Toolbar, ZotMax button | Right-click, ZotMax ▸ |
+|---|---|---|
+| Screen Selected Items ▸ (include or exclude by title/abstract and by full text) | 4 Screening | item; the side panel also has buttons under “Status” |
+| Find Likely Duplicates in Selected Collection | 4 Screening | collection |
+| Create PRISMA Flow Diagram and Evidence Table (Selected Collection) | 4 Screening | collection |
 
-Retraction alerts have no command: retracted papers are marked automatically when you sync or create a report. Quick Commands (`Ctrl+Shift+P`, macOS `⇧⌘P`) finds every command, whatever your identity.
+Retraction alerts have no command: retracted papers are marked automatically when you sync or create a report. Quick Commands (`Ctrl+Shift+P`, macOS `⇧⌘P`) finds every command.
 
 ## Switches
 
-| Switch | 🎓 | 🩺 | ⚙️ | Notes |
-|---|:-:|:-:|:-:|---|
-| Screening and PRISMA | ✅ | ✅ | ✅ | Works offline, no AI |
-| Retraction alerts | ✅ | ✅ | ✅ | The retraction data comes from Zotero (Retraction Watch) |
+| Switch | Standard | Notes |
+|---|:-:|---|
+| Screening and PRISMA | ✅ | Works offline, no AI |
+| Retraction alerts | ✅ | The retraction data comes from Zotero (Retraction Watch) |
 
 **Without Obsidian**: screening decisions are Zotero tags, so they need no notes folder. The PRISMA note has to be saved somewhere. If you use Notion, it can go there; otherwise ZotMax asks for a folder the first time. Excel opens the CSV evidence table directly. In a plain folder, the Mermaid flow diagram is shown as source text; paste it into the Mermaid online editor or Obsidian to see the picture.
 
@@ -48,7 +48,7 @@ Mei's collection has 112 papers, imported from PubMed, CINAHL and Airiti. Each h
 
   → Right-click items → **ZotMax ▸ Screen Selected Items ▸**; right-click a collection → **ZotMax ▸ Find Likely Duplicates in Selected Collection** or **ZotMax ▸ Create PRISMA Flow Diagram and Evidence Table (Selected Collection)**.
 
-- **Retraction alerts** (on by default for all three identities): when Zotero marks a paper as retracted, its Obsidian note gets a red notice at the top, and ⛔ appears in front of it in the PICO table, the GRADE study list, the appraisal summary and the PRISMA evidence table. The PRISMA consistency checks and the research dashboard list it too. ZotMax only asks “How will you handle this paper in your review?”; it **doesn't delete items or change screening tags**. The data comes from Zotero and only recognises items with a DOI or PMID: **no mark does not mean no problem**. See [below](#retraction-alerts).
+- **Retraction alerts** (on by default): when Zotero marks a paper as retracted, its Obsidian note gets a red notice at the top, and ⛔ appears in front of it in the PICO table, the GRADE study list, the appraisal summary and the PRISMA evidence table. The PRISMA consistency checks and the research dashboard list it too. ZotMax only asks “How will you handle this paper in your review?”; it **doesn't delete items or change screening tags**. The data comes from Zotero and only recognises items with a DOI or PMID: **no mark does not mean no problem**. See [below](#retraction-alerts).
 
 ## Screening and PRISMA
 
@@ -128,7 +128,7 @@ More about this card:
 
 ## Retraction alerts
 
-A retracted study should not get into your review without your knowing it. Zotero itself checks your library against the Retraction Watch data, and ZotMax shows the result where you work. ZotMax doesn't go online or call an AI for this. The switch “Retraction alerts” is on by default for all three identities.
+A retracted study should not get into your review without your knowing it. Zotero itself checks your library against the Retraction Watch data, and ZotMax shows the result where you work. ZotMax doesn't go online or call an AI for this. The switch “Retraction alerts” is on by default.
 
 - **Literature note**: a red notice “⛔ This paper has been retracted (Retraction Watch, date)” appears at the top of the Obsidian note, below the navigation line and above “Key points”. It gives the reason for retraction and links to the retraction notice (DOI, PubMed), and asks: “How will you handle this paper in your review? Read the retraction notice before you cite or include it. If it is already included, write in your PRISMA note what you did (e.g. excluded it, ran a sensitivity analysis, or kept it and why).” The frontmatter gets `retraction: retracted` and `retraction_date`. Notes of papers that are not retracted don't change at all. Notion pages show no mark for now.
 - **Where you see ⛔**: in the PICO table (Markdown, and the table you can paste into Word; the CSV has an extra “Retraction” column), in GRADE (the study list and the appraisal of the included studies; the risk of bias hint also asks “Should this paper still count towards this outcome?”), in the appraisal summary and in the PRISMA evidence table.

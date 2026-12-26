@@ -162,7 +162,7 @@
 	/**
 	 * A window's own messages (name → [l10n ID, zh-TW text with { $arg } placeholders]), formatted once
 	 * through a document's Fluent with markers where the arguments go; the zh-TW text where Fluent
-	 * isn't there. Resolves to string(name, args). Shared with the setup wizard (setup.js).
+	 * isn't there. Resolves to string(name, args). Shared with the start window (setup.js).
 	 */
 	async function localizeStrings(doc, strings) {
 		let found = new Map();
@@ -227,7 +227,7 @@
 			return e.parentL10n ? `${get(e.parentL10n, null, e.parentLabel)} › ${own}` : own;
 		};
 		let group = (e) => {
-			// 設定精靈… sits with the settings destinations
+			// 開始使用 ZotMax… sits with the settings destinations
 			if (e.kind === "settings" || e.group === "settings") return string("groupSettings");
 			// 研究專案頁… on its own, first (commands.paletteEntries)
 			if (e.group === "project") return string("groupProject");
@@ -436,7 +436,7 @@
 
 	/**
 	 * Wait for the dialog document (not the initial about:blank) to be ready; resolves with its root
-	 * element (opts.root, default the palette's). Shared with the setup wizard (setup.js).
+	 * element (opts.root, default the palette's). Shared with the start window (setup.js).
 	 */
 	function waitForDialog(win, { root: rootID = DIALOG_ROOT, what = "快速指令視窗沒有開啟", timeoutMs = 15000 } = {}) {
 		return new Promise((resolve, reject) => {

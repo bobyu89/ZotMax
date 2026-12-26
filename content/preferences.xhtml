@@ -29,16 +29,16 @@
 	<vbox id="zb-panel-features" class="zb-panel" role="tabpanel" data-zb-tab="features" aria-labelledby="zb-tab-features">
 		<html:p class="zb-panel-title" no-highlight="true" data-l10n-id="zotero-bridge-prefs-tab-features">功能</html:p>
 		<groupbox data-zb-section="features" id="zb-features-box" class="zb-features-box">
-			<label data-search-strings-raw="features, feature switches, identity, advanced, toolbar button, project page, EBP, 開關, 身分, 研究生論文, 臨床, 完整, 進階, 工具列按鈕, 研究專案頁"><html:h2 data-l10n-id="zotero-bridge-features-heading">功能</html:h2></label>
-			<html:p class="zb-lead" data-l10n-id="zotero-bridge-identity-intro">選一個身分，ZotMax 只打開這個身分會用到的功能，工具列選單也依研究的六個階段排好。</html:p>
+			<label data-search-strings-raw="features, feature switches, identity, standard settings, toolbar button, project page, EBP, 開關, 標準設定, 身分, 研究生論文, 臨床, 完整, 工具列按鈕, 研究專案頁"><html:h2 data-l10n-id="zotero-bridge-features-heading">功能</html:h2></label>
+			<html:p class="zb-lead" data-l10n-id="zotero-bridge-features-lead">常用的都開好了。不用的可以關，標「選用」的可以自己開。關掉不會刪掉任何資料。</html:p>
 			<html:p class="zb-setup-link">
 				<html:label for="zb-language" data-l10n-id="zotero-bridge-prefs-language">語言（Language）：</html:label>
 				<html:select id="zb-language" aria-describedby="zb-language-hint" onchange="ZoteroBridgePrefs.setLanguage(this.value)"/>
 				<html:span id="zb-language-hint" class="zb-hint" data-l10n-id="zotero-bridge-prefs-language-hint">視窗、筆記和 AI 回答用這個語言，ZotMax 會重新啟動一下。選單跟著 Zotero 的語言。</html:span>
 			</html:p>
 			<html:p class="zb-setup-link">
-				<html:button type="button" id="zb-open-setup" data-l10n-id="zotero-bridge-prefs-open-setup" aria-describedby="zb-open-setup-hint" onclick="ZoteroBridgePrefs.openSetup()">開啟設定精靈</html:button>
-				<html:span id="zb-open-setup-hint" class="zb-hint" data-l10n-id="zotero-bridge-prefs-open-setup-hint">第一次用？精靈會帶你選筆記位置（Obsidian、一般資料夾或 Notion），再同步一篇看看。</html:span>
+				<html:button type="button" id="zb-open-setup" data-l10n-id="zotero-bridge-prefs-open-setup" aria-describedby="zb-open-setup-hint" onclick="ZoteroBridgePrefs.openSetup()">開始使用 ZotMax…</html:button>
+				<html:span id="zb-open-setup-hint" class="zb-hint" data-l10n-id="zotero-bridge-prefs-open-setup-hint">第一份筆記從這裡開始。換筆記的位置、接上 AI 也在這裡。</html:span>
 			</html:p>
 			<html:div id="zb-features" class="zb-features"/>
 			<html:p id="zb-report-links" class="zb-setup-link zb-report-links">
@@ -520,6 +520,10 @@
 		<groupbox data-zb-section="ai" data-zb-feature="aiNotes aiBatch synthesis reviewDraft progressReport">
 			<label data-search-strings-raw="AI, API key, Anthropic, OpenAI, provider, model, prompt, template, batch, effort, 服務商, 模型, 筆記模板, 批次, 比較表"><html:h2>AI 服務</html:h2></label>
 			<description class="zb-hint">打開的 AI 功能共用這裡的服務商與 API key。費用由你的帳號支付，用量記在下方「本月 AI 用量」。沒有 API key 也可以：選「網頁版 AI（複製貼上）」，或用 OpenRouter 的免費模型。</description>
+			<html:p class="zb-setup-link">
+				<html:button type="button" id="zb-connect-ai" data-l10n-id="zotero-bridge-pane-connect-ai" aria-describedby="zb-connect-ai-hint" onclick="ZoteroBridgePrefs.connectAI()">接上 AI…</html:button>
+				<html:span id="zb-connect-ai-hint" class="zb-hint" data-l10n-id="zotero-bridge-prefs-connect-ai-hint">還沒有 key？按這裡，一步一步接上。已經有 key 就直接填在下面。</html:span>
+			</html:p>
 			<hbox align="center">
 				<label value="服務商："/>
 				<menulist id="zb-provider" preference="extensions.zotero-bridge.llm.provider" native="true">

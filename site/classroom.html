@@ -169,7 +169,7 @@ details.more > summary { font-size: 16px; }
   var TEXTS = {
     zh: {
       lang: 'zh-Hant', pageTitle: '課堂練習｜ZotMax', other: 'English', otherLang: 'en', colon: '：',
-      skip: '跳到寫判斷', site: '網站', home: '← ZotMax 安裝精靈', here: '課堂練習',
+      skip: '跳到寫判斷', site: '網站', home: '← ZotMax', here: '課堂練習',
       h1: '兩篇研究，你敢說到哪裡？',
       intro: '讀兩篇虛構的研究，寫下你敢說的，再對照重點。不用安裝，也不打分數。',
       title: '用 AI 提示，學生的臨床推理會變好嗎？',
@@ -220,8 +220,8 @@ details.more > summary { font-size: 16px; }
       ],
       blank: '還沒下載，或老師要發空白的：<a href="ZotMax-Class.zip" download>下載空白的課堂資料夾（.zip）</a>，打開後按第一頁的「課堂練習」開始寫。',
       go: '接著讀自己的文獻',
-      goText: 'ZotMax 是裝在 Zotero 裡的外掛，筆記可以放 Obsidian、一般資料夾、Notion，或只留在 Zotero。',
-      goLink: '看安裝精靈', goHref: './#install',
+      goText: 'ZotMax 是裝在 Zotero 裡的外掛，你在 PDF 劃線，它把書目、摘要和劃線整理成一份筆記。',
+      goLink: '看安裝的三個步驟', goHref: './?lang=zh#install',
       teachers: '老師：<a href="' + GUIDE + 'classroom.md" target="_blank" rel="noopener">怎麼用這一頁上課</a>',
       foot: '<a href="' + ISSUE + 'bug.yml" target="_blank" rel="noopener">回報問題</a> · <a href="' + ISSUE + 'feedback.yml" target="_blank" rel="noopener">試用回饋</a>（公開討論，請勿附上個案資料）'
     },
@@ -278,8 +278,8 @@ details.more > summary { font-size: 16px; }
       ],
       blank: 'Nothing downloaded yet, or you need a blank one for your class? <a href="ZotMax-Class-en.zip" download>Download a blank class folder (.zip)</a>, open it and follow the link “practice exercise” on the first page.',
       go: 'Next: your own papers',
-      goText: 'ZotMax is a plugin for Zotero. Your notes can live in Obsidian, an ordinary folder, Notion, or only in Zotero.',
-      goLink: 'Getting started with ZotMax', goHref: GUIDE + 'en/setup.md',
+      goText: 'ZotMax is a plugin for Zotero. You highlight in the PDF, and it puts the reference, the abstract and your highlights into one note.',
+      goLink: 'Install it in three steps', goHref: './?lang=en#install',
       teachers: 'Teachers: <a href="' + GUIDE + 'en/classroom.md" target="_blank" rel="noopener">how to use this page in class</a>',
       foot: '<a href="' + ISSUE + 'bug.yml" target="_blank" rel="noopener">Report a problem</a> · <a href="' + ISSUE + 'feedback.yml" target="_blank" rel="noopener">Give feedback</a> (public, so please don’t include patient data)'
     }
@@ -313,6 +313,7 @@ details.more > summary { font-size: 16px; }
     document.querySelectorAll('[data-only]').forEach(function (el) { el.hidden = el.dataset.only !== lang; });
     $('lang').lang = t.otherLang;
     $('goLink').href = t.goHref;
+    document.querySelector('.home a').href = './?lang=' + lang;
     $('steps').innerHTML = t.steps.map(function (s) { return '<li>' + s + '</li>'; }).join('');
     document.querySelectorAll('#points span').forEach(function (el, i) { el.textContent = t.points[i]; });
     ['show-status', 'take-status'].forEach(function (id) { $(id).textContent = ''; });

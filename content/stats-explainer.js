@@ -119,8 +119,6 @@ terms 依在原文出現的順序，只列原文真的有的統計量或術語�
 		openPDF: ["zotero-bridge-stats-open-pdf", "回到 PDF 原文"],
 		hint: ["zotero-bridge-stats-hint", "AI 的解釋只是提點：每個數字都和原文核對過，判讀還是以原文為準。"],
 		noTerms: ["zotero-bridge-stats-no-terms", "這段沒有找到統計量。"],
-		noKey: ["zotero-bridge-stats-no-key", "還沒有設定 AI 的 API key，所以沒辦法解釋。到 設定 → AI 填入 Claude 或 OpenAI 的 key。"],
-		openSettings: ["zotero-bridge-stats-open-settings", "打開設定"],
 		failed: ["zotero-bridge-stats-failed", "解釋失敗：{ $error }"],
 		badFormat: ["zotero-bridge-stats-bad-format", "AI 沒有照格式回答，下面是它的原話（數字一樣核對過）。"],
 		dismiss: ["zotero-bridge-stats-dismiss", "知道了"],
@@ -1041,7 +1039,8 @@ terms 依在原文出現的順序，只列原文真的有的統計量或術語�
 		let settings = await ZB().main.readSettings();
 		if (!alive()) return null;
 		if (!settings.llm.apiKey) {
-			show({ status: "error", selection, message: ["noKey"], action: "settings" });
+			show(null);
+			ZB().setup.needAI(Zotero.getMainWindow(), { purpose: "other", item });
 			return null;
 		}
 		let input;
@@ -1123,7 +1122,7 @@ terms 依在原文出現的順序，只列原文真的有的統計量或術語�
 		let settings = await ZB().main.readSettings();
 		if (!alive()) return null;
 		if (!settings.llm.apiKey) {
-			setPending(item.id, { status: "error", selection: entry.selection, message: ["noKey"], action: "settings" });
+			ZB().setup.needAI(Zotero.getMainWindow(), { purpose: "other", item });
 			return null;
 		}
 		let prompt = buildSimplerPrompt(entry);
@@ -1363,11 +1362,6 @@ terms 依在原文出現的順序，只列原文真的有的統計量或術語�
 		let [name, args] = p.message || ["failed", { error: "" }];
 		block.append(t(doc, "p", name, args || null, { class: "zb-st-error", role: "alert", "data-zb-error": name }));
 		let actions = h(doc, "div", { class: "zb-sp-actions" });
-		if (p.action === "settings") {
-			let open = t(doc, "button", "openSettings", null, { type: "button", "data-zb-action": "stats-settings" });
-			listen(open, "click", () => ZB().commands.openSettings("ai"));
-			actions.append(open);
-		}
 		let dismiss = t(doc, "button", "dismiss", null, { type: "button", "data-zb-action": "stats-dismiss" });
 		listen(dismiss, "click", () => setPending(item.id, null));
 		actions.append(dismiss);

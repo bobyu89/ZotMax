@@ -1743,7 +1743,7 @@ end
 	async function aiSummary(settings, factsText, period, line, runTotals, notes) {
 		let ZB = scope.ZB;
 		if (!settings.llm.apiKey) {
-			notes.push("沒有設定 LLM API key，報告不含 AI 摘要。");
+			notes.push("還沒接上 AI，報告不含 AI 摘要。");
 			return null;
 		}
 		let prompt = buildSummaryPrompt(factsText, period);

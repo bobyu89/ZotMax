@@ -220,7 +220,7 @@ test("callAnthropic surfaces refusals and API errors", async () => {
 	await assert.rejects(llm.generateNote({ provider: "anthropic", apiKey: "k" }, sampleItem(), {}, refusal), /拒絕.*bio/);
 	let error = async () => response(401, { error: { message: "invalid x-api-key" } });
 	await assert.rejects(llm.generateNote({ provider: "anthropic", apiKey: "k" }, sampleItem(), {}, error), /Claude API 401: invalid x-api-key/);
-	await assert.rejects(llm.generateNote({ provider: "anthropic", apiKey: "" }, sampleItem(), {}, error), /API key/);
+	await assert.rejects(llm.generateNote({ provider: "anthropic", apiKey: "" }, sampleItem(), {}, error), /還沒接上 AI/);
 });
 
 test("callOpenAI uses the Responses API", async () => {

@@ -7,7 +7,7 @@
  *     holding the commands whose `menus` name that surface, with the same groups
  *   - the Tools menu (menus.js): 設定…, 快速指令… and the commands marked `tools` (batch entries that
  *     only show while there is something to stop, resume, discard, check or cancel)
- *   - 快速指令, the command palette (palette.js): 研究專案頁… first, every command, then 設定精靈…, 回報問題…,
+ *   - 快速指令, the command palette (palette.js): 研究專案頁… first, every command, then 開始使用 ZotMax…, 回報問題…,
  *     試用回饋… and the settings destinations
  *
  * A command: id, group (its stage), l10n (a Fluent message with a .label) and label (its zh-TW text, identical to
@@ -39,6 +39,8 @@
 	const PANE_ID = "zotero-bridge-prefs";
 
 	const NEED_ITEMS = "請先選取文獻。";
+	// They run for a PDF without a reference too, to say what it needs (barePDFs)
+	const SYNCS = new Set(["sync", "sync-no-ai", "sync-obsidian", "sync-notion"]);
 	const NEED_REVIEW_COLLECTION = "請先在左側選取系統性回顧的分類（回顧專案）。";
 	const NEED_COLLECTION = "請先在左側選取分類。";
 
@@ -150,6 +152,20 @@
 		return selectedItems(sel);
 	}
 
+	/** Only PDFs without a reference selected: no literature, but main.js says what a sync needs. */
+	function barePDFs(sel) {
+		return !regular(sel).length && !!ZB().main.noReferenceLine(sel.items);
+	}
+
+	/** What a sync gets: actionItems(), or the PDFs without a reference when there is nothing else. */
+	function syncItems(sel) {
+		if (sel.surface === "collection") {
+			let items = actionItems(sel);
+			return items.length ? items : sel.collections.flatMap(c => c.getChildItems(false));
+		}
+		return barePDFs(sel) ? sel.items : actionItems(sel);
+	}
+
 	/** The collections a collection command acts on (the right-clicked ones, else the selected one). */
 	function targetCollections(sel) {
 		if (sel.surface === "collection") return sel.collections;
@@ -189,7 +205,7 @@
 
 	function sync(action) {
 		return (sel) => {
-			let items = actionItems(sel);
+			let items = syncItems(sel);
 			// The right-click menus always handed their items over; elsewhere nothing selected says so
 			if (!items.length && sel.surface !== "item" && sel.surface !== "collection") return null;
 			return ZB().main.run(items, action);
@@ -675,15 +691,16 @@
 		keywords: ["設定", "偏好", "settings", "preferences", "options"],
 		run: () => openSettings() };
 	/**
-	 * 設定精靈… (setup.js): never switched off, so a new user can always get back to it. In the toolbar
-	 * menu next to 設定…, in 快速指令 at the top of the 設定 group.
+	 * 開始使用 ZotMax… (setup.js; 設定精靈… before 1.5.0, still found by that name): never switched off, so a new
+	 * user can always get back to it. In the toolbar menu next to 設定… (first of all until there is a first note,
+	 * toolbar.js), in 快速指令 at the top of the 設定 group.
 	 */
-	const SETUP = { id: "setup-wizard", l10n: "zotero-bridge-cmd-setup-wizard", label: "設定精靈…", features: [], needs: null, menus: [],
+	const SETUP = { id: "setup-wizard", l10n: "zotero-bridge-cmd-setup-wizard", label: "開始使用 ZotMax…", features: [], needs: null, menus: [],
 		keywords: ["設定精靈", "精靈", "首次設定", "第一次", "入門", "開始使用", "setup", "wizard", "onboarding", "getting started", "first run"],
-		run: sel => ZB().setup.open(sel && sel.window) };
+		run: sel => ZB().setup.open(sel && sel.window, { screen: "auto" }) };
 	/**
-	 * 回報問題… and 試用回饋… (report.js): never switched off, like 設定精靈…. In the toolbar menu above
-	 * 設定精靈…, in 快速指令's 設定 group right after it, and at the foot of 設定 → 功能.
+	 * 回報問題… and 試用回饋… (report.js): never switched off, like 開始使用 ZotMax…. In the toolbar menu above
+	 * it, in 快速指令's 設定 group right after it, and at the foot of 設定 → 功能.
 	 */
 	const REPORT = { id: "report-issue", l10n: "zotero-bridge-cmd-report-issue", label: "回報問題…", features: [], needs: null, menus: [],
 		keywords: ["回報問題", "回報", "問題", "錯誤", "壞掉", "當掉", "bug", "report", "issue", "error", "github", "help"],
@@ -829,7 +846,7 @@
 		let c = commandOf(entry);
 		let feature = featureToTurnOn(c.features);
 		if (feature) return { ok: false, reason: "off", feature };
-		if (!hasTarget(c.needs, sel || {})) return { ok: false, reason: c.needs };
+		if (!hasTarget(c.needs, sel || {}) && !(SYNCS.has(c.id) && barePDFs(sel || {}))) return { ok: false, reason: c.needs };
 		return { ok: true };
 	}
 
@@ -914,7 +931,7 @@
 
 	/**
 	 * Everything the palette offers for a selection: 研究專案頁…, the commands (variants as their own results,
-	 * labelled 「parent › variant」), then 設定精靈… and the settings destinations. Conditional commands appear only while
+	 * labelled 「parent › variant」), then 開始使用 ZotMax… and the settings destinations. Conditional commands appear only while
 	 * their condition holds; switched-off ones appear with the reason, so they can be found.
 	 * Entry: { id, kind, group, l10n, args, label, parentL10n, parentLabel, keywords, availability, run, section, name }.
 	 */
@@ -954,7 +971,7 @@
 				}
 			}
 		}
-		// 設定精靈… first in the 設定 group: always runnable
+		// 開始使用 ZotMax… first in the 設定 group: always runnable
 		out.push({ id: SETUP.id, kind: "command", group: "settings", l10n: SETUP.l10n, args: null, label: SETUP.label,
 			keywords: SETUP.keywords, availability: { ok: true }, command: SETUP, run: SETUP.run });
 		// Then 回報問題… and 試用回饋…: always runnable

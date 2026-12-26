@@ -1,13 +1,13 @@
 /* global Zotero, Services */
 var ZB;
 // chrome://zotero-bridge/content/ (the review dialog of 文獻自動分類, content/classify-review.xhtml,
-// the 快速指令 window, content/palette.xhtml, and the 設定精靈 window, content/setup.xhtml; also the
+// the 快速指令 window, content/palette.xhtml, and the 開始使用 ZotMax window, content/setup.xhtml; also the
 // 中文文獻補強 review dialog, content/zh-meta-review.xhtml, the PICO 問題卡 and PICO 表 windows,
 // content/pico-card.xhtml and content/pico-table.xhtml, the GRADE 證據確定性 window, content/grade.xhtml, and the AI 筆記（複製貼上） window,
 // content/manual-ai.xhtml)
 var chromeHandle = null;
 
-const SCRIPTS = ["apa-zh.js", "appraisal-tools.js", "core.js", "query-check.js", "markdown.js", "notion.js", "llm.js", "synthesis.js", "verify.js", "fulltext-md.js", "scanned.js", "usage.js", "secrets.js", "auto-writer.js", "zotero-adapter.js", "retraction.js", "fulltext.js", "export.js", "annotation-images.js", "status.js", "review-draft.js", "screening.js", "pubmed-watch.js", "dashboard.js", "draft-check.js", "citation-chase.js", "checklist.js", "topic-bot.js", "search-links.js", "search-log.js", "search-validation.js", "ai-batch.js", "appraisal-coach.js", "appraisal-form.js", "vocab.js", "pico.js", "grade.js", "progress-report.js", "defense-questions.js", "advisor.js", "concepts.js", "planet.js", "planet-build.js", "gap-cards.js", "records.js", "evidence-notes.js", "companion.js", "project.js", "topics.js", "vault-layout.js", "manual-ai.js", "topic-wizard.js", "classify.js", "zh-meta.js", "word-style.js", "stats-explainer.js", "obsidian-style.js", "stages.js", "features.js", "commands.js", "menus.js", "palette.js", "openrouter-connect.js", "setup.js", "report.js", "toolbar.js", "sidepanel.js", "main.js"];
+const SCRIPTS = ["apa-zh.js", "appraisal-tools.js", "core.js", "query-check.js", "markdown.js", "notion.js", "llm.js", "synthesis.js", "verify.js", "fulltext-md.js", "scanned.js", "usage.js", "secrets.js", "auto-writer.js", "zotero-adapter.js", "retraction.js", "fulltext.js", "export.js", "annotation-images.js", "status.js", "review-draft.js", "screening.js", "pubmed-watch.js", "dashboard.js", "draft-check.js", "citation-chase.js", "checklist.js", "topic-bot.js", "search-links.js", "search-log.js", "search-validation.js", "ai-batch.js", "appraisal-coach.js", "appraisal-form.js", "vocab.js", "pico.js", "grade.js", "progress-report.js", "defense-questions.js", "advisor.js", "concepts.js", "planet.js", "planet-build.js", "gap-cards.js", "records.js", "evidence-notes.js", "companion.js", "project.js", "topics.js", "vault-layout.js", "manual-ai.js", "topic-wizard.js", "classify.js", "zh-meta.js", "word-style.js", "stats-explainer.js", "obsidian-style.js", "stages.js", "features.js", "commands.js", "menus.js", "palette.js", "openrouter-connect.js", "first-paper.js", "setup.js", "report.js", "toolbar.js", "sidepanel.js", "main.js"];
 
 function install() {}
 
@@ -48,14 +48,14 @@ function registerChrome(rootURI) {
 		chromeHandle = aomStartup.registerChrome(manifestURI, [["content", "zotero-bridge", "content/"]]);
 	}
 	catch (e) {
-		// Only the review dialog, 快速指令 and 設定精靈 need it; everything else keeps working
+		// Only the review dialog, 快速指令 and 開始使用 ZotMax need it; everything else keeps working
 		chromeHandle = null;
 		if (typeof Zotero !== "undefined" && Zotero.debug) Zotero.debug(`ZotMax: could not register chrome://zotero-bridge/: ${e}`);
 	}
 }
 
 // reason: the add-on manager's BOOTSTRAP_REASONS value (ADDON_INSTALL on a new install); the setup
-// wizard (setup.js) decides from it and the profile whether to open by itself
+// window (setup.js) decides from it and the profile whether to open by itself
 async function startup({ id, version, rootURI }, reason) {
 	registerChrome(rootURI);
 	let folder = chooseEdition(id, rootURI);
@@ -117,11 +117,12 @@ function shutdown() {
 		onMainWindowUnload({ window: win });
 	}
 	// Windows that are no longer listed as main windows but still hold the button or the shortcut;
-	// the 快速指令 and 設定精靈 windows close
+	// the 快速指令 and 開始使用 ZotMax windows close
 	if (ZB && ZB.toolbar) ZB.toolbar.shutdown();
 	if (ZB && ZB.palette) ZB.palette.shutdown();
 	if (ZB && ZB.project) ZB.project.shutdown();
 	if (ZB && ZB.setup) ZB.setup.shutdown();
+	if (ZB && ZB.firstPaper) ZB.firstPaper.shutdown();
 	delete Zotero.ZoteroBridge;
 	ZB = undefined;
 	if (chromeHandle) {

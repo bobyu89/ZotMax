@@ -1,7 +1,7 @@
 // 評讀陪練 through the real plugin in a mocked Zotero (the environment is copied from appraisal-smoke): 「對照 AI」
 // disabled until the user answered every item, the cost confirm (cancel = no request), the request (the paper,
 // never the user's answers; Claude and OpenAI), only the disagreements listed with verified quotes, 保留／改成
-// recorded in the form's JSON, the usage ledger, the synced line, and the switch off / no API key cases.
+// recorded in the form's JSON, the usage ledger, the synced line, and the switch off / no AI connected cases.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -377,7 +377,7 @@ test("評讀陪練: disabled until every item is the user's own → confirm (can
 	await vm.runInContext("shutdown()", env.context);
 });
 
-test("評讀陪練: switched off → no button, no section, no request; no API key → a clear message, no request", async () => {
+test("評讀陪練: switched off → no button, no section, no request; no AI connected → the window to connect it, no request", async () => {
 	let calls = [];
 	let s = await setup({ fetch: claudeMock(calls) });
 	let { env, ZB, row } = s;
@@ -386,11 +386,14 @@ test("評讀陪練: switched off → no button, no section, no request; no API k
 	answerAll(row);
 	assert.ok(row().querySelector('[data-zb-action="coach"]'));
 
-	// No API key
+	// No AI connected
+	let asked = [];
+	ZB.setup.needAI = (win, opts) => { asked.push([!!win, opts.purpose, opts.item === s.paper]); };
 	await ZB.secrets.clear("anthropicKey");
 	row().querySelector('[data-zb-action="coach"]').click();
-	await until(() => row().querySelector("[data-zb-coach-message]"), "the message");
-	assert.match(row().querySelector("[data-zb-coach-message]").textContent, /還沒有 API key：請到 設定 → ZotMax → AI 填入/);
+	await until(() => asked.length, "the window");
+	assert.deepEqual(asked, [[true, "other", true]]);
+	assert.equal(row().querySelector("[data-zb-coach-message]"), null, "the window says it, not a line in the form too");
 	assert.equal(env.confirms.length, 0, "no cost confirm without a key");
 	assert.equal(calls.length, 0);
 

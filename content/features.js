@@ -13,11 +13,12 @@
  *   complete  ⚙️ 完整: everything on
  *
  * The stored identity (features.identity) is what the user chose; turning single switches later never
- * changes it, the settings pane says how the switches differ from it. Gating is live: menus hide
+ * changes it. Since 1.5.0 nobody is asked for one: 設定 → 功能 lists the switches and offers graduate as the
+ * 標準設定, and an identity chosen earlier stays (its toolbar layout too). Gating is live: menus hide
  * through onShowing (gateMenus), background work checks isEnabled() each time.
  *
  * Features are grouped by the six research stages (GROUPS, plus 介面). A feature may be folded under a
- * host of the same stage (shown as an option under it in the 進階 list) and may be optional (選用).
+ * host of the same stage (shown as an option under it in 設定 → 功能) and may be optional (選用).
  *
  * Existing installs keep their behaviour: migrate() runs once per version at startup. Steps 1–12
  * replay what 0.43.0 did, on the switch table as 0.43.0 shipped it (V12_SWITCHES), so a profile that
@@ -43,7 +44,7 @@
 	const MIGRATION_PREF = "features.version";
 	const MIGRATION_VERSION = 15;
 	// The identity the user chose (a string; invalid or empty = graduate) and the one-time upgrade
-	// notice of 0.44.0 ("" nothing to show, "pending" show it once, "done" shown or answered)
+	// window of 0.44.0 ("pending" not shown yet, "done" shown or answered): gone in 1.5.0, setup.js turns "pending" into "done"
 	const IDENTITY_PREF = "features.identity";
 	const NOTICE_PREF = "features.identityNotice";
 	// Where Markdown goes (main.js vaultSettings): "obsidian" (a vault) or "folder" (a plain folder); the
@@ -65,19 +66,16 @@
 		graduate: {
 			icon: "🎓",
 			label: "研究生論文",
-			desc: "寫碩博士論文：研究主題精靈、PICO、檢索與引文追蹤、每日新文獻、篩選與 PRISMA、AI 筆記與評讀、證據摘記、GRADE、草稿健檢和進度報告都打開；AI 寫的文獻探討草稿、自動分類、群島地圖等選用功能先關著。",
 			l10n: "zotero-bridge-identity-graduate",
 		},
 		clinical: {
 			icon: "🩺",
 			label: "臨床 EBP 報告",
-			desc: "寫實證讀書報告、案例分析或臨床 EBP 報告：PICO 問題卡、醫學文獻快速搜尋（6S）、檢索日誌、篩選、評讀表與評讀陪練、AI 筆記、PICO 表和中文 APA；每日機器人、寫作工具和選用功能先關著。",
 			l10n: "zotero-bridge-identity-clinical",
 		},
 		complete: {
 			icon: "⚙️",
 			label: "完整",
-			desc: "全部打開，包括選用功能（AI 文獻探討草稿、自動分類、AI 標重點、讀懂統計、群島地圖、每週任務），也可以逐項開關。",
 			l10n: "zotero-bridge-identity-complete",
 		},
 	};
@@ -92,7 +90,7 @@
 	 * The catalog, by stage. pref: key under extensions.zotero-bridge. (reused = it existed before the
 	 * switches); identities: value per identity; usesAI: calls an AI API (costs money); usesNetwork:
 	 * connects to the internet; requires: features that must be on as well; folded: the host it is
-	 * shown under in the 進階 list (same stage); optional: tagged 選用; since: the features.version that
+	 * shown under in the settings (same stage); optional: tagged 選用; since: the features.version that
 	 * added the switch (1 when absent).
 	 */
 	const FEATURES = [
@@ -464,7 +462,7 @@
 		return best;
 	}
 
-	/** The host a feature is folded under in the 進階 list, or null. */
+	/** The host a feature is folded under in the settings, or null. */
 	function hostOf(id) {
 		return get(id).folded;
 	}
@@ -570,7 +568,7 @@
 
 	/**
 	 * Step 13 (0.44.0, identities). A new profile (no step before this startup, no earlier use) gets
-	 * nothing written: prefs.js defaults are the graduate values and the first-run wizard asks. An
+	 * nothing written: prefs.js defaults are the graduate values. An
 	 * existing one keeps every switch's effective value: the prefs whose default changed get their old
 	 * default when the profile has none of its own; the island outline stays off where the user had
 	 * turned the planet off; weekly quests follow the planet (they showed whenever it did); the closest

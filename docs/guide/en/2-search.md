@@ -6,24 +6,24 @@
 
 ## Where the commands are
 
-| Command | 🎓 Thesis (graduate student) | 🩺 Clinical EBP report | ⚙️ Complete | Right-click, ZotMax ▸ |
-|---|---|---|---|---|
-| Quick Medical Literature Search… | 2 Searching › Searching ▸ | 2 Searching | 2 Searching | — |
-| Search Medical Databases ▸ | right-click an item, Quick Commands | right-click an item, Quick Commands | 2 Searching | items |
-| Search log (current collection)… | 2 Searching › Searching ▸ | 2 Searching | 2 Searching | collection |
-| Search validation: benchmark recall (current collection)… | 2 Searching › Searching ▸ | — | 2 Searching | collection |
-| Citation searching (selected items, included studies, import of ticked papers) | 2 Searching › Citation searching ▸ | — | 2 Searching | items, collection |
+| Command | Toolbar, ZotMax button | Right-click, ZotMax ▸ |
+|---|---|---|
+| Quick Medical Literature Search… | 2 Searching › Searching ▸ | — |
+| Search Medical Databases ▸ | right-click an item, Quick Commands | items |
+| Search log (current collection)… | 2 Searching › Searching ▸ | collection |
+| Search validation: benchmark recall (current collection)… | 2 Searching › Searching ▸ | collection |
+| Citation searching (selected items, included studies, import of ticked papers) | 2 Searching › Citation searching ▸ | items, collection |
 
-“—” in an identity's column means that the feature is off by default for that identity. Once you turn it on, it appears under “More…”. Quick Commands (`Ctrl+Shift+P`, macOS `⇧⌘P`) finds every command, whatever your identity. “Search Medical Databases ▸” has a submenu, so it isn't listed under “More…”: right-click an item or use Quick Commands.
+“—” means that the feature is off in the standard settings. Once you turn it on, it appears under “More…”. Quick Commands (`Ctrl+Shift+P`, macOS `⇧⌘P`) finds every command. “Search Medical Databases ▸” has a submenu, so it isn't listed under “More…”: right-click an item or use Quick Commands.
 
 ## Switches
 
-| Switch | 🎓 | 🩺 | ⚙️ | Notes |
-|---|:-:|:-:|:-:|---|
-| Medical database search links | ✅ | ✅ | ✅ | Online (it only opens database addresses in your browser) |
-| ↳ Search log and PRISMA-S | ✅ | ✅ | ✅ | You enter the numbers; no network, no AI |
-| ↳ Search validation | ✅ | — | ✅ | Connects to PubMed; no AI |
-| Citation searching | ✅ | — | ✅ | Connects to OpenAlex |
+| Switch | Standard | Notes |
+|---|:-:|---|
+| Medical database search links | ✅ | Online (it only opens database addresses in your browser) |
+| ↳ Search log and PRISMA-S | ✅ | You enter the numbers; no network, no AI |
+| ↳ Search validation | ✅ | Connects to PubMed; no AI |
+| Citation searching | ✅ | Connects to OpenAlex |
 
 **Without Obsidian**: the search log is kept in your Zotero folder, so it needs no notes folder. Its Markdown copy, the search validation note and the citation searching candidates are files, so ZotMax asks which folder to use the first time. You tick citation searching candidates in ZotMax's **Checklist** window; you don't have to edit `- [ ]` yourself.
 
@@ -52,11 +52,11 @@ Mei has finished her PICO question card:
 
   After you open a database whose number of hits ZotMax can't see (CINAHL, Cochrane, guideline websites, Chinese-language databases and others), a “📝 Log this search” button appears for the search log. The search string is still yours to decide. → Settings → ZotMax → Find literature → Quick medical literature search
 
-- **Search log and PRISMA-S** (on by default for all three identities; listed under Medical database search links in “Features”): one log per research project (collection). It records the database, the day, the search string and the number of hits, including 0. The PRISMA note shows the numbers in the log next to those from your source tags, and you can export a PRISMA-S draft; what the log doesn't know is marked “To fill in”. You enter the numbers; ZotMax only prefills what it knows for sure. No network, no AI. → right-click a collection → **ZotMax ▸ Search log (current collection)…**
+- **Search log and PRISMA-S** (on by default; listed under Medical database search links in “Features”): one log per research project (collection). It records the database, the day, the search string and the number of hits, including 0. The PRISMA note shows the numbers in the log next to those from your source tags, and you can export a PRISMA-S draft; what the log doesn't know is marked “To fill in”. You enter the numbers; ZotMax only prefills what it knows for sure. No network, no AI. → right-click a collection → **ZotMax ▸ Search log (current collection)…**
 
-- **Search validation** (on by default for 🎓 and ⚙️; connects to PubMed; listed under Medical database search links in “Features”): takes “benchmark papers” that you are sure should be found and checks how many of them a PubMed search string finds, e.g. “Found 7/9”. It lists the missed papers with their MeSH and asks whether you want to add terms. Recall is relative: it only covers these papers. ZotMax doesn't change your search string. → right-click a collection → **ZotMax ▸ Search validation: benchmark recall (current collection)…**
+- **Search validation** (on by default; connects to PubMed; listed under Medical database search links in “Features”): takes “benchmark papers” that you are sure should be found and checks how many of them a PubMed search string finds, e.g. “Found 7/9”. It lists the missed papers with their MeSH and asks whether you want to add terms. Recall is relative: it only covers these papers. ZotMax doesn't change your search string. → right-click a collection → **ZotMax ▸ Search validation: benchmark recall (current collection)…**
 
-- **Citation searching** (on by default for 🎓 and ⚙️): starts from your included studies and uses [OpenAlex](https://openalex.org) (free; API key optional) to look backward at their references and forward at the papers citing them. Duplicates are removed, and the results become a checklist in Obsidian and a CSV. **It only lists candidates and imports nothing by itself**; you import the ones you tick with one command. Each run is recorded as round n, and the next round can start from the newly included studies only. → toolbar, “2 Searching” → “Citation searching ▸”, or right-click a collection → ZotMax ▸
+- **Citation searching** (on by default): starts from your included studies and uses [OpenAlex](https://openalex.org) (free; API key optional) to look backward at their references and forward at the papers citing them. Duplicates are removed, and the results become a checklist in Obsidian and a CSV. **It only lists candidates and imports nothing by itself**; you import the ones you tick with one command. Each run is recorded as round n, and the next round can start from the newly included studies only. → toolbar, “2 Searching” → “Citation searching ▸”, or right-click a collection → ZotMax ▸
 
 - **Search on the web**: [bobyu89.github.io/ZotMax/search.html](https://bobyu89.github.io/ZotMax/search.html) works without Zotero and on a phone. It has a PICO search string builder and a check for a search string you have edited. The page is in Chinese.
 

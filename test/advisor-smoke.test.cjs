@@ -119,6 +119,7 @@ function makeEnv({ prefs, fetch, confirm = () => true }) {
 		readUTF8: async p => fsp.readFile(p, "utf8"),
 		writeUTF8: async (p, t) => fsp.writeFile(p, t, "utf8"),
 		makeDirectory: async p => fsp.mkdir(p, { recursive: true }),
+		remove: async p => fsp.rm(p, { force: true }),
 		read: async (p, opts = {}) => {
 			let buf = await fsp.readFile(p);
 			return new Uint8Array(opts.maxBytes == null ? buf : buf.subarray(0, opts.maxBytes));

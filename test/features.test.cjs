@@ -913,17 +913,12 @@ test("0.44.0: every message stage B needs exists in both languages, with the zh-
 	let ids = [
 		...["question", "search", "inbox", "screen", "read", "write"].map(s => `zotero-bridge-stage-${s}`),
 		"zotero-bridge-feature-group-base",
-		...F.IDENTITY_ORDER.flatMap(n => [`zotero-bridge-identity-${n}`, `zotero-bridge-identity-${n}-desc`]),
-		...["default-tag", "group", "intro", "current", "current-diff", "applied", "applied-off", "reset", "summary-title"].map(s => `zotero-bridge-identity-${s}`),
-		"zotero-bridge-features-advanced", "zotero-bridge-feature-tag-optional", "zotero-bridge-toolbar-more",
+		...F.IDENTITY_ORDER.map(n => `zotero-bridge-identity-${n}`),
+		...["lead", "standard", "standard-done", "kept"].map(s => `zotero-bridge-features-${s}`),
+		"zotero-bridge-feature-tag-optional", "zotero-bridge-toolbar-more",
 		...["search", "chase", "inbox", "ai-notes", "appraise", "progress"].map(b => `zotero-bridge-bundle-${b}`),
 		"zotero-bridge-feature-planet-map", "zotero-bridge-feature-planet-map-desc", "zotero-bridge-feature-weekly-quests", "zotero-bridge-feature-weekly-quests-desc",
 		"zotero-bridge-synonyms-heading", "zotero-bridge-synonyms-intro",
-		"zotero-bridge-setup-step-identity", "zotero-bridge-setup-step-count-of",
-		...["title", "lead", "hint", "saved", "will-on", "will-off"].map(s => `zotero-bridge-setup-identity-${s}`),
-		"zotero-bridge-setup-start-now", "zotero-bridge-setup-continue", "zotero-bridge-setup-summary-identity", "zotero-bridge-setup-done-toolbar-stages",
-		"zotero-bridge-setup-done-no-notes", "zotero-bridge-setup-done-connect",
-		...["title", "lead", "switches", "same", "removed", "apply", "keep", "saved"].map(s => `zotero-bridge-setup-upgrade-${s}`),
 	];
 	for (let id of ids) {
 		assert.ok(zh.has(id), `zh-TW lacks ${id}`);
@@ -934,27 +929,15 @@ test("0.44.0: every message stage B needs exists in both languages, with the zh-
 	for (let g of F.GROUPS.slice(0, 6)) assert.match(text, new RegExp(`^${g.l10n} = ${g.label}\\n    \\.label = ${g.label}$`, "m"));
 	for (let [id, want] of [
 		["zotero-bridge-feature-group-base", "介面"],
-		["zotero-bridge-identity-default-tag", "預設"],
 		["zotero-bridge-feature-tag-optional", "選用"],
 		["zotero-bridge-synonyms-heading", "同義詞表"],
-		["zotero-bridge-setup-step-identity", "身分"],
-		["zotero-bridge-setup-start-now", "開始使用"],
-		["zotero-bridge-setup-continue", "套用，再接上筆記工具和 AI（約 3 分鐘）"],
-		["zotero-bridge-setup-identity-will-on", "會打開：{ $list }"],
-		["zotero-bridge-setup-identity-will-off", "會關掉：{ $list }（筆記和資料都保留，之後可以再打開）"],
-		["zotero-bridge-setup-step-count-of", "第 { $count } 步，共 { $total } 步"],
-		["zotero-bridge-features-advanced", "進階：逐項開關（{ $count } 項）"],
-		["zotero-bridge-setup-upgrade-keep", "維持現在的樣子"],
-		["zotero-bridge-setup-upgrade-apply", "套用"],
 	]) assert.equal(zh.get(id), want, id);
 	for (let b of ["search", "chase", "inbox", "ai-notes", "appraise", "progress"]) assert.match(text, new RegExp(`^zotero-bridge-bundle-${b} =\\n    \\.label = `, "m"));
 	assert.match(text, /^zotero-bridge-toolbar-more =\n {4}\.label = 更多…$/m);
-	// The select messages cover every identity
-	for (let id of ["zotero-bridge-identity-current", "zotero-bridge-identity-current-diff", "zotero-bridge-identity-applied"]) {
-		for (let n of F.IDENTITY_ORDER) {
-			assert.match(zh.get(id), new RegExp(`\\[${n}\\].*${F.IDENTITIES[n].label}`), `${id} ${n}`);
-			assert.match(en.get(id), new RegExp(`\\[${n}\\]`), `${id} ${n} (en-US)`);
-		}
+	// The line for who chose an identity before 1.5.0 covers the two that are not the standard one
+	for (let n of ["clinical", "complete"]) {
+		assert.match(zh.get("zotero-bridge-features-kept"), new RegExp(`\\[${n}\\].*${F.IDENTITIES[n].label}`), n);
+		assert.match(en.get("zotero-bridge-features-kept"), new RegExp(`\\[${n}\\]`), `${n} (en-US)`);
 	}
 });
 
@@ -975,7 +958,6 @@ test("every l10n ID used by the feature catalog and the settings pane exists, an
 	for (let [name, i] of Object.entries(F.IDENTITIES)) {
 		assert.equal(i.l10n, `zotero-bridge-identity-${name}`);
 		assert.equal(zh.get(i.l10n), `${i.icon} ${i.label}`);
-		assert.equal(zh.get(i.l10n + "-desc"), i.desc);
 	}
 	let pane = fs.readFileSync(path.join(ROOT, "content", "preferences.js"), "utf8")
 		+ fs.readFileSync(path.join(ROOT, "content", "preferences.xhtml"), "utf8");
@@ -994,7 +976,7 @@ test("every l10n ID used by the feature catalog and the settings pane exists, an
 	}
 	// The settings pane's 功能 lead and 同義詞表 heading use the new messages with their zh-TW text
 	let xhtml = fs.readFileSync(path.join(ROOT, "content", "preferences.xhtml"), "utf8");
-	assert.match(xhtml, new RegExp(`data-l10n-id="zotero-bridge-identity-intro">${zh.get("zotero-bridge-identity-intro")}<`));
+	assert.match(xhtml, new RegExp(`data-l10n-id="zotero-bridge-features-lead">${zh.get("zotero-bridge-features-lead")}<`));
 	assert.match(xhtml, new RegExp(`data-l10n-id="zotero-bridge-synonyms-intro">${zh.get("zotero-bridge-synonyms-intro")}<`));
 });
 
@@ -1008,16 +990,6 @@ test("1.0.0: every new message of the design (§7.1, all parts) exists in both l
 		"zotero-bridge-feature-project-page-desc": F.get("projectPage").desc,
 		"zotero-bridge-feature-dashboard": "主題頁與研究儀表板",
 		"zotero-bridge-feature-dashboard-desc": F.get("dashboard").desc,
-		"zotero-bridge-setup-notes-folder": "沒有 Obsidian：一般資料夾",
-		"zotero-bridge-setup-notes-folder-desc": "筆記存成 Markdown 檔，放在電腦裡的一個資料夾。之後裝了 Obsidian，把這個資料夾當 vault 開啟就好。",
-		"zotero-bridge-setup-folder-label": "資料夾",
-		"zotero-bridge-setup-folder-choose": "選擇…",
-		"zotero-bridge-setup-folder-hint": "預設放在「文件」裡的「ZotMax 筆記」；資料夾不存在會自動建立。",
-		"zotero-bridge-setup-try-open-file": "開啟筆記檔",
-		"zotero-bridge-setup-try-wrote-folder": "已寫入：{ $name }",
-		"zotero-bridge-setup-summary-notes-folder": "筆記：一般資料夾（{ $path }）",
-		"zotero-bridge-setup-summary-notes-zotero": "筆記：只在 Zotero（AI 筆記是條目底下的子筆記）",
-		"zotero-bridge-setup-done-project": "研究專案頁：在左側分類上按右鍵 → ZotMax →「研究專案頁…」（或工具列 ZotMax 按鈕的「研究專案頁…」），看六個階段走到哪裡、下一步做什麼。",
 		"zotero-bridge-section-obsidian": "筆記資料夾",
 	};
 	let text = fs.readFileSync(path.join(ROOT, "locale", "zh-TW", "zotero-bridge.ftl"), "utf8");
@@ -1028,6 +1000,4 @@ test("1.0.0: every new message of the design (§7.1, all parts) exists in both l
 	}
 	assert.equal(C.PROJECT.label, "研究專案頁…");
 	assert.equal(C.PROJECT.l10n, "zotero-bridge-cmd-project");
-	for (let id of ["zotero-bridge-setup-try-wrote-folder"]) assert.match(en.get(id), /\{ \$name \}/);
-	assert.match(en.get("zotero-bridge-setup-summary-notes-folder"), /\{ \$path \}/);
 });

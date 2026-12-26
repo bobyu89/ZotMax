@@ -1,3 +1,5 @@
 {
+	"筆記做好了：{0}": "Your note is ready: {0}",
+	"筆記沒有寫成：{0}": "The note wasn't written: {0}",
 	"{ $count } 則": "{ $count }"
 }

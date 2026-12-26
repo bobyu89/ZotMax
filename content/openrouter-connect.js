@@ -32,15 +32,15 @@
 		okTitle: "連上了",
 		ok: "OpenRouter 已經接到你的 Zotero。這個分頁可以關掉，回到 Zotero 繼續。",
 		noTitle: "還沒連上",
-		denied: "你在 OpenRouter 沒有同意連接，所以什麼都沒有改。要連接的話，回到 Zotero 再按一次「連接 OpenRouter」。",
+		denied: "你在 OpenRouter 沒有同意連接，所以什麼都沒有改。要連接的話，在 Zotero 按「再打開一次」。",
 		foreign: "這個網址不是你剛剛在 Zotero 開始的連接。回到 Zotero，再按一次「連接 OpenRouter」。",
 		notFound: "這裡沒有網頁。",
-		// Reasons: shown in the browser and in the wizard
-		codeExpired: "授權碼過期了（10 分鐘內有效）。回到 Zotero 再按一次「連接 OpenRouter」就好。",
-		codeRefused: "OpenRouter 不接受這組授權碼：它可能已經用過，或不是這次連接的。回到 Zotero 再按一次「連接 OpenRouter」。",
+		// Reasons: shown in the browser and in the start window
+		codeExpired: "授權碼過期了（10 分鐘內有效）。在 Zotero 按「再打開一次」就好。",
+		codeRefused: "OpenRouter 不接受這組授權碼：它可能已經用過，或不是這次連接的。在 Zotero 按「再打開一次」。",
 		network: "ZotMax 連不到 OpenRouter。確認電腦有上網，再到 Zotero 按「重試」。",
 		busy: "OpenRouter 現在很忙。等一分鐘，再到 Zotero 按「重試」。",
-		answer: "OpenRouter 的回覆看不懂，沒有拿到 key。回到 Zotero 再按一次「連接 OpenRouter」。",
+		answer: "OpenRouter 的回覆看不懂，沒有拿到 key。在 Zotero 按「再打開一次」。",
 		save: "key 拿到了，但存不進 Zotero。到 Zotero 按「重試」；還是不行就重開 Zotero。",
 		timeout: "等了 10 分鐘還沒完成，先停下來了。再按一次「連接 OpenRouter」。",
 		cancelled: "已取消，什麼都沒有改。",
@@ -247,7 +247,7 @@ main{max-width:32em;padding:2em}h1{font-size:1.6em;line-height:1.3;margin:0 0 .5
 	 *   saveKey(key)      async: login manager + llm.provider; called once, only when there is a key
 	 *   language()        "zh-TW" | "en-US"
 	 *   onChange({ state, reason })
-	 *   focus()           bring the wizard back in front (optional)
+	 *   focus()           bring the start window back in front (optional)
 	 *   site, api, waitMs, fetchMs   for tests
 	 */
 	function createConnector(deps) {

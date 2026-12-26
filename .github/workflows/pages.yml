@@ -1,9 +1,10 @@
 name: pages
 
-# Publishes site/ (install wizard index.html + class exercise classroom.html + literature search search.html + appraisal checklists appraisal.html) to GitHub Pages: https://bobyu89.github.io/ZotMax/
+# Publishes site/ (home page with the three installation steps index.html + sheet for teachers teach.html + class exercise classroom.html + literature search search.html + appraisal checklists appraisal.html) to GitHub Pages: https://bobyu89.github.io/ZotMax/
 # ZotMax-Class.zip, ZotMax-Class-en.zip and ZotMax-Obsidian.zip are committed: npm run build makes them (siteBundles() in scripts/build.mjs).
 # appraisal.html loads the shared checklist catalog, copied from content/appraisal-tools.js at deploy time (site/appraisal-tools.js is git-ignored).
 # search.html loads the shared query checker (檢索式體檢), copied from content/query-check.js the same way (site/query-check.js is git-ignored).
+# The download button on index.html and teach.html saves ZotMax.xpi: dist/ of this version, copied under that fixed name (site/ZotMax.xpi is git-ignored).
 on:
   push:
     branches: [main]
@@ -11,6 +12,8 @@ on:
       - "site/**"
       - "content/appraisal-tools.js"
       - "content/query-check.js"
+      - "dist/**"
+      - "manifest.json"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -35,6 +38,8 @@ jobs:
         run: cp content/appraisal-tools.js site/appraisal-tools.js
       - name: Copy shared query checker into site/
         run: cp content/query-check.js site/query-check.js
+      - name: Copy the built plugin into site/ as ZotMax.xpi
+        run: cp "dist/zotero-bridge-$(node -p "require('./manifest.json').version").xpi" site/ZotMax.xpi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

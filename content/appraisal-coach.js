@@ -530,9 +530,7 @@
 			return null;
 		}
 		if (!settings.llm.apiKey) {
-			let text = "評讀陪練要呼叫 AI 服務，但還沒有 API key：請到 設定 → ZotMax → AI 填入 Claude 或 OpenAI 的 API key。";
-			say(st, text);
-			z.main.notify(TITLE, text);
+			z.setup.needAI(Zotero.getMainWindow(), { purpose: "other", item });
 			return null;
 		}
 		let tool = tools.getTool(st.record.tool);
