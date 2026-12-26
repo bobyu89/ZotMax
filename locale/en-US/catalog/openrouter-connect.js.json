@@ -1,0 +1,22 @@
+{
+	"連上了": "Connected",
+	"OpenRouter 已經接到你的 Zotero。這個分頁可以關掉，回到 Zotero 繼續。": "OpenRouter is now connected to your Zotero. You can close this tab and go back to Zotero.",
+	"還沒連上": "Not connected yet",
+	"你在 OpenRouter 沒有同意連接，所以什麼都沒有改。要連接的話，回到 Zotero 再按一次「用 OpenRouter 登入」。": "You did not approve the connection at OpenRouter, so nothing has changed. To connect, go back to Zotero and press “Sign in with OpenRouter” again.",
+	"這個網址不是你剛剛在 Zotero 開始的連接。回到 Zotero，再按一次「用 OpenRouter 登入」。": "This address does not belong to the connection you started in Zotero. Go back to Zotero and press “Sign in with OpenRouter” again.",
+	"這裡沒有網頁。": "There is no page here.",
+	"授權碼過期了（10 分鐘內有效）。回到 Zotero 再按一次「用 OpenRouter 登入」就好。": "The code has expired (it lasts 10 minutes). Go back to Zotero and press “Sign in with OpenRouter” again.",
+	"OpenRouter 不接受這組授權碼：它可能已經用過，或不是這次連接的。回到 Zotero 再按一次「用 OpenRouter 登入」。": "OpenRouter did not accept this code: it may have been used already, or belong to another connection. Go back to Zotero and press “Sign in with OpenRouter” again.",
+	"ZotMax 連不到 OpenRouter。確認電腦有上網，再到 Zotero 按「重試」。": "ZotMax can’t reach OpenRouter. Check your internet connection, then press “Try again” in Zotero.",
+	"OpenRouter 現在很忙。等一分鐘，再到 Zotero 按「重試」。": "OpenRouter is busy right now. Wait a minute, then press “Try again” in Zotero.",
+	"OpenRouter 的回覆看不懂，沒有拿到 key。回到 Zotero 再按一次「用 OpenRouter 登入」。": "OpenRouter sent an answer ZotMax can’t read, so there is no key. Go back to Zotero and press “Sign in with OpenRouter” again.",
+	"key 拿到了，但存不進 Zotero。到 Zotero 按「重試」；還是不行就重開 Zotero。": "ZotMax got the key but could not save it in Zotero. Press “Try again” in Zotero; if that fails, restart Zotero.",
+	"等了 10 分鐘還沒完成，先停下來了。再按一次「用 OpenRouter 登入」。": "Nothing came back for 10 minutes, so ZotMax stopped waiting. Press “Sign in with OpenRouter” again.",
+	"已取消，什麼都沒有改。": "Cancelled. Nothing has changed.",
+	"這台電腦不讓 ZotMax 接收瀏覽器的回覆。請改用「顯示授權碼」，再把授權碼貼回來。": "This computer won’t let ZotMax receive the browser’s answer. Use “Show me a code” and paste the code here instead.",
+	"瀏覽器沒有打開。按「複製網址」，自己貼到瀏覽器。": "The browser did not open. Press “Copy the address” and paste it into your browser.",
+	"還沒貼上內容。": "Nothing pasted yet.",
+	"這看起來不是授權碼。請把 OpenRouter 畫面上的授權碼整段複製，再貼一次。": "This doesn’t look like a code. Copy the whole code shown by OpenRouter and paste it again.",
+	"這個網址是之前那一次的。請用最新打開的 OpenRouter 分頁。": "This address is from an earlier try. Use the OpenRouter tab that opened last.",
+	"這次連接已經結束。先按「用 OpenRouter 登入」，再貼新的授權碼。": "This connection has ended. Press “Sign in with OpenRouter” first, then paste the new code."
+}
