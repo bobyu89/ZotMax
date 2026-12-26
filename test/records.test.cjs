@@ -1,0 +1,143 @@
+// content/records.js: the Markdown records that ZotMax in Zotero and the Obsidian plugin share.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const R = require("../content/records.js");
+const core = require("../content/core.js");
+const { sampleItem, AI_MD } = require("./fixtures.cjs");
+
+const TIME = new Date(2026, 11, 26, 9, 30).getTime();
+const EVIDENCE = {
+	id: "11111111-aaaa-4bbb-8ccc-222222222222", type: "evidence", project: "library/collections/COL1", name: "碩論/跌倒", time: TIME,
+	text: "運動組跌倒少三成，p < .05，OR = 1.2\n只看住院病人，不能推到社區", next: "找社區的研究",
+	source: "library/ABCD1234", paper: "Chen 與 Smith（2024）", page: "5", annotation: "ANN00001",
+	uri: "zotero://open-pdf/library/items/PDF00001?page=5&annotation=ANN00001", quote: "Falls decreased by 30%",
+};
+
+test("an evidence note reads as a note: the sentence first, as typed; then the quote, one link back, the step", () => {
+	let text = R.note(EVIDENCE, { lang: "zh-TW", literature: "Zotero/10 文獻/chen2024.md" });
+	assert.equal(R.split(text).body, [
+		"", "運動組跌倒少三成，p < .05，OR = 1.2", "只看住院病人，不能推到社區", "", "> Falls decreased by 30%", "",
+		"[Chen 與 Smith（2024），第 5 頁](zotero://open-pdf/library/items/PDF00001?page=5&annotation=ANN00001) · [[Zotero/10 文獻/chen2024|文獻筆記]]",
+		"", "- [ ] 找社區的研究", "",
+	].join("\n"));
+	let r = R.parse(text);
+	assert.equal(r.text, EVIDENCE.text);
+	assert.deepEqual(r.steps, [{ text: "找社區的研究", done: false }]);
+	assert.deepEqual([r.id, r.type, r.project, r.name, r.time, r.source, r.annotation, r.quote],
+		[EVIDENCE.id, "evidence", EVIDENCE.project, EVIDENCE.name, TIME, EVIDENCE.source, "ANN00001", EVIDENCE.quote]);
+	assert.match(text, /^zm_label: "證據摘記"$/m);
+	let en = R.note(EVIDENCE, { lang: "en-US" });
+	assert.match(en, /^zm_label: "Evidence note"$/m);
+	assert.match(R.split(en).body, /, p\. 5\]\(zotero:/);
+});
+
+test("text can't change the note: headings, embeds, links, HTML, tasks and comments stay text, and come back unchanged", () => {
+	for (let text of ["# 標題\n> 引用\n---", "![[秘密]] 和 [[連結]]", "<script>alert(1)</script><img src=x>", "- [ ] 不是下一步\n- 一般的清單", "%% 註解 %% `code` \\* 100%",
+		"```\ncode\n```", "| a | b |", "OR = 1.2 [0.7~0.8] n_1 *重要*"]) {
+		for (let field of ["text", "quote"]) {
+			let file = R.note(Object.assign({}, EVIDENCE, { next: "" }, { [field]: text }), { lang: "zh-TW" });
+			let r = R.parse(file);
+			assert.equal(field === "text" ? r.text : r.quote, field === "text" ? text : R.flat(text));
+			assert.deepEqual(r.steps, [], text);
+			let body = R.split(file).body;
+			assert.doesNotMatch(body.replace(/\\[[!<%]/g, ""), /!\[\[|(?<!\])<script|(?<!\\)<img|%%/, text);
+		}
+	}
+	assert.throws(() => R.note(Object.assign({}, EVIDENCE, { uri: "javascript:alert(1)" })), /Invalid link/);
+	assert.throws(() => R.note(Object.assign({}, EVIDENCE, { project: "../x" })), /Invalid project/);
+	assert.throws(() => R.note(Object.assign({}, EVIDENCE, { source: "a/b/c" })), /Invalid paper/);
+	assert.throws(() => R.note(Object.assign({}, EVIDENCE, { text: " \n " })), /Empty record/);
+});
+
+test("the body counts: an edited sentence, a ticked or added step, and properties rewritten by Obsidian", () => {
+	let file = R.note(EVIDENCE, { lang: "zh-TW" });
+	let edited = file.replace("\n運動組跌倒少三成", "\n運動組跌倒少兩成").replace("- [ ]", "- [x]") + "\n我自己加的一段\n\n- [ ] 再問圖書館\n";
+	let r = R.parse(edited);
+	assert.match(r.text, /^運動組跌倒少兩成/);
+	assert.deepEqual(r.steps, [{ text: "找社區的研究", done: true }, { text: "再問圖書館", done: false }]);
+	let yaml = `---\nzm_version: 1\nzm_id: ${EVIDENCE.id}\nzm_type: next\nzm_time: ${TIME}\nzm_project: library/collections/COL1\nzm_name: 'Lee''s: table'\nzm_text: >-\n  寫信\n  問圖書館\ntags:\n  - 我的\nzm_refs:\n  - support:11111111\n---\n`;
+	r = R.parse(yaml);
+	assert.deepEqual([r.name, r.text, r.refs], ["Lee's: table", "寫信 問圖書館", [{ role: "support", id: "11111111" }]]);
+	assert.equal(R.parse("---\ntitle: x\n---\nhello"), null);
+	assert.equal(R.parse("hello"), null);
+	assert.deepEqual(R.parse(file.replace("zm_version: 1", "zm_version: 2")), { id: EVIDENCE.id, newer: true });
+});
+
+test("a next step is a task line, so any Markdown app can finish it; tick() changes that line only", () => {
+	let file = R.note({ id: "next-0001", type: "next", project: "local-abcd", name: "我的碩論", time: TIME, text: "寫信問\n圖書館" }, { lang: "zh-TW" });
+	assert.match(file, /\n- \[ \] 寫信問 圖書館\n$/);
+	assert.equal(R.parse(file).text, "寫信問 圖書館");
+	let done = R.tick(file, "寫信問 圖書館");
+	assert.equal(done, file.replace("- [ ]", "- [x]"));
+	assert.equal(R.tick(done, "寫信問 圖書館", false), file);
+	assert.equal(R.tick(file, "別的事"), file);
+	let rows = [file, done].map(R.parse);
+	assert.equal(R.openSteps(rows).length, 1);
+});
+
+test("a claim names its evidence with a role; revise() keeps what the student added", () => {
+	let links = [
+		{ role: "support", id: EVIDENCE.id, path: "ZotMax/Records/2026-12-26 運動組跌倒少三成.md", text: "運動組跌倒少三成 [x]|y", paper: "Chen 與 Smith（2024）" },
+		{ role: "different", id: "22222222", path: "ZotMax/Records/b.md", text: "社區", paper: "" },
+	];
+	let claim = { id: "claim-0001", type: "claim", project: "library/collections/COL1", name: "跌倒", time: TIME, text: "住院病人的運動可能減少跌倒" };
+	assert.throws(() => R.note(claim), /needs evidence/);
+	let file = R.note(claim, { lang: "zh-TW", links });
+	assert.match(file, /\n- 支持：\[\[ZotMax\/Records\/2026-12-26 運動組跌倒少三成\|運動組跌倒少三成 x y\]\] · Chen 與 Smith（2024）\n- 不能比較：\[\[ZotMax\/Records\/b\|社區\]\]\n$/);
+	assert.deepEqual(R.parse(file).refs, [{ role: "support", id: EVIDENCE.id }, { role: "different", id: "22222222" }]);
+	assert.equal(R.parse(file).text, claim.text);
+
+	let mine = file.replace("---\n\n", "status: 我的屬性\n---\n\n") + "\n老師說要再找兩篇\n";
+	let next = R.revise(mine, { text: "只有住院病人", next: "再找兩篇", links: [links[1]], project: "library/collections/COL2", name: "碩論/跌倒" }, { lang: "en-US" });
+	let r = R.parse(next);
+	assert.deepEqual([r.text, r.project, r.name, r.refs, r.steps], ["只有住院病人", "library/collections/COL2", "碩論/跌倒", [{ role: "different", id: "22222222" }], [{ text: "再找兩篇", done: false }]]);
+	assert.match(next, /老師說要再找兩篇/);
+	assert.match(next, /^status: 我的屬性$/m);
+	assert.match(next, /\n- Not comparable: \[\[/);
+	assert.doesNotMatch(next, /支持：/);
+	assert.equal(R.revise(file, {}), file);
+	assert.throws(() => R.revise(file.replace("zm_version: 1", "zm_version: 9"), { text: "x" }), /can change/);
+	// The step of an evidence note: changed, then removed
+	let ev = R.revise(R.note(EVIDENCE, { lang: "zh-TW" }), { next: "問老師" });
+	assert.deepEqual(R.parse(ev).steps, [{ text: "問老師", done: false }]);
+	assert.deepEqual(R.parse(R.revise(ev, { next: "" })).steps, []);
+	assert.equal(R.parse(R.revise(ev, { reviewed: "2026-12-26" })).reviewed, "2026-12-26");
+});
+
+test("passage(): a highlight of ZotMax's own note, selected in the source or in the reading view, becomes plain text", () => {
+	let note = core.buildObsidianNote(null, sampleItem(), { aiMarkdown: AI_MD, layout: "board" });
+	let line = note.split("\n").find(l => /^> > - ==.*open-pdf/.test(l));
+	assert.deepEqual(R.passage(line), { quote: "Falls decreased by 30%", uri: "zotero://open-pdf/library/items/PDF00001?page=5&annotation=ANN00001", page: "5" });
+	assert.deepEqual(R.passage("🟡Falls decreased by 30% · p. 5"), { quote: "Falls decreased by 30%", uri: "", page: "5" });
+	assert.deepEqual(R.passage("> [!quote] 🟡 重要發現（1）\n> 第一句\n> 第二句 [[x|連結]]"), { quote: "第一句\n第二句 連結", uri: "", page: "" });
+	assert.equal(R.passage("p < .05 [0.7, 0.8]").quote, "p < .05 [0.7, 0.8]");
+});
+
+test("file names say what is inside and work on Windows; citations in both languages", () => {
+	assert.equal(R.fileName(EVIDENCE), "2026-12-26 運動組跌倒少三成，p .05，OR = 1.2");
+	assert.equal(R.fileName({ time: TIME, text: "a/b: c? [[d]]..." }), "2026-12-26 a b c d");
+	assert.equal(R.fileName({ time: TIME, text: "???" }), "2026-12-26");
+	assert.equal([...R.fileName({ time: TIME, text: "😀".repeat(40) })].length, 11 + 24);
+	assert.deepEqual([["Chen, Mei"], ["Chen, Mei", "Smith, John"], ["陳美玲", "林大明", "王小明"], []].map(a => R.cite(a, 2024, "zh-TW")),
+		["Chen（2024）", "Chen 與 Smith（2024）", "陳美玲 等（2024）", ""]);
+	assert.equal(R.cite(["Chen, Mei", "Smith, John", "Li, X"], "", "en-US"), "Chen et al. (n.d.)");
+});
+
+test("projects: one line each, sub-collections belong to the project, duplicates of a record are one row", () => {
+	let list = [
+		{ key: "library/collections/B", name: "碩論/跌倒", parent: "library/collections/A" },
+		{ key: "library/collections/A", name: "碩論", parent: "" },
+		{ key: "library/collections/C", name: "碩論/跌倒/衛教", parent: "library/collections/B" },
+		{ key: "groups/12/collections/A", name: "碩論" },
+	];
+	let text = R.projectsText(list);
+	assert.equal(text, R.projectsText(list.slice().reverse()));
+	assert.equal(text.split("\n").length, 7);
+	let back = R.parseProjects(text);
+	assert.equal(back.length, 4);
+	assert.deepEqual([...R.family("library/collections/A", back)].sort(), ["library/collections/A", "library/collections/B", "library/collections/C"]);
+	assert.deepEqual([...R.family("library/collections/C", back)], ["library/collections/C"]);
+	assert.deepEqual([...R.family("x", [{ key: "x", parent: "y" }, { key: "y", parent: "x" }])].sort(), ["x", "y"]);
+	assert.deepEqual(R.parseProjects("not json"), []);
+	assert.deepEqual(R.unique([{ id: "a", time: 1 }, { id: "a", time: 2 }, { id: "b", time: 1 }]).map(r => [r.id, r.time, (r.copies || []).length]), [["a", 2, 1], ["b", 1, 0]]);
+});

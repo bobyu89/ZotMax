@@ -75,11 +75,6 @@
 
 	// zh-TW text of the wizard's Fluent messages (identical to locale/zh-TW; tests check)
 	const STRINGS = {
-		quickStart: ["zotero-bridge-setup-quick-start", "接上 Obsidian，先同步一篇"],
-		quickIntro: ["zotero-bridge-setup-quick-intro", "選已在 Obsidian 開啟的資料夾。這次只寫入筆記，不需 AI 金鑰。"],
-		quickWrong: ["zotero-bridge-setup-quick-wrong", "請選有 .obsidian 的那一層。若是新資料夾，先用 Obsidian 開啟一次，再重選。"],
-		quickMore: ["zotero-bridge-setup-quick-more", "其他使用方式與功能設定"],
-		routerKeys: ["zotero-bridge-setup-router-keys", "在瀏覽器開啟 OpenRouter 金鑰頁"],
 		title: ["zotero-bridge-setup-title", "ZotMax 設定精靈"],
 		stepCountOf: ["zotero-bridge-setup-step-count-of", "第 { $count } 步，共 { $total } 步"],
 		stepsLabel: ["zotero-bridge-setup-steps-label", "設定步驟"],
@@ -111,7 +106,7 @@
 		identity_complete: ["zotero-bridge-identity-complete", "⚙️ 完整"],
 		identity_complete_desc: ["zotero-bridge-identity-complete-desc", "全部打開，包括選用功能（AI 文獻探討草稿、自動分類、AI 標重點、讀懂統計、群島地圖、每週任務），也可以逐項開關。"],
 		startNow: ["zotero-bridge-setup-start-now", "開始使用"],
-		continue: ["zotero-bridge-setup-continue", "套用，再接上筆記工具和 AI"],
+		continue: ["zotero-bridge-setup-continue", "套用，再接上筆記工具和 AI（約 3 分鐘）"],
 
 		notesTitle: ["zotero-bridge-setup-notes-title", "筆記要放在哪裡？"],
 		notesLead: ["zotero-bridge-setup-notes-lead", "同步時，每篇文獻會變成一份筆記，放在你選的地方。"],
@@ -181,7 +176,8 @@
 		aiOpenAI: ["zotero-bridge-setup-ai-openai", "OpenAI"],
 		aiOpenRouter: ["zotero-bridge-setup-ai-openrouter", "OpenRouter（有免費模型）"],
 		aiManual: ["zotero-bridge-setup-ai-manual", "不用 key：網頁版 AI（複製貼上）"],
-		aiKeyWhereOpenRouter: ["zotero-bridge-setup-ai-key-where-openrouter", "到 openrouter.ai 登入後按 Create Key，取名 ZotMax，設定用量上限，建立後複製 sk-or- 開頭的金鑰。只貼到上方欄位。稍後也能設定，費用與額度以服務商為準。"],
+		aiKeyWhereOpenRouter: ["zotero-bridge-setup-ai-key-where-openrouter", "按下面的按鈕打開 openrouter.ai，用 Google 帳號登入，按 Create Key，名稱填 ZotMax，把 sk-or- 開頭的 key 複製過來貼在上面。用免費模型不用錢、不用綁信用卡：沒有儲值時每天約 50 次，累計儲值滿 US$10 後約 1000 次。"],
+		aiOpenRouterKeys: ["zotero-bridge-setup-ai-openrouter-keys", "打開 OpenRouter 的 key 頁面"],
 		aiKeyBadOpenRouter: ["zotero-bridge-setup-ai-key-bad-openrouter", "這不像 OpenRouter 的 API key（應該是 sk-or- 開頭）。請整段複製再貼一次。"],
 		aiManualHint: ["zotero-bridge-setup-ai-manual-hint", "不用填 key。之後在文獻上按右鍵 → ZotMax ▸「AI 筆記（複製貼上，免 API key）…」，把提示詞貼到你在用的 AI 網站，再把回答貼回來；同步不會呼叫 AI。"],
 		aiManualSaved: ["zotero-bridge-setup-ai-manual-saved", "好了：AI 筆記用複製貼上的方式產生，不需要 key，也不會產生 API 費用。"],
@@ -534,7 +530,6 @@
 			openNote: rel => ZB().main.openNote(null, rel),
 			launchFile: path => Zotero.launchFile(path),
 			findItem,
-			runLocal: item => ZB().main.run([item], { targets: ["obsidian"], ai: "reuse" }),
 			runSync: item => C().execute(C().get("sync-no-ai"), C().fromContext("item", { items: [item], collectionTreeRows: [] })),
 			noteLinks: item => ZB().main.noteLinks(item),
 			literatureNote: item => ZB().main.literatureNote(item),
@@ -712,7 +707,6 @@
 		rootEl.append(head, body, h("div", { class: "zb-su-bottom" }, status, actions, foot));
 
 		// trail: the steps the user came through, for 上一步 (開始使用 jumps from 身分 straight to 完成)
-		let localOnly = false;
 		let state = { index: 0, busy: false, view: null, trail: [] };
 
 		/** The texts around the steps, and the window's title. */
@@ -868,7 +862,6 @@
 
 		let views = {
 			identity() {
-				localOnly = false;
 				let choice = identityOptions(F.identity());
 				// What 開始使用 would turn on or off (a reopened wizard whose switches differ; another identity)
 				let diff = h("div", { id: "zb-su-identity-diff", class: "zb-su-diff", role: "status", "aria-live": "polite" });
@@ -881,30 +874,6 @@
 					h("div", { class: "zb-su-options zb-su-identities", role: "radiogroup", "aria-labelledby": "zb-su-h-identity" }, ...choice.labels),
 					h("p", { class: "zb-su-hint" }, t("identityHint")),
 					diff);
-				// Never silently switch an existing destination.
-				if (!pref("obsidian.vaultPath") && !pref("notion.database")) {
-					let quick = h("button", { type: "button", id: "zb-su-quick", class: "zb-su-primary" }, t("quickStart"));
-					let more = h("details", {}, h("summary", {}, t("quickMore")), ...Array.from(el.children).slice(1));
-					el.append(h("p", { class: "zb-su-lead" }, t("quickIntro")), quick, more);
-					listen(quick, "click", async () => {
-						if (state.busy) return;
-						quick.disabled = true;
-						setBusy(true);
-						try {
-							let path = await deps.pickFolder(doc.defaultView, t("vaultPickTitle"));
-							if (!alive() || !path) return;
-							let found = await deps.checkVault(path);
-							if (!alive()) return;
-							if (found.state !== "vault") return say(t("quickWrong"), "error");
-							setPref("obsidian.vaultPath", path);
-							setPref("notes.app", "obsidian");
-							localOnly = true;
-							await go("try");
-						}
-						catch (e) { if (alive()) say(why(e), "error"); }
-						finally { if (alive()) { quick.disabled = false; setBusy(false); } }
-					});
-				}
 				// The identity with its switches (the user sees what changes), then 完成 or 筆記放哪裡
 				let apply = (to) => {
 					let name = choice.picked();
@@ -1317,15 +1286,12 @@
 				let keyLabel = h("label", { class: "zb-su-label", for: "zb-su-ai-key" }, t("aiKey"));
 				let where = h("p", { class: "zb-su-hint", id: "zb-su-ai-where" });
 				let saved = h("p", { class: "zb-su-hint", id: "zb-su-ai-saved" });
-				let keys = h("button", { type: "button", id: "zb-su-router-keys" }, t("routerKeys"));
-				listen(keys, "click", () => deps.launch("https://openrouter.ai/keys"));
-				let lastProvider;
+				let keysPage = h("button", { type: "button", id: "zb-su-openrouter-keys" }, t("aiOpenRouterKeys"));
+				listen(keysPage, "click", () => deps.launch("https://openrouter.ai/keys"));
 				let chosen = () => ORDER.find(p => radios[p].checked) || "anthropic";
 				let refresh = () => {
 					let p = chosen();
-					if (p !== lastProvider) keyInput.value = "";
-					lastProvider = p;
-					keys.hidden = p !== "openrouter";
+					keysPage.hidden = p !== "openrouter";
 					let manual = p === "manual";
 					keyLabel.hidden = manual;
 					keyInput.hidden = manual;
@@ -1350,7 +1316,7 @@
 						h("legend", {}, t("aiProvider")),
 						h("div", { class: "zb-su-row", role: "radiogroup", "aria-label": t("aiProvider") },
 							...ORDER.map(p => h("label", { class: "zb-su-radio", for: `zb-su-provider-${p}` }, radios[p], t(LABELS[p])))),
-						keyLabel, keyInput, where, keys, saved));
+						keyLabel, keyInput, where, keysPage, saved));
 				refresh();
 				return {
 					el,
@@ -1450,16 +1416,12 @@
 					result.classList.remove("is-error");
 					result.textContent = t("tryRunning");
 					try {
-						if (localOnly) {
-							let result = await deps.runLocal(item);
-							if (!result || !result.ok) throw Error(t("tryNothing"));
-						}
-						else await deps.runSync(item);
+						await deps.runSync(item);
 						if (!alive()) return;
 						let note = where.obsidian || where.folder ? await deps.literatureNote(item) : null;
 						let found = await deps.noteLinks(item);
 						if (!alive()) return;
-						showResult({ note, found: localOnly ? { obsidian: found && found.obsidian } : found, folder: where.folder });
+						showResult({ note, found, folder: where.folder });
 					}
 					catch (e) {
 						if (!alive()) return;
@@ -1481,7 +1443,7 @@
 					heading("zb-su-h-try", "tryTitle"), lead, noTarget, which,
 					h("div", { class: "zb-su-row" }, run, refreshButton), result, links);
 				run.disabled = true;
-				let ready = (localOnly ? Promise.resolve({ obsidian: true, folder: false, notion: false }) : targets(deps)).then((w) => {
+				let ready = targets(deps).then((w) => {
 					if (!alive()) return null;
 					where = w;
 					noTarget.hidden = anywhere();
@@ -1617,19 +1579,7 @@
 			altButton.hidden = !view.alt;
 			altButton.textContent = view.alt ? t(view.altLabel) : "";
 			nextButton.textContent = t((typeof view.nextLabel === "function" ? view.nextLabel() : view.nextLabel) || "next");
-			// The short path has one highlighted action. Expand the original wizard on demand.
-			const quick = view.el.querySelector("#zb-su-quick");
-			nextButton.classList.toggle("zb-su-primary", !view.skipPrimary && !quick);
-			head.classList.toggle("zb-su-short", !!quick || localOnly);
-			if (quick) {
-				let more = view.el.querySelector("details");
-				listen(more, "toggle", () => {
-					if (view !== state.view) return;
-					head.classList.toggle("zb-su-short", !more.open);
-					nextButton.classList.toggle("zb-su-primary", more.open);
-					quick.classList.toggle("zb-su-primary", !more.open);
-				});
-			}
+			nextButton.classList.toggle("zb-su-primary", !view.skipPrimary);
 			setBusy(false);
 			try {
 				body.scrollTop = 0;
