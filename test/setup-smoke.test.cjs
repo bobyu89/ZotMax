@@ -844,6 +844,11 @@ test("Notion: the token goes to the login manager, never to prefs; the link is c
 	// The how-to link opens the site wizard's steps
 	doc.getElementById("zb-su-notion-howto").click();
 	assert.deepEqual(env.launched, ["https://bobyu89.github.io/ZotMax/#install"]);
+	// The site is in Chinese: the English edition opens the English guide
+	env.ZB.languages.init({ language: "en-US", chosen: true });
+	doc.getElementById("zb-su-notion-howto").click();
+	assert.equal(env.launched[1], "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/setup.md#notion");
+	env.ZB.languages.init({ language: "zh-TW", chosen: true });
 	// No token
 	type(doc, "zb-su-notion-database", NOTION_DB);
 	assert.equal(await view.next(), false);

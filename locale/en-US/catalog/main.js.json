@@ -79,7 +79,7 @@
 	"Zotero 筆記": "Zotero note",
 	"{0} — 已寫入 {1}": "{0} — written to {1}",
 	"其中 {0} 篇沒有 AI 筆記，改用摘要與劃線；先產生 AI 筆記可提高比較表品質。": "{0} {0:paper has|papers have} no AI note, so the abstract and highlights were used instead. Generating AI notes first makes a better comparison table.",
-	"想同步到 Notion：請在設定填入「文獻比較表的 Notion 父頁面」。": "To sync this to Notion, fill in “Notion parent page for comparison tables” in the settings.",
+	"想同步到 Notion：請在設定填入「文獻比較表的 Notion 父頁面」。": "To sync this to Notion, fill in “Notion parent page for literature comparisons” in the settings.",
 	"請先填入 Notion integration token": "Enter the Notion integration token first",
 	"請先填入至少一個 Notion database 連結": "Enter at least one Notion database link first",
 	"✅ {0}：欄位已經是中文": "✅ {0}: the columns already have ZotMax's names",

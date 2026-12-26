@@ -121,7 +121,7 @@ test("englishTerms and gapQuery: alias groups and English inside a name; MeSH an
 	assert.deepEqual(q, { query: QUERY, skipped: [] });
 	let skipped = G.gapQuery({ name: "運動", terms: ["exercise"] }, { name: "跌倒率", terms: [] });
 	assert.deepEqual(skipped, { query: "(exercise[tiab])", skipped: ["跌倒率"] });
-	assert.equal(G.skippedLine("跌倒率"), "「跌倒率」沒有英文詞，檢索式沒有放這個要素：到 設定 → 概念卡片 → 同義詞合併 加一行，例如「運動 = exercise」。");
+	assert.equal(G.skippedLine("跌倒率"), "「跌倒率」沒有英文詞，檢索式沒有放這個要素：到 設定 → 整理 → 同義詞表 加一行，例如「運動 = exercise」。");
 	assert.deepEqual(G.gapQuery({ name: "運動", terms: ["exercise"] }, null), { query: "(exercise[tiab])", skipped: [] }, "rct-no-sr: the intervention alone");
 });
 

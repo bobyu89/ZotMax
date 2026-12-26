@@ -1,5 +1,5 @@
 // The documentation's links resolve: every relative link (and its #anchor, by GitHub's heading slugs) in README.md,
-// DESIGN.md, docs/developer.md and docs/guide/*.md, and every link to the repository's docs from the site, the
+// DESIGN.md, docs/developer.md, docs/guide/*.md and docs/guide/en/*.md, and every link to the repository's docs from the site, the
 // plugin's code and the issue forms (github.com/bobyu89/ZotMax/blob/main/…#…, …/ZotMax#… = README.md).
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -52,8 +52,12 @@ function repoLink(url) {
 	return { target: m[1] === undefined ? path.join(ROOT, "README.md") : path.join(ROOT, decodeURIComponent(m[1])), hash: m[2] || "" };
 }
 
-const DOCS = ["README.md", "DESIGN.md", "docs/developer.md",
-	...fs.readdirSync(path.join(ROOT, "docs", "guide")).filter(f => f.endsWith(".md")).map(f => `docs/guide/${f}`)];
+const pages = dir => fs.readdirSync(path.join(ROOT, dir)).filter(f => f.endsWith(".md")).map(f => `${dir}/${f}`);
+const DOCS = ["README.md", "DESIGN.md", "docs/developer.md", ...pages("docs/guide"), ...pages("docs/guide/en")];
+
+test("the English guide has the same pages as the Chinese one", () => {
+	assert.deepEqual(pages("docs/guide/en").map(p => path.basename(p)), pages("docs/guide").map(p => path.basename(p)));
+});
 
 test("README, DESIGN, the developer page and the guide: every relative link and anchor resolves", () => {
 	let bad = [];

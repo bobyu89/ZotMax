@@ -484,6 +484,7 @@
 	const AUTO_WRITER_ENABLED_PREF = ZB_PREF + "autoWriter.enabled";
 	const DEVICE_NAME_PREF = ZB_PREF + "autoWriter.deviceName";
 	const GIT_GUIDE_URL = "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/sync-github.md";
+	const GIT_GUIDE_URL_EN = "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/sync-github.md";
 	const MULTI_DELAY_MS = 300;
 	// [Fluent ID, the zh-TW FTL text]: the fallback until Fluent translates it, { $x } filled in here
 	const MULTI_STRINGS = {
@@ -769,7 +770,7 @@
 	}
 
 	function openGitGuide() {
-		Zotero.launchURL(GIT_GUIDE_URL);
+		Zotero.launchURL(Zotero.ZoteroBridge.languages.language === "en-US" ? GIT_GUIDE_URL_EN : GIT_GUIDE_URL);
 	}
 
 	function setupMultiComputer() {

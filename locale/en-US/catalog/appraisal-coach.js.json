@@ -26,7 +26,7 @@
 	"評讀陪練：一致 {0}/{1}，修改 {2} 題{3}": "Appraisal coach: {0}/{1} agree, {2} {2:item|items} changed{3}",
 	"，{0} 題尚未決定": ", {0} undecided",
 	"第 {0} 題不在這次對照的差異裡": "Item {0} isn't one of the differences in this comparison",
-	"設定裡「全文最多送出字元數」是 0": "“Most full-text characters to send” is 0 in the settings",
+	"設定裡「全文最多送出字元數」是 0": "“Most characters of full text to send” is 0 in the settings",
 	"PDF 是掃描版，沒有文字層": "the PDF is a scan without a text layer",
 	"沒有可讀的 PDF 全文": "there is no readable PDF full text",
 	"評讀陪練會把這篇的{0}和「{1}」的 {2} 題送給 {3}，請它只根據原文逐題作答。你的答案和評析不會送出，比對差異的是 ZotMax，不是 AI。": "The appraisal coach will send {3} the following: {0} of this paper and the {2} items of “{1}”. It asks for an answer to each item based only on the text. Your answers and notes aren't sent, and ZotMax, not the AI, compares the answers.",

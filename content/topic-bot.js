@@ -674,7 +674,7 @@
 			`排程：${scheduleText(bot)}；在 Zotero 分類右鍵 → ZotMax ▸ 主題搜尋機器人 可以修改或立即搜尋。`,
 			"分數（0–100，不用 AI）：主題詞出現在標題或摘要（介入權重最高）、每個概念都出現、研究設計（系統性回顧、RCT 較高）、引用核心文獻、近一年發表。分數只幫你排順序，要不要看、要不要納入由你決定。",
 			gradeOutcomes ? GRADE_SETTING : "",
-			...(gradeOutcomes || []).filter(o => !o.terms.length).map(o => `結果指標「${o.name}」沒有英文詞，機器人比對不到：到 設定 → 概念卡片 → 同義詞合併 加一行「${o.name} = 英文詞」（例如「跌倒率 = falls」）。`),
+			...(gradeOutcomes || []).filter(o => !o.terms.length).map(o => `結果指標「${o.name}」沒有英文詞，機器人比對不到：到 設定 → 整理 → 同義詞表 加一行「${o.name} = 英文詞」（例如「跌倒率 = falls」）。`),
 			"勾選想讀的（`- [x]`），回到 Zotero 在分類上按右鍵 → ZotMax ▸ 匯入主題搜尋機器人勾選的文獻；沒勾的不會進文獻庫。",
 			run.islands ? `🏝️ 建議放哪座島：比對各子分類文獻的 MeSH／關鍵詞、標題用詞和 AI 筆記的介入與結果，匯入時放進那個子分類。不同意就改成別的子分類名稱，或刪掉「🏝️」那段，就放在「${bot.name}」本身。` : "",
 		].filter(Boolean);

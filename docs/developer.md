@@ -134,5 +134,6 @@ Zotero 10.0.6 每註冊一次外掛的語系檔就會在主控台記一筆 `unca
 
 - `README.md` 只有一頁（約 120 行以內）：是什麼、安裝、第一次打開、六個階段、研究專案頁、沒有 Obsidian 也可以、費用與隱私、去哪裡找幫忙。兩個舊的深層連結標題「Word 的中文 APA 引用」「評讀表網頁」留著當指標（Word 引用樣式檔和評讀表網頁連到它們）。
 - 詳細說明在 `docs/guide/`：每個研究階段一頁（`1-question.md` … `6-write.md`），加上 `setup.md`、`project-page.md`、`faq.md`、`changelog.md`。每一頁開頭先講結論，再列指令在三種身分的位置、開關、沒有 Obsidian 時的差異和一個虛構資料的例子。
+- 英文說明在 `docs/guide/en/`，檔名和中文版相同。改了中文頁的事實、按鈕或開關，就在同一個 PR 改英文頁。按鈕、設定、標籤和資料夾名稱照英文版介面（`locale/en-US/catalog/*.json`、`zotero-bridge.ftl`），不要自己翻。只和中文文獻有關的內容，英文頁只寫幾句並連到中文頁。英文截圖放 `docs/images/en/`。
 - 圖片放在 `docs/images/`，說明頁用 `../images/x.png`。程式、CSL 檔或網站連到的標題，文字不要改（GitHub 依標題文字產生錨點）。
 - 範例一律用虛構的資料；學術主張照舊用 APA 格式附出處。

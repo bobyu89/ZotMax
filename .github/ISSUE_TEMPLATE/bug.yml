@@ -1,5 +1,5 @@
-name: 回報問題
-description: ZotMax 出錯、跑不動或結果怪怪的，告訴我們發生了什麼事。
+name: 回報問題 / Report a problem
+description: ZotMax 出錯、跑不動或結果怪怪的，告訴我們發生了什麼事。Something in ZotMax fails or looks wrong.
 title: "[問題] "
 labels: ["bug"]
 body:
@@ -8,10 +8,13 @@ body:
       value: |
         謝謝你回報！在 Zotero 裡用「ZotMax → 回報問題…」打開這頁，最下面的「環境」會自動填好。
         **這裡是公開的，任何人都看得到**：請不要貼上未發表的研究資料、病人資訊、文獻全文、API key 或 Notion token。
+
+        Thank you! You can write in English. If you open this page from “Report a Problem…” in ZotMax, “Environment” is filled in for you.
+        **Everyone can read what you post here**: no unpublished research data, patient information, full texts, API keys or Notion tokens.
   - type: textarea
     id: steps
     attributes:
-      label: 你做了什麼
+      label: 你做了什麼 / What you did
       description: 一步一步寫，例如在哪個選單按了什麼。
       placeholder: |
         1. 選了一篇文獻
@@ -19,23 +22,23 @@ body:
   - type: textarea
     id: actual
     attributes:
-      label: 發生了什麼事
+      label: 發生了什麼事 / What happened
       description: 看到的訊息可以照抄或截圖；跑出來的東西哪裡不對。
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: 你原本預期會怎樣
+      label: 你原本預期會怎樣 / What you expected
   - type: textarea
     id: screenshots
     attributes:
-      label: 截圖（選填）
-      description: 把圖片拖進這個框。截圖前先遮住文獻標題、病人資料等不想公開的內容。
+      label: 截圖（選填）/ Screenshots (optional)
+      description: 把圖片拖進這個框。截圖前先遮住文獻標題、病人資料等不想公開的內容。Hide titles and patient data first.
   - type: textarea
     id: env
     attributes:
-      label: 環境
+      label: 環境 / Environment
       description: 從 Zotero 的「回報問題…」打開時會自動填好，請保留。從網站來的話，寫 ZotMax 與 Zotero 的版本和作業系統就好。
       placeholder: ZotMax 1.0.0、Zotero 10、Windows 11
       render: text

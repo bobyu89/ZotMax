@@ -4,7 +4,7 @@
 
 <p align="center"><img src="docs/images/note.png" width="760" alt="一篇文獻筆記：最上面是導覽列（首頁 › 碩論 › 跌倒，跳到劃線、評讀表、AI 筆記…），接著是「重點」看板：研究設計、樣本數、場域、證據等級的數字方塊，一句話、PICO、評讀燈號、主要發現、劃線色塊和下一步；下面只有四個摺疊區塊"></p>
 
-**[⬇️ 下載最新版](https://github.com/bobyu89/ZotMax/releases/latest)** · **[🧭 安裝精靈](https://bobyu89.github.io/ZotMax/)** · [📖 使用說明](docs/guide/README.md) · [醫學文獻快速搜尋](https://bobyu89.github.io/ZotMax/search.html) · [文獻評讀表](https://bobyu89.github.io/ZotMax/appraisal.html)
+**[⬇️ 下載最新版](https://github.com/bobyu89/ZotMax/releases/latest)** · **[🧭 安裝精靈](https://bobyu89.github.io/ZotMax/)** · [📖 使用說明](docs/guide/README.md) · [📖 English guide](docs/guide/en/README.md) · [醫學文獻快速搜尋](https://bobyu89.github.io/ZotMax/search.html) · [文獻評讀表](https://bobyu89.github.io/ZotMax/appraisal.html)
 
 需要 Zotero 10 或 11。**Obsidian 不是必要的**：筆記可以放在 Obsidian、電腦裡的一般資料夾、Notion，或先只存在 Zotero。快速搜尋和評讀表是網頁，不用安裝，手機也能用。
 
@@ -16,7 +16,7 @@ ZotMax also works fully in English: windows, settings, notes, folders, tags and 
 2. Zotero → Tools → Plugins → gear icon → **Install Plugin From File…**
 3. The setup wizard opens. If it isn't in English, click **English** in its top right corner, or change it later in Settings → ZotMax → Features → **Language**.
 
-Menus follow Zotero's own language. The user guide is in Chinese only for now.
+Menus follow Zotero's own language. New here? Read **[Getting started](docs/guide/en/setup.md)**, then look things up in the **[user guide in English](docs/guide/en/README.md)**: one page for each research stage, plus [FAQ, privacy and costs](docs/guide/en/faq.md). The website (install wizard, quick search, appraisal form) is in Chinese only.
 
 ## 它是什麼
 

@@ -202,7 +202,7 @@
 	"寫入你電腦上的檔案；勾了 Notion 才會送到 Notion。": "Writes files on your computer; it goes to Notion only if you tick Notion.",
 	"只寫入你電腦上的檔案。": "Only writes files on your computer.",
 	"（還沒選資料夾）": "(no folder chosen yet)",
-	"Obsidian vault 的 Reviews 資料夾（和 PRISMA 筆記放一起）": "the Reviews folder of your Obsidian vault (next to the PRISMA notes)",
+	"Obsidian vault 的 Reviews 資料夾（和 PRISMA 筆記放一起）": "the notes folder, next to the PRISMA notes",
 	"設定裡指定的資料夾": "the folder chosen in Settings",
 	"下載資料夾（設定裡可以指定別的）": "the Downloads folder (you can choose another one in Settings)",
 	"這次選的資料夾": "the folder you chose this time",

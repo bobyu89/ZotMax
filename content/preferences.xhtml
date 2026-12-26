@@ -143,7 +143,7 @@
 				<checkbox data-zb-notes-app="obsidian" label="建立「Zotero 文獻庫.base」總表（表格 + 閱讀進度看板，需要 Obsidian 1.14 以上）" preference="extensions.zotero-bridge.obsidian.createBase"/>
 			</vbox>
 			<vbox data-zb-feature="dashboard">
-				<checkbox label="手動同步後更新「研究儀表板」筆記（只讀 vault 裡的筆記，不連網、不呼叫 AI；也可從 工具 → 更新研究儀表板）" preference="extensions.zotero-bridge.dashboard.autoUpdate"/>
+				<checkbox label="手動同步後更新「研究儀表板」筆記（只讀 vault 裡的筆記，不連網、不呼叫 AI；也可從 快速指令 → 更新研究儀表板）" preference="extensions.zotero-bridge.dashboard.autoUpdate"/>
 				<checkbox label="一起產生「首頁」和每個 Zotero 分類的「主題頁」（證據說什麼、趨勢、研究缺口）" preference="extensions.zotero-bridge.dashboard.topicPages"/>
 				<checkbox data-zb-notes-app="obsidian" label="每個主題頁旁邊產生「證據地圖」Canvas（依結論方向分組的文獻卡片）" preference="extensions.zotero-bridge.dashboard.canvas"/>
 				<checkbox label="群島地圖：有子分類的分類畫成星球與島嶼（島嶼卡片、首頁「我的星球」、瀏覽器群島地圖與 Canvas）" preference="extensions.zotero-bridge.dashboard.planet"/>
@@ -201,7 +201,7 @@
 				<html:input type="text" preference="extensions.zotero-bridge.status.tagPrefix" placeholder="狀態/"/>
 			</hbox>
 			<checkbox label="標籤加上 emoji（例如「狀態/已讀 ✅」），Zotero 會把它顯示在條目清單的標題旁" preference="extensions.zotero-bridge.status.tagEmoji"/>
-			<description class="zb-hint">Zotero 用標籤（每篇只留一個）、Notion 用 Status 欄位、Obsidian 用 frontmatter 的 status。每次同步時，哪一邊改過就以那一邊為準；同時在不同地方改成不同狀態時，依 Obsidian &gt; Zotero &gt; Notion 採用並在進度視窗提示（自動同步時 Zotero 優先）。Notion／Obsidian 的修改會在下一次同步時帶回，或用 工具 → 同步閱讀狀態 一次更新全部。</description>
+			<description class="zb-hint">Zotero 用標籤（每篇只留一個）、Notion 用 Status 欄位、Obsidian 用 frontmatter 的 status。每次同步時，哪一邊改過就以那一邊為準；同時在不同地方改成不同狀態時，依 Obsidian &gt; Zotero &gt; Notion 採用並在進度視窗提示（自動同步時 Zotero 優先）。Notion／Obsidian 的修改會在下一次同步時帶回，或用 快速指令 → 同步閱讀狀態 一次更新全部。</description>
 		</groupbox>
 
 		<groupbox data-zb-section="apaZh" data-zb-feature="apaZh">
@@ -227,7 +227,7 @@
 
 		<groupbox data-zb-section="bibliography" data-zb-feature="bibliography">
 			<label data-search-strings-raw="bibliography, references.json, CSL JSON, BibTeX, Pandoc, citekey, 參考文獻, 引用"><html:h2>參考文獻檔（Pandoc／Obsidian 引用）</html:h2></label>
-			<description>匯出 CSL JSON 到 Obsidian 預設子資料夾的 references.json，條目 id 就是筆記的 citekey，可以用 [@citekey] 引用並用 Pandoc 產生 APA Word。手動匯出：工具 → 匯出參考文獻到 Obsidian；在分類上按右鍵可只匯出該分類。</description>
+			<description>匯出 CSL JSON 到 Obsidian 預設子資料夾的 references.json，條目 id 就是筆記的 citekey，可以用 [@citekey] 引用並用 Pandoc 產生 APA Word。手動匯出：快速指令 → 匯出參考文獻到 Obsidian；在分類上按右鍵可只匯出該分類。</description>
 			<checkbox label="同步時自動更新參考文獻檔（整個文獻庫，只有內容變更時才寫入）" preference="extensions.zotero-bridge.export.autoUpdate"/>
 			<checkbox label="同時匯出 references.bib（BibTeX，使用 Zotero 內建 BibTeX 匯出器）" preference="extensions.zotero-bridge.export.bibtex"/>
 		</groupbox>
@@ -270,7 +270,7 @@
 			<html:textarea rows="4" preference="extensions.zotero-bridge.concepts.aliases" placeholder="跌倒 = Accidental Falls = falls&#10;自我效能 = Self-efficacy"/>
 			<checkbox label="在 Obsidian 產生概念卡片（每個概念一頁：提到它的文獻、MeSH 連結、常一起出現的概念）" preference="extensions.zotero-bridge.feature.concepts"/>
 			<vbox data-zb-feature="concepts">
-				<description>把 AI 文獻筆記「關鍵概念」中的 [[概念]] 整理成概念卡片：每個概念一份筆記（別名、MeSH／PubMed 連結、提到它的文獻表、常一起出現的概念），加上「概念索引」。只讀 vault 裡的筆記，不連網、不呼叫 AI；也可從 工具 → 更新概念卡片。你寫在自動區塊外的定義與筆記不會被覆寫，概念卡片也不會被刪除。</description>
+				<description>把 AI 文獻筆記「關鍵概念」中的 [[概念]] 整理成概念卡片：每個概念一份筆記（別名、MeSH／PubMed 連結、提到它的文獻表、常一起出現的概念），加上「概念索引」。只讀 vault 裡的筆記，不連網、不呼叫 AI；也可從 快速指令 → 更新概念卡片。你寫在自動區塊外的定義與筆記不會被覆寫，概念卡片也不會被刪除。</description>
 				<checkbox label="手動同步後更新概念卡片" preference="extensions.zotero-bridge.concepts.autoUpdate"/>
 				<hbox align="center">
 					<label value="概念卡片資料夾（在 Obsidian 資料夾之下）："/>
@@ -283,7 +283,7 @@
 
 		<groupbox data-zb-section="classify" data-zb-feature="autoClassify" id="zb-classify-box">
 			<label data-search-strings-raw="classify, classification, auto-classify, sub-collections, rules, topics, PICO, 分類, 自動分類, 子分類, 主題, 規則"><html:h2>文獻自動分類</html:h2></label>
-			<description>先給建議，你勾選同意的才放進 Zotero 子分類。只會新增子分類、把文獻加進去，不會移出文獻，也不會改名或刪除你原本的分類。從條目或分類按右鍵、或 工具 → 文獻自動分類 開始；工具 → 復原上次分類 可以整批收回最後一次套用。</description>
+			<description>先給建議，你勾選同意的才放進 Zotero 子分類。只會新增子分類、把文獻加進去，不會移出文獻，也不會改名或刪除你原本的分類。從條目或分類按右鍵、或 快速指令 → 文獻自動分類 開始；快速指令 → 復原上次分類 可以整批收回最後一次套用。</description>
 			<hbox align="center">
 				<label value="放在哪個分類底下："/>
 				<html:input type="text" id="zb-classify-parent-path" preference="extensions.zotero-bridge.classify.parentPath" placeholder="留空 = 文獻庫最上層；例如 碩論/文獻回顧"/>
@@ -340,7 +340,7 @@
 		</groupbox>
 		<groupbox data-zb-section="searchLinks" data-zb-feature="searchLinks">
 			<label data-search-strings-raw="search links, quick search, databases, PubMed, CINAHL, Cochrane, MeSH, EZproxy, proxy, library, 搜尋, 資料庫, 代理伺服器, 圖書館"><html:h2>醫學文獻快速搜尋</html:h2></label>
-			<description>條目右鍵「在醫學資料庫搜尋」、右側面板的搜尋連結、文獻筆記的「🔎 延伸搜尋」與 工具 → 醫學文獻快速搜尋… 使用的資料庫。沒有公開搜尋網址的資料庫（Embase、JBI、華藝、博碩士論文等）會開啟首頁並把檢索詞複製到剪貼簿。</description>
+			<description>條目右鍵「在醫學資料庫搜尋」、右側面板的搜尋連結、文獻筆記的「🔎 延伸搜尋」與 快速指令 → 醫學文獻快速搜尋… 使用的資料庫。沒有公開搜尋網址的資料庫（Embase、JBI、華藝、博碩士論文等）會開啟首頁並把檢索詞複製到剪貼簿。</description>
 			<checkbox label="在條目右側面板顯示搜尋連結（有 AI 筆記的 PICO 時另列 PICO 檢索連結）" preference="extensions.zotero-bridge.searchLinks.paneLinks"/>
 			<checkbox label="在 Obsidian／Notion 文獻筆記加入「🔎 延伸搜尋」（找這篇、相似文獻、MeSH、PICO 檢索式）" preference="extensions.zotero-bridge.searchLinks.noteCallout"/>
 			<checkbox label="PICO 檢索式包含對照組（C；預設只用 P AND I AND O）" preference="extensions.zotero-bridge.searchLinks.picoComparison"/>
@@ -382,7 +382,7 @@
 
 		<groupbox data-zb-section="pubmedWatch" data-zb-feature="pubmedWatch">
 			<label data-search-strings-raw="PubMed watch, alerts, saved searches, new literature, digest, 追蹤, 新文獻, 檢索式"><html:h2>PubMed 新文獻追蹤</html:h2></label>
-			<description>儲存 PubMed 檢索式（可用 MeSH、欄位標記等完整語法），定期把新文獻匯入 Zotero 分類，加上標籤「新文獻」「追蹤/名稱」「來源/PubMed」。手動檢查：工具 → 檢查新文獻（PubMed 追蹤）。</description>
+			<description>儲存 PubMed 檢索式（可用 MeSH、欄位標記等完整語法），定期把新文獻匯入 Zotero 分類，加上標籤「新文獻」「追蹤/名稱」「來源/PubMed」。手動檢查：快速指令 → 檢查新文獻（PubMed 追蹤）。</description>
 			<html:div id="zb-pubmed-watches"/>
 			<hbox>
 				<button label="新增追蹤" oncommand="ZoteroBridgePrefs.addWatch()"/>
@@ -459,7 +459,7 @@
 		<html:p class="zb-panel-title" no-highlight="true" data-l10n-id="zotero-bridge-prefs-tab-appraise">篩選與評讀</html:p>
 		<groupbox data-zb-section="screening" data-zb-feature="screening">
 			<label data-search-strings-raw="screening, systematic review, scoping review, PRISMA, exclusion reasons, deduplication, search health, stop reason, 篩選, 系統性回顧, 範圍回顧, 排除原因, 找重複, 檢索健康檢查, 停止理由"><html:h2>系統性／範圍回顧篩選</html:h2></label>
-			<description>篩選決定存成 Zotero 標籤：在條目上按右鍵 → ZotMax：篩選；在回顧專案的分類上按右鍵可找重複、產生 PRISMA 流程圖與證據表（存到 Obsidian 預設子資料夾的 Reviews/）。</description>
+			<description>篩選決定存成 Zotero 標籤：在條目上按右鍵 → ZotMax ▸ 篩選所選文獻；在回顧專案的分類上按右鍵可找重複、產生 PRISMA 流程圖與證據表（存到筆記資料夾的「30 評讀與綜整」）。</description>
 			<label>全文排除原因（一行一個，會成為標籤「排除原因/…」與右鍵選單；留空 = 內建清單）：</label>
 			<html:textarea id="zb-screening-reasons" rows="7" preference="extensions.zotero-bridge.screening.reasons" placeholder="族群不符（wrong population）&#10;介入不符（wrong intervention）&#10;結果指標不符（wrong outcome）&#10;研究設計不符（wrong study design）&#10;非全文／研討會摘要（conference abstract）&#10;語言不符（language）&#10;重複發表（duplicate publication）"/>
 			<hbox>

@@ -64,7 +64,7 @@
 	"已在 CINAHL Headings 核對": "Checked in CINAHL Headings",
 	"先在這個要素勾選幾個詞，才能加進概念卡別名。": "Tick some terms for this element first; then you can add them to the concept note aliases.",
 	"把勾選的詞加進概念卡別名": "Add ticked terms to concept note aliases",
-	"概念卡片會把同一組的名稱當成同一個概念（設定 → 概念卡片 → 同義詞合併）。只加你在下面勾選的詞。": "Concept notes treat the names in one group as the same concept (Settings → ZotMax → Concept notes → Synonym list). Only the terms you tick below are added.",
+	"概念卡片會把同一組的名稱當成同一個概念（設定 → 整理 → 同義詞表）。只加你在下面勾選的詞。": "Concept notes treat the names in one group as the same concept (Settings → ZotMax → Organise → Synonym list). Only the terms you tick below are added.",
 	"加到哪一組": "Add to which group",
 	"要加的詞": "Terms to add",
 	"加入別名": "Add Aliases",

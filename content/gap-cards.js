@@ -277,7 +277,7 @@
 
 	/** The hint for an element left out of the query. */
 	function skippedLine(name) {
-		return `「${name}」沒有英文詞，檢索式沒有放這個要素：到 設定 → 概念卡片 → 同義詞合併 加一行，例如「運動 = exercise」。`;
+		return `「${name}」沒有英文詞，檢索式沒有放這個要素：到 設定 → 整理 → 同義詞表 加一行，例如「運動 = exercise」。`;
 	}
 
 	/** The query without PubMed's field tags, for Cochrane's search box. */
