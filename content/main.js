@@ -23,7 +23,9 @@
 	let runtime = { retry: {}, prompt: placePrompt, pickFolder: placePickFolder };
 	// The plain folder offered when no notes place is set (main.defaultNotesFolder), under Documents
 	const DEFAULT_NOTES_FOLDER = "ZotMax 筆記";
-	// The progress window's last line after an AI-notes-only 同步 (no notes place set)
+	// The progress window's last line after 「同步」 without an AI key
+	const NO_AI_LINE = "AI 還沒接上，這次先整理書目、摘要和你的劃線。";
+	// … and after an AI-notes-only 同步 (no notes place set)
 	const ZOTERO_ONLY_LINE = "還沒設定筆記位置：AI 筆記存在 Zotero 條目底下（右側 ZotMax 面板 →「重點」）。要存成 Markdown 檔：設定 → ZotMax → 同步。";
 
 	function pref(key) {
@@ -1222,7 +1224,8 @@
 		if (!action.targets.size) {
 			// Auto-sync, refreshes, batch callbacks: never start AI calls with nowhere to write
 			if (action.silent) return;
-			let aiNotes = settings.llm.enabled && !settings.llm.manual && (action.ai === "missing" || action.ai === "regenerate");
+			// Without a key there is no AI note to keep in Zotero: the paper's note needs a folder, so ask for one
+			let aiNotes = settings.llm.enabled && !settings.llm.manual && (action.ai === "regenerate" || (action.ai === "missing" && settings.llm.apiKey));
 			if (aiNotes && (!asked.size || asked.has("obsidian"))) {
 				zoteroOnly = true;
 			}
@@ -1245,10 +1248,17 @@
 		let wantsAI = settings.llm.enabled && (action.ai === "regenerate"
 			|| (action.ai === "missing" && items.some(i => !ZB.adapter.getAINote(i))));
 		let willGenerate = wantsAI && !settings.llm.manual;
+		let withoutAI = false;
 		if (willGenerate && !settings.llm.apiKey) {
-			notify("ZotMax", "AI 筆記需要 API key：請到 設定 → ZotMax → AI 填入（OpenRouter 有免費模型），"
-				+ "或把服務商改成「網頁版 AI（複製貼上）」，或改用「不呼叫 AI」同步。");
-			return;
+			if (action.ai === "regenerate") {
+				notify("ZotMax", "AI 筆記需要 API key：請到 設定 → ZotMax → AI 填入（OpenRouter 有免費模型），"
+					+ "或把服務商改成「網頁版 AI（複製貼上）」，或改用「不呼叫 AI」同步。");
+				return;
+			}
+			// 「同步」 with no AI connected still writes the note: details, abstract, highlights
+			action.ai = "reuse";
+			willGenerate = wantsAI = false;
+			withoutAI = true;
 		}
 		if (wantsAI && settings.llm.manual && !action.silent && action.ai === "regenerate") {
 			notify("ZotMax", "目前是「網頁版 AI（複製貼上）」：同步不會產生 AI 筆記。要產生請在文獻上按右鍵 → ZotMax ▸ AI 筆記（複製貼上）。");
@@ -1413,6 +1423,7 @@
 			let usageLine = runUsageLine(ctx.usage);
 			if (usageLine) pw.addDescription(usageLine);
 			if (zoteroOnly) pw.addDescription(ZOTERO_ONLY_LINE);
+			if (withoutAI && ok) pw.addDescription(NO_AI_LINE);
 			pw.startCloseTimer(failures.length || cancelled || zoteroOnly ? 15000 : 5000);
 		}
 		else if (failures.length) {

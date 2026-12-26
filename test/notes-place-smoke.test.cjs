@@ -246,6 +246,28 @@ test("nothing set: 同步 keeps the AI note under the Zotero item, writes no fil
 	assert.deepEqual(env.errors, []);
 });
 
+test("no AI key: 同步 still writes the note and says the AI is missing; only 重新產生 stops; with a key the next 同步 adds the AI note", async () => {
+	let env = await setup({ prefs: { [P + "llm.anthropicKey"]: "" } });
+	let { ZB } = env;
+	let item = paper(env);
+	// Nowhere to write yet: the folder question, not an API-key message
+	env.answers = ["use"];
+	await ZB.commands.get("sync").run({ surface: "item", items: [item] });
+	assert.equal(env.prompts.length, 1);
+	assert.ok(filesIn(DEFAULT_FOLDER(env)).some(f => /Falls in elders\.md$/.test(f)), String(filesIn(DEFAULT_FOLDER(env))));
+	assert.equal(env.descriptions.at(-1), "AI 還沒接上，這次先整理書目、摘要和你的劃線。");
+	assert.deepEqual(env.log, [], "no AI call");
+	let n = env.descriptions.length;
+	await ZB.main.run([item], { targets: ["obsidian"], ai: "missing", silent: true, background: true });
+	assert.equal(env.descriptions.length, n, "auto-sync doesn't nag about the key");
+	await ZB.main.run([item], { targets: ["obsidian"], ai: "regenerate" });
+	assert.match(env.descriptions.at(-1), /^AI 筆記需要 API key/);
+	await ZB.secrets.set("anthropicKey", "sk-ant-test");
+	await ZB.main.run([item], { targets: ["obsidian"], ai: "missing" });
+	assert.equal(aiNotes(env, item).length, 1);
+	assert.deepEqual(env.errors, []);
+});
+
 test("nothing set: a silent run (auto-sync, refresh, batch callback) makes no AI call; an empty target list returns quietly", async () => {
 	let env = await setup();
 	let { ZB } = env;

@@ -69,7 +69,7 @@
 	// The two removed features' switches (0.44.0): the upgrade window says they are gone when the user had turned one on
 	const REMOVED_PREFS = ["feature.conceptsAI", "feature.geminiExport"];
 	// Secrets whose presence means the profile is already set up (secrets.js names)
-	const CONFIG_SECRETS = ["notionToken", "anthropicKey", "openaiKey"];
+	const CONFIG_SECRETS = ["notionToken", "anthropicKey", "openaiKey", "openrouterKey"];
 	const KEY_NAMES = { anthropic: "anthropicKey", openai: "openaiKey", openrouter: "openrouterKey" };
 	const PROVIDER_NAMES = { anthropic: "Claude", openai: "OpenAI", openrouter: "OpenRouter" };
 
@@ -538,6 +538,12 @@
 		};
 	}
 
+	/** Zotero 10 and 11 log getSelectedLibraryID() as removed and have getSelectedLibraryIDs(). */
+	function selectedLibraryID(pane) {
+		if (pane && pane.getSelectedLibraryIDs) return (pane.getSelectedLibraryIDs() || [])[0];
+		return pane && pane.getSelectedLibraryID ? pane.getSelectedLibraryID() : undefined;
+	}
+
 	/**
 	 * The item to try: the literature item selected in the main window, else the first one in the item
 	 * list on screen, else the first in the library. Resolves to { item, source: "selected" | "first" } or null.
@@ -554,7 +560,7 @@
 		}
 		catch (e) {}
 		try {
-			let libraryID = (pane && pane.getSelectedLibraryID && pane.getSelectedLibraryID()) || Zotero.Libraries.userLibraryID;
+			let libraryID = selectedLibraryID(pane) || Zotero.Libraries.userLibraryID;
 			let all = await Zotero.Items.getAll(libraryID, true);
 			let first = ZB().adapter.toRegularItems(all || [])[0];
 			if (first) return { item: first, source: "first" };

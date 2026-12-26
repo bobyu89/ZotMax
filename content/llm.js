@@ -627,6 +627,17 @@
 			err = new Error("OpenRouter 帳戶餘額不足（402）：付費模型要先到 openrouter.ai/settings/credits 儲值；"
 				+ "或把模型改回免費的 openrouter/free（名稱有 :free 的都免費）。");
 		}
+		else if (res.status === 404 && /data policy|privacy|guardrail|zero data retention|\bZDR\b/i.test((json && json.error && json.error.message) || "")) {
+			// The account's privacy settings leave no free model that may be used
+			err = new Error("你的 OpenRouter 隱私設定把免費模型都擋掉了。打開 openrouter.ai/settings/privacy，允許免費模型使用你的輸入來訓練，再試一次。"
+				+ "打開之後，送出的內容可能被保留或拿去訓練：不要放病人資料，也不要放還不能公開的稿子。"
+				+ "不想打開的話，改用「網頁版 AI（複製貼上）」。");
+			err.code = "privacy";
+		}
+		else if (res.status === 401) {
+			err = new Error("OpenRouter 不接受這組 key（401）：它可能過期了，或在 OpenRouter 被刪掉了。到 設定 → ZotMax → AI 重新接上。");
+			err.code = "key";
+		}
 		if (!err) return httpError("OpenRouter API", res, json, retries);
 		err.status = res.status;
 		return err;
