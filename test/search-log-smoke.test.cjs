@@ -458,3 +458,16 @@ test("without a vault the exports go where the PICO 表 goes; the switch off mak
 	assert.equal(log.offerAfterOpen({ id: "airiti", lang: "zh" }), true);
 	same(env.errors, []);
 });
+
+test("a corrupt, future or mismatched search log cannot be overwritten", async () => {
+	let env = await setup({ noVault: true });
+	let c = env.addCollection(1, "課堂", []);
+	await env.log.append(c, { database: "PubMed", query: "education" });
+	let file = path.join(env.dataDir, "zotero-bridge", "search-log", "library_collections_COLL1.json");
+	let data = JSON.parse(fs.readFileSync(file, "utf8"));
+	for (let bad of ["{", "{}", JSON.stringify({ ...data, v: 2 }), JSON.stringify({ ...data, scope: "library" }), JSON.stringify({ ...data, entries: [null] })]) {
+		fs.writeFileSync(file, bad);
+		await assert.rejects(env.log.append(c, { database: "Other", query: "test" }), /停止寫入/);
+		assert.equal(fs.readFileSync(file, "utf8"), bad);
+	}
+});

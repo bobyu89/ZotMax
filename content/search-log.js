@@ -892,15 +892,17 @@
 		return target;
 	}
 
-	async function readJSON(file) {
+	async function readJSON(file, key) {
+		if (!file || !(await IOUtils.exists(file))) return [];
 		try {
-			if (!file || !(await IOUtils.exists(file))) return [];
-			let data = JSON.parse(await IOUtils.readUTF8(file));
-			return Array.isArray(data && data.entries) ? data.entries : [];
+			const data = JSON.parse(await IOUtils.readUTF8(file));
+			if (!data || data.v !== 1 || data.scope !== key || !Array.isArray(data.entries)
+				|| data.entries.some(e => !e || typeof e.id !== "string" || !e.id.trim())) throw Error("Invalid log");
+			return data.entries;
 		}
 		catch (e) {
-			Zotero.logError(e);
-			return [];
+			// An unreadable log is never an empty one. Abort the mutation before writing either copy.
+			throw Error("檢索紀錄無法讀取，已停止寫入。請先備份並檢查檔案。" + file + " (" + e.message + ")");
 		}
 	}
 
@@ -912,7 +914,7 @@
 		let sc = scopeOf(collection);
 		let dir = dataDir();
 		let file = dir ? PathUtils.join(dir, scopeFileName(sc.key)) : null;
-		let json = await readJSON(file);
+		let json = await readJSON(file, sc.key);
 		let settings = await readSettings();
 		let note = null;
 		let fromNote = [];
@@ -939,7 +941,7 @@
 		let dir = dataDir();
 		if (!dir) throw new Error("找不到 Zotero 資料夾，無法儲存檢索日誌");
 		await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
-		await IOUtils.writeUTF8(log.file, JSON.stringify({ v: 1, scope: sc.key, name: sc.name, entries }, null, "\t"));
+		await IOUtils.writeUTF8(log.file, JSON.stringify({ v: 1, scope: sc.key, name: sc.name, entries }, null, "\t"), { tmpPath: log.file + ".tmp", backupFile: log.file + ".bak" });
 		if (log.note) {
 			try {
 				let meta = { name: sc.name, path: sc.path, scope: sc.key, uri: sc.uri, layout: core.layoutPref(), generatedAt: runtime.now().toISOString() };

@@ -629,7 +629,7 @@
 		let label = s ? s.verdict.label : "";
 		if (!s || label === "尚無判斷") out.push("先讀完或產生 AI 筆記：還看不出這座島的研究結論，段落要從「研究問了什麼」寫起。");
 		else if (label === "結論分歧" || (s.directions && s.directions["不一致"])) out.push("結果為什麼不一致？比較族群、介入劑量和測量工具（GRADE 的 inconsistency）。");
-		else if (/^多數/.test(label)) out.push(`大多數研究${label.replace(/^多數/, "")}：效果在哪些族群、劑量、追蹤時間下成立？有沒有例外？`);
+		else if (s.directions && s.directions.judged > 1) out.push("逐篇比較族群、劑量與追蹤時間。哪些結果可以合併？篇數本身無法判定整體效果。");
 		else out.push(`目前的結論是「${label}」：這個結論有多少篇、多強的研究支持？`);
 		let best = Number.parseInt(n.best, 10);
 		if (!best || best >= 3) out.push(`最強的證據${best ? `只到 CEBM ${best}` : "還沒有等級"}：寫的時候要說明證據強度有限，避免下過強的結論。`);

@@ -113,13 +113,13 @@
 		return t;
 	}
 
-	/** What the evidence says, from a tally: { label: "多數有效", text } (AI's first reading, not a GRADE rating). */
+	/** What the evidence says, from a tally: { label: "篇數最多的方向「有效」", text } (AI's first reading, not a GRADE rating). */
 	function verdict(t) {
 		if (!t.judged) return { label: "尚無判斷", text: "還沒有可判斷結論方向的研究：需要有比較組的研究，和新版 AI 筆記（會寫出 effect_direction）。" };
 		let [top, n] = topDirection(t);
 		let label;
 		if (t.judged === 1) label = `僅 1 篇：${top}`;
-		else if (n / t.judged >= 2 / 3) label = top === "不一致" ? "多數結果不一致" : `多數${top}`;
+		else if (n / t.judged >= 2 / 3) label = `篇數最多的方向「${top}」`;
 		else label = "結論分歧";
 		let parts = DIRECTIONS.filter(d => t[d]).map(d => `${d} ${t[d]}`).join("、");
 		return { label, text: `${t.judged} 篇可判斷方向的研究：${parts}${t[UNJUDGED] ? `；另有 ${t[UNJUDGED]} 篇未判定` : ""}。` };
@@ -287,7 +287,7 @@
 		return DIRECTIONS.map(k => [k, d[k]]).sort((a, b) => b[1] - a[1])[0];
 	}
 
-	/** "多數有效（5／7）" */
+	/** "篇數最多的方向「有效」（5／7）" */
 	function directionShort(s) {
 		let d = s.directions;
 		return d.judged > 1 ? `${s.verdict.label}（${topDirection(d)[1]}／${d.judged}）` : s.verdict.label;

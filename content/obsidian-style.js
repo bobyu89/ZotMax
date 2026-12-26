@@ -32,7 +32,7 @@
 	const SNIPPET = "zotmax";
 	const FILE_NAME = `${SNIPPET}.css`;
 	// Bumped whenever the CSS changes, so installed copies are refreshed on the next sync
-	const VERSION = 12;
+	const VERSION = 13;
 	const HEADER_RE = /^\/\* ZotMax 看板樣式 v(\d+)\b/;
 
 	/**
@@ -69,7 +69,7 @@
 	// reading-status bookkeeping); the 看板 shows what matters of them. A test keeps the list in step.
 	const HIDDEN_PROPERTIES = [
 		"title", "authors", "year", "publication", "item_type", "doi", "url", "citekey",
-		"zotero", "zotero_key", "library", "collections", "notion",
+		"zotero", "zotero_key", "library", "collections", "zm_collections", "notion",
 		"study_design", "sample_size", "evidence_level", "jbi_level", "appraisal_tool", "appraisal_overall",
 		"setting", "population", "intervention", "comparison", "outcomes", "measures", "country", "effect_direction",
 		"appraisal_verified", "ai_model", "ai_generated", "fulltext_truncated", "date_added", "last_synced",

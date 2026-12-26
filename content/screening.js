@@ -1526,11 +1526,12 @@
 		let key = collectionKey(collection);
 		let base = core.sanitizeFilename(collection.name);
 		let target = null;
-		for (let name of [base, `${base} (${collection.key})`]) {
+		for (let i = 0; ; i++) {
+			let name = i === 0 ? base : base + " (" + collection.key + ")" + (i === 1 ? "" : " (" + i + ")");
 			let path = PathUtils.join(dir, name + ".md");
 			let existing = (await IOUtils.exists(path)) ? await IOUtils.readUTF8(path) : null;
 			let owner = existing === null ? "" : core.frontmatterScalar(core.splitFrontmatter(existing).frontmatter || "", "zotero_collection");
-			// The second name has the collection key in it, so it is this collection's either way
+			// A key in a filename is not proof of ownership.
 			target = { dir, dirParts, name, path, existing };
 			if (existing === null || owner === key) break;
 		}
@@ -1671,7 +1672,6 @@
 				}
 			}
 			let target = settings.vaultPath ? await reviewNotePath(settings, collection) : null;
-			if (target) meta.csvPath = [...target.dirParts, `${target.name} 證據表.csv`].join("/");
 			// 🩺 檢索健康檢查: signals and questions only; the stop reason is the user's (read, never written)
 			if (Zotero.Prefs.get(PREF + "screening.healthCheck", true) !== false) {
 				try {
@@ -1710,7 +1710,17 @@
 				line.setText(`寫入 ${place}…`);
 				try {
 					await IOUtils.makeDirectory(target.dir, { createAncestors: true, ignoreExisting: true });
-					await IOUtils.writeUTF8(PathUtils.join(target.dir, `${target.name} 證據表.csv`), buildCSV(rows));
+					// Preserve edited CSVs and reuse matching exports.
+					let csv = buildCSV(rows);
+					for (let i = 1; ; i++) {
+						let stem = target.name + (i === 1 ? "" : " (" + i + ")");
+						let file = `${stem} 證據表.csv`;
+						let path = PathUtils.join(target.dir, file);
+						if (!(await IOUtils.exists(path))) await IOUtils.writeUTF8(path, csv, { mode: "create" });
+						else if ((await IOUtils.readUTF8(path)).replace(/^\ufeff/, "") !== csv.replace(/^\ufeff/, "")) continue;
+						meta.csvPath = [...target.dirParts, file].join("/");
+						break;
+					}
 					let layout = core.layoutPref();
 					let section = buildReviewSection(result, rows, Object.assign({}, meta, { links: true, layout }));
 					let placeholders = meta.health ? { [STOP_KEY]: "\"\"" } : null;

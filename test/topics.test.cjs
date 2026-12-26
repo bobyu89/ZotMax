@@ -79,7 +79,7 @@ test("topicStats: reading, evidence, what the evidence says (by intervention), t
 	assert.equal(s.rct, 4);
 	assert.equal(s.reviews, 0);
 	assert.deepEqual([s.directions["有效"], s.directions["無差異"], s.directions["未判定"], s.directions.judged], [3, 1, 1, 4]);
-	assert.equal(s.verdict.label, "多數有效");
+	assert.equal(s.verdict.label, "篇數最多的方向「有效」");
 	assert.equal(s.verdict.text, "4 篇可判斷方向的研究：有效 3、無差異 1；另有 1 篇未判定。");
 	let byI = Object.fromEntries(s.interventions.map(g => [g.name, [g.records.length, g.tally["有效"], g.tally["無差異"], g.best]]));
 	assert.deepEqual(byI, { "運動訓練": [2, 2, 0, "2"], "衛教": [2, 1, 1, "2"], "多因子介入": [1, 1, 0, "1"], "環境改造": [1, 0, 0, "3"] });
@@ -97,7 +97,7 @@ test("verdict and nextSteps: split results, nothing judged yet, one study, old a
 	assert.equal(T.verdict(T.tally([])).label, "尚無判斷");
 	assert.equal(T.verdict(T.tally([{ direction: "有效" }])).label, "僅 1 篇：有效");
 	assert.equal(T.verdict(T.tally([{ direction: "有效" }, { direction: "無差異" }])).label, "結論分歧");
-	assert.equal(T.verdict(T.tally([{ direction: "不一致" }, { direction: "不一致" }, { direction: "有效" }])).label, "多數結果不一致");
+	assert.equal(T.verdict(T.tally([{ direction: "不一致" }, { direction: "不一致" }, { direction: "有效" }])).label, "篇數最多的方向「不一致」");
 	let mixed = T.topicStats(T.groupTopics([
 		note("M1", { design: "cohort", level: "3", i: "按摩", o: "疼痛", dir: "有效", year: "2012", size: 20, status: "已讀" }),
 		note("M2", { design: "cohort", level: "3", i: "按摩", o: "疼痛", dir: "無差異", year: "2014", size: 30, status: "已讀" }),
@@ -118,7 +118,7 @@ test("topicSection (classic): info with links, one summary line, 證據說什麼
 	assert.ok(md.startsWith("> [!info] 由 ZotMax 依 Zotero 分類「碩論/跌倒」的 5 篇文獻筆記於 2026-10-14 09:00 產生；只讀筆記的 frontmatter，不連網、不呼叫 AI。\n"));
 	assert.match(md, /\n> ← \[\[Zotero\/首頁\|首頁\]\] · \[\[Zotero\/研究儀表板\|研究儀表板\]\]\n/);
 	assert.doesNotMatch(md, /zm-board|zm-kpi/);
-	assert.match(md, /\*\*5 篇\*\*｜已讀 40%｜最強證據 CEBM 1｜證據：多數有效（3／4）（AI 初判）｜近 5 年 2 篇 →/);
+	assert.match(md, /\*\*5 篇\*\*｜已讀 40%｜最強證據 CEBM 1｜證據：篇數最多的方向「有效」（3／4）（AI 初判）｜近 5 年 2 篇 →/);
 	let order = ["## 🧭 證據說什麼", "### 依介入", "## 📈 趨勢", "## 🕳️ 研究缺口與下一步", "### 🗺️ 證據缺口地圖", "#### 證據最多的組合", "## 📚 文獻（5 篇）"].map(h => md.indexOf(h));
 	assert.ok(order.every((at, k) => at > 0 && (!k || at > order[k - 1])), JSON.stringify(order));
 	assert.match(md, /\| 運動訓練 \| 2 \| 2 \| {2}\| {2}\| {2}\| {2}\| L2 \|/);
@@ -138,7 +138,7 @@ test("topicSection (看板): folded update note, links as buttons, 主題總覽,
 	assert.ok(md.startsWith("> [!zm-meta]- 🧭 碩論/跌倒 · 5 篇 · 2026-10-14 09:00 更新\n> 由 ZotMax 依 Zotero 分類「碩論/跌倒」的 5 篇文獻筆記產生；"), md.slice(0, 120));
 	assert.match(md, /\n> \[!zm-links\] 前往\n> \[\[Zotero\/首頁\|🏠 首頁\]\] · \[\[Zotero\/研究儀表板\|📊 研究儀表板\]\] · \[\[Zotero\/10 文獻\/碩論\/跌倒\/00 跌倒 證據地圖\.canvas\|🗺️ 證據地圖\]\]\n/);
 	assert.deepEqual([...md.matchAll(/^> > \[!zm-kpi\] (.+)$/gm)].map(m => m[1]), ["文獻", "已讀", "最強證據", "證據說什麼"]);
-	assert.match(md, /> > \[!zm-kpi\] 證據說什麼\n> > \*\*多數有效\*\* {2}\n> > 有效 3／4 篇（AI 初判）/);
+	assert.match(md, /> > \[!zm-kpi\] 證據說什麼\n> > \*\*篇數最多的方向「有效」\*\* {2}\n> > 有效 3／4 篇（AI 初判）/);
 	assert.match(md, /> > \[!zm-kpi\] 最強證據\n> > \*\*CEBM 1\*\* {2}\n> > RCT 4/);
 	// 證據: one square per paper by direction, the same per intervention, papers per year, the strongest papers
 	let cards = [...md.matchAll(/^> > \[!(zm-[a-z]+)(?:\|wide)?\] (.+)$/gm)].map(m => `${m[1]} ${m[2]}`).filter(c => !c.startsWith("zm-kpi"));
@@ -175,7 +175,7 @@ test("homeSection: the folded update note, four number cards, a card per topic l
 	assert.match(md, /Bookmarks/);
 	assert.ok(md.indexOf("> [!zm-board] 總覽") < md.indexOf("> [!zm-board] 主題（2）"));
 	assert.deepEqual([...md.matchAll(/^> > \[!zm-kpi\] (.+)$/gm)].map(m => m[1]), ["文獻", "已讀完成率", "AI 筆記", "評讀已核對"], "the dashboard has the rest");
-	assert.match(md, /> > \[!zm-topic\] \[\[Zotero\/主題\/碩論／跌倒\|跌倒\]\]\n> > \*\*5 篇\*\* · 已讀 40% {2}\n> > ▰▰▰▰▱▱▱▱▱▱ {2}\n> > 🧭 多數有效（3／4） · CEBM 1 {2}\n> > 📈 近 5 年 2 篇 → {2}\n> > ➡️ 4 篇 RCT，還沒有系統性回顧 {2}\n> > 📁 碩論\n/);
+	assert.match(md, /> > \[!zm-topic\] \[\[Zotero\/主題\/碩論／跌倒\|跌倒\]\]\n> > \*\*5 篇\*\* · 已讀 40% {2}\n> > ▰▰▰▰▱▱▱▱▱▱ {2}\n> > 🧭 篇數最多的方向「有效」（3／4） · CEBM 1 {2}\n> > 📈 近 5 年 2 篇 → {2}\n> > ➡️ 4 篇 RCT，還沒有系統性回顧 {2}\n> > 📁 碩論\n/);
 	assert.match(md, /> > \[!zm-topic\] \[\[Zotero\/主題\/EBP 報告\|EBP 報告\]\]\n> > \*\*1 篇\*\* · 已讀 0%  \n> > ▱+ {2}\n> > 🧭 僅 1 篇：有效 · CEBM 1/);
 	assert.match(md, /另有 1 篇沒有放進任何 Zotero 分類/);
 	assert.match(md, /\n> \[!zm-links\] 快速入口\n> \[\[Zotero\/研究儀表板\|📊 研究儀表板\]\] · \[\[Zotero\/Reviews\/跌倒\|🗂️ 跌倒：PRISMA\]\] · \[\[Zotero\/概念\/概念索引\|🧠 概念索引\]\] · \[\[Zotero\/進度報告\/2026-10-13\|📝 進度報告 2026-10-13\]\] · \[\[Zotero\/Zotero 文獻庫\.base\|📚 文獻總表\]\]$/);
@@ -189,7 +189,7 @@ test("homeSection: the folded update note, four number cards, a card per topic l
 	assert.doesNotMatch(classic, /zm-board|zm-meta|zm-links/);
 	assert.ok(classic.startsWith("> [!info] ZotMax 首頁：依 Zotero 分類整理 vault 裡的 6 篇文獻筆記（2026-10-14 09:00 更新）。"));
 	assert.match(classic, /## 🚀 快速入口\n\n- 📊 \[\[Zotero\/研究儀表板\|研究儀表板\]\]：/);
-	assert.match(classic, /## 🗂️ 主題（2）\n\n\| 主題 \| 篇數 \|.*\n.*\n\| \[\[Zotero\/主題\/碩論／跌倒\\\|碩論／跌倒\]\] \| 5 \| ▰▰▱▱▱▱ 40% \| CEBM 1 \| 多數有效（3／4） \| 近 5 年 2 篇 → \| 4 篇 RCT，還沒有系統性回顧 \|/);
+	assert.match(classic, /## 🗂️ 主題（2）\n\n\| 主題 \| 篇數 \|.*\n.*\n\| \[\[Zotero\/主題\/碩論／跌倒\\\|碩論／跌倒\]\] \| 5 \| ▰▰▱▱▱▱ 40% \| CEBM 1 \| 篇數最多的方向「有效」（3／4） \| 近 5 年 2 篇 → \| 4 篇 RCT，還沒有系統性回顧 \|/);
 	assert.match(T.topicsBlock([], "board", 0), /還沒有主題：在 Zotero 把文獻放進分類/);
 	assert.match(T.quickLinks({}), /回顧專案：還沒有/);
 });
@@ -409,7 +409,12 @@ async function runSplit({ prefs = {}, switches = {}, structure = "organized", la
 	let planetPrefs = Object.fromEntries(Object.entries(store).filter(([k]) => k.startsWith("planet.")));
 	return { files, prefs: planetPrefs, errors, results: JSON.parse(JSON.stringify(results).split(vault).join("<VAULT>")) };
 }
-const FIXTURE = require("./fixtures/planet-0.43.0.json");
+// Historical snapshots keep the original words. Apply exactly the two deliberate 1.4 copy changes.
+function withCountLabels(fixture) {
+	return JSON.parse(JSON.stringify(fixture).replaceAll("多數有效", "篇數最多的方向「有效」")
+		.replaceAll("大多數研究有效：效果在哪些族群、劑量、追蹤時間下成立？有沒有例外？", "逐篇比較族群、劑量與追蹤時間。哪些結果可以合併？篇數本身無法判定整體效果。"));
+}
+const FIXTURE = withCountLabels(require("./fixtures/planet-0.43.0.json"));
 // Switches every run shares (0.43.0's run had them so)
 const BASE = { advisorMeeting: true, gapCards: false, topicBot: false, pico: false, grade: false };
 const SPLIT_CASES = [
@@ -434,7 +439,7 @@ function without(text, from, to) {
 	return text.slice(0, i) + text.slice(j);
 }
 
-test("群島地圖 and 每週任務 both on: every page, map, Canvas and pref byte-identical to 0.43.0 (also through the prefs while features.js lacks the ids)", async () => {
+test("群島地圖 and 每週任務 both on: every page, map, Canvas and pref except count labels match 0.43.0 (also through the prefs while features.js lacks the ids)", async () => {
 	for (let c of SPLIT_CASES) {
 		let old = FIXTURE[c.name];
 		for (let switches of [Object.assign({ planetMap: true, weeklyQuests: true }, BASE), BASE]) {
@@ -518,7 +523,7 @@ test("planet.outline off: no 「📝 文獻探討大綱（依島）」 — with 
 // harness from the 0.44.0 sources); with the two, every structure × layout.
 
 const Pj = require("../content/project.js");
-const FIXTURE_044 = require("./fixtures/topics-0.44.0.json");
+const FIXTURE_044 = withCountLabels(require("./fixtures/topics-0.44.0.json"));
 const ALL_CASES = [
 	{ name: "organized-board", structure: "organized", layout: "board", fixture: FIXTURE },
 	{ name: "flat-classic", structure: "flat", layout: "classic", fixture: FIXTURE },
@@ -552,7 +557,7 @@ function projectStub(calls) {
 	});
 }
 
-test("研究專案頁 off (or project.js loaded with the switch off or unknown): every page, map, Canvas and pref byte-identical to 0.44.0", async () => {
+test("研究專案頁 off (or project.js loaded with the switch off or unknown): every page, map, Canvas and pref except count labels match 0.44.0", async () => {
 	for (let c of ALL_CASES) {
 		let old = c.fixture[c.name];
 		for (let switches of [Object.assign({ projectPage: false }, ON), ON]) {

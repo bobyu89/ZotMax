@@ -485,6 +485,8 @@ test("PRISMA note, CSV and Notion page for a collection; a rerun keeps the user'
 	assert.equal(env.prefStore["extensions.zotero-bridge.screening.notionPages"], JSON.stringify({ "library/collections/COLL1": "rev-1" }));
 
 	// The user adds notes in Obsidian and Notion, then screens more and regenerates (Tools menu)
+	let editedCSV = path.join(path.dirname(notePath), "跌倒預防 SR 證據表.csv");
+	fs.writeFileSync(editedCSV, "reviewer edits");
 	fs.writeFileSync(notePath, note.replace("type: \"review-screening\"", "type: \"review-screening\"\nreviewer2: \"Lin\"")
 		.replace("## ✍️ 我的筆記\n\n", "## ✍️ 我的筆記\n\n與第二位審查者討論\n"));
 	page.children.push({ id: "user-1", type: "paragraph", paragraph: { rich_text: [{ plain_text: "我的 Notion 筆記", text: { content: "我的 Notion 筆記" } }] } });
@@ -502,6 +504,9 @@ test("PRISMA note, CSV and Notion page for a collection; a rerun keeps the user'
 	await ZB.main.enqueue(() => {});
 	assert.deepEqual(env.errors, []);
 	let note2 = fs.readFileSync(notePath, "utf8");
+	assert.equal(fs.readFileSync(editedCSV, "utf8"), "reviewer edits");
+	assert.ok(fs.existsSync(path.join(path.dirname(notePath), "跌倒預防 SR (2) 證據表.csv")));
+	assert.ok(note2.includes("跌倒預防 SR (2) 證據表.csv"));
 	assert.match(note2, /reviewer2: "Lin"/);
 	assert.match(note2, /與第二位審查者討論\n$/);
 	assert.match(note2, /prisma_excluded_screening: 2\n/);

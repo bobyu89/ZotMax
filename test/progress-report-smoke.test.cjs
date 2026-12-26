@@ -713,3 +713,16 @@ test("指導教授會議: unticked candidates in the dialog → a ticked, edited
 	assert.equal("carry" in inits[4], false);
 	assert.deepEqual(env.errors, []);
 });
+
+test("latest report stays global unless a project is explicitly attached", async () => {
+	const { vault, ZB } = await setup();
+	const settings = await ZB.main.readSettings();
+	const folder = path.join(vault, ...ZB.core.vaultFolder(settings, "reports"));
+	fs.mkdirSync(folder, { recursive: true });
+	const key = "library/collections/A";
+	fs.writeFileSync(path.join(folder, "2026-12-01.md"), '---\nzm_project: "' + key + '"\n---\n');
+	fs.writeFileSync(path.join(folder, "2026-12-02.md"), '---\ntitle: Global\n---\n');
+	assert.equal((await ZB.progressReport.latestReport(settings)).date, "2026-12-02");
+	assert.equal((await ZB.progressReport.latestReport(settings, key)).date, "2026-12-01");
+	assert.equal(await ZB.progressReport.latestReport(settings, "groups/1/collections/A"), null);
+});

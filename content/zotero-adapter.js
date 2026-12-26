@@ -272,6 +272,8 @@
 			citationKey: citationKey(item),
 			tags: item.getTags().map(t => t.tag).filter(t => t !== AI_NOTE_TAG && t !== AI_HISTORY_TAG),
 			collections: Zotero.Collections.get(item.getCollections()).map(collectionPath),
+			projectRefs: Zotero.Collections.get(item.getCollections()).filter(Boolean)
+				.map(c => libraryInfo(c.libraryID).path + "/collections/" + c.key + " " + collectionPath(c)),
 			// dateAdded is "YYYY-MM-DD HH:MM:SS" in UTC
 			dateAdded: item.dateAdded ? item.dateAdded.replace(" ", "T") + "Z" : "",
 			apa: "",

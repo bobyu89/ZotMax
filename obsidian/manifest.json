@@ -1,0 +1,9 @@
+{
+  "id": "zotmax-workspace",
+  "name": "ZotMax",
+  "version": "1.0.0",
+  "minAppVersion": "1.9.0",
+  "description": "從一段劃線到可回查的研究判斷，接續專案、收下證據、比較觀點。全程使用本機 Markdown。",
+  "author": "Bob",
+  "isDesktopOnly": true
+}

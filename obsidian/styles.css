@@ -1,0 +1,12 @@
+.zm-desk { display: grid; gap: var(--size-4-3); overflow-wrap: anywhere; }
+.zm-desk .zm-line { display: flex; align-items: center; flex-wrap: wrap; gap: var(--size-4-2); }
+.zm-desk .zm-line[hidden], .zm-desk input[hidden] { display: none; }
+.zm-desk :is(p, h2, h3) { margin: 0; line-height: 1.55; }
+.zm-desk :is(select, textarea, input, button) { min-width: 0; max-width: 100%; }
+.zm-desk button { white-space: normal; height: auto; min-height: 34px; text-align: start; }
+.zm-desk .zm-line > :first-child { flex: 1 1 8em; }
+.zm-desk blockquote, .zm-desk .zm-list { margin: 0; padding: 12px; max-height: 30vh; overflow: auto; background: var(--background-secondary); border-radius: var(--radius-m); }
+.zm-desk .zm-list .zm-line, .zm-desk details .zm-line { padding-block: 8px; border-bottom: 1px solid var(--background-modifier-border); }
+.zm-desk summary { cursor: pointer; color: var(--text-muted); }
+.zm-desk [role=status]:empty { display: none; }
+.zm-desk .zm-line strong:not(:first-child), .zm-desk [role=status] { color: var(--text-warning); }

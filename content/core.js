@@ -26,7 +26,7 @@
 	// STUDY_KEYS are only rewritten when the sync has structured data (see buildFrontmatter).
 	const MANAGED_KEYS = [
 		"title", "authors", "year", "publication", "item_type", "doi", "url", "citekey",
-		"zotero", "zotero_key", "library", "collections", "tags", "notion",
+		"zotero", "zotero_key", "library", "collections", "zm_collections", "tags", "notion",
 		...STUDY_KEYS,
 		// 文獻評讀表 (appraisal-form.js): has the user verified the appraisal?
 		"appraisal_verified",
@@ -312,6 +312,7 @@
 			zotero_key: `${data.libraryPath}/${data.key}`,
 			library: data.libraryName || "",
 			collections: data.collections || [],
+			zm_collections: data.projectRefs?.length ? data.projectRefs : undefined,
 			tags: (data.tags || []).map(tagToObsidian).filter(Boolean),
 			notion: opts.notionUrl || "",
 		}, studyFrontmatter(opts.study), appraisalFrontmatter(opts.appraisal), {
