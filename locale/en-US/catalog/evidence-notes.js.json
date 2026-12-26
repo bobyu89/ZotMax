@@ -1,10 +1,10 @@
 {
-	"還沒存：找不到筆記資料夾「{0}」。資料夾在 OneDrive 或隨身碟的話，先接上，再按一次「儲存」；換了位置就到 設定 → ZotMax → 筆記資料夾 重選。": "Not saved yet: the notes folder “{0}” can't be found. If it is on OneDrive or a USB drive, connect it and press “Save” again. If it has moved, choose it again in Settings → ZotMax → Notes folder.",
-	"找不到筆記資料夾「{0}」。資料夾在 OneDrive 或隨身碟的話，先接上，再按一次「做完了」；換了位置就到 設定 → ZotMax → 筆記資料夾 重選。": "The notes folder “{0}” can't be found. If it is on OneDrive or a USB drive, connect it and press “Done” again. If it has moved, choose it again in Settings → ZotMax → Notes folder.",
+	"還沒存：找不到筆記資料夾「{0}」。資料夾在 OneDrive 或隨身碟的話，先接上，再按一次「儲存」；換了位置就到 設定 → ZotMax → 同步 → 筆記資料夾 重選。": "Not saved yet: the notes folder “{0}” can't be found. If it is on OneDrive or a USB drive, connect it and press “Save” again. If it has moved, choose it again in Settings → ZotMax → Sync → Notes folder.",
+	"找不到筆記資料夾「{0}」。資料夾在 OneDrive 或隨身碟的話，先接上，再按一次「做完了」；換了位置就到 設定 → ZotMax → 同步 → 筆記資料夾 重選。": "The notes folder “{0}” can't be found. If it is on OneDrive or a USB drive, connect it and press “Done” again. If it has moved, choose it again in Settings → ZotMax → Sync → Notes folder.",
 	"還沒存：寫不進筆記資料夾（{0}）。再按一次「儲存」試試。": "Not saved yet: the notes folder can't be written to ({0}). Try “Save” again.",
 	"先寫一句自己的話，再按「儲存」。": "Write a sentence in your own words first, then press “Save”.",
 	"先寫下一步要做什麼，再按「儲存」。": "Write what to do next first, then press “Save”.",
-	"這篇文獻還沒放進任何分類。先在 Zotero 把它拖進你的研究專案（左邊的分類），再按「儲存」。": "This paper isn't in any collection yet. In Zotero, drag it into your research project (a collection on the left), then press “Save”.",
+	"這篇文獻還沒放進研究專案（「自動分類」底下的不算）。先在 Zotero 把它拖進左邊的一個分類，再按「儲存」。": "This paper isn't in a research project yet (collections under Auto-classified don't count). In Zotero, drag it into one of your collections on the left, then press “Save”.",
 	"還沒存：找不到這則證據摘記的檔案，可能移走或刪掉了。再按一次「儲存」，會存成新的一則。": "Not saved yet: the file of this evidence note can't be found; it may have been moved or deleted. Press “Save” again to save it as a new note.",
 	"還沒存：這段已經有一則證據摘記，現在寫的是「{0}」。要換成你這裡寫的，再按一次「儲存」；要留著那一句，按「取消」。": "Not saved yet: this passage already has an evidence note, which now says “{0}”. To replace it with what you wrote here, press “Save” again. To keep it, press “Cancel”.",
 	"還沒存：這則證據摘記是較新版的 ZotMax 寫的。先更新這台電腦的 ZotMax，再來改。": "Not saved yet: a newer ZotMax wrote this evidence note. Update ZotMax on this computer, then edit it.",

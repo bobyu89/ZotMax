@@ -97,7 +97,8 @@ function makeEnv({ prefs, fetch, confirm = () => true }) {
 			getByParent: id => [...collections.values()].filter(c => c.parentID === id),
 		},
 		// tags.js: getID(name) → tagID, or false when no item has ever had the tag
-		Tags: { getID: name => (knownTags.has(name) ? 1 : false) },
+		// Zotero.Tags.getID() is not here on purpose: a call while a new tag is being saved makes Zotero 10 and 11 forget it
+		DB: { valueQueryAsync: async (sql, names) => (/^SELECT 1 FROM tags WHERE name IN \(\?(, \?)*\) LIMIT 1$/.test(sql) && names.some(n => knownTags.has(n)) ? 1 : false) },
 		Styles: { get: () => null },
 		ProgressWindow: class {
 			constructor() {
@@ -352,7 +353,8 @@ test("item menu and item pane set screening decisions as tags; batch selections 
 	let fresh = paper(env, 9);
 	let body2 = doc.createElement("div");
 	section.onRender({ doc, body: body2, item: fresh, setSectionSummary: () => {} });
-	assert.ok([...body2.querySelectorAll("span")].some(s => s.textContent === "篩選：尚未篩選"));
+	let undecided = [...body2.querySelectorAll("span")].find(s => s.textContent === "篩選：尚未篩選").parentNode;
+	await settle(() => undecided.style.display === "flex");
 	assert.deepEqual(env.errors, []);
 });
 
@@ -362,7 +364,8 @@ test("item pane has no screening row before any screening", async () => {
 	let doc = new JSDOM("").window.document;
 	let body = doc.createElement("div");
 	env.panes[0].onRender({ doc, body, item, setSectionSummary: () => {} });
-	assert.ok(![...body.querySelectorAll("span")].some(s => /^篩選：/.test(s.textContent)));
+	await new Promise(ok => setTimeout(ok, 20));
+	assert.ok(![...body.querySelectorAll("span")].some(s => /^篩選：/.test(s.textContent) && s.parentNode.style.display !== "none"));
 });
 
 test("duplicates: grouped by DOI and title + year, tagged after confirmation, never merged", async () => {
@@ -639,6 +642,22 @@ test("the PRISMA note has two possible names: an empty note is taken over, one w
 	assert.deepEqual([...out.outputs], ["Notion"]);
 	assert.equal(fs.readFileSync(file, "utf8"), before);
 	assert.equal(fs.existsSync(path.join(dir, "A (COLL2) 證據表.csv")), true, "the earlier table stays");
+});
+
+test("the PRISMA note of a collection is found under its second name before an empty first one is taken over", async () => {
+	let env = await setup({ prefs: { "extensions.zotero-bridge.screening.notionParent": "" } });
+	let { ZB } = env.context;
+	let dir = path.join(env.vault, "Zotero", "Reviews");
+	let c = env.addCollection(3, "A", [paper(env, 1)]);
+	fs.mkdirSync(dir, { recursive: true });
+	fs.writeFileSync(path.join(dir, "A.md"), "---\nzotero_collection: \"library/collections/OTHER\"\n---\n");
+	await ZB.screening.generateReport(c);
+	let file = path.join(dir, "A (COLL3).md");
+	fs.writeFileSync(file, fs.readFileSync(file, "utf8") + "寫了三天的討論\n");
+	fs.writeFileSync(path.join(dir, "A.md"), "");
+	await ZB.screening.generateReport(c);
+	assert.match(fs.readFileSync(file, "utf8"), /寫了三天的討論/);
+	assert.equal(fs.readFileSync(path.join(dir, "A.md"), "utf8"), "");
 });
 
 test("an unreadable search log is named in the PRISMA note's checks", async () => {

@@ -21,7 +21,8 @@ test.before(async () => {
 /** The part of YAML our notes use: "key: value", JSON strings, numbers, block lists. */
 function frontmatter(text) {
 	let block = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(text);
-	if (!block) return undefined;
+	// Git's conflict marks: YAML that can't be read, so Obsidian's cache has no frontmatter
+	if (!block || /^(<<<<<<<|=======|>>>>>>>)/m.test(block[1])) return undefined;
 	let value = s => (/^"/.test(s) ? JSON.parse(s) : /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : s === "[]" ? [] : s);
 	let out = {}, key = "";
 	for (let line of block[1].split("\n")) {
@@ -668,6 +669,18 @@ test("with the keyboard: more rows, a form and back keep the place in the list",
 	assert.equal(saved(host).filter(r => r.type === "idea").length, 1, "pressed twice, saved once");
 });
 
+test("a long highlight cut off in 重點 is saved whole, and recognised when it was saved before", async (t) => {
+	let whole = "The trial was run in twelve wards of one hospital, and the intervention reduced falls among older inpatients over six months";
+	let old = record({ ...EVIDENCE, quote: whole });
+	let vault = VAULT();
+	vault[CHEN] += `\n- ==🟡${whole}== · [p. 5](${PDF})\n`;
+	let host = await open(t, { ...vault, ...inVault(old) });
+	host.note(CHEN, "preview", `<ul><li><mark>${whole.slice(0, 89)}…</mark> · <a href="${PDF.replace(/&/g, "&amp;")}">p. 5</a></li></ul>`).drag("The trial", "…");
+	await host.run("capture");
+	assert.match(host.ui.text, /這一段存過了/);
+	assert.ok(host.ui.text.includes(whole));
+});
+
 test("trash says which claims use the evidence; those then have to be checked until the student has dealt with it", async (t) => {
 	let e = record(EVIDENCE), c = claimOn("運動能減少跌倒。", e);
 	let host = await open(t, { ...VAULT(), ...inVault(e, c) });
@@ -702,6 +715,15 @@ test("a retraction that arrives with the next sync marks the evidence and the cl
 	await ui.click("我處理好了");
 	assert.match(ui.row(c.text).textContent, /已撤稿/);
 	assert.doesNotMatch(ui.row(c.text).textContent, /要回查/);
+});
+
+test("a note with Git's conflict marks in its properties stays in the list, and its claim keeps it", async (t) => {
+	let e = record(EVIDENCE), c = claimOn("運動能減少跌倒。", e);
+	let files = { ...VAULT(), ...inVault(e, c) };
+	files[e.path] = files[e.path].replace(/^(zm_text: .*)$/m, "<<<<<<< HEAD\n$1\n=======\n$1\n>>>>>>> other");
+	let host = await open(t, files);
+	assert.ok(host.ui.row(c.text));
+	assert.doesNotMatch(host.ui.row(c.text).textContent, /找不到了/);
 });
 
 test("a collection shows the records of its sub-collections and says where they are", async (t) => {
@@ -789,6 +811,8 @@ test("a note of a newer ZotMax is counted and never touched; a conflict copy is 
 	assert.match(host.ui.row(e.text).textContent, /同一則有 2 個檔案/);
 	await settle();
 	assert.deepEqual(host.writes, [], "reading writes nothing");
+	await host.ui.menu(e.text, "移到垃圾桶…");
+	assert.match(host.modals.at(-1).contentEl.textContent, /另一個檔案會留著/);
 });
 
 test("the table is made when asked for, names its columns, and is the student's from then on", async (t) => {

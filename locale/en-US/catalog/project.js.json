@@ -95,7 +95,7 @@
 	"{0}：": "{0}: ",
 	"還有 {0} 個": "{0} more",
 	"我的下一步：{0}": "My next step: {0}",
-	"只讀 Zotero 和你的筆記，不連網、不呼叫 AI；只有你按「儲存」或「做完了」時才會寫筆記。下一步只是建議，做不做由你決定。": "Only reads Zotero and your notes; no network, no AI. Your notes are written only when you press “Save” or “Done”. The next steps are only suggestions; whether to do them is up to you.",
+	"只讀 Zotero 和你的筆記，不連網、不呼叫 AI；你按按鈕時才會寫筆記。下一步只是建議，做不做由你決定。": "Only reads Zotero and your notes; no network, no AI. Your notes are written only when you press a button. The next steps are only suggestions; whether to do them is up to you.",
 	"我的下一步": "My next step",
 	"＋ 寫下我的下一步": "+ Write my next step",
 	"寫下我的下一步": "Write my next step",

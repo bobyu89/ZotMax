@@ -510,11 +510,15 @@
 		if (focused) (button.parentNode.hasAttribute("hidden") ? line : button).focus();
 	}
 
+	// Back from Obsidian, which made .obsidian or updated the plugin meanwhile. An install's own message stays
+	const companionFocus = () => refreshCompanion({ keepStatus: !!document.getElementById("zb-companion-status")?.textContent });
+
 	function setupCompanion() {
 		let button = document.getElementById("zb-companion-install");
 		if (!button || button.zbWired) return;
 		button.zbWired = true;
 		button.addEventListener("command", installCompanion);
+		window.addEventListener("focus", companionFocus);
 	}
 
 	/** False when ZotMax was set to another language than Zotero, whose Fluent would mix the two (languages.js). */
@@ -1782,6 +1786,7 @@
 					observers = null;
 					teardownNav();
 					teardownMultiComputer();
+					window.removeEventListener("focus", companionFocus);
 				}, { once: true });
 			}
 			// A section asked for before the pane loaded (opens once the pane is on screen)

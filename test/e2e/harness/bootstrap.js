@@ -1158,6 +1158,35 @@ const TESTS = [
 		},
 	},
 	{
+		name: "the item pane shown while an item with a new tag is being saved doesn't make Zotero forget the tag",
+		needs: ["create items with PDF attachments in the real library"],
+		async fn(d) {
+			let doc = Zotero.getMainWindow().document;
+			let make = tag => {
+				let item = new Zotero.Item("journalArticle");
+				item.setField("title", tag);
+				item.addTag(tag);
+				return item;
+			};
+			let forgotten = [];
+			for (let i = 0; i < 5; i++) {
+				let tag = "e2e-pane-tag-" + i;
+				let first = make(tag);
+				let saved = false;
+				let saving = first.saveTx().finally(() => { saved = true; });
+				while (!saved) {
+					zb().screening.renderPaneRow(doc, doc.createElement("div"), ctx.book);
+					await new Promise(ok => Services.tm.dispatchToMainThread(ok));
+				}
+				await saving;
+				if (Zotero.Tags.getID(tag) === false) forgotten.push(tag);
+				await first.eraseTx();
+			}
+			d.forgotten = forgotten;
+			check(!forgotten.length, `Zotero no longer knows ${forgotten.join(", ")}: saving another item with it would fail`);
+		},
+	},
+	{
 		name: "bibliography export writes references.json (itemToCSLJSON) and references.bib",
 		needs: ["sync to Obsidian writes notes, frontmatter, .base and Chinese APA (ZB.main.run, ai: none)"],
 		async fn(d) {

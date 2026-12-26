@@ -446,13 +446,16 @@
 		if (before.values) restore(before.values);
 	}
 
-	/** The identity with the fewest switches differing from values; ties go graduate, clinical, complete. */
-	function closestIdentity(values = snapshot()) {
+	/**
+	 * The identity with the fewest switches differing from values; ties go graduate, clinical, complete. ignore: ids
+	 * that don't count.
+	 */
+	function closestIdentity(values = snapshot(), ignore = []) {
 		let best = null;
 		let bestCount = Infinity;
 		for (let name of IDENTITY_ORDER) {
 			let d = identityDiff(name, values);
-			let count = d.on.length + d.off.length;
+			let count = [...d.on, ...d.off].filter(id => !ignore.includes(id)).length;
 			if (count < bestCount) {
 				best = name;
 				bestCount = count;
@@ -587,7 +590,7 @@
 		// The planet switch itself, not isEnabled(): with 研究儀表板 off the quests stay hidden through
 		// requires (weeklyQuests → planetMap → dashboard), and turning it back on brings both, as in 0.43.0
 		if (!ownValue(s, "feature.weeklyQuests")) s.set("feature.weeklyQuests", rawValue("planetMap"));
-		if (!ownValue(s, IDENTITY_PREF, "string")) s.set(IDENTITY_PREF, closestIdentity(snapshot()));
+		if (!ownValue(s, IDENTITY_PREF, "string")) s.set(IDENTITY_PREF, closestIdentity(snapshot(), FEATURES.filter(f => f.since > 13).map(f => f.id)));
 		s.set(NOTICE_PREF, "pending");
 		return { fresh: false, identity: identity(), pinned };
 	}

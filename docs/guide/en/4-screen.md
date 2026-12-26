@@ -90,6 +90,9 @@ You get these files and pages:
   - **Consistency check**: for example, a paper excluded at full text without a reason, or a duplicate that still has a screening decision. Each entry links back to Zotero. When “Retraction alerts” is on, an included study that Zotero marks as retracted comes first, with the question how you will handle it. **The counts and your screening tags don't change.**
   - **Evidence table**: study design, sample size, setting/country, population, intervention/comparison, outcomes, evidence level and appraisal, taken from the AI note of each paper. Without an AI note, the cells stay empty and the paper is listed in the consistency check. Retracted studies have ⛔ in front.
 - **CSV** `Zotero/30 Appraisal and Synthesis/<collection> evidence table.csv` (UTF-8 with BOM, so Excel shows all characters correctly), with more columns.
+  - **A table you changed in Excel is not overwritten.** When you create it again, your old file is kept as `<collection> evidence table (kept 2026-12-26).csv` and the new one gets the usual name. Your changes are not copied into the new file. The first time after an upgrade, one extra copy of the old file may be kept.
+  - If the CSV is open in Excel, it can't be written, but the note is still updated. Close Excel and create it again.
+- Two collections with the same name each get their own note; neither overwrites the other.
 - **Notion** (optional): fill in “Notion parent page for PRISMA pages” (if it is empty, the parent page of literature comparisons is used). The same collection always updates the same page.
 
 When you create it again, only the automatic sections and the plugin's own frontmatter are overwritten. “✍️ My notes” is kept.

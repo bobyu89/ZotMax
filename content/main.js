@@ -609,7 +609,14 @@
 			if (found) {
 				let name = fileName(found);
 				if (opts.rename && name !== basename && name !== altName) {
+					let from = found.relParts.join("/").replace(/\.md$/i, "");
 					name = (await renameNote(found, basename, altName, zoteroKey)) || name;
+					let to = found.relParts.join("/").replace(/\.md$/i, "");
+					// Links to it elsewhere (the evidence notes' 「文獻筆記」) follow, also when it moved in this run
+					if (opts.moves && to !== from) {
+						for (let [k, v] of opts.moves) if (v === from) opts.moves.set(k, to);
+						opts.moves.set(from, to);
+					}
 				}
 				return obsidianTarget(settings, found.relParts.slice(0, -1), name);
 			}

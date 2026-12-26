@@ -185,3 +185,18 @@ test("projects: one line each, sub-collections belong to the project, duplicates
 	assert.deepEqual(R.parseProjects("not json"), []);
 	assert.deepEqual(R.unique([{ id: "a", time: 1 }, { id: "a", time: 2 }, { id: "b", time: 1 }]).map(r => [r.id, r.time, (r.copies || []).length]), [["a", 2, 1], ["b", 1, 0]]);
 });
+
+test("lines that Markdown would hide or take for ZotMax's own stay text; only [ ] and [x] are steps; pictures survive an edit", () => {
+	for (let text of ["運動組跌倒少三成。\n[限制]: 只看住院病人", "[^1]: 註腳", "跌倒少三成。\n[Chen, 2024, p. 5](zotero://open-pdf/library/items/A?page=5) 也這樣說\n但只看住院病人。"]) {
+		let file = R.note({ type: "idea", id: EVIDENCE.id, project: EVIDENCE.project, name: EVIDENCE.name, time: 1, text }, { lang: "zh-TW" });
+		assert.equal(R.parse(file).text, text);
+		assert.doesNotMatch(file.split("---\n").at(-1), /^\[[^\]\n]+\](:|\(zotero:)/m);
+	}
+	let file = R.note({ type: "idea", id: EVIDENCE.id, project: EVIDENCE.project, name: EVIDENCE.name, time: 1, text: "想法" }, { lang: "zh-TW" });
+	let steps = R.parse(file + "\n- [-] 不做了\n- [1] Chen 2024\n- [ ] 查附錄\n- [x] 寄信\n").steps;
+	assert.deepEqual(steps.map(s => [s.text, s.done]), [["查附錄", false], ["寄信", true]]);
+	// The student added a picture and a mark in Obsidian; then edits the sentence in the panel
+	let rich = file.replace(/^想法$/m, "看 ![[表1.png]]，<mark>重點</mark>");
+	assert.notEqual(rich, file);
+	assert.match(R.revise(rich, { text: "先看 ![[表1.png]]，<mark>重點</mark>" }, { lang: "zh-TW" }), /^先看 !\[\[表1\.png\]\]，<mark>重點<\/mark>$/m);
+});

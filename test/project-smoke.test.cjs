@@ -929,7 +929,7 @@ test("on: 我的下一步 under the banner, evidence notes by paper in stage 5, 
 	let write = root.querySelector('[data-zb-stage="write"] details');
 	assert.equal(write.querySelector("summary").textContent, "主張：3 句（2 句要回查）");
 	assert.deepEqual([...write.querySelectorAll("li")].map(li => li.textContent), ["運動能減少跌倒", "夜間要加強巡房要回查", "成本不高要回查"]);
-	assert.equal(root.querySelector(".zb-pj-fine").textContent, "只讀 Zotero 和你的筆記，不連網、不呼叫 AI；只有你按「儲存」或「做完了」時才會寫筆記。下一步只是建議，做不做由你決定。");
+	assert.equal(root.querySelector(".zb-pj-fine").textContent, "只讀 Zotero 和你的筆記，不連網、不呼叫 AI；你按按鈕時才會寫筆記。下一步只是建議，做不做由你決定。");
 
 	// The copy and the topic page's block
 	click(root.querySelector('[data-zb-foot="copy"]'));

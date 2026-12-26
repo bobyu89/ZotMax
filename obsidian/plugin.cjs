@@ -50,7 +50,7 @@ const TEXT = {
 		checkElsewhere: "其他研究專案有主張要回查：",
 		missing: "找不到的證據摘記",
 		copies: "同一則有 {0} 個檔案", openCopy: "打開另一份：{0}",
-		newer: "有 {0} 則筆記是比較新的 ZotMax 寫的，這裡讀不到。請更新外掛：在 Zotero 的 設定 → ZotMax → 筆記資料夾 按「更新 Obsidian 外掛」。",
+		newer: "有 {0} 則筆記是比較新的 ZotMax 寫的，這裡讀不到。請更新外掛：在 Zotero 的 設定 → ZotMax → 同步 → 筆記資料夾 按「更新 Obsidian 外掛」。",
 		table: "用表格看", tableName: "證據摘記與主張",
 		tableType: "類型", tableText: "我的一句話", tablePaper: "文獻", tablePage: "頁碼", tableNote: "筆記", tableAll: "全部",
 		tableOff: "表格要用 Obsidian 1.9 以後的「資料庫」核心外掛。到 設定 → 核心外掛程式 打開它，再按一次。",
@@ -78,7 +78,7 @@ const TEXT = {
 		editedElsewhere: "這則筆記在別的地方改過，現在寫的是「{0}」。再按一次「儲存」，就換成你這裡寫的。",
 		failed: "還沒存：{0}。你寫的字還在，確認筆記資料夾可以寫入後再按一次。",
 		failedAction: "沒有完成：{0}",
-		trashTitle: "移到垃圾桶？", quoted: "「{0}」", trashCited: "有 {0} 句主張引用這筆證據摘記，移走後會標「要回查」：", trashOk: "移到垃圾桶",
+		trashTitle: "移到垃圾桶？", quoted: "「{0}」", trashCited: "有 {0} 句主張引用這筆證據摘記，移走後會標「要回查」：", trashCopy: "只會移走這一個檔案，同一則的另一個檔案會留著。", trashOk: "移到垃圾桶",
 		nameTitle: "先幫研究取個名字", nameLabel: "研究專案的名稱", nameHint: "之後可以改，也可以接到 Zotero 分類。", create: "建立",
 		connectFirst: "這裡還沒有 Zotero 的分類清單。在 Zotero 用 ZotMax 把一篇文獻同步到這個資料夾，你的分類就會列出來。",
 		orName: "也可以先自己取一個名字，之後再接到 Zotero 分類。",
@@ -108,13 +108,13 @@ const TEXT = {
 		noClaimYet: "Save a few evidence notes first, then build a claim on them.",
 		search: "Search evidence notes", notFound: "No evidence note matches.",
 		noPaper: "No paper attached",
-		page: "p.\u00a0{0}", pdf: "PDF", item: "Zotero", toPdf: "Open the PDF", toItem: "Open in Zotero",
+		page: "p.\u00a0{0}", pdf: "PDF", item: "Zotero", toPdf: "Back to the PDF", toItem: "Open in Zotero",
 		retracted: "Retracted", check: "To check",
 		checkRetracted: "It cites a retracted paper: {0}", checkMissing: "An evidence note it cites can't be found", handled: "I've dealt with it", handledDone: "Noted. The “Retracted” label stays.",
 		checkElsewhere: "Claims to check in other research projects:",
 		missing: "Evidence note not found",
 		copies: "{0} files of this note", openCopy: "Open the other copy: {0}",
-		newer: "{0} note was written by a newer ZotMax and can't be read here. Update the plugin: in Zotero, Settings → ZotMax → Notes folder, press “Update the Obsidian plugin”.|{0} notes were written by a newer ZotMax and can't be read here. Update the plugin: in Zotero, Settings → ZotMax → Notes folder, press “Update the Obsidian plugin”.",
+		newer: "{0} note was written by a newer ZotMax and can't be read here. Update the plugin: in Zotero, Settings → ZotMax → Sync → Notes folder, press “Update the Obsidian plugin”.|{0} notes were written by a newer ZotMax and can't be read here. Update the plugin: in Zotero, Settings → ZotMax → Sync → Notes folder, press “Update the Obsidian plugin”.",
 		table: "View as a table", tableName: "Evidence and claims",
 		tableType: "Type", tableText: "My sentence", tablePaper: "Paper", tablePage: "Page", tableNote: "Note", tableAll: "All",
 		tableOff: "The table needs the core plugin “Bases” of Obsidian 1.9 or later. Turn it on in Settings → Core plugins, then try again.",
@@ -142,7 +142,7 @@ const TEXT = {
 		editedElsewhere: "This note was edited somewhere else and now says “{0}”. Press “Save” again to replace that with what you wrote here.",
 		failed: "Not saved yet: {0}. Your text is still here; check that the notes folder can be written to, then try again.",
 		failedAction: "That didn't work: {0}",
-		trashTitle: "Move to trash?", quoted: "“{0}”", trashCited: "{0} claim cites this evidence note and will be marked “To check”:|{0} claims cite this evidence note and will be marked “To check”:", trashOk: "Move to trash",
+		trashTitle: "Move to trash?", quoted: "“{0}”", trashCited: "{0} claim cites this evidence note and will be marked “To check”:|{0} claims cite this evidence note and will be marked “To check”:", trashCopy: "Only this file goes; the other file of this note stays.", trashOk: "Move to trash",
 		nameTitle: "Give your research a name", nameLabel: "Name of the research project", nameHint: "You can rename it later, or link it to a Zotero collection.", create: "Create",
 		connectFirst: "The list of your Zotero collections isn't here yet. In Zotero, sync any paper to this folder with ZotMax, and your collections will be listed.",
 		orName: "Or give it a name of your own now, and link it to a Zotero collection later.",
@@ -223,7 +223,9 @@ class Store {
 					retracted: fm.retraction === "retracted",
 				});
 			}
-			if (cache ? !(fm && fm.zm_version) : !this.files.has(file.path)) continue;
+			// Properties Obsidian can't read (Git's conflict marks in them, a stray colon): records.js still can
+			let unread = cache && !fm && file.path.startsWith(`${Records.FOLDER}/`);
+			if (!unread && (cache ? !(fm && fm.zm_version) : !this.files.has(file.path))) continue;
 			seen.add(file.path);
 			let known = this.files.get(file.path);
 			if (known && known.file === file && known.mtime === file.stat.mtime) continue;
@@ -339,7 +341,9 @@ class Store {
 		let known = [...this.projects.values()];
 		let hits = known.filter(p => paper.collections.includes(p.name) && libraryOf(p.key) === library);
 		hits = hits.filter(p => !hits.some(q => q !== p && Records.family(p.key, known).has(q.key)));
-		if (hits.length === 1) return { key: hits[0].key };
+		// Another of its collections isn't in the list (renamed since the last sync): the one that is may be the wrong one
+		let unknown = this.zotero.length && paper.collections.some(name => !known.some(p => p.name === name && libraryOf(p.key) === library));
+		if (hits.length === 1 && !(unknown && current && !Records.family(current, known).has(hits[0].key))) return { key: hits[0].key };
 		if (hits.length) {
 			let near = Records.family(current, known);
 			let inside = hits.filter(p => near.has(p.key));
@@ -964,9 +968,11 @@ class Panel {
 	}
 
 	async trash(r) {
-		let claims = r.type === "evidence" ? this.store.citing(r.id) : [];
+		// Another file of this note takes its place: no claim loses its evidence
+		let more = (r.copies || []).length;
+		let claims = r.type === "evidence" && !more ? this.store.citing(r.id) : [];
 		let sure = await ask(this.app, {
-			title: this.t("trashTitle"), text: [this.t("quoted", Records.short(r.text, 60)), claims.length ? this.t("trashCited", claims.length) : ""],
+			title: this.t("trashTitle"), text: [this.t("quoted", Records.short(r.text, 60)), more ? this.t("trashCopy") : claims.length ? this.t("trashCited", claims.length) : ""],
 			items: claims.map(c => Records.short(c.text, 60)), ok: this.t("trashOk"), cancel: this.t("cancel"),
 		});
 		if (!sure) return;
@@ -978,7 +984,7 @@ class Panel {
 	// ── Forms
 
 	/** 「把選取的文字存成證據摘記」, from the button, the command or the note's menu. */
-	capture() {
+	async capture() {
 		let { store } = this;
 		if (!store.ready) return;
 		let found = readSelection(this.app, this.plugin.lastLeaf);
@@ -987,6 +993,12 @@ class Panel {
 			if (this.page) new Notice(message);
 			else this.showSelection(message);
 			return;
+		}
+		// 重點 shows a long highlight cut off with 「…」; the same note has it whole further down
+		if (found.quote.endsWith("…") && /[?&]annotation=/.test(found.uri)) {
+			let whole = (await this.app.vault.cachedRead(found.file)).split("\n").filter(l => l.includes(`(${found.uri})`)).map(l => Records.passage(l).quote)
+				.sort((a, b) => b.length - a.length)[0];
+			if (whole) found.quote = whole;
 		}
 		let fm = (this.app.metadataCache.getFileCache(found.file) || {}).frontmatter || {};
 		// A full-text note belongs to the paper of its literature note

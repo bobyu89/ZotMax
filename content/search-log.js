@@ -899,7 +899,7 @@
 		return new Error({
 			newer: `「${sc.name}」的檢索日誌是較新版的 ZotMax 寫的，請先更新這台電腦的 ZotMax。這次沒有寫入，檔案沒有動。`,
 			locked: `「${sc.name}」的檢索日誌檔案現在讀不到，可能有別的程式正在用。這次沒有寫入，檔案沒有動，請稍後再試：${file}`,
-			broken: `「${sc.name}」的檢索日誌檔案壞了，也找不到備份。這次沒有寫入，檔案沒有動。請先備份這個檔案，再到 GitHub 回報問題：${file}`,
+			broken: `「${sc.name}」的檢索日誌檔案壞了，也找不到備份。這次沒有寫入，檔案沒有動。把這個檔案移到別的地方留著，就能重新開始記：${file}`,
 		}[kind]);
 	}
 
@@ -929,7 +929,7 @@
 		if (data && Number(data.v) > LOG_VERSION) throw logError(sc, file, "newer");
 		let fine = data && data.v === LOG_VERSION && data.scope === sc.key && Array.isArray(data.entries)
 			&& data.entries.every(e => e && typeof e.id === "string" && e.id.trim());
-		return fine ? { state: "ok", entries: data.entries } : { state: "broken", entries: [] };
+		return fine ? { state: "ok", entries: data.entries } : { state: "broken", blank: /^[\s\0]*$/.test(raw), entries: [] };
 	}
 
 	/**
@@ -962,7 +962,8 @@
 		let entries = json.entries;
 		if (json.state !== "ok" && file) {
 			let bak = await readJSON(file + ".bak", sc);
-			if (json.state === "broken" && bak.state !== "ok" && !copy) throw logError(sc, file, "broken");
+			// A blank file (a write cut off by a power cut) has nothing in it to protect: the log starts again
+			if (json.state === "broken" && !json.blank && bak.state !== "ok" && !copy) throw logError(sc, file, "broken");
 			entries = bak.entries;
 		}
 		return { scope: sc, entries: mergeEntries(entries, copy ? copy.entries : []), file, damaged: json.state === "broken", note, settings };
@@ -1023,7 +1024,10 @@
 			if (out.entries) {
 				let kept = log.damaged ? await putAside(log.file) : "";
 				await writeNow(log, out.entries);
-				if (kept) notify(`「${log.scope.name}」的檢索日誌檔案壞了，已從備份還原 ${restored} 筆。壞掉的檔案留在：${kept}`);
+				if (kept) {
+					notify(restored ? `「${log.scope.name}」的檢索日誌檔案壞了，已從備份還原 ${restored} 筆。壞掉的檔案留在：${kept}`
+						: `「${log.scope.name}」的檢索日誌檔案是空的，已重新開始記。原來的檔案留在：${kept}`);
+				}
 			}
 			return out.result;
 		});

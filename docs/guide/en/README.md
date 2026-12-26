@@ -11,6 +11,8 @@
 - [Getting started](setup.md): install ZotMax in 5 minutes, the setup wizard, language, where notes go (Obsidian, a plain folder, Notion or only Zotero), AI services, AI websites without an API key, identities and feature switches, and where everything is
 - [Project page, home page and topic pages](project-page.md): how far each stage is and what to do next, the overview pages in your notes folder, the folder structure, planets and islands, the synonym list and concept notes
 
+Teachers can start with the [practice exercise](classroom.md) for a class.
+
 ## The six stages of a study
 
 | Stage | What the page covers |
@@ -19,18 +21,20 @@
 | [2 Searching](2-search.md) | Quick medical literature search, search log and PRISMA-S, search validation, citation searching |
 | [3 Daily new papers](3-inbox.md) | Topic search bot, PubMed watch, auto-classification |
 | [4 Screening](4-screen.md) | Screening tags, duplicates, PRISMA 2020, retraction alerts |
-| [5 Reading and appraisal](5-read.md) | Sync and literature notes, AI notes, appraisal forms (CASP, JBI), appraisal coach, GRADE, statistics |
-| [6 Writing](6-write.md) | Outline, gap argument cards, draft check, progress reports, literature comparison, PICO table, Word and Pandoc |
+| [5 Reading and appraisal](5-read.md) | Sync and literature notes, AI notes, appraisal forms (CASP, JBI), appraisal coach, [evidence notes](evidence-notes.md), GRADE, statistics |
+| [6 Writing](6-write.md) | [Claims](evidence-notes.md#write-a-claim), outline, gap argument cards, draft check, progress reports, literature comparison, PICO table, Word and Pandoc |
 
 Every page starts with the main point. Then it tells you where the commands are, which switches they need, what is different without Obsidian, and shows one example with made-up data.
 
 ## More
 
+- [Evidence notes and claims](evidence-notes.md): save a highlight as an evidence note, my next step, the optional Obsidian plugin, where the files are
+- [Practice exercise: for teachers](classroom.md): a 50-minute plan, the class folder, what happens to the answers
 - [FAQ, privacy and costs](faq.md): troubleshooting, what is sent to an AI and when, what it costs, how to report a problem
 - [Sync your notes with GitHub](sync-github.md): one notes folder on two computers
 - [Changelog](changelog.md): what changed in each version
 
-Some things exist in Chinese only: the names of Taiwan's databases, and the website (install wizard, quick search and appraisal form on the web). You don't need the website: everything on it is also in the plugin or in this guide.
+Some things exist in Chinese only: the names of Taiwan's databases, and three pages of the website (install wizard, quick search and appraisal form). You don't need these pages: everything on them is also in the plugin or in this guide. The [practice exercise](https://bobyu89.github.io/ZotMax/classroom.html?lang=en) on the website is in English too.
 
 ## Three principles
 

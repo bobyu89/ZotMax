@@ -973,7 +973,7 @@ test("存證據: an image has no quote and starts from the student's comment; a 
 	write(p.form(p.red).querySelector("textarea"), "單一醫院");
 	p.button(p.red, "儲存").click();
 	await until(() => p.form(p.red).querySelector("[role=alert]").textContent, "no project");
-	assert.match(p.form(p.red).querySelector("[role=alert]").textContent, /^這篇文獻還沒放進任何分類/);
+	assert.match(p.form(p.red).querySelector("[role=alert]").textContent, /^這篇文獻還沒放進研究專案/);
 	// Put into one now: the same form saves
 	item.collections = [5, 9];
 	p.button(p.red, "儲存").click();

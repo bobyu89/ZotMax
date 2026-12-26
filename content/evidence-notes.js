@@ -38,12 +38,12 @@
 	}
 
 	const MESSAGES = {
-		noFolder: path => `還沒存：找不到筆記資料夾「${path}」。資料夾在 OneDrive 或隨身碟的話，先接上，再按一次「儲存」；換了位置就到 設定 → ZotMax → 筆記資料夾 重選。`,
-		noFolderDone: path => `找不到筆記資料夾「${path}」。資料夾在 OneDrive 或隨身碟的話，先接上，再按一次「做完了」；換了位置就到 設定 → ZotMax → 筆記資料夾 重選。`,
+		noFolder: path => `還沒存：找不到筆記資料夾「${path}」。資料夾在 OneDrive 或隨身碟的話，先接上，再按一次「儲存」；換了位置就到 設定 → ZotMax → 同步 → 筆記資料夾 重選。`,
+		noFolderDone: path => `找不到筆記資料夾「${path}」。資料夾在 OneDrive 或隨身碟的話，先接上，再按一次「做完了」；換了位置就到 設定 → ZotMax → 同步 → 筆記資料夾 重選。`,
 		notWritten: e => `還沒存：寫不進筆記資料夾（${e}）。再按一次「儲存」試試。`,
 		empty: "先寫一句自己的話，再按「儲存」。",
 		emptyStep: "先寫下一步要做什麼，再按「儲存」。",
-		noProject: "這篇文獻還沒放進任何分類。先在 Zotero 把它拖進你的研究專案（左邊的分類），再按「儲存」。",
+		noProject: "這篇文獻還沒放進研究專案（「自動分類」底下的不算）。先在 Zotero 把它拖進左邊的一個分類，再按「儲存」。",
 		gone: "還沒存：找不到這則證據摘記的檔案，可能移走或刪掉了。再按一次「儲存」，會存成新的一則。",
 		changed: text => `還沒存：這段已經有一則證據摘記，現在寫的是「${text}」。要換成你這裡寫的，再按一次「儲存」；要留著那一句，按「取消」。`,
 		newer: "還沒存：這則證據摘記是較新版的 ZotMax 寫的。先更新這台電腦的 ZotMax，再來改。",
@@ -344,8 +344,16 @@
 		}
 	}
 
+	// One write after the other: two at once could pick the same new name, or undo each other's change of a file
+	let writing = Promise.resolve();
+	const inTurn = fn => (...args) => {
+		let done = writing.then(() => fn(...args));
+		writing = done.catch(() => {});
+		return done;
+	};
+
 	/** A new record as its own file: { file, rel } added to the record. */
-	async function create(settings, fields, opts = {}) {
+	const create = inTurn(async (settings, fields, opts = {}) => {
 		let now = new Date();
 		let r = Object.assign({ id: newID(now.getTime()), time: now.getTime() }, fields);
 		let text = records.note(r, Object.assign({ lang: language() }, opts));
@@ -368,7 +376,7 @@
 		await write(file, text);
 		shareProjects(settings);
 		return Object.assign(r, { file, rel: [...parts, PathUtils.filename(file)].join("/") });
-	}
+	});
 
 	/** The file of a record as it is now, also when it was renamed or moved inside ZotMax/Records: { file, text }, or null. */
 	async function current(settings, record) {
@@ -462,7 +470,7 @@
 	 * Change a step (from read()) where it lives. inPref(row) → the row, or null to drop it; edit(file text) → the file
 	 * text. Resolves to false when the step isn't there any more: finished, reworded or deleted somewhere else meanwhile.
 	 */
-	async function changeStep(settings, step, inPref, edit, message) {
+	const changeStep = inTurn(async (settings, step, inPref, edit, message) => {
 		if (!step.file) {
 			let all = storedSteps();
 			let rows = Array.isArray(all[step.project]) ? all[step.project] : [];
@@ -480,7 +488,7 @@
 		if (fresh === now.text) return false;
 		await write(now.file, fresh);
 		return true;
-	}
+	});
 
 	/** 「做完了」: the box is ticked in the note; a step in the pref goes. */
 	function finishStep(settings, step) {

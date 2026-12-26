@@ -2,7 +2,7 @@
 
 [User guide](README.md) › 5 Reading and appraisal
 
-**In short**: syncing puts each paper's bibliographic details, PDF highlights, your notes and your appraisal into one note that you can read in 10 seconds (in Obsidian, a plain folder or Notion). If you want, an AI writes a study note first. It is a **draft**: check every number against the paper. In the appraisal form you go through CASP or JBI item by item, and once you have verified it, your result replaces the AI's first pass. In the appraisal coach you answer first, then see how an AI answers from the paper alone. GRADE rates the certainty of evidence for each outcome.
+**In short**: syncing puts each paper's bibliographic details, PDF highlights, your notes and your appraisal into one note that you can read in 10 seconds (in Obsidian, a plain folder or Notion). If you want, an AI writes a study note first. It is a **draft**: check every number against the paper. In the appraisal form you go through CASP or JBI item by item, and once you have verified it, your result replaces the AI's first pass. In the appraisal coach you answer first, then see how an AI answers from the paper alone. You can save a passage you want to use in your thesis as an **evidence note**. GRADE rates the certainty of evidence for each outcome.
 
 ## Where the commands are
 
@@ -14,7 +14,7 @@
 | Sync to Obsidian Only, Sync to Notion Only, Sync Reading Status, Reorganise Obsidian folders… | More… | More… | 5 Reading and appraisal | Items, collections |
 | Explain the Selected Statistics | — | — | 5 Reading and appraisal | “ZotMax: Explain the statistics” in the popup when you select text in a PDF |
 
-The appraisal form is in the ZotMax panel on the right, under “Status”. “—” means that the feature is off by default for this identity; once you turn on its switch, the command appears under “More…”. Quick Commands (`Ctrl+Shift+P`, macOS `⇧⌘P`) finds every command, whatever your identity.
+The appraisal form is in the ZotMax panel on the right, under “Status”. The button that saves an evidence note is in the same panel, next to each highlight under “My highlights”. “—” means that the feature is off by default for this identity; once you turn on its switch, the command appears under “More…”. Quick Commands (`Ctrl+Shift+P`, macOS `⇧⌘P`) finds every command, whatever your identity.
 
 ## Switches
 
@@ -27,6 +27,7 @@ The appraisal form is in the ZotMax panel on the right, under “Status”. “�
 | ↳ AI key sentences | — | — | ✅ | Optional |
 | Appraisal form | ✅ | ✅ | ✅ | No AI |
 | Appraisal coach | ✅ | ✅ | ✅ | AI · paid; needs “Appraisal form” and “AI literature notes” on |
+| Evidence notes and next step | ✅ | — | ✅ | No network, no AI. If you upgraded from an older version, turn it on yourself |
 | GRADE certainty of evidence | ✅ | — | ✅ | No network, no AI |
 | Understand the statistics | — | — | ✅ | Optional · AI · paid |
 
@@ -34,6 +35,7 @@ The appraisal form is in the ZotMax panel on the right, under “Status”. “�
 - **Plain folder**: syncing writes the same literature notes as in a vault, as Markdown files, and the button in the panel is **Open the note file**. The cards (callouts) and `[[links]]` show as plain text there. The CSS snippet for the board and the `.base` table are not written.
 - **Zotero only**: a manual sync still generates the AI note and saves it as a child note under the item. You can read it under “Key points” in the ZotMax panel on the right. When the sync ends, ZotMax reminds you that you can choose a notes folder in Settings → ZotMax → Sync. Automatic sync never generates AI notes.
 - Appraisal forms, reading status and GRADE ratings are kept in Zotero and need no notes folder. When the appraisal summary or the GRADE summary is saved as a file, ZotMax asks you the first time where to put it.
+- Evidence notes work with a plain folder too. With no notes folder at all, ZotMax asks where to put them the first time you save one.
 
 In this guide, “Settings → Sync”, “Settings → AI” and so on are the tabs of ZotMax's own settings (Settings → ZotMax).
 
@@ -45,12 +47,14 @@ Mei included 14 papers at full text:
 2. She reads “Wang 2024”. The “Key points” board at the top of the note shows RCT, N = 120, CEBM 2 and the appraisal lights. Quotable sentences are marked ✅ (found in the paper) or ⚠️ (not found: check it yourself). She highlights main findings in yellow and limitations in red; after the next sync, the note groups them by colour.
 3. In the panel on the right she opens the **Appraisal form** (CASP RCT). The AI first pass is already filled in. She checks each item, changes two of them and ticks “I have verified this”.
 4. For one paper she uses **Appraisal coach: compare with AI**. The AI answers from the paper alone, and ZotMax lists the 2 items where it differs from her. She goes back to the paper and keeps her own answers.
-5. When all 14 are verified, she opens **GRADE certainty of evidence…** for the collection and rates “falls within 12 months”. RCTs start at “High”; she rates down 1 level for risk of bias and writes the reason herself.
+5. One passage is useful for her thesis. Under “My highlights” she clicks **Save note** and writes: “Works for inpatients; not known for older people living at home”.
+6. When all 14 are verified, she opens **GRADE certainty of evidence…** for the collection and rates “falls within 12 months”. RCTs start at “High”; she rates down 1 level for risk of bias and writes the reason herself.
 
 ## Tips
 
 - **Syncing again never overwrites what you wrote**, as long as you write in “✍️ My notes” or anywhere outside the ZotMax block.
 - An AI note is a draft: check the design, sample size, PICO and appraisal against the paper. Once you tick “I have verified this” in the appraisal form, your appraisal replaces the AI's values.
+- When you read a passage you can use, save it as an [evidence note](evidence-notes.md) at once, with a sentence of your own. Then you don't have to read the paper again when you write.
 - Run OCR on scanned PDFs first, so that the AI can read the full text.
 - The CASP and JBI items in ZotMax are paraphrased, **not the official wording**. In your report, cite the official checklist.
 
@@ -79,6 +83,10 @@ The last line has links to the full text, Zotero, Notion and the DOI. Below the 
 - **Image annotations**: tables and figures that you marked with “Select Area” in the PDF, and ink annotations, are synced with a screenshot. In Obsidian it is stored in `Attachments/` next to the note; in Notion it is uploaded as an image.
 - **Full-text notes**: next to each literature note is `<same file name> · Full text.md`. It is made from the text that Zotero has already extracted: hyphenated words joined, text split into paragraphs, sections such as Abstract, Methods and Results marked, headers and footers removed. Your highlights are coloured in place. It is rebuilt at every sync, so **write your thoughts in the literature note**. → Settings → Organise → Full-text notes
 - **Highlight colours have a meaning**: each of Zotero's 8 colours stands for something (by default yellow = Key finding, red = Limitation/question…), and the note groups your highlights by meaning. → Settings → Organise → Highlight colours and meanings
+
+### Save a highlight as an evidence note
+
+In the ZotMax panel, each highlight under “My highlights” has a **Save note** button. Answer “What does this passage support? What are its limits?” in one sentence. ZotMax keeps it with the passage, the page number and a link back to the PDF, and lists it on the project page. Syncing again doesn't change it. You can save evidence notes in Obsidian too, and use them to write claims: see [Evidence notes and claims](evidence-notes.md).
 
 ### What a literature note looks like
 

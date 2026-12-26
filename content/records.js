@@ -72,7 +72,9 @@
 	// A line of only - or = makes the line above it a heading, however short it is; $$ at the start of a line takes in
 	// everything up to the next $$, the rest of the note included
 	const guardStart = text => text.replace(/^([ \t]*)(#{1,6}(?=\s|$)|>|-+[ \t]*$|=+[ \t]*$|\|)/gm, "$1\\$2")
-		.replace(/^([ \t]*)([-*+])(?=\s+\[)/gm, "$1\\$2").replace(/^([ \t]*)(```|~~~|\$\$)/gm, "$1\\$2");
+		.replace(/^([ \t]*)([-*+])(?=\s+\[)/gm, "$1\\$2").replace(/^([ \t]*)(```|~~~|\$\$)/gm, "$1\\$2")
+		// 「[限制]: 只看住院病人」 is a link's address, which reading view doesn't show; a zotero: link at the start is our own line
+		.replace(/^([ \t]*)\[(?=[^\]\n]+\](?::|\(zotero:))/gm, "$1\\[");
 	/** The student's words in the body: their own **bold** and lists work. */
 	const own = text => guardStart(guard(lines(text)));
 	/** A paper's words in the body: nothing in them is formatting. */
@@ -219,7 +221,7 @@
 
 	// ── Body ────────────────────────────────────────────────────────────
 
-	const TASK = /^(\s*[-*+]\s+\[)([^\]])(\]\s+)(.*)$/;
+	const TASK = /^([ \t]*[-*+]\s+\[)([^\]])(\]\s+)(.*)$/;
 	const ROLE = new RegExp(`^- (?:${Object.values(WORDS).flatMap(w => ROLES.map(r => w[r])).join("|")})[：:]\\s*\\[\\[`);
 	/** A line ZotMax wrote below the sentence: the quote, the links, the evidence of a claim, a step. */
 	const managed = line => /^>/.test(line) || TASK.test(line) || ROLE.test(line) || /^\[[^\]]*\]\((?:zotero):\/\//.test(line);
@@ -236,7 +238,7 @@
 		let roles = [];
 		rows.forEach((l, line) => {
 			let m = TASK.exec(l);
-			if (m && m[4].trim()) steps.push({ text: plain(m[4].trim()), done: /x/i.test(m[2]), line });
+			if (m && /[ x]/i.test(m[2]) && m[4].trim()) steps.push({ text: plain(m[4].trim()), done: m[2] !== " ", line });
 			if (ROLE.test(l)) roles.push(line);
 		});
 		return { rows, start, end, steps, roles };
@@ -349,7 +351,7 @@
 			else {
 				let kept = new Map(rows.slice(parts.start, parts.end).map(l => [plain(l).trimEnd(), l]));
 				let typed = lines(changes.text).split("\n");
-				let links = new Set([...kept.values()].join("\n").match(/(?<![!\\])\[\[[^\]\n]+\]\]/g));
+				let links = new Set([...kept.values()].join("\n").match(/(?<!\\)(?:!?\[\[[^\]\n]+\]\]|!\[[^\]\n]*\]\([^)\n]*\)|<\/?[a-z][^>\n]*>)/gi));
 				let fresh = own(changes.text).split("\n").map((l, k) => kept.get(typed[k]) || [...links].reduce((x, link) => x.replaceAll(guard(link), () => link), l));
 				if (parts.end === parts.start && parts.start < rows.length) fresh.push("");
 				edits.push([parts.start, parts.end - parts.start, fresh]);
@@ -399,7 +401,7 @@
 	}
 
 	/**
-	 * The file with an open step worded anew (「改寫」). Found by its text like tick(), because a record can hold several
+	 * The file with an open step worded anew (「修改」). Found by its text like tick(), because a record can hold several
 	 * steps and revise() only knows the first. The file unchanged when the step is gone or done.
 	 */
 	function reword(file, text, fresh) {

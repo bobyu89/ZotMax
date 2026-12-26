@@ -10,6 +10,12 @@ On this page: [Questions and troubleshooting](#questions-and-troubleshooting) ·
 
 **I use a plain folder. Why do I see `> [!…]` and `[[…]]` in my notes?** They are Obsidian's syntax for cards (callouts) and links. Other Markdown apps show them as quoted text and square brackets, but all the content is there. To see the cards, open the folder in Obsidian.
 
+**Do I need the ZotMax plugin for Obsidian?** No. You can write evidence notes and next steps in Zotero, and a plain folder is enough to save them. You need the plugin only to write claims, or to save evidence notes in Obsidian. It uses no AI and no network, and your notes stay if you remove it. See [Evidence notes and claims](evidence-notes.md).
+
+**There is no “Save note” next to my highlights?** If you upgraded from an older version, the switch “Evidence notes and next step” is off. It is also off by default for 🩺 Clinical EBP report. Turn it on in Settings → ZotMax → Features → “Advanced: each switch”.
+
+**I installed the Obsidian plugin but can't find it?** Close Obsidian and open it again, then go to Settings → Community plugins. If there is an “Exit Restricted mode” button, press it first, then turn on “ZotMax” in the list. If it isn't in the list, Obsidian has probably opened a different folder from the one in the ZotMax settings.
+
 **Can I use ZotMax without an API key?** Yes. Syncing, reading status, the appraisal form, screening and PRISMA, the dashboard and the search links don't need AI. You can also make AI notes without a key: in Settings → ZotMax → AI, choose the provider “AI website (copy and paste, no API key)”, and follow [AI websites](setup.md#ai-websites-no-api-key). If you want automatic notes for many papers without paying, OpenRouter has free models (no credit card; about 50 requests a day if you never bought credits).
 
 **I have ChatGPT Plus or Claude Pro. Can I use it directly?** A subscription can't be used as an API key, but you can use [AI websites](setup.md#ai-websites-no-api-key): paste the prompt into the ChatGPT or Claude website, then paste the answer back. You get the same complete AI note.
@@ -95,7 +101,7 @@ On this page: [Questions and troubleshooting](#questions-and-troubleshooting) ·
 | AI summary in the progress report (unticked by default) | The data listed in the report |
 | Research topic wizard (when you press “Ask … to Suggest Keywords”) | The one sentence with your research topic, and the instruction to list only keywords in a fixed format |
 
-**These never call an AI**: the project page, automatic sync, automatic PubMed checks, the research dashboard and home page, topic pages, concept notes, full-text notes, screening and PRISMA (including the search health check), the search log and the search string check, search validation, retraction alerts, the PICO question card and its search terms, the appraisal form (without the Appraisal coach), the progress report itself, advisor meetings (suggested questions, decision log, defense question bank), the draft synthesis check and gap argument cards. The Zotero child notes of the appraisal form are not sent to the AI.
+**These never call an AI**: the project page, automatic sync, automatic PubMed checks, the research dashboard and home page, topic pages, concept notes, full-text notes, screening and PRISMA (including the search health check), the search log and the search string check, search validation, retraction alerts, the PICO question card and its search terms, the appraisal form (without the Appraisal coach), the progress report itself, advisor meetings (suggested questions, decision log, defense question bank), the draft synthesis check, gap argument cards, and evidence notes and claims (including the Obsidian plugin). The Zotero child notes of the appraisal form are not sent to the AI.
 
 **Other connections**:
 - **Notion**: when you sync.

@@ -549,6 +549,12 @@ test("no copy to restore from, a newer ZotMax's log or a file in use: nothing is
 		assert.equal(fs.readFileSync(file, "utf8"), text);
 		same(fs.readdirSync(path.dirname(file)), [path.basename(file)]);
 	}
+	// Blank (a power cut): nothing in it to protect, so the log starts again and the file is kept
+	env.locked.clear();
+	fs.writeFileSync(file, "\0\0\0");
+	await log.append(c, { database: "Embase" });
+	same((await log.read(c)).entries.map(e => e.database), ["Embase"]);
+	assert.match(env.descriptions.at(-1), /檢索日誌檔案是空的，已重新開始記/);
 	// Without a query there is nothing to copy
 	log.runtime.form = prefill => ({ entry: Object.assign({}, prefill, { database: "CINAHL" }), collection: c });
 	await log.addEntry(env.window, { status: "formal" }, { collection: c });

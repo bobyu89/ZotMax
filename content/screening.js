@@ -1320,10 +1320,15 @@
 		return changed;
 	}
 
-	// Show the pane row on every item once screening has started somewhere (Zotero.Tags knows the tag)
-	function screeningInUse(cfg) {
+	/**
+	 * Has screening started somewhere? Then the pane row is on every item. From the database, not Zotero.Tags.getID():
+	 * that shares an undeclared variable with Tags.create() (Zotero 10 and 11), so a call while an item with a new tag
+	 * is being saved makes Zotero forget the tag, and every later save with it fails until a restart.
+	 */
+	async function screeningInUse(cfg) {
 		try {
-			return decisionTags(cfg).some(t => Zotero.Tags.getID(t) !== false);
+			let tags = decisionTags(cfg);
+			return !!(await Zotero.DB.valueQueryAsync(`SELECT 1 FROM tags WHERE name IN (${tags.map(() => "?").join(", ")}) LIMIT 1`, tags));
 		}
 		catch (e) {
 			return false;
@@ -1334,9 +1339,14 @@
 	function renderPaneRow(doc, body, item) {
 		if (!item || !item.isRegularItem()) return;
 		let cfg = config();
-		if (!hasDecision(readState(item.getTags().map(t => t.tag), cfg)) && !screeningInUse(cfg)) return;
 		let row = doc.createElement("div");
 		row.setAttribute("style", "display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 2px 0 6px;");
+		if (!hasDecision(readState(item.getTags().map(t => t.tag), cfg))) {
+			row.style.display = "none";
+			screeningInUse(cfg).then(used => {
+				if (used) row.style.display = "flex";
+			});
+		}
 		let draw = () => {
 			row.replaceChildren();
 			let state = readState(item.getTags().map(t => t.tag), cfg);
@@ -1527,6 +1537,7 @@
 		let key = collectionKey(collection);
 		let base = core.sanitizeFilename(collection.name);
 		let target = null;
+		let free = null;
 		let owner = "";
 		for (let name of [base, `${base} (${collection.key})`]) {
 			let path = PathUtils.join(dir, name + ".md");
@@ -1536,8 +1547,11 @@
 			owner = existing === null ? "" : core.frontmatterScalar(core.splitFrontmatter(existing).frontmatter || "", "zotero_collection");
 			// The second name has the collection key in it, so it is this collection's either way
 			target = { dir, dirParts, name, path, existing };
-			if (existing === null || owner === key) return target;
+			if (owner === key) return target;
+			// Looked at both first: the collection's note may be under the second name while the first is free
+			if (existing === null && !free) free = target;
 		}
+		if (free) return free;
 		if (owner) throw new Error(`「${target.name}.md」是另一個分類的筆記，所以沒有寫入。請把那個檔案改名，再產生一次。`);
 		return target;
 	}

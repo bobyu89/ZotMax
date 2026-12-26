@@ -559,7 +559,7 @@
 			if (!drafts.has(key)) {
 				drafts.set(key, newDraft(ctx, key, ann));
 				// The note may have been edited in Obsidian since the panel was drawn
-				if (saved.has(key)) readSaved(ctx);
+				readSaved(ctx);
 			}
 			drawRow(key, ctx.body);
 			focusEvidence(ctx.body, { key: `evidence-text:${key}`, end: true });

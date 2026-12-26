@@ -10,7 +10,8 @@ function lessonText(value) {
 		.replace(/\\(?=[\\`*_{}[\]<>()#+\-.!|~=$%])/g, "\\\\").replace(/\[\[/g, "\\[\\[").replace(/!\[/g, "\\!\\[")
 		.replace(/<(?=[a-z/!?])/gi, "\\<").replace(/%%/g, "\\%\\%")
 		.replace(/^([ \t]*)(#{1,6}(?=\s|$)|>|-+[ \t]*$|=+[ \t]*$|\|)/gm, "$1\\$2")
-		.replace(/^([ \t]*)([-*+])(?=\s+\[)/gm, "$1\\$2").replace(/^([ \t]*)(```|~~~|\$\$)/gm, "$1\\$2");
+		.replace(/^([ \t]*)([-*+])(?=\s+\[)/gm, "$1\\$2").replace(/^([ \t]*)(```|~~~|\$\$)/gm, "$1\\$2")
+		.replace(/^([ \t]*)\[(?=[^\]\n]+\](?::|\(zotero:))/gm, "$1\\[");
 }
 
 // The note: t = the texts of one language, w = { answer, more, next }. A blank one has the studies first and empty

@@ -754,7 +754,7 @@ test("安裝 Obsidian 外掛: a button for an Obsidian vault only; one press ins
 	let p = openPane(env);
 	await p.api.refreshCompanion();
 	// Obsidian hasn't opened the folder: what to do first, no button
-	assert.ok(p.hidden("#zb-companion-install"));
+	assert.ok(!p.shown("#zb-companion-install"));
 	assert.match(p.$("#zb-companion-line").textContent, /先用 Obsidian 打開這個資料夾一次/);
 	await fsp.mkdir(path.join(vault, ".obsidian"));
 	await p.api.refreshCompanion();

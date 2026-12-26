@@ -184,8 +184,9 @@
 	"- [{0}] {1}. {2}{3}：": "- [{0}] {1}. {2}{3}: ",
 	"「{0}」的檢索日誌是較新版的 ZotMax 寫的，請先更新這台電腦的 ZotMax。這次沒有寫入，檔案沒有動。": "The search log of “{0}” was written by a newer ZotMax. Update ZotMax on this computer first. Nothing was written and the file is unchanged.",
 	"「{0}」的檢索日誌檔案現在讀不到，可能有別的程式正在用。這次沒有寫入，檔案沒有動，請稍後再試：{1}": "The search log file of “{0}” can't be read right now; another program may be using it. Nothing was written and the file is unchanged. Try again later: {1}",
-	"「{0}」的檢索日誌檔案壞了，也找不到備份。這次沒有寫入，檔案沒有動。請先備份這個檔案，再到 GitHub 回報問題：{1}": "The search log file of “{0}” is damaged and there is no backup copy. Nothing was written and the file is unchanged. Back up this file, then report the problem on GitHub: {1}",
+	"「{0}」的檢索日誌檔案壞了，也找不到備份。這次沒有寫入，檔案沒有動。把這個檔案移到別的地方留著，就能重新開始記：{1}": "The search log file of “{0}” is damaged and there is no backup copy. Nothing was written and the file is unchanged. Move this file somewhere else and keep it, then the log starts again: {1}",
 	"「{0}」的檢索日誌檔案壞了，已從備份還原 {1} 筆。壞掉的檔案留在：{2}": "The search log file of “{0}” was damaged. {1} {1:entry was|entries were} restored from a backup copy. The damaged file is kept: {2}",
 	"{0}\n你打的檢索式已經複製，可以先貼到別的地方。": "{0}\nYour search string has been copied, so you can paste it somewhere safe.",
-	"沒有完成：{0}": "Not done: {0}"
+	"沒有完成：{0}": "Not done: {0}",
+	"「{0}」的檢索日誌檔案是空的，已重新開始記。原來的檔案留在：{1}": "The search log file of “{0}” was empty, so the log starts again. The old file is kept: {1}"
 }

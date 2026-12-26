@@ -453,6 +453,19 @@ test("migrate: 0.43.0's 研究生引導 at defaults gets exactly the 8 pins with
 	assert.equal(s.get(F.NOTICE_PREF), "pending");
 });
 
+test("migrate step 13: a switch that came later doesn't count when the closest identity is chosen", () => {
+	// As near to 🩺 as to ⚙️ on the switches of that time (a tie goes to 🩺); 證據摘記與下一步, still at its default, must not tip it
+	let values = F.identityValues("clinical");
+	let differs = F.FEATURES.filter(f => !(f.since > 13) && !values[f.id]);
+	let half = differs.filter(f => !F.identityValues("graduate")[f.id]).concat(differs.filter(f => F.identityValues("graduate")[f.id])).slice(0, Math.floor(differs.length / 2));
+	for (let f of half) values[f.id] = true;
+	values.evidenceNotes = true;
+	let s = zstore(NEW_DEFAULTS, Object.assign({ "features.version": 12, "obsidian.vaultPath": "/vault" }, Object.fromEntries(F.FEATURES.filter(f => !(f.since > 13)).map(f => [f.pref, values[f.id]]))));
+	F.setStore(s);
+	assert.notEqual(F.closestIdentity(values), "clinical");
+	assert.equal(F.migrate().identity, "clinical");
+});
+
 test("migrate: 進階 maps to ⚙️ with nothing turned off; the user's own planet off keeps the outline and the quests off; own values win", () => {
 	// 0.43.0's 進階: every switch written at its advanced value by step 1
 	let advanced = Object.assign({ "features.version": 12, "obsidian.vaultPath": "/vault" }, Object.fromEntries(F.V12_SWITCHES.map(sw => [sw.pref, true])));
