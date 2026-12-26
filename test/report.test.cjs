@@ -485,7 +485,7 @@ function field(form, id) {
 test("issue forms: bug.yml parses, has GitHub's required keys, and the env field the plugin fills in", () => {
 	let bug = template("bug.yml");
 	let ids = checkForm(bug, "bug.yml");
-	assert.equal(bug.name, "回報問題");
+	assert.equal(bug.name, "回報問題 / Report a problem");
 	assert.ok(ids.has(R.FIELDS.env), "the env field the URL fills in");
 	let env = field(bug, R.FIELDS.env);
 	assert.equal(env.type, "textarea", "prefilled fields must be text fields");

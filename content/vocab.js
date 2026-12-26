@@ -8,7 +8,7 @@
  *   我加的    typed here by the user, ticked
  *   MeSH      查 MeSH: NLM's esummary db=mesh, whose ds_meshterms are the heading followed by its Entry Terms
  *             (search-links.js suggestMesh, meshEntryTerms; only while 醫學資料庫搜尋連結 is on), unticked
- *   同義詞    the 概念卡片 alias groups (設定 → 概念卡片 → 同義詞合併) holding a card word, unticked
+ *   同義詞    the 概念卡片 alias groups (設定 → 整理 → 同義詞表) holding a card word, unticked
  *   AI 建議   研究主題精靈 (topic-wizard.js): a word an AI suggested and the user ticked there (unticked by default)
  * Only ticked words go into the three strings (pubmedQuery: MeSH OR [tiab]; cinahlQuery: MH OR TI/AB; zhQuery: the
  * Chinese words and the English free words as written, for 華藝 and 臺灣博碩士論文) and into the methods-chapter
@@ -1108,7 +1108,7 @@
 			}
 			let dialog = el("dialog", { class: "zb-vc-dialog", "aria-labelledby": id("alias") });
 			let title = el("h3", { class: "zb-vc-h3", id: dialog.getAttribute("aria-labelledby") }, "把勾選的詞加進概念卡別名");
-			let lead = el("p", { class: "zb-cl-why" }, "概念卡片會把同一組的名稱當成同一個概念（設定 → 概念卡片 → 同義詞合併）。只加你在下面勾選的詞。");
+			let lead = el("p", { class: "zb-cl-why" }, "概念卡片會把同一組的名稱當成同一個概念（設定 → 整理 → 同義詞表）。只加你在下面勾選的詞。");
 			let selectID = id("alias-group");
 			let select = el("select", { id: selectID });
 			for (let a of anchors) select.append(el("option", { value: a }, a));

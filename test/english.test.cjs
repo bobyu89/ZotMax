@@ -98,6 +98,15 @@ test("the draft check: findings in English, a tick to ignore survives the next r
 	assert.equal(dc.parseIgnored(old).size, 1);
 });
 
+test("papers and drafts in Chinese: their headings and words are still recognised", async () => {
+	let full = await en("fulltext-md.js");
+	for (let section of full.SECTIONS) {
+		for (let name of section.zh) assert.equal(full.headingId(name), section.id, name);
+	}
+	let zh = require("../content/fulltext-md.js");
+	assert.deepEqual(full.SECTIONS, zh.SECTIONS);
+});
+
 test("the search bot's list: a ticked line is imported, its score and day are read", async () => {
 	let bot = await en("topic-bot.js");
 	let chase = await en("citation-chase.js");

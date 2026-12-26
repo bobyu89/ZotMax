@@ -62,6 +62,8 @@
 	// After the main window is ready: let Zotero finish drawing before a window of ours appears
 	const AUTO_OPEN_DELAY_MS = 1500;
 	const SITE_URL = "https://bobyu89.github.io/ZotMax/#install";
+	// The website is in Chinese: the English edition opens the English guide's steps for a Notion integration
+	const GUIDE_URL_EN = "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/setup.md#notion";
 	const HTML_NS = "http://www.w3.org/1999/xhtml";
 	const STEPS = ["identity", "notes", "ai", "try", "done"];
 	// The two removed features' switches (0.44.0): the upgrade window says they are gone when the user had turned one on
@@ -1000,7 +1002,7 @@
 				let test = h("button", { type: "button", id: "zb-su-notion-test" }, t("notionTest"));
 				let testResult = h("pre", { id: "zb-su-notion-result", class: "zb-su-result", role: "status", "aria-live": "polite" });
 				let howto = h("button", { type: "button", class: "zb-su-link", id: "zb-su-notion-howto" }, t("notionHowto"));
-				listen(howto, "click", () => deps.launch(SITE_URL));
+				listen(howto, "click", () => deps.launch(ZB().languages.language === "en-US" ? GUIDE_URL_EN : SITE_URL));
 
 				// 「還沒有資料庫？讓 ZotMax 幫你建立」: shown once there is a token and while the link is empty.
 				// 找… lists the pages the integration sees; only 「在這個頁面建立資料庫」 creates, one per click.

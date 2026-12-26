@@ -23,7 +23,7 @@
 	"## ✍️ 你的回答（ZotMax 不會改這裡）": "## ✍️ Your answers (ZotMax won't change this part)",
 	"有 RCT 沒有 SR": "RCTs but no SR",
 	"{0}（{1}）—": "{0} ({1}) —",
-	"「{0}」沒有英文詞，檢索式沒有放這個要素：到 設定 → 概念卡片 → 同義詞合併 加一行，例如「運動 = exercise」。": "“{0}” has no English words, so this element is left out of the search string: add a line in Settings → ZotMax → Concept notes → Synonym list, e.g. “運動 = exercise”.",
+	"「{0}」沒有英文詞，檢索式沒有放這個要素：到 設定 → 整理 → 同義詞表 加一行，例如「運動 = exercise」。": "“{0}” has no English words, so this element is left out of the search string: add a line in Settings → ZotMax → Organise → Synonym list, e.g. “運動 = exercise”.",
 	"- {0}：{1} 篇{2}{3}": "- {0}: {1} {1:paper|papers}{2}{3}",
 	"，最新 {0} 年": ", newest {0}",
 	"## ❓ 追問": "## ❓ Follow-up questions",

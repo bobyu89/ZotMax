@@ -1600,7 +1600,7 @@
 		}
 	}
 
-	/** The 概念卡片 alias groups (設定 → 概念卡片 → 同義詞合併) the 檢索詞表 suggests from; [] when unreadable. */
+	/** The 概念卡片 alias groups (設定 → 整理 → 同義詞表) the 檢索詞表 suggests from; [] when unreadable. */
 	function aliasGroups() {
 		try {
 			return ZB().concepts.parseAliases(pref("concepts.aliases") || "").groups;

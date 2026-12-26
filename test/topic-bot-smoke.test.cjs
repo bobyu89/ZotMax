@@ -665,7 +665,7 @@ test("🔔 可能影響 GRADE: with a GRADE table and an alias for its Chinese o
 			assert.doesNotMatch(list.match(/[^\n]*Hand hygiene[^\n]*/)[0], /🔔/);
 			assert.match(note, /> > \[!zm-kpi\] 可能影響 GRADE\n> > \*\*2 篇\*\*/);
 			assert.match(note, /> 🔔 可能影響 GRADE：分類有 GRADE 表時/);
-			assert.match(note, /> 結果指標「住院天數」沒有英文詞，機器人比對不到：到 設定 → 概念卡片 → 同義詞合併 加一行「住院天數 = 英文詞」（例如「跌倒率 = falls」）。/);
+			assert.match(note, /> 結果指標「住院天數」沒有英文詞，機器人比對不到：到 設定 → 整理 → 同義詞表 加一行「住院天數 = 英文詞」（例如「跌倒率 = falls」）。/);
 			assert.doesNotMatch(note, /會影響|會改變|應該更新/);
 			assert.ok((note.match(/.{0,2}影響 GRADE/g) || []).every(m => m.startsWith("可能")));
 			// The GRADE feature off: no marks, no settings line

@@ -131,7 +131,7 @@
 	"加到下次目標": "Add to Next Goals",
 	"加上 AI 寫的「本期摘要」（只依報告中的資料；會產生少量 API 費用，產生前會先確認）": "Add an AI-written “Period summary” (from the report's data only; costs a small API fee, and you confirm before it runs)",
 	"完成後複製純文字（貼到 LINE／Email）": "When it's done, copy the plain text (to paste into LINE or email)",
-	"同時寫入 Notion 頁面（文獻比較表的 Notion 父頁面底下）": "Also write it to a Notion page (under the Notion parent page for comparison tables)",
+	"同時寫入 Notion 頁面（文獻比較表的 Notion 父頁面底下）": "Also write it to a Notion page (under the Notion parent page for literature comparisons)",
 	"產生報告": "Generate Report",
 	"{0}（以「；」分隔，可留空）": "{0} (separate with “;”, can be left empty)",
 	"將用 {0} 依報告中的資料寫一段「本期摘要」，會產生一次 API 費用。": "{0} will write a “Period summary” from the report's data; this is one paid API call.",

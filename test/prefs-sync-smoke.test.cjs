@@ -386,6 +386,10 @@ for (let kind of ["stub", "real"]) {
 		assert.equal(p.$("#zb-git-guide").getAttribute("label"), "教學：用 GitHub 同步筆記");
 		p.command("#zb-git-guide");
 		assert.deepEqual(env.launched, [GUIDE_URL]);
+		env.context.Zotero.ZoteroBridge.languages.init({ language: "en-US", chosen: true });
+		p.command("#zb-git-guide");
+		assert.equal(env.launched[1], GUIDE_URL.replace("/guide/", "/guide/en/"));
+		env.context.Zotero.ZoteroBridge.languages.init({ language: "zh-TW", chosen: true });
 		assert.ok(p.hidden("#zb-autosync-writer"));
 		// Nothing written just by looking
 		assert.deepEqual(await fsp.readdir(vault), []);

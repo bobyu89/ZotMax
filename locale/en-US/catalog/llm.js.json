@@ -1,4 +1,9 @@
 {
+	"未報告": "未報告",
+	"文中未報告": "文中未報告",
+	"不適用": "不適用",
+	"無": "無",
+	"不清楚": "不清楚",
 	"網頁版 AI（複製貼上，免 API key）": "AI website (copy and paste, no API key)",
 	"網頁版 AI": "AI website",
 	"US${0}／百萬 tokens": "US${0}/million tokens",

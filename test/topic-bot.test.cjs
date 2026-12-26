@@ -450,7 +450,7 @@ test("buildBotSection: 🔔 lines first among the unticked, the 可能影響 GRA
 	assert.equal(built.grade, 1);
 	assert.match(built.section, /> > \[!zm-kpi\] 可能影響 GRADE\n> > \*\*1 篇\*\* {2}\n> > 讀過再決定要不要更新 GRADE/);
 	assert.match(built.section, /> 🔔 可能影響 GRADE：分類有 GRADE 表時，新的系統性回顧或 RCT 如果同時命中 PICO 卡的 P、I 和某個結果指標（結果名稱用概念卡片的同義詞轉成英文），就標出來並排在前面。只是提醒，讀過再決定要不要更新 GRADE。/);
-	assert.match(built.section, /> 結果指標「住院天數」沒有英文詞，機器人比對不到：到 設定 → 概念卡片 → 同義詞合併 加一行「住院天數 = 英文詞」（例如「跌倒率 = falls」）。/);
+	assert.match(built.section, /> 結果指標「住院天數」沒有英文詞，機器人比對不到：到 設定 → 整理 → 同義詞表 加一行「住院天數 = 英文詞」（例如「跌倒率 = falls」）。/);
 	assert.doesNotMatch(built.section, /結果指標「跌倒率」沒有英文詞/);
 	// The later run keeps the mark and its place from the line itself
 	let again = bot.buildBotSection(built.section, { at: "2026-10-24T08:00:00Z", counts: { pubmed: 0, citations: 0 }, errors: [], candidates: [] }, BOT, {});
