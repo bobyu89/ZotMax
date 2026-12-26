@@ -418,7 +418,7 @@ test("the whole way: ⚙️ 完整 with 「套用，再接上…」, Obsidian va
 	assert.equal($("zb-su-skip").hidden, false);
 	assert.equal($("zb-su-skip").textContent, "略過");
 	assert.equal($("zb-su-alt").hidden, false);
-	assert.equal($("zb-su-alt").textContent, "套用，再接上筆記工具和 AI（約 3 分鐘）");
+	assert.equal($("zb-su-alt").textContent, "套用，再接上筆記工具和 AI");
 	assert.equal($("zb-su-next").textContent, "開始使用");
 	assert.equal(doc.activeElement, $("zb-su-h-identity"), "focus on the step's heading");
 	// ⚙️: the line says what would turn on (nothing is written before a button)
@@ -491,6 +491,12 @@ test("the whole way: ⚙️ 完整 with 「套用，再接上…」, Obsidian va
 	assert.equal($("zb-su-ai-key").hidden, false);
 	assert.equal($("zb-su-ai-key").getAttribute("placeholder"), "sk-or-…");
 	assert.match($("zb-su-ai-where").textContent, /openrouter\.ai/);
+	assert.equal($("zb-su-router-keys").hidden, false);
+	$("zb-su-ai-key").value = "dummy";
+	$("zb-su-provider-manual").click();
+	assert.equal($("zb-su-router-keys").hidden, true);
+	assert.equal($("zb-su-ai-key").value, "");
+	$("zb-su-provider-openrouter").click();
 	assert.equal($("zb-su-next").textContent, "儲存並繼續");
 	assert.equal($("zb-su-next").disabled, true);
 	$("zb-su-provider-anthropic").click();
@@ -1778,4 +1784,35 @@ test("language: an existing profile in a Zotero that isn't Chinese is offered En
 	assert.equal(no.prefStore[LANGUAGE], undefined);
 	assert.equal(no.prefStore[LANGUAGE_NOTICE], "done", "not asked again");
 	assert.deepEqual(no.reloads, []);
+});
+
+test("classroom shortcut rejects plain folders, then runs Obsidian-only without an AI key", async () => {
+	let env = await setup({ files: { "/plain": "directory", "/V": "directory", "/V/.obsidian": "directory" } });
+	env.selection.items = [new env.MockItem("journalArticle", { title: "Sample" })];
+	let runs = [], view, choices = [null, "/plain", "/V"];
+	env.ZB.main.run = async (items, action) => { runs.push(JSON.parse(JSON.stringify(action))); return { ok: 1 }; };
+	env.ZB.main.literatureNote = async () => ({ relPath: "Paper.md" });
+	env.ZB.main.noteLinks = async () => ({ obsidian: "obsidian://open?vault=V", notion: "old" });
+	let dialog = await env.ZB.setup.open(env.win, {
+		deps: { pickFolder: async () => choices.shift() },
+		onOpen: (w, v) => { view = v; },
+	});
+	let doc = dialog.document;
+	let quick = doc.getElementById("zb-su-quick");
+	quick.click();
+	await waitFor(() => !quick.disabled, "picker cancelled");
+	quick.click();
+	await waitFor(() => !quick.disabled, "picker wrong folder");
+	assert.match(view.status(), /\.obsidian/);
+	assert.equal(env.prefStore[P + "obsidian.vaultPath"], undefined);
+	quick.click();
+	await waitFor(() => view.step() === "try" && !doc.getElementById("zb-su-try-run").disabled, "ready");
+	assert.equal(env.prefStore[P + "obsidian.vaultPath"], "/V");
+	doc.getElementById("zb-su-try-run").click();
+	await waitFor(() => doc.getElementById("zb-su-try-open-obsidian"), "result");
+	assert.equal(doc.getElementById("zb-su-try-open-notion"), null);
+	assert.deepEqual(runs, [{ targets: ["obsidian"], ai: "reuse" }]);
+	assert.equal(env.prefStore[P + "llm.provider"], undefined);
+	env.ZB.setup.close();
+	assert.deepEqual(env.errors, []);
 });

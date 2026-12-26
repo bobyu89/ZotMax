@@ -890,7 +890,7 @@ test("0.44.0: every message stage B needs exists in both languages, with the zh-
 		["zotero-bridge-synonyms-heading", "同義詞表"],
 		["zotero-bridge-setup-step-identity", "身分"],
 		["zotero-bridge-setup-start-now", "開始使用"],
-		["zotero-bridge-setup-continue", "套用，再接上筆記工具和 AI（約 3 分鐘）"],
+		["zotero-bridge-setup-continue", "套用，再接上筆記工具和 AI"],
 		["zotero-bridge-setup-identity-will-on", "會打開：{ $list }"],
 		["zotero-bridge-setup-identity-will-off", "會關掉：{ $list }（筆記和資料都保留，之後可以再打開）"],
 		["zotero-bridge-setup-step-count-of", "第 { $count } 步，共 { $total } 步"],

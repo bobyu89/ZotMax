@@ -4,9 +4,11 @@
 
 ## Platform
 
-web
+desktop / web
 
-ZotMax 是 Zotero 10／11 的外掛（bootstrap plugin），介面跑在 Zotero 內建的 Gecko（Zotero 10 是 Firefox 140，Zotero 11 是 Firefox 153）裡：設定頁（preferences.xhtml）、項目窗格區塊（Item Pane section）、右鍵／工具選單與對話框。另有一個 GitHub Pages 靜態網站（`site/`：首頁、醫學文獻快速搜尋、文獻評讀表），可在一般瀏覽器與手機上使用。
+課堂練習在瀏覽器完成，研究紀錄長期保留在 Obsidian 的 Markdown 檔。課堂包提供選用的桌面外掛，讓使用者接續專案、保存一筆判斷、比較證據。Zotero 管理 PDF、標註和書目，兩端以專案鍵與本機 Markdown 交換，不需要架設伺服器。
+
+ZotMax 的文獻端是 Zotero 10／11 的外掛（bootstrap plugin），介面跑在 Zotero 內建的 Gecko（Zotero 10 是 Firefox 140，Zotero 11 是 Firefox 153）裡：設定頁（preferences.xhtml）、項目窗格區塊（Item Pane section）、右鍵／工具選單與對話框。另有一個 GitHub Pages 靜態網站（`site/`：首頁、醫學文獻快速搜尋、文獻評讀表），可在一般瀏覽器與手機上使用。
 
 ## Users
 
@@ -20,29 +22,24 @@ ZotMax 是 Zotero 10／11 的外掛（bootstrap plugin），介面跑在 Zotero 
 
 ## Positioning
 
-一般的 AI 文獻工具把「找」和「寫」都自動化；ZotMax 刻意把**找文獻與寫作留給使用者**，只在整理、追蹤、評讀等雜事上幫忙。所有功能都可以逐一開關，並有兩種預設組合：
+成功的第一步是學生可以獨立說明一項研究結果的限制，留下下一步，關掉程式後仍能找回。第一堂課不要求安裝 Zotero、啟用社群外掛或申請服務帳號。AI 不替學生選擇證據關係。
 
-- **研究生引導**（新使用者的預設）：自動找文獻（PubMed 追蹤、引文追蹤）與 AI 寫作（綜整、文獻回顧草稿、進度報告、概念 AI 綜整、批次 AI）預設關閉。
-- **進階**：全部打開。
-
-使用者改了任何一個開關，就變成「自訂」。
+Zotero 端保留三種可調整的功能組合。研究生論文為預設，另有臨床 EBP 報告及完整模式。個別功能的初始狀態以 content/features.js 的 IDENTITIES 和功能清單為準。已設定的目的地與身分不做自動遷移。
 
 ## Operating Context
 
 - Zotero 10 或 11 桌面版（Windows / macOS），設定頁在 Zotero 設定視窗裡，跟 Zotero 自己的設定頁並列；外觀要跟著 Zotero 的淺色／深色主題。
-- 筆記端：Obsidian vault（Markdown、frontmatter、Bases）或 Notion 資料庫。
+- 筆記優先存放 Obsidian vault，保留一般資料夾與既有 Notion 路徑。
 - 研究流程：PICO 問題 → 搜尋（PubMed、CINAHL、Cochrane、華藝等）→ 篩選（PRISMA 2020）→ 評讀（CASP / JBI）→ 整合 → 寫作 → 指導教授會議。
-- AI 使用者自備 API key（Claude 或 OpenAI），要花錢，所以費用要透明。
-- 外部 AI 工具：有些使用者把文獻放進 Gemini Notebook（原 NotebookLM）問問題。個人帳號沒有官方 API，所以 ZotMax 只匯出檔案（全文 Markdown、APA 參考文獻、使用說明），上傳由使用者自己來。
+- AI 可略過，也可手動複製到網頁版。需要自動化者另行設定 Claude、OpenAI 或 OpenRouter，說明資料去向與計費。
 
 ## Capabilities and Constraints
 
-- 語言：繁體中文（zh-TW）和英文（en-US）兩個完整版本，介面、筆記、標籤和 AI 回答用同一種；原始碼的文字是 zh-TW，英文版在建置時由對照表產生；醫學與方法學術語保留英文（PICO、MeSH、CASP、JBI、PRISMA）。
+- Zotero 端語言：繁體中文（zh-TW）和英文（en-US）兩個完整版本，介面、筆記、標籤和 AI 回答用同一種；原始碼的文字是 zh-TW，英文版在建置時由對照表產生；醫學與方法學術語保留英文（PICO、MeSH、CASP、JBI、PRISMA）。
 - 選單、設定精靈等字串在 Fluent（`locale/*/zotero-bridge.ftl`），其他文字在程式裡，英文在 `locale/en-US/catalog/`；設定值在 Zotero prefs（`prefs.js`）；API key 存在登入管理員，不進 prefs。
 - 設定頁必須用 Zotero 的設定頁機制（XHTML fragment + `preferences.js`），不能載入外部字型或 CDN。
 - 網站是純靜態 HTML/CSS/JS，不能放 API key。
 - 已發布版本的 `updates.json` 項目不可更動。
-- 給外部 AI 工具的匯出（匯出給 Gemini Notebook）只寫入使用者電腦上的檔案，不代為上傳；要說清楚上傳就是把全文交給 Google，AI 的回答要回原文核對。
 
 ## Brand Commitments
 

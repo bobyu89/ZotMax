@@ -1,4 +1,4 @@
-// site/index.html 安裝精靈: steps per choice, the hand-off to the in-Zotero 首次設定精靈, copy buttons,
+// site/advanced.html 安裝精靈: steps per choice, the hand-off to the in-Zotero 首次設定精靈, copy buttons,
 // and progress storage (v2 key, v1 migration, blocked storage), loaded in jsdom.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { JSDOM, VirtualConsole } = require("jsdom");
 
-const HTML = fs.readFileSync(path.join(__dirname, "..", "site", "index.html"), "utf8");
+const HTML = fs.readFileSync(path.join(__dirname, "..", "site", "advanced.html"), "utf8");
 const V1 = "zotero-bridge-wizard-v1", V2 = "zotero-bridge-wizard-v2";
 
 function load({ storage = true, seed = {} } = {}) {
@@ -38,6 +38,8 @@ test("wizard loads without script errors and starts at 選擇你的環境", () =
 
 test("steps follow the chosen note tool and AI provider", () => {
 	const { railTitles, pick } = load();
+	assert.deepEqual(railTitles(), ["選擇你的環境", "下載 ZotMax", "準備 Obsidian vault", "裝進 Zotero", "首次設定精靈", "開始使用"]);
+	pick("dest", "both"); pick("ai", "anthropic");
 	assert.deepEqual(railTitles(), ["選擇你的環境", "下載 ZotMax", "準備 Obsidian vault", "準備 Notion", "申請 API 金鑰", "裝進 Zotero", "首次設定精靈", "開始使用"]);
 	pick("dest", "obsidian");
 	assert.deepEqual(railTitles(), ["選擇你的環境", "下載 ZotMax", "準備 Obsidian vault", "申請 API 金鑰", "裝進 Zotero", "首次設定精靈", "開始使用"]);
@@ -91,7 +93,7 @@ test("progress persists under the v2 key", () => {
 	box.checked = true; box.dispatchEvent(new first.win.Event("change", { bubbles: true }));
 	first.doc.getElementById("nextBtn").click();
 	const saved = first.win.localStorage.getItem(V2);
-	assert.deepEqual(JSON.parse(saved), { v: 2, step: "download", os: JSON.parse(saved).os, dest: "obsidian", ai: "anthropic", checks: { "k-zotero": true } });
+	assert.deepEqual(JSON.parse(saved), { v: 2, step: "download", os: JSON.parse(saved).os, dest: "obsidian", ai: "none", checks: { "k-zotero": true } });
 	const again = load({ seed: { [V2]: saved } });
 	assert.deepEqual(again.ids(), ["download"]);
 	assert.equal(again.doc.getElementById("k-zotero").checked, true);
@@ -116,7 +118,7 @@ test("broken or blocked storage does not break the wizard", () => {
 	assert.deepEqual(bad.ids(), ["choose"]);
 	const odd = load({ seed: { [V2]: JSON.stringify({ v: 2, step: "gone", dest: "dropbox", ai: 3, checks: { "k-xpi": "yes" } }) } });
 	assert.deepEqual(odd.ids(), ["choose"]);
-	assert.equal(odd.doc.getElementById("app").dataset.dest, "both");
+	assert.equal(odd.doc.getElementById("app").dataset.dest, "obsidian");
 	const blocked = load({ storage: false });
 	assert.deepEqual(blocked.errors, []);
 	assert.equal(blocked.doc.getElementById("noStore").hidden, false);

@@ -435,7 +435,7 @@ test("【決定】 questions get a checkbox (a same-day tick is kept); untagged 
 	let g = questions => ({ goals: { hasPrevious: false, previous: [], questions, next: [] } });
 	// No tag: exactly the 0.41.0 list
 	assert.equal(pr.buildSections(g(["樣本數怎麼估？", "【卡關】收案太慢"]), only),
-		"## 問題與下次目標\n\n### 上次目標回顧\n\n這是第一份報告。\n\n### 本次想討論的問題\n\n1. 樣本數怎麼估？\n2. 【卡關】收案太慢\n\n### 下次目標\n\n（未填寫）");
+		"## 問題與下次目標\n\n### 上次目標回顧\n\n這是第一份報告。\n\n### 本次想討論的問題\n\n1. 樣本數怎麼估？\n2. [ ] 【卡關】收案太慢\n\n### 下次目標\n\n（未填寫）");
 	let md = pr.buildSections(g(["樣本數怎麼估？", "【決定】只收 2015 年以後的研究？（[[Zotero/Reviews/跌倒|跌倒]]）"]), only);
 	assert.match(md, /### 本次想討論的問題\n\n1\. 樣本數怎麼估？\n2\. \[ \] 【決定】只收 2015 年以後的研究？（\[\[Zotero\/Reviews\/跌倒\|跌倒\]\]）\n/);
 	// The textarea gives the line back without its checkbox; today's ticked state is kept on a rebuild
