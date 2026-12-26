@@ -440,6 +440,25 @@
 		});
 	}
 
+	/** False when ZotMax was set to another language than Zotero, whose Fluent would mix the two (languages.js). */
+	function speaksZotero() {
+		let L = languageAPI();
+		return !L || L.followsZotero();
+	}
+
+	function languageAPI() {
+		return Zotero.ZoteroBridge && Zotero.ZoteroBridge.languages;
+	}
+
+	/** 語言: the edition running now; another one restarts the add-on (languages.js change()). */
+	function setupLanguage() {
+		let select = document.getElementById("zb-language");
+		let L = languageAPI();
+		if (!select || !L) return;
+		select.replaceChildren(...L.LANGUAGES.map(([id, name]) => el("option", { value: id, lang: id }, name)));
+		select.value = L.language;
+	}
+
 	/**
 	 * A Fluent message (zotero-bridge.ftl) on a leaf element, with the zh-TW text as the fallback until
 	 * Fluent translates it. Unchanged id and args leave the element alone, so Fluent's text stays.
@@ -448,6 +467,7 @@
 		let json = args ? JSON.stringify(args) : null;
 		if (node.getAttribute("data-l10n-id") === id && node.getAttribute("data-l10n-args") === json) return;
 		node.textContent = fallback;
+		if (!speaksZotero()) return;
 		node.setAttribute("data-l10n-id", id);
 		if (json) node.setAttribute("data-l10n-args", json);
 		else node.removeAttribute("data-l10n-args");
@@ -502,7 +522,7 @@
 		let [id, fallback] = MULTI_STRINGS[key];
 		if (node.getAttribute("data-l10n-id") === id) return;
 		node.setAttribute("label", fallback);
-		node.setAttribute("data-l10n-id", id);
+		if (speaksZotero()) node.setAttribute("data-l10n-id", id);
 	}
 
 	/** One sentence per message under the buttons (「已建立 .gitignore…」「這台電腦也接下了自動更新。」); [] clears it. */
@@ -1636,6 +1656,7 @@
 	window.ZoteroBridgePrefs = {
 		init() {
 			let hasFeatures = renderFeatures();
+			setupLanguage();
 			renderRules();
 			renderWatches();
 			renderSearchSources();
@@ -1684,6 +1705,19 @@
 			}
 			// A section asked for before the pane loaded (opens once the pane is on screen)
 			if (hasNav) consumePending();
+		},
+
+		/** Resolves false when the user keeps the language ZotMax has now. */
+		async setLanguage(id) {
+			let L = languageAPI();
+			if (!L || id === L.language) return false;
+			if (!L.confirmChange(window, id)) {
+				setupLanguage();
+				return false;
+			}
+			await flushSecrets();
+			await L.change(id);
+			return true;
 		},
 
 		/** Open a settings section by its data-zb-section ID (a tab by its ID, a switch by feature:<ID>); false when there is none. */

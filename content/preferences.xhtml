@@ -32,6 +32,11 @@
 			<label data-search-strings-raw="features, feature switches, identity, advanced, toolbar button, project page, EBP, 開關, 身分, 研究生論文, 臨床, 完整, 進階, 工具列按鈕, 研究專案頁"><html:h2 data-l10n-id="zotero-bridge-features-heading">功能</html:h2></label>
 			<html:p class="zb-lead" data-l10n-id="zotero-bridge-identity-intro">選一個身分，ZotMax 只打開這個身分會用到的功能，工具列選單也依研究的六個階段排好。</html:p>
 			<html:p class="zb-setup-link">
+				<html:label for="zb-language" data-l10n-id="zotero-bridge-prefs-language">語言（Language）：</html:label>
+				<html:select id="zb-language" aria-describedby="zb-language-hint" onchange="ZoteroBridgePrefs.setLanguage(this.value)"/>
+				<html:span id="zb-language-hint" class="zb-hint" data-l10n-id="zotero-bridge-prefs-language-hint">視窗、筆記和 AI 回答用這個語言，ZotMax 會重新啟動一下。選單跟著 Zotero 的語言。</html:span>
+			</html:p>
+			<html:p class="zb-setup-link">
 				<html:button type="button" id="zb-open-setup" data-l10n-id="zotero-bridge-prefs-open-setup" aria-describedby="zb-open-setup-hint" onclick="ZoteroBridgePrefs.openSetup()">開啟設定精靈</html:button>
 				<html:span id="zb-open-setup-hint" class="zb-hint" data-l10n-id="zotero-bridge-prefs-open-setup-hint">第一次用？精靈會帶你選筆記位置（Obsidian、一般資料夾或 Notion），再同步一篇看看。</html:span>
 			</html:p>
@@ -65,7 +70,7 @@
 			</hbox>
 			<html:p id="zb-vault-empty" class="zb-hint">沒有設定：AI 筆記存在 Zotero 條目底下；要存成檔案的功能第一次用時會問你。</html:p>
 			<hbox align="center" data-zb-notes-app="obsidian">
-				<label value="Vault 名稱（選填，預設為資料夾名稱；用於 obsidian:// 連結）："/>
+				<label>Vault 名稱（選填，預設為資料夾名稱；用於 obsidian:// 連結）：</label>
 				<html:input type="text" preference="extensions.zotero-bridge.obsidian.vaultName"/>
 			</hbox>
 			<hbox align="center">
@@ -150,7 +155,7 @@
 
 		<groupbox data-zb-section="notion" data-zb-feature="sync screening progressReport synthesis">
 			<label data-search-strings-raw="Notion, token, integration, database, create database, columns, sync, 資料庫, 建立資料庫, 欄位, 父頁面, 同步"><html:h2>Notion</html:h2></label>
-			<label value="Integration token（notion.so/profile/integrations 建立，並把資料庫分享給這個 integration）："/>
+			<label>Integration token（notion.so/profile/integrations 建立，並把資料庫分享給這個 integration）：</label>
 			<html:input id="zb-notion-token" type="password" placeholder="ntn_..." autocomplete="off"/>
 			<vbox data-zb-feature="sync">
 				<label value="預設資料庫連結（沒有符合任何分流規則時使用）："/>
@@ -161,7 +166,7 @@
 				<html:p class="zb-hint" data-l10n-id="zotero-bridge-notion-create-hint">還沒有資料庫？先在 Notion 把一個頁面分享給 integration（頁面右上角 ⋯ → Connections → 選你的 integration），再按「建立新的資料庫…」選那個頁面：ZotMax 會在底下建好有全部欄位的資料庫，並填好連結。</html:p>
 			</vbox>
 			<vbox data-zb-feature="synthesis">
-				<label value="文獻比較表的 Notion 父頁面（選填；比較表會建立成這個頁面底下的子頁面，頁面也要分享給 integration）："/>
+				<label>文獻比較表的 Notion 父頁面（選填；比較表會建立成這個頁面底下的子頁面，頁面也要分享給 integration）：</label>
 				<html:input type="text" preference="extensions.zotero-bridge.notion.synthesisParent" placeholder="https://www.notion.so/..."/>
 			</vbox>
 			<hbox align="center" data-zb-feature="sync">
@@ -300,7 +305,7 @@
 
 			<vbox class="zb-subsection" data-zb-feature="classifyAI">
 				<label><html:h3>主題清單</html:h3></label>
-				<label control="zb-classify-topics" value="一行一個主題；可以在冒號後面寫說明或關鍵字，幫 AI 判斷："/>
+				<label control="zb-classify-topics">一行一個主題；可以在冒號後面寫說明或關鍵字，幫 AI 判斷：</label>
 				<html:textarea id="zb-classify-topics" rows="4" preference="extensions.zotero-bridge.classify.topicList" placeholder="跌倒預防: 跌倒、fall prevention、hip protector&#10;壓力性損傷: pressure injury、褥瘡&#10;照顧者負荷" aria-describedby="zb-classify-topics-status"/>
 				<html:p id="zb-classify-topics-status" class="zb-validate" role="status"/>
 				<description class="zb-hint">執行時會先告訴你要送幾篇、分幾次呼叫和預估費用，可以取消或只跳過主題。AI 只看標題、摘要和 AI 筆記的一句話摘要。</description>
@@ -340,7 +345,7 @@
 			<checkbox label="在 Obsidian／Notion 文獻筆記加入「🔎 延伸搜尋」（找這篇、相似文獻、MeSH、PICO 檢索式）" preference="extensions.zotero-bridge.searchLinks.noteCallout"/>
 			<checkbox label="PICO 檢索式包含對照組（C；預設只用 P AND I AND O）" preference="extensions.zotero-bridge.searchLinks.picoComparison"/>
 			<checkbox label="快速搜尋英文關鍵字時向 NCBI 查 MeSH 主題詞建議（使用下方 NCBI 的 Email 與 API key）" preference="extensions.zotero-bridge.searchLinks.meshHelper"/>
-			<label value="圖書館代理伺服器前綴（EZproxy；只套用在需要機構權限的資料庫，例如 CINAHL、Embase、UpToDate）："/>
+			<label>圖書館代理伺服器前綴（EZproxy；只套用在需要機構權限的資料庫，例如 CINAHL、Embase、UpToDate）：</label>
 			<html:input type="text" preference="extensions.zotero-bridge.searchLinks.proxyPrefix" placeholder="例如：https://ezproxy.example.edu.tw/login?url="/>
 			<description class="zb-hint">到學校圖書館網站的「校外連線」或「遠端存取」說明找前綴（通常以 /login?url= 結尾），或從圖書館資料庫清單複製一個資料庫連結，取 https://…/login?url= 這一段。留空 = 不經代理（在校內網路通常不需要）。</description>
 			<html:details class="zb-more">
@@ -349,7 +354,7 @@
 					<label value="不套用代理的資料庫 ID："/>
 					<html:input type="text" preference="extensions.zotero-bridge.searchLinks.proxyExclude" placeholder="例如：uptodate"/>
 				</hbox>
-				<label value="資料庫順序（ID 以逗號分隔，列在前面的優先；其餘依預設順序）："/>
+				<label>資料庫順序（ID 以逗號分隔，列在前面的優先；其餘依預設順序）：</label>
 				<html:input type="text" preference="extensions.zotero-bridge.searchLinks.order" placeholder="例如：pubmed, cinahl, cochrane, airiti, scholar"/>
 				<label value="隱藏的資料庫 ID（以逗號分隔）："/>
 				<html:input type="text" preference="extensions.zotero-bridge.searchLinks.disabled" placeholder="例如：embase, uptodate"/>
@@ -358,7 +363,7 @@
 					<html:input type="number" min="1" max="8" preference="extensions.zotero-bridge.searchLinks.menuCount" style="min-width: 4em; width: 4em"/>
 					<label value="個資料庫（其餘在「更多資料庫…」）"/>
 				</hbox>
-				<label value="自訂資料庫（JSON 陣列；網址中的 {q} 會換成檢索詞，沒有 {q} 的網址會開啟並複製檢索詞；用內建 ID 可以改內建資料庫的網址）："/>
+				<label>自訂資料庫（JSON 陣列；網址中的 {q} 會換成檢索詞，沒有 {q} 的網址會開啟並複製檢索詞；用內建 ID 可以改內建資料庫的網址）：</label>
 				<html:textarea rows="3" preference="extensions.zotero-bridge.searchLinks.custom" placeholder='[{ "name": "學校館藏", "url": "https://example.edu.tw/search?q={q}", "needsAccess": false }]'/>
 				<html:pre id="zb-search-sources" class="zb-status"/>
 			</html:details>
@@ -371,7 +376,7 @@
 				<label value="Email（NCBI 要求附上聯絡信箱）："/>
 				<html:input type="text" preference="extensions.zotero-bridge.pubmedWatch.email" placeholder="you@example.com"/>
 			</hbox>
-			<label value="NCBI API key（選填；ncbi.nlm.nih.gov 帳號設定 → API Key Management，每秒可查詢 10 次而非 3 次）："/>
+			<label>NCBI API key（選填；ncbi.nlm.nih.gov 帳號設定 → API Key Management，每秒可查詢 10 次而非 3 次）：</label>
 			<html:input id="zb-ncbi-key" type="password" autocomplete="off"/>
 		</groupbox>
 
@@ -403,10 +408,10 @@
 			<label data-search-strings-raw="citation chasing, OpenAlex, API key, snowballing, references, cited by, forward, backward, 引文追蹤, 滾雪球, 往前, 往回, 金鑰"><html:h2>引文追蹤（OpenAlex）</html:h2></label>
 			<description>從納入研究查詢參考文獻（往回）與引用它的文獻（往前），列成 Obsidian 候選清單；勾選後再匯入 Zotero。主題搜尋機器人的「被引用」也用這裡的設定。</description>
 			<hbox align="center">
-				<label value="Email（OpenAlex polite pool，建議填）："/>
+				<label>Email（OpenAlex polite pool，建議填）：</label>
 				<html:input type="text" preference="extensions.zotero-bridge.citationChase.email" placeholder="you@example.com"/>
 			</hbox>
-			<label value="OpenAlex API key（選填，免費；openalex.org 註冊後在帳號設定取得。沒有 key 時每份清單只拿得到第一頁，被引用很多的文獻會不完整）："/>
+			<label>OpenAlex API key（選填，免費；openalex.org 註冊後在帳號設定取得。沒有 key 時每份清單只拿得到第一頁，被引用很多的文獻會不完整）：</label>
 			<html:input id="zb-openalex-key" type="password" autocomplete="off"/>
 			<hbox align="center">
 				<label value="方向："/>
@@ -434,7 +439,7 @@
 			<hbox align="center">
 				<checkbox preference="extensions.zotero-bridge.topicBot.expire" label="候選超過"/>
 				<html:input type="text" preference="extensions.zotero-bridge.topicBot.expireWeeks" style="width: 4em"/>
-				<label value="週沒處理就收進「已過期」摺疊區（不刪除，可一鍵放回；勾選的和可能影響 GRADE 的不會過期）"/>
+				<label>週沒處理就收進「已過期」摺疊區（不刪除，可一鍵放回；勾選的和可能影響 GRADE 的不會過期）</label>
 			</hbox>
 		</groupbox>
 		<groupbox data-zb-section="searchLog" data-zb-feature="searchLog">
@@ -455,7 +460,7 @@
 		<groupbox data-zb-section="screening" data-zb-feature="screening">
 			<label data-search-strings-raw="screening, systematic review, scoping review, PRISMA, exclusion reasons, deduplication, search health, stop reason, 篩選, 系統性回顧, 範圍回顧, 排除原因, 找重複, 檢索健康檢查, 停止理由"><html:h2>系統性／範圍回顧篩選</html:h2></label>
 			<description>篩選決定存成 Zotero 標籤：在條目上按右鍵 → ZotMax：篩選；在回顧專案的分類上按右鍵可找重複、產生 PRISMA 流程圖與證據表（存到 Obsidian 預設子資料夾的 Reviews/）。</description>
-			<label value="全文排除原因（一行一個，會成為標籤「排除原因/…」與右鍵選單；留空 = 內建清單）："/>
+			<label>全文排除原因（一行一個，會成為標籤「排除原因/…」與右鍵選單；留空 = 內建清單）：</label>
 			<html:textarea id="zb-screening-reasons" rows="7" preference="extensions.zotero-bridge.screening.reasons" placeholder="族群不符（wrong population）&#10;介入不符（wrong intervention）&#10;結果指標不符（wrong outcome）&#10;研究設計不符（wrong study design）&#10;非全文／研討會摘要（conference abstract）&#10;語言不符（language）&#10;重複發表（duplicate publication）"/>
 			<hbox>
 				<button label="載入內建排除原因來修改" oncommand="ZoteroBridgePrefs.loadDefaultReasons()"/>
@@ -471,10 +476,10 @@
 					<label value="資料庫來源前綴："/>
 					<html:input type="text" preference="extensions.zotero-bridge.screening.sourcePrefix" placeholder="來源/"/>
 				</hbox>
-				<label value="PRISMA 頁面的 Notion 父頁面（選填；留空時使用文獻比較表的父頁面，頁面也要分享給 integration）："/>
+				<label>PRISMA 頁面的 Notion 父頁面（選填；留空時使用文獻比較表的父頁面，頁面也要分享給 integration）：</label>
 				<html:input type="text" preference="extensions.zotero-bridge.screening.notionParent" placeholder="https://www.notion.so/..."/>
 				<description class="zb-hint">改了前綴或排除原因後，舊標籤不會自動改名。資料庫來源：在匯入的文獻加上標籤「來源/PubMed」等；沒有標籤時使用條目的「圖書館目錄」（Library Catalog）欄位（例如從 PubMed 匯入的是「PubMed」）。</description>
-				<label value="其他方法的來源（PRISMA 流程圖右側欄；以逗號分隔，留空 = 引文追蹤、網站、機構）："/>
+				<label>其他方法的來源（PRISMA 流程圖右側欄；以逗號分隔，留空 = 引文追蹤、網站、機構）：</label>
 				<html:input type="text" preference="extensions.zotero-bridge.screening.otherSources" placeholder="引文追蹤, 網站, 機構"/>
 			</html:details>
 		</groupbox>
@@ -519,7 +524,7 @@
 				</menulist>
 			</hbox>
 			<vbox id="zb-anthropic-box">
-				<label value="Claude API key（console.anthropic.com）："/>
+				<label>Claude API key（console.anthropic.com）：</label>
 				<html:input id="zb-anthropic-key" type="password" placeholder="sk-ant-..." autocomplete="off"/>
 				<hbox align="center">
 					<label value="模型："/>
@@ -537,17 +542,17 @@
 				</hbox>
 			</vbox>
 			<vbox id="zb-openai-box">
-				<label value="OpenAI API key（platform.openai.com）："/>
+				<label>OpenAI API key（platform.openai.com）：</label>
 				<html:input id="zb-openai-key" type="password" placeholder="sk-..." autocomplete="off"/>
 				<hbox align="center">
 					<label value="模型："/>
 					<html:input type="text" preference="extensions.zotero-bridge.llm.openaiModel" placeholder="gpt-5.5"/>
 				</hbox>
-				<label value="API base URL（選填，使用相容服務時才需要）："/>
+				<label>API base URL（選填，使用相容服務時才需要）：</label>
 				<html:input type="text" preference="extensions.zotero-bridge.llm.openaiBaseURL" placeholder="https://api.openai.com/v1"/>
 			</vbox>
 			<vbox id="zb-openrouter-box">
-				<label value="OpenRouter API key（openrouter.ai → Keys；用 Google 帳號就能註冊）："/>
+				<label>OpenRouter API key（openrouter.ai → Keys；用 Google 帳號就能註冊）：</label>
 				<html:input id="zb-openrouter-key" type="password" placeholder="sk-or-..." autocomplete="off"/>
 				<hbox align="center">
 					<label value="模型："/>
@@ -567,7 +572,7 @@
 			<vbox data-zb-feature="aiNotes" class="zb-subsection">
 				<label><html:h3>AI 文獻筆記</html:h3></label>
 				<hbox align="center">
-					<label value="全文最多送出字元數（0 = 不送全文，只用摘要與註記）："/>
+					<label>全文最多送出字元數（0 = 不送全文，只用摘要與註記）：</label>
 					<html:input type="number" min="0" step="10000" preference="extensions.zotero-bridge.llm.fullTextLimit"/>
 				</hbox>
 				<checkbox label="掃描版 PDF 直接傳給 AI 讀（Claude；較耗 token）" preference="extensions.zotero-bridge.llm.sendScannedPDF"/>
@@ -594,7 +599,7 @@
 
 			<vbox data-zb-feature="synthesis" class="zb-subsection">
 				<label><html:h3>文獻比較表</html:h3></label>
-				<label value="比較表模板（留空 = 內建：比較表、主題整理、研究缺口）："/>
+				<label>比較表模板（留空 = 內建：比較表、主題整理、研究缺口）：</label>
 				<html:textarea id="zb-synthesis-prompt" rows="6" preference="extensions.zotero-bridge.llm.synthesisPrompt"/>
 				<hbox>
 					<button label="載入內建比較表模板來修改" oncommand="ZoteroBridgePrefs.loadDefaultSynthesisPrompt()"/>
@@ -629,7 +634,7 @@
 			</hbox>
 			<html:details class="zb-more">
 				<html:summary>價格表：用來估算費用</html:summary>
-				<label value="每百萬 tokens 的美元價格，JSON；留空 = 內建 Claude 價格。OpenAI 模型未內建價格，只顯示 tokens，可自行加入："/>
+				<label>每百萬 tokens 的美元價格，JSON；留空 = 內建 Claude 價格。OpenAI 模型未內建價格，只顯示 tokens，可自行加入：</label>
 				<html:textarea id="zb-prices" rows="5" preference="extensions.zotero-bridge.usage.prices" placeholder='{ "claude-opus-5-5": { "input": 4, "output": 20 } }'/>
 				<hbox>
 					<button label="載入內建價格表來修改" oncommand="ZoteroBridgePrefs.loadDefaultPrices()"/>
@@ -644,7 +649,7 @@
 			<hbox align="center">
 				<label value="同一題在"/>
 				<html:input type="text" preference="extensions.zotero-bridge.advisor.unclearMin" style="width: 3em"/>
-				<label value="篇以上都判「不清楚」才合併成一條（「不清楚」常常是正確答案：原文真的沒寫）"/>
+				<label>篇以上都判「不清楚」才合併成一條（「不清楚」常常是正確答案：原文真的沒寫）</label>
 			</hbox>
 			<checkbox preference="extensions.zotero-bridge.advisor.decisionLog" label="決策紀錄：決策紀錄.md 只增不改（日期、決定、理由、誰提出），可用在方法章的計畫偏離與年份、語言限制理由"/>
 			<checkbox preference="extensions.zotero-bridge.advisor.defenseBank" label="口試問題庫：依專案狀態出題、每題附出處（PRISMA-S、GRADE、CASP），答案你寫在 口試準備.md"/>

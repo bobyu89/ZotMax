@@ -284,7 +284,7 @@
 		return [
 			"---", "type: vault-reorganize", `date: ${stamp}`, `moved: ${result.moved}`, "---", "",
 			"# 整理 vault 資料夾紀錄", "",
-			`> [!info] ${at.toLocaleString("zh-TW", { hour12: false })}：搬動 ${result.moved} 個檔案，更新 ${result.links} 個連結（${result.files} 個檔案）。`,
+			`> [!info] ${at.toLocaleString(core.languages.language, { hour12: false })}：搬動 ${result.moved} 個檔案，更新 ${result.links} 個連結（${result.files} 個檔案）。`,
 			"> 要還原：依下表把「新位置」搬回「原位置」，並到 設定 → ZotMax → Obsidian 把資料夾結構改回「舊版（平鋪）」。",
 			"",
 			...(result.failed.length ? ["## 沒有搬成功", "", ...result.failed.map(f => `- ${key(f.from)}：${f.error}`), ""] : []),
@@ -306,7 +306,7 @@
 			"---", "type: vault-reorganize", `date: ${at.toISOString()}`, `moved: ${result.moved}`,
 			"cssclasses:", `  - "${core.NOTE_CLASS}"`, `  - "${core.REVIEW_CLASS}"`, "---", "",
 			"# 整理 vault 資料夾紀錄", "",
-			core.metaFold(`🗂️ 整理 vault · ${at.toLocaleString("zh-TW", { hour12: false })}`, [
+			core.metaFold(`🗂️ 整理 vault · ${at.toLocaleString(core.languages.language, { hour12: false })}`, [
 				"要還原：依下方「搬動清單」把「新位置」搬回「原位置」，並到 設定 → ZotMax → Obsidian 把資料夾結構改回「舊版（平鋪）」。",
 			]), "",
 			core.boardBlock("整理結果", [

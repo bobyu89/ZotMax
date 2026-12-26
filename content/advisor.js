@@ -93,7 +93,7 @@
 		let name = HAN_RE.test(first) ? first.replace(/[,，\s]+/g, "") : oneLine(first.split(",")[0]);
 		let year = oneLine(r.year).slice(0, 4);
 		if (name) return [name, year].filter(Boolean).join(" ");
-		return cut(r.title || r.name || "", 20) || "（無標題）";
+		return cut(r.title || r.name || "", core.languages.wide(20)) || "（無標題）";
 	}
 
 	/** 「決定」, 「卡關」 or "" for a question line's leading tag (after list markers and a checkbox). */

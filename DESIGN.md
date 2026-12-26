@@ -701,6 +701,7 @@ No AI (from 0.44.0): the 概念卡片 AI 綜整 is gone. A 「🤖 AI 綜整（�
 - **Do** write each feature as name + one sentence, and add 「AI・要付費」 or 「連網」 whenever it applies.
 - **Do** give every control a visible label and a 2px Accent focus outline.
 - **Do** keep l10n IDs in both `locale/zh-TW` and `locale/en-US`, with the zh-TW fallback text identical to the catalog in `content/features.js`.
+- **Do** leave room for English (1.3.0): it runs about twice as long as the Chinese, so a label and its field wrap onto two lines instead of leaving the pane, and a long label is text content, not a XUL `value` (which never wraps). One feature has one English name everywhere; a setting quoted in a sentence is spelled exactly as its label.
 - **Do** hide a switched-off feature's settings instead of disabling them in place.
 - **Do** ask instead of order when ZotMax finds something (0.41.0's coach rules): a retraction asks 「這篇在你的回顧裡要怎麼處理？」, a missed MeSH asks which concept block it belongs to, a new review is 「可能影響 GRADE」; the decision and the wording in the thesis stay the user's.
 - **Do** say what a signal can't tell: no retraction flag is not no problem (DOI or PMID only), recall is relative to the papers the user picked, 「可能已飽和」 is a signal and not a stop rule.

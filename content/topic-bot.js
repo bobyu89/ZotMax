@@ -789,7 +789,7 @@
 		let classes = core.pageClasses(existing ? core.splitFrontmatter(existing).frontmatter : "", opts.layout === "board" ? [core.NOTE_CLASS, core.REVIEW_CLASS] : []);
 		let text;
 		if (!existing) {
-			text = core.buildFrontmatter(Object.assign(fm, { tags: ["新文獻", "搜尋機器人"], cssclasses: classes || "" }), null)
+			text = core.buildFrontmatter(Object.assign(fm, { tags: ["新文獻", "搜尋機器人"].map(core.tagToObsidian), cssclasses: classes || "" }), null)
 				+ `\n# ${bot.name}${NOTE_SUFFIX}\n\n${block}\n\n## ${USER_HEADING}\n\n`;
 		}
 		else {

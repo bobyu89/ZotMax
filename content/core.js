@@ -4,12 +4,12 @@
  */
 (function (root, factory) {
 	if (typeof module === "object" && module.exports) {
-		module.exports = factory(require("./apa-zh.js"));
+		module.exports = factory(require("./apa-zh.js"), require("./languages.js"));
 	}
 	else {
-		(root.ZB = root.ZB || {}).core = factory(root.ZB.apaZh);
+		(root.ZB = root.ZB || {}).core = factory(root.ZB.apaZh, root.ZB.languages);
 	}
-})(this, function (apaZh) {
+})(this, function (apaZh, languages) {
 	const MARK_START = "%% zotero-bridge:start — 此區塊由 ZotMax 自動產生，重新同步時會覆寫 %%";
 	const MARK_END = "%% zotero-bridge:end %%";
 	const MARK_START_RE = /^%% zotero-bridge:start.*%%[ \t]*$/m;
@@ -1152,10 +1152,10 @@
 		}
 		let { frontmatter, body } = splitFrontmatter(existing);
 		if (frontmatter && parseFrontmatterBlocks(frontmatter).some(b => b.key === "zotero_deleted")
-				&& frontmatterScalar(frontmatter, "status") === DELETED_STATUS) {
+				&& languages.own(frontmatterScalar(frontmatter, "status")) === DELETED_STATUS) {
 			// The item came back from the Zotero trash: give the note its reading status back
 			frontmatter = setFrontmatterValue(frontmatter, "status",
-				frontmatterScalar(frontmatter, "status_before_delete") || STATUSES[0]);
+				languages.own(frontmatterScalar(frontmatter, "status_before_delete")) || STATUSES[0]);
 		}
 		let fm = buildFrontmatter(fmObj, frontmatter);
 		let start = MARK_START_RE.exec(body);
@@ -1181,7 +1181,7 @@
 		if (frontmatter === null) return text;
 		let fm = frontmatter;
 		if (!parseFrontmatterBlocks(fm).some(b => b.key === "zotero_deleted")) {
-			let before = frontmatterScalar(fm, "status");
+			let before = languages.own(frontmatterScalar(fm, "status"));
 			if (before && before !== DELETED_STATUS) fm = setFrontmatterValue(fm, "status_before_delete", before);
 			fm = setFrontmatterValue(fm, "zotero_deleted", opts.now || new Date().toISOString());
 		}
@@ -1451,7 +1451,7 @@
 		yamlScalar, splitFrontmatter, parseFrontmatterBlocks, buildFrontmatter, managedFrontmatter, studyFrontmatter, appraisalFrontmatter,
 		annotationsMarkdown, buildManagedSection, buildObsidianNote, retractionCallout, retractionLinks, buildNoteSections, callout, bar, buildBoard, nextSteps,
 		DEFAULT_COLOR_MEANINGS, colorMeanings, annotationGroups, topHighlights, keyPoints, shorten, oneLine, oneSentence, keyFindings, aiNoteBody, factsLine,
-		resolveRoute, parseRules, truncate, buildBaseFile, STATUSES, DELETED_STATUS,
+		languages, resolveRoute, parseRules, truncate, buildBaseFile, STATUSES, DELETED_STATUS,
 		LAYOUTS, FULLTEXT_SUFFIX, navBar, sectionAnchors, noteNav, structureOf, vaultFolder, vaultPage, collectionParts, primaryCollection, noteFolder, noteFolders, topicPage,
 		frontmatterScalar, setFrontmatterValue, zoteroKeyFromHead, markObsidianNoteDeleted, stampPattern, keepUnchanged,
 		statsCard, levelBar, byline, highlightBar, groupedSections, sectionGroups, notionToggles, SECTION_GROUPS, NOTE_CLASS, COMPACT_PROPS_CLASS, FULLTEXT_CLASS, CONCEPT_CLASS, REVIEW_CLASS, pageClasses, layoutPref, hardLines, kpiCard, chartCard, plainCard, boardBlock, metaFold, foldBlock, barRows, noteClasses, frontmatterList,

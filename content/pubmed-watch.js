@@ -409,7 +409,7 @@
 		if (board && merged.length) section = `${digestBoard(merged)}\n\n${section}`;
 		let block = `${MARK_START}\n\n${section}\n\n%% zotero-bridge:end %%`;
 		if (!existing) {
-			return core.buildFrontmatter({ type: "pubmed-digest", date, tags: [NEW_TAG], cssclasses: board ? [core.NOTE_CLASS, core.REVIEW_CLASS] : "" }, null)
+			return core.buildFrontmatter({ type: "pubmed-digest", date, tags: [core.tagToObsidian(NEW_TAG)], cssclasses: board ? [core.NOTE_CLASS, core.REVIEW_CLASS] : "" }, null)
 				+ `\n# 新文獻 ${date}\n\n勾選看過的文獻；要細讀的在 Zotero 改閱讀狀態或標為篩選納入。\n\n${block}\n\n## ${USER_HEADING}\n\n`;
 		}
 		if (hasRegion) return body.slice(0, start.index) + block + body.slice(end.index + end[0].length);

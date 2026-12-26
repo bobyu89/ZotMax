@@ -1,0 +1,11 @@
+{
+	"APA 7 中英混排（臺灣，ZotMax）": "APA 7, Chinese and English mixed (Taiwan, ZotMax)",
+	"APA 7 中英混排（臺灣護理學會，ZotMax）": "APA 7, Chinese and English mixed (Taiwan Nurses Association, ZotMax)",
+	"安裝失敗：{0}。可以改從 ZotMax 網站下載 .csl 檔，拖進 Zotero 設定 → 引用 → 樣式。": "Couldn't install the style: {0}. You can download the .csl file from the ZotMax website instead and drag it into Zotero Settings → Cite → Styles.",
+	"不明原因": "unknown reason",
+	"已安裝": "Installed",
+	"{0}：{1}。到 Word 的 Zotero 分頁 → Document Preferences 選「{2}」，再按 Refresh。": "{0}: {1}. In Word, open the Zotero tab → Document Preferences, choose “{2}”, then click Refresh.",
+	"（{0} 沒裝成：{1}）": " ({0} wasn't installed: {1})",
+	"Zotero 沒有接受這個樣式": "Zotero didn't accept this style",
+	"ZotMax：Word 中文 APA 樣式": "ZotMax: Chinese APA style for Word"
+}

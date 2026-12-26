@@ -183,7 +183,7 @@
 	function paperRecord(text, relPath, opts = {}) {
 		let fm = dashboard.parseFrontmatter(core.splitFrontmatter(String(text || "")).frontmatter || "");
 		let name = String(relPath).split("/").pop().replace(/\.md$/i, "");
-		let status = asText(fm.status);
+		let status = core.languages.own(asText(fm.status));
 		let mentions = keyConcepts(text).map(n => ({ name: n, type: TYPES.concept }));
 		if (opts.measures !== false) {
 			for (let m of asList(fm.measures)) {

@@ -536,7 +536,7 @@
 	// ---------- rules (pure) ----------
 
 	function headOf(para) {
-		return cut(stripMarker(text(para && para.text).trim()).replace(/\s+/g, " "), HEAD_CHARS);
+		return cut(stripMarker(text(para && para.text).trim()).replace(/\s+/g, " "), core.languages.wide(HEAD_CHARS));
 	}
 
 	function makeFinding(kind, paras, question, detail = "") {

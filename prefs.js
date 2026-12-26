@@ -260,8 +260,12 @@ pref("extensions.zotero-bridge.statsExplainer.confirmAbove", "0.05");
 // 設定精靈 (content/setup.js): true once the wizard was finished or closed, or set silently for a profile
 // that was already configured; while false and nothing is configured, the wizard opens by itself once
 pref("extensions.zotero-bridge.setup.done", false);
-// The wizard's language, from its 中文／English switch: "zh-TW", "en-US", or "" (as Zotero's interface)
-pref("extensions.zotero-bridge.setup.language", "");
+// ZotMax's language (content/languages.js): "zh-TW", "en-US", or "" (not chosen: English on a new profile whose
+// Zotero isn't Chinese, else zh-TW). switched: used in the other language before, so its words are read in both.
+// notice: "done" once English was offered to a profile that uses the Chinese ZotMax in another Zotero
+pref("extensions.zotero-bridge.language", "");
+pref("extensions.zotero-bridge.language.switched", false);
+pref("extensions.zotero-bridge.language.notice", "");
 // 中文文獻補強 (content/zh-meta.js): what the last 套用勾選的修正 changed (JSON: per item the fields,
 // authors and item type before and after), for 復原上一次中文文獻修正
 pref("extensions.zotero-bridge.zhMeta.lastRun", "");

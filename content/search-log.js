@@ -270,7 +270,7 @@
 	// ---------- sources (pure) ----------
 
 	function sourceKey(name) {
-		let s = String(name || "").normalize("NFKC").toLowerCase().replace(/台/g, "臺").replace(/\s+/g, " ").trim();
+		let s = core.languages.own(String(name || "").trim()).normalize("NFKC").toLowerCase().replace(/台/g, "臺").replace(/\s+/g, " ").trim();
 		for (let group of SOURCE_ALIASES) {
 			if (group.some(g => g.normalize("NFKC").toLowerCase() === s)) return group[0].toLowerCase();
 		}
@@ -529,7 +529,7 @@
 		set(16, dedupe ? `${dedupeText(dedupe)}；合併或刪除的方式：${NOT_FILLED}` : "", true);
 		let items = PRISMA_S_ITEMS.map(i => ({ n: i.n, en: i.en, zh: i.zh, text: texts[i.n], todo: todo[i.n] }));
 		let lines = items.map((i) => {
-			let head = `- [${i.todo ? " " : "x"}] ${i.n}. ${i.zh}（${i.en}）：`;
+			let head = `- [${i.todo ? " " : "x"}] ${i.n}. ${i.zh}${i.zh === i.en ? "" : `（${i.en}）`}：`;
 			if (i.n === 8 && strategies.length) return `${head}見下方「完整檢索式」（${strategies.length} 筆）`;
 			return head + i.text.split("\n").join("；");
 		});

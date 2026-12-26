@@ -1,18 +1,37 @@
 // Packs the plugin into dist/zotero-bridge-<version>.xpi (a zip file) without extra dependencies.
+// packageFiles() is what goes into it: the sources, and the English edition made from them (scripts/english.mjs).
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { join, relative, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateRawSync } from "node:zlib";
 import { createHash } from "node:crypto";
+import { englishEdition } from "./english.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const INCLUDE = ["manifest.json", "bootstrap.js", "prefs.js", "content", "locale"];
+// The translations: the build reads them, the add-on doesn't
+const EXCLUDE = "locale/en-US/catalog/";
 
 function walk(path) {
 	if (statSync(path).isDirectory()) {
 		return readdirSync(path).sort().flatMap(name => walk(join(path, name)));
 	}
 	return [path];
+}
+
+/** Every file of the add-on: [{ name, data }]. Throws when a text has no English yet. */
+export function packageFiles() {
+	let { files, missing } = englishEdition();
+	if (missing.length) {
+		throw new Error(`${missing.length} texts without English in locale/en-US/catalog/ (list them: node scripts/english.mjs), first: `
+			+ missing.slice(0, 5).map(m => `${m.file}:${m.line} ${JSON.stringify(m.text)}`).join(", "));
+	}
+	return [
+		...INCLUDE.flatMap(p => walk(join(root, p)))
+			.map(f => ({ name: relative(root, f).split("\\").join("/"), data: readFileSync(f) }))
+			.filter(f => !f.name.startsWith(EXCLUDE)),
+		...files.map(f => ({ name: f.name, data: Buffer.from(f.data, "utf8") })),
+	];
 }
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
@@ -78,31 +97,34 @@ function zip(entries) {
 	return Buffer.concat([...locals, ...centrals, end]);
 }
 
-const manifest = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8"));
-const files = INCLUDE.flatMap(p => walk(join(root, p)));
-const entries = files.map(f => ({ name: relative(root, f).split("\\").join("/"), data: readFileSync(f) }));
-mkdirSync(join(root, "dist"), { recursive: true });
-const out = join(root, "dist", `zotero-bridge-${manifest.version}.xpi`);
-const xpi = zip(entries);
-writeFileSync(out, xpi);
-console.log(`Built ${relative(root, out)} (${entries.length} files)`);
+function build() {
+	const manifest = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8"));
+	const entries = packageFiles();
+	mkdirSync(join(root, "dist"), { recursive: true });
+	const out = join(root, "dist", `zotero-bridge-${manifest.version}.xpi`);
+	const xpi = zip(entries);
+	writeFileSync(out, xpi);
+	console.log(`Built ${relative(root, out)} (${entries.length} files)`);
 
-// Point Zotero's update check at the GitHub Release asset for this version
-const id = manifest.applications.zotero.id;
-const updatesPath = join(root, "updates.json");
-const updates = JSON.parse(readFileSync(updatesPath, "utf8"));
-const list = updates.addons[id].updates.filter(u => u.version !== manifest.version);
-list.push({
-	version: manifest.version,
-	update_link: `https://github.com/bobyu89/ZotMax/releases/download/v${manifest.version}/zotero-bridge-${manifest.version}.xpi`,
-	update_hash: "sha256:" + createHash("sha256").update(xpi).digest("hex"),
-	applications: {
-		zotero: {
-			strict_min_version: manifest.applications.zotero.strict_min_version,
-			strict_max_version: manifest.applications.zotero.strict_max_version,
+	// Point Zotero's update check at the GitHub Release asset for this version
+	const id = manifest.applications.zotero.id;
+	const updatesPath = join(root, "updates.json");
+	const updates = JSON.parse(readFileSync(updatesPath, "utf8"));
+	const list = updates.addons[id].updates.filter(u => u.version !== manifest.version);
+	list.push({
+		version: manifest.version,
+		update_link: `https://github.com/bobyu89/ZotMax/releases/download/v${manifest.version}/zotero-bridge-${manifest.version}.xpi`,
+		update_hash: "sha256:" + createHash("sha256").update(xpi).digest("hex"),
+		applications: {
+			zotero: {
+				strict_min_version: manifest.applications.zotero.strict_min_version,
+				strict_max_version: manifest.applications.zotero.strict_max_version,
+			},
 		},
-	},
-});
-updates.addons[id].updates = list;
-writeFileSync(updatesPath, JSON.stringify(updates, null, 2) + "\n");
-console.log(`Updated updates.json for ${manifest.version}`);
+	});
+	updates.addons[id].updates = list;
+	writeFileSync(updatesPath, JSON.stringify(updates, null, 2) + "\n");
+	console.log(`Updated updates.json for ${manifest.version}`);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) build();

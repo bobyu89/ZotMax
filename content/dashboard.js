@@ -118,7 +118,8 @@
 		let name = String(relPath).split("/").pop().replace(/\.md$/i, "");
 		let title = asText(f.title) || name;
 		let authors = asList(f.authors);
-		let status = asText(f.status);
+		let own = core.languages.own;
+		let status = own(asText(f.status));
 		return {
 			relPath,
 			link: String(relPath).replace(/\.md$/i, ""),
@@ -137,13 +138,13 @@
 			studyDesign: asText(f.study_design),
 			evidenceLevel: asText(f.evidence_level),
 			jbiLevel: asText(f.jbi_level),
-			appraisal: asText(f.appraisal_overall),
+			appraisal: own(asText(f.appraisal_overall)),
 			appraisalVerified: asText(f.appraisal_verified) === "true",
 			// The AI note's I and O (the evidence gap map)
 			intervention: asText(f.intervention),
 			outcomes: asText(f.outcomes),
 			// 主題頁 (topics.js): the primary outcome's direction, the sample size, the setting
-			direction: asText(f.effect_direction),
+			direction: own(asText(f.effect_direction)),
 			sampleSize: Number.isFinite(Number(asText(f.sample_size))) && asText(f.sample_size) !== "" ? Number(asText(f.sample_size)) : null,
 			hasAI: !!(asText(f.ai_model) || asText(f.ai_generated)),
 			hasStudyData: ["study_design", "evidence_level", "jbi_level", "sample_size", "appraisal_overall"].some(k => asText(f[k])),

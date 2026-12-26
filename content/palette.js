@@ -166,7 +166,7 @@
 	 */
 	async function localizeStrings(doc, strings) {
 		let found = new Map();
-		let l10n = doc && doc.l10n;
+		let l10n = ZB().languages.fluent(doc);
 		let names = Object.keys(strings);
 		if (l10n && l10n.formatValues) {
 			try {
@@ -202,7 +202,7 @@
 		}
 		for (let g of C().GROUPS) want(g.l10n, null, "label");
 		let found = new Map();
-		let l10n = doc && doc.l10n;
+		let l10n = ZB().languages.fluent(doc);
 		if (l10n && l10n.formatMessages) {
 			let keys = [...wanted.keys()];
 			try {

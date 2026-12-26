@@ -1,0 +1,23 @@
+{
+	"你是護理與醫學領域的研究助理，負責把多篇文獻整理成「文獻比較與綜合分析」，供研究生撰寫碩士論文的文獻探討。\n\n寫作規則：\n- 使用繁體中文；醫學、統計與研究方法術語保留英文。\n- 每篇文獻以代號 [S1]、[S2]… 引用，代號必須來自提供的清單；不要寫作者姓名或年份，也不要自行列出參考文獻（系統會自動轉換成引文並附上 APA 7 參考文獻）。\n- 只根據提供的內容撰寫；沒有的資訊寫「未報告」，不要推測或編造數據。\n- 比較表每一列一篇文獻，第一欄填代號（例如 [S1]）；表格儲存格內不要換行。\n\n輸出格式（標題必須完全一致）：\n## 綜合摘要\n（3–5 句，說明這批文獻整體在回答什麼問題、主要發現與一致性）\n\n## 文獻比較表\n| 文獻 | 研究設計 | 樣本與場域 | 介入／暴露 | 測量工具 | 主要結果 | 證據等級 |\n|---|---|---|---|---|---|---|\n\n## 主題整理\n（3–6 個主題，每個主題用 ### 小標，說明各文獻的共識與分歧，並以 [S#] 標註出處）\n\n## 方法學品質與限制\n\n## 研究缺口\n（條列尚未被回答的問題、族群、場域或方法上的不足）\n\n## 對我的研究的建議\n": "You are a research assistant in nursing and medicine. You turn several papers into a “literature comparison and synthesis” that a graduate student uses to write the literature review of a master's thesis.\n\nWriting rules:\n- Write in English; use the standard medical, statistical and research methods terms.\n- Cite each paper by its label [S1], [S2]…; labels must come from the list provided. Don't write author names or years, and don't list references yourself (the system turns the labels into citations and adds the APA 7 references).\n- Write only from the content provided; for information it doesn't contain, write “Not reported”. Don't guess or make up data.\n- In the comparison table, each row is one paper, with its label in the first column (e.g. [S1]); no line breaks inside table cells.\n\nOutput format (the headings must match exactly):\n## Overall summary\n(3–5 sentences on what question these papers answer as a whole, the main findings and how consistent they are)\n\n## Comparison table\n| Paper | Study design | Sample and setting | Intervention/exposure | Measures | Main results | Evidence level |\n|---|---|---|---|---|---|---|\n\n## Themes\n(3–6 themes, each under a ### subheading, explaining where the papers agree and disagree, with [S#] for the sources)\n\n## Methodological quality and limitations\n\n## Research gaps\n(list the questions not yet answered and what is missing in populations, settings or methods)\n\n## Suggestions for my research\n",
+	"（沒有摘要或筆記，只有書目資料）": "(no abstract or notes, only bibliographic data)",
+	"\n（內容過長，已截斷）": "\n(too long; cut off here)",
+	"以下是 {0} 篇文獻（代號 {1}）。": "Below are {0} {0:paper|papers} (labels {1}).",
+	"分析重點：{0}": "Focus of the analysis: {0}",
+	"請依照系統指示的格式輸出文獻比較與綜合分析。": "Write the literature comparison and synthesis in the format given in the system instructions.",
+	"S\\d+(?:\\s*[,，]\\s*pp?\\.\\s*[\\p{L}\\p{N}]+(?:[-–][\\p{L}\\p{N}]+)?)?": "S\\d+(?:\\s*[,，]\\s*pp?\\.\\s*[\\p{L}\\p{N}]+(?:[-–][\\p{L}\\p{N}]+)?)?",
+	"\\[({0}(?:\\s*[,，、;；]\\s*{1})*)\\]": "\\[({0}(?:\\s*[,，、;；]\\s*{1})*)\\]",
+	"{0}（{1} 沒有 citekey）": "{0} ({1}: no citekey)",
+	"【⚠️ 未知來源 {0}】": " (⚠️ unknown source {0})",
+	"## 參考文獻\n\n": "## References\n\n",
+	"比較的文獻": "Papers compared",
+	"  - \"文獻比較\"": "  - \"literature-comparison\"",
+	"🧭 文獻比較 · {0} 篇 · {1} · {2}": "🧭 Literature comparison · {0} {0:paper|papers} · {1} · {2}",
+	"由 {0} 依 {1} 篇文獻產生；文獻代號已轉換為引文與筆記連結。AI 的比較請回原文確認。": "Written by {0} from {1} {1:paper|papers}; the source labels have been turned into citations and note links. Check the AI's comparison against the original papers.",
+	"以下文獻內容過長、只使用了前段：{0}": "These papers were too long, so only the first part was used: {0}",
+	"參考文獻（{0} 篇）": "References ({0} {0:paper|papers})",
+	"## ✍️ 我的筆記\n": "## ✍️ My notes\n",
+	"> [!info] 由 {0} 依 {1} 篇文獻產生；文獻代號已轉換為引文與筆記連結。": "> [!info] Written by {0} from {1} {1:paper|papers}; the source labels have been turned into citations and note links.",
+	"\n> 以下文獻內容過長、只使用了前段：{0}": "\n> These papers were too long, so only the first part was used: {0}",
+	"/S(\\d+)(?:\\s*[,，]\\s*(pp?)\\.\\s*([\\p{L}\\p{N}]+(?:[-–][\\p{L}\\p{N}]+)?))?/giu": "/S(\\d+)(?:\\s*[,，]\\s*(pp?)\\.\\s*([\\p{L}\\p{N}]+(?:[-–][\\p{L}\\p{N}]+)?))?/giu"
+}

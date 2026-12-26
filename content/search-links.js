@@ -22,12 +22,12 @@
  */
 (function (root, factory) {
 	if (typeof module === "object" && module.exports) {
-		module.exports = factory(require("./pubmed-watch.js"), globalThis);
+		module.exports = factory(require("./pubmed-watch.js"), require("./languages.js"), globalThis);
 	}
 	else {
-		(root.ZB = root.ZB || {}).searchLinks = factory(root.ZB.pubmedWatch, root);
+		(root.ZB = root.ZB || {}).searchLinks = factory(root.ZB.pubmedWatch, root.ZB.languages, root);
 	}
-})(this, function (pubmedWatch, scope) {
+})(this, function (pubmedWatch, languages, scope) {
 	const PREF = "extensions.zotero-bridge.";
 	const TITLE = "醫學文獻快速搜尋";
 	// Menu slots in the item context menu (the menu is registered once; the rest via 「更多資料庫…」)
@@ -71,7 +71,7 @@
 		{ id: "cochrane", name: "Cochrane Library", desc: "Cochrane 系統性回顧與臨床試驗（CENTRAL）", url: "https://www.cochranelibrary.com/search?p_p_id=scolarissearchresultsportlet_WAR_scolarissearchresults&p_p_lifecycle=0&_scolarissearchresultsportlet_WAR_scolarissearchresults_searchType=basic&_scolarissearchresultsportlet_WAR_scolarissearchresults_searchBy=6&_scolarissearchresultsportlet_WAR_scolarissearchresults_searchText={q}", lang: "en", find: "title", check: "verified", ci: "ok" },
 		{ id: "cinahl", name: "CINAHL", desc: "護理與健康相關文獻（EBSCOhost；預設 CINAHL Plus with Full Text，資料庫代碼 rzh）", url: "https://search.ebscohost.com/login.aspx?direct=true&db=rzh&bquery={q}&type=1&searchMode=And&site=ehost-live", needsAccess: true, lang: "en", find: "cinahl", check: "guide", ci: "login" },
 		{ id: "embase", name: "Embase", desc: "Elsevier 生物醫學與藥學文獻", home: "https://www.embase.com/", needsAccess: true, lang: "en", find: "title", check: "copy", ci: "login" },
-		{ id: "scholar", name: "Google Scholar", desc: "跨學科學術搜尋（中英文皆可）", url: "https://scholar.google.com/scholar?hl=zh-TW&q={q}", lang: "any", find: "title", check: "verified", ci: "ok" },
+		{ id: "scholar", name: "Google Scholar", desc: "跨學科學術搜尋（中英文皆可）", url: "https://scholar.google.com/scholar?hl=" + (languages.language === languages.EN ? "en" : "zh-TW") + "&q={q}", lang: "any", find: "title", check: "verified", ci: "ok" },
 		{ id: "europepmc", name: "Europe PMC", desc: "PubMed 加上 PMC 全文、預印本與專利", url: "https://europepmc.org/search?query={q}", lang: "en", find: "europepmc", check: "common", ci: "blocked" },
 		{ id: "semantic", name: "Semantic Scholar", desc: "AI 輔助的學術搜尋，可看引用脈絡", url: "https://www.semanticscholar.org/search?q={q}", lang: "en", find: "title", check: "common", ci: "blocked" },
 		{ id: "trip", name: "TRIP Database", desc: "實證醫學資源：臨床指引、系統性回顧、證據摘要", url: "https://www.tripdatabase.com/Searchresult?criteria={q}", lang: "en", check: "verified", ci: "ok" },

@@ -42,7 +42,7 @@
 
 	/** Trimmed status; "" for none and for 已刪除, which only the plugin sets (for trashed items). */
 	function cleanStatus(v) {
-		let s = String(v === undefined || v === null ? "" : v).trim();
+		let s = core.languages.own(String(v === undefined || v === null ? "" : v).trim());
 		return s === DELETED ? "" : s;
 	}
 
@@ -53,7 +53,7 @@
 
 	/** The status in a tag ("狀態/已讀 ✅" → "已讀"), or "" when it isn't a status tag. */
 	function tagStatus(tag, prefix = DEFAULT_PREFIX) {
-		tag = String(tag || "");
+		tag = core.languages.ownTag(String(tag || ""), prefix);
 		if (!prefix || !tag.startsWith(prefix)) return "";
 		return tag.slice(prefix.length).replace(EMOJI_EDGE_RE, "").trim();
 	}
@@ -77,10 +77,11 @@
 		return pool[0];
 	}
 
-	/** True when the tags aren't exactly one status tag for `value`. */
+	/** True when the tags aren't exactly one status tag for `value` (in this edition's language). */
 	function zoteroNeedsWrite(tags, value, opts = {}) {
-		let own = (tags || []).filter(t => isStatusTag(t, opts.prefix || DEFAULT_PREFIX));
-		return !(own.length === 1 && tagStatus(own[0], opts.prefix || DEFAULT_PREFIX) === value);
+		let prefix = opts.prefix || DEFAULT_PREFIX;
+		let own = (tags || []).filter(t => isStatusTag(t, prefix));
+		return !(own.length === 1 && tagStatus(own[0], prefix) === value && core.languages.ownTag(own[0], prefix) === own[0]);
 	}
 
 	/**
@@ -123,7 +124,7 @@
 		let fm = text === null || text === undefined ? null : core.splitFrontmatter(String(text)).frontmatter;
 		if (fm === null) return { value: "", base: "" };
 		let value = core.frontmatterScalar(fm, "status");
-		if (value === DELETED && core.parseFrontmatterBlocks(fm).some(b => b.key === "zotero_deleted")) {
+		if (core.languages.own(value) === DELETED && core.parseFrontmatterBlocks(fm).some(b => b.key === "zotero_deleted")) {
 			// A sync gives the restored item's note this status back (core.buildObsidianNote)
 			value = core.frontmatterScalar(fm, "status_before_delete");
 		}

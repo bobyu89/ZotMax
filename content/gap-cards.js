@@ -449,13 +449,13 @@
 		let type = String(s.type || "");
 		let why = String(s.why || "");
 		let both = `${type}\n${why}`;
-		if (nonSpace(both) < 20) return true;
+		if (nonSpace(both) < core.languages.wide(20)) return true;
 		let m = TAIWAN_RE.exec(why) || TAIWAN_RE.exec(type);
-		if (m && nonSpace(both.replace(m[0], "")) < 20) return true;
+		if (m && nonSpace(both.replace(m[0], "")) < core.languages.wide(20)) return true;
 		let rest = why;
 		for (let el of [gap && gap.i, gap && gap.o]) if (el && el.name) rest = rest.split(el.name).join("");
 		rest = rest.replace(FILLER_RE, "").replace(/[\p{P}\p{S}\s]/gu, "");
-		return rest.length < 10;
+		return rest.length < core.languages.wide(10);
 	}
 
 	function localDay(d) {

@@ -41,11 +41,13 @@
  * the close button store nothing else; both set the notice to "done". A profile that gets the wizard
  * has the notice set to "done" when the wizard opens (its identity step asks the same question).
  *
- * Language: Zotero's interface language, until the user picks 中文 or English at the top right of the
- * wizard (setLanguage): the window is redrawn in place and the choice kept in setup.language. Only this
- * window (and the upgrade window) follows it; menus, the panel and the settings pane follow Zotero.
+ * Language: 中文 or English at the top right (setLanguage) is the language of all of ZotMax
+ * (content/languages.js), which its files are read in at startup: the add-on starts again and the wizard
+ * opens in the other language on the same step, with what was typed or chosen (Zotero.ZoteroBridgeResume,
+ * in memory only). ZotMax asks first when the wizard was finished before (notes may exist).
+ * A profile that uses the Chinese ZotMax in a Zotero in another language is offered English once (offer()).
  *
- * Lifecycle: init({ reason, rootURI }) from main.init, shutdown() from bootstrap.js closes the window without
+ * Lifecycle: init({ reason }) from main.init, shutdown() from bootstrap.js closes the window without
  * writing anything; the window closing because Zotero quits writes nothing either (quitting()), so the
  * upgrade window shows again next time; after shutdown no callback touches the plugin (alive()).
  */
@@ -55,9 +57,6 @@
 	const DIALOG_NAME = "zotero-bridge-setup";
 	const PREF = "extensions.zotero-bridge.";
 	const DONE_PREF = "setup.done";
-	// The wizard's own language: "" as Zotero's interface, else one of LANGUAGES (each named in itself)
-	const LANGUAGE_PREF = "setup.language";
-	const LANGUAGES = [["zh-TW", "中文"], ["en-US", "English"]];
 	// Bootstrap reasons (Firefox's BOOTSTRAP_REASONS); only ADDON_INSTALL is named in decide()
 	const ADDON_INSTALL = 5;
 	// After the main window is ready: let Zotero finish drawing before a window of ours appears
@@ -239,8 +238,8 @@
 		upgradeKeep: ["zotero-bridge-setup-upgrade-keep", "維持現在的樣子"],
 		upgradeSaved: ["zotero-bridge-setup-upgrade-saved", "已選「{ $name }」。之後在 設定 → ZotMax → 功能 隨時換。"],
 		// The wizard's language switch, and what 測試連線 and Notion's errors say (main.js, notion.js ERROR_WORDS)
-		languageLabel: ["zotero-bridge-setup-language-label", "設定精靈的語言"],
-		languageHint: ["zotero-bridge-setup-language-hint", "只換這個視窗的語言。"],
+		languageLabel: ["zotero-bridge-setup-language-label", "ZotMax 的語言"],
+		languageHint: ["zotero-bridge-setup-language-hint", "整個 ZotMax 用這個語言，包括筆記和 AI 回答。"],
 		languageFailed: ["zotero-bridge-setup-language-failed", "沒有換成功：{ $error }"],
 		noWindow: ["zotero-bridge-setup-no-window", "設定精靈視窗沒有開啟"],
 		notionDefault: ["zotero-bridge-setup-notion-default", "預設"],
@@ -255,7 +254,6 @@
 	};
 
 	let live = false;
-	let rootURI = "";
 	let current = null;
 	// "wizard" | "upgrade": what the open window is, so closing it writes the right pref
 	let currentMode = null;
@@ -383,9 +381,26 @@
 		return "open";
 	}
 
-	async function autoOpen(reason) {
+	/** What setLanguage() left before the add-on started again: { step, trail, inputs, language }, once. */
+	function takeResume() {
+		let text = Zotero.ZoteroBridgeResume;
+		delete Zotero.ZoteroBridgeResume;
+		try {
+			return text ? JSON.parse(text) : null;
+		}
+		catch (e) {
+			return null;
+		}
+	}
+
+	async function autoOpen(reason, resume) {
 		if (!alive() || autoTried) return null;
 		autoTried = true;
+		if (resume) return open(Zotero.getMainWindow(), { resume });
+		if (ZB().languages.offer(Zotero.getMainWindow())) {
+			await ZB().languages.change(ZB().languages.EN);
+			return null;
+		}
 		let found = await evidence();
 		if (!alive()) return null;
 		let decision = decide({ reason, done: isDone(), evidence: found });
@@ -405,10 +420,10 @@
 	 */
 	function init(opts = {}) {
 		live = true;
-		rootURI = opts.rootURI || rootURI;
 		autoTried = false;
 		let reason = opts.reason;
 		if (typeof reason !== "number") return null;
+		let resume = takeResume();
 		let ready = Zotero.uiReadyPromise || Promise.resolve();
 		return ready.then(() => new Promise((resolve) => {
 			if (!alive()) {
@@ -417,11 +432,11 @@
 			}
 			autoTimer = setTimeout(() => {
 				autoTimer = null;
-				resolve(autoOpen(reason).catch((e) => {
+				resolve(autoOpen(reason, resume).catch((e) => {
 					if (alive()) log(e);
 					return null;
 				}));
-			}, opts.delayMs === undefined ? AUTO_OPEN_DELAY_MS : opts.delayMs);
+			}, resume ? 0 : opts.delayMs === undefined ? AUTO_OPEN_DELAY_MS : opts.delayMs);
 		})).catch((e) => {
 			if (alive()) log(e);
 			return null;
@@ -588,44 +603,16 @@
 
 	/**
 	 * string(name, args) in Zotero's interface language: the main window's Fluent (it carries
-	 * zotero-bridge.ftl), else the zh-TW text.
+	 * zotero-bridge.ftl), else the text in this file.
 	 */
 	async function localize(doc) {
 		return ZB().palette.localizeStrings(doc, allStrings());
 	}
 
-	/**
-	 * string(name, args) in one of LANGUAGES, whatever language Zotero is in. zh-TW is the text in this
-	 * file (the tests keep it identical to locale/zh-TW); en-US is read from the add-on's own locale
-	 * file, whose messages for the wizard are all single lines with { $name } placeholders (tested).
-	 */
-	async function stringsIn(language) {
-		if (language === "zh-TW") return fallbackString;
-		let text = await Zotero.File.getResourceAsync(`${rootURI}locale/${language}/zotero-bridge.ftl`);
-		let messages = new Map();
-		for (let m of String(text).matchAll(/^([a-z][\w-]*) = (.+)$/gm)) messages.set(m[1], m[2].trim());
-		let all = allStrings();
-		if (!messages.has(all.title[0])) throw new Error(`locale/${language}/zotero-bridge.ftl`);
-		return (name, args) => fill(messages.get(all[name][0]) || all[name][1], args);
-	}
-
-	/** The texts for a new window: in the language chosen in the wizard, else (or unreadable) in Zotero's. */
-	async function chosenStrings(doc) {
-		let language = pref(LANGUAGE_PREF);
-		if (LANGUAGES.some(([id]) => id === language)) {
-			try {
-				return await stringsIn(language);
-			}
-			catch (e) {
-				log(e);
-			}
-		}
-		return localize(doc);
-	}
-
-	/** Which of LANGUAGES these texts are in (Zotero in any language but Chinese gets the English ones). */
+	/** The language these texts are in: ZotMax's, or Zotero's where Fluent translated them (languages.js fluent()). */
 	function languageOf(string) {
-		return string("title") === STRINGS.title[1] ? "zh-TW" : "en-US";
+		let L = ZB().languages;
+		return string("title") === STRINGS.title[1] ? L.language : L.LANGUAGES.find(([id]) => id !== L.language)[0];
 	}
 
 	function fallbackString(name, args) {
@@ -675,17 +662,16 @@
 
 		/** An error in words: Notion's known ones in the wizard's language, else its own message. */
 		let why = e => (e && e.reason && STRINGS[`notionError_${e.reason}`] ? t(`notionError_${e.reason}`) : (e && e.message) || e);
-		let listed = names => names.join(language === "zh-TW" ? "、" : ", ");
+		let listed = names => names.join(language === ZB().languages.ZH ? "、" : ", ");
 
 		rootEl.replaceChildren();
 
 		// ---------- frame: head (title, step count, language, step list), body, bottom (status, buttons, keys) ----------
-		// Its texts are set in frameTexts(), again when the language changes
 
 		let title = h("p", { class: "zb-su-title" });
 		let count = h("p", { class: "zb-su-count", id: "zb-su-count" });
 		let languages = h("div", { class: "zb-su-languages", id: "zb-su-languages", role: "group" });
-		let languageButtons = LANGUAGES.map(([id, name]) => {
+		let languageButtons = ZB().languages.LANGUAGES.map(([id, name]) => {
 			let b = h("button", { type: "button", id: `zb-su-language-${id}`, class: "zb-su-language", lang: id, value: id }, name);
 			listen(b, "click", () => setLanguage(id));
 			languages.append(b);
@@ -717,9 +703,8 @@
 		foot.hidden = upgradeMode;
 		rootEl.append(head, body, h("div", { class: "zb-su-bottom" }, status, actions, foot));
 
-		// trail: the steps the user came through, for 上一步 (開始使用 jumps from 身分 straight to 完成).
-		// kept: what the step on screen found (Notion pages, the 試一次 result), drawn again in another language
-		let state = { index: 0, busy: false, view: null, trail: [], kept: {} };
+		// trail: the steps the user came through, for 上一步 (開始使用 jumps from 身分 straight to 完成)
+		let state = { index: 0, busy: false, view: null, trail: [] };
 
 		/** The texts around the steps, and the window's title. */
 		function frameTexts() {
@@ -733,7 +718,7 @@
 			title.textContent = t("title");
 			languages.setAttribute("aria-label", t("languageLabel"));
 			for (let b of languageButtons) {
-				b.setAttribute("aria-pressed", String(b.value === language));
+				b.setAttribute("aria-pressed", String(b.value === language && b.value === ZB().languages.language));
 				b.setAttribute("title", t("languageHint"));
 			}
 			stepList.setAttribute("aria-label", t("stepsLabel"));
@@ -743,15 +728,17 @@
 		}
 
 		/**
-		 * 中文／English: the whole window in that language, remembered for the next time. The step, the way
-		 * back and what is typed or chosen stay; no setting but the language is written.
+		 * 中文／English: all of ZotMax in that language (opts.onLanguage: the add-on starts again and opens the
+		 * wizard here). Nothing is saved but the language. Resolves false when nothing changes.
 		 */
 		async function setLanguage(id) {
-			if (state.busy || id === language) return false;
-			let texts;
+			if (state.busy || !opts.onLanguage || (id === language && id === ZB().languages.language)) return false;
 			setBusy(true);
 			try {
-				texts = await stringsIn(id);
+				return await opts.onLanguage(id, {
+					language: id, step: steps[state.index], trail: state.trail,
+					inputs: [...body.querySelectorAll("input")].map(el => ({ id: el.id, value: el.value, checked: el.checked })),
+				});
 			}
 			catch (e) {
 				log(e);
@@ -761,14 +748,10 @@
 			finally {
 				if (alive()) setBusy(false);
 			}
-			if (!alive()) return false;
-			string = texts;
-			language = id;
-			setPref(LANGUAGE_PREF, id);
-			frameTexts();
-			let top = body.scrollTop;
-			let inputs = [...body.querySelectorAll("input")].map(el => ({ id: el.id, value: el.value, checked: el.checked }));
-			let ready = show(state.index, { redraw: true });
+		}
+
+		/** Put back what was typed or chosen before the language changed, as if the user had done it. */
+		function restore(inputs) {
 			let win2 = doc.defaultView;
 			for (let kind of ["radio", "checkbox", "text"]) {
 				for (let was of inputs) {
@@ -778,17 +761,12 @@
 					if (toggle ? el.checked === was.checked : el.value === was.value) continue;
 					if (toggle) el.checked = was.checked;
 					else el.value = was.value;
-					// As if the user had done it, so the step shows the right boxes, checks and buttons
+					// So the step shows the right boxes, checks and buttons
 					if (toggle && !was.checked) continue;
 					if (!toggle) el.dispatchEvent(new win2.Event("input"));
 					el.dispatchEvent(new win2.Event("change"));
 				}
 			}
-			body.scrollTop = top;
-			let button = languageButtons.find(b => b.value === id);
-			if (button) button.focus();
-			await ready;
-			return true;
 		}
 
 		function say(text, kind) {
@@ -1070,7 +1048,6 @@
 					createBox,
 					h("div", { class: "zb-su-row" }, test, h("span", { class: "zb-su-hint" }, t("notionTestHint"))),
 					testResult);
-				if (state.kept.pages) renderPages(state.kept.pages);
 				showCreate();
 
 				let show = () => {
@@ -1147,7 +1124,6 @@
 
 				function renderPages(pages) {
 					foundPages = pages || [];
-					state.kept.pages = pages;
 					pagesList.replaceChildren();
 					for (let [i, page] of foundPages.entries()) {
 						let id = `zb-su-notion-page-${i}`;
@@ -1423,7 +1399,6 @@
 						links.append(b);
 					}
 				};
-				if (state.kept.tried) showResult(state.kept.tried);
 				listen(refreshButton, "click", pickItem);
 				listen(run, "click", async () => {
 					if (!picked || state.busy) return;
@@ -1432,7 +1407,6 @@
 					run.disabled = true;
 					run.setAttribute("aria-busy", "true");
 					links.replaceChildren();
-					state.kept.tried = null;
 					result.classList.remove("is-error");
 					result.textContent = t("tryRunning");
 					try {
@@ -1441,8 +1415,7 @@
 						let note = where.obsidian || where.folder ? await deps.literatureNote(item) : null;
 						let found = await deps.noteLinks(item);
 						if (!alive()) return;
-						state.kept.tried = { note, found, folder: where.folder };
-						showResult(state.kept.tried);
+						showResult({ note, found, folder: where.folder });
 					}
 					catch (e) {
 						if (!alive()) return;
@@ -1578,9 +1551,8 @@
 			},
 		};
 
-		function show(index, { redraw = false } = {}) {
+		function show(index) {
 			state.index = index;
-			if (!redraw) state.kept = {};
 			let name = steps[index];
 			let view = views[name]();
 			state.view = view;
@@ -1698,7 +1670,14 @@
 		});
 
 		frameTexts();
-		let first = show(0);
+		let from = opts.resume && steps.includes(opts.resume.step) ? opts.resume : null;
+		if (from) state.trail = from.trail.slice();
+		let first = show(from ? steps.indexOf(from.step) : 0);
+		if (from) {
+			restore(from.inputs);
+			let button = languageButtons.find(b => b.value === from.language);
+			if (button) button.focus();
+		}
 		return {
 			step: () => steps[state.index],
 			go,
@@ -1732,7 +1711,7 @@
 	/**
 	 * Open the wizard for a main window (default: the most recent one); an open wizard (or upgrade
 	 * window) comes to the front instead. opts.mode "upgrade": the one-screen upgrade window.
-	 * opts.onOpen(dialogWindow, view) once it shows its first step (tests); opts.deps replaces what the
+	 * opts.resume: takeResume(). opts.onOpen(dialogWindow, view) once it shows its first step (tests); opts.deps replaces what the
 	 * steps act on (tests). Resolves with the dialog window, or null.
 	 */
 	async function open(win, opts = {}) {
@@ -1746,7 +1725,7 @@
 			return current;
 		}
 		let mode = opts.mode === "upgrade" ? "upgrade" : "wizard";
-		let string = await chosenStrings(win && win.document);
+		let string = await localize(win && win.document);
 		if (!alive()) return null;
 		let dialog;
 		try {
@@ -1765,7 +1744,14 @@
 				if (alive() && !quitting()) finish(mode);
 			});
 			let view = render(dialog.document, rootEl, {
-				string, win, mode, deps: opts.deps,
+				string, win, mode, deps: opts.deps, resume: opts.resume,
+				onLanguage: async (id, resume) => {
+					let L = ZB().languages;
+					if (id !== L.language && isDone() && !L.confirmChange(dialog, id)) return false;
+					Zotero.ZoteroBridgeResume = JSON.stringify(resume);
+					await L.change(id);
+					return true;
+				},
 				onClose: () => close(),
 				onFinish: () => {
 					// The upgrade window closes on 套用: its saved line goes to Zotero's corner notice
@@ -1807,7 +1793,7 @@
 	}
 
 	(root.ZB = root.ZB || {}).setup = {
-		DIALOG_URL, DIALOG_ROOT, DONE_PREF, LANGUAGE_PREF, LANGUAGES, STEPS, STRINGS, ADDON_INSTALL, SITE_URL,
+		DIALOG_URL, DIALOG_ROOT, DONE_PREF, STEPS, STRINGS, ADDON_INSTALL, SITE_URL,
 		init, shutdown, open, close, render, decide, evidence, checkVault, checkNotion, checkKey, findItem,
 		get isOpen() { return !!(current && !current.closed); },
 		get openMode() { return current && !current.closed ? currentMode : null; },

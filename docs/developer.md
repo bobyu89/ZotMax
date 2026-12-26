@@ -9,7 +9,7 @@ npm run build    # 產生 dist/zotero-bridge-<version>.xpi，並更新 updates.j
 ```
 
 - **名稱**：ZotMax 舊名 Zotero Bridge（0.10 以前）。改的只是顯示名稱：外掛 ID `zotero-bridge@bobyu89.github.io`、偏好設定 `extensions.zotero-bridge.*`、儲存 API key 的登入資料、`chrome://zotero-bridge/`、Fluent 檔名與訊息 ID、repo 與網址、`.xpi` 檔名都沒變，所以舊版會自動更新並保留設定；舊版寫的筆記標記（例如 Notion 頁面上「Zotero Bridge｜…」的區塊）仍會被認得並就地更新。
-- **產品與設計**：[PRODUCT.md](../PRODUCT.md)（使用者、定位、原則）、[DESIGN.md](../DESIGN.md)（設定頁與網站的視覺規範）。功能開關的目錄在 `content/features.js`，字串在 `locale/*/zotero-bridge.ftl`，預設值在 `prefs.js`。
+- **產品與設計**：[PRODUCT.md](../PRODUCT.md)（使用者、定位、原則）、[DESIGN.md](../DESIGN.md)（設定頁與網站的視覺規範）。功能開關的目錄在 `content/features.js`，Fluent 字串在 `locale/*/zotero-bridge.ftl`，英文版的對照表在 `locale/en-US/catalog/`（見[英文版](#英文版)），預設值在 `prefs.js`。
 - **發布新版本**：改 `manifest.json` 的 `version` → `npm run build`（`.xpi` 與 `updates.json` 都要提交；`test/release.test.cjs` 會檢查兩者一致）→ 推送到 `main`，GitHub Actions（`release.yml`）建立 Release，Zotero 自動更新。已發布版本在 `updates.json` 的項目不可更動。
 - **Zotero 11 的文獻庫分頁**：一個視窗可以有好幾個文獻庫分頁，各有自己的工具列，而且比 `onMainWindowLoad` 晚出現。要改文獻庫畫面的東西放在 `bootstrap.js` 的 `onLibraryViewLoad`／`onLibraryViewUnload`；只有第一個分頁保留原本的元素 ID，其他的 ID 後面會加分頁 ID（class 相同），所以找元素用 `libraryView.getElement(id)`，CSS 用 class。Zotero 10 不會呼叫這兩個 hook。
 - **Zotero 出新的大版本**：在新版 beta 上安裝外掛，照[安裝精靈](https://bobyu89.github.io/ZotMax/)第 7 步試跑一篇文獻、一次文獻比較表；沒問題就執行 `npm run compat -- 12.*`（以 Zotero 12 為例；`test/e2e/harness/manifest.json` 和 `e2e.yml` 的版本範圍也要一起改），把 `manifest.json` 與 `updates.json` 推到 `main`，已安裝的使用者檢查更新後就會恢復啟用，不用發新版。有問題就修正後發新版。依 Zotero 規定，相容版本只能宣告到目前已測試的大版本。
@@ -19,6 +19,7 @@ npm run build    # 產生 dist/zotero-bridge-<version>.xpi，並更新 updates.j
 | 檔案 | 用途 |
 |---|---|
 | `bootstrap.js` | 外掛生命週期、載入腳本、註冊設定頁 |
+| `content/languages.js` | 語言：啟動時選中文版或英文版、切換並重新啟動外掛、兩種語言的狀態與標籤互讀、問一次要不要換英文；`scripts/english.mjs` 建置英文版 |
 | `content/main.js` | 同步流程、自動同步；筆記位置（`notes.app` = `obsidian`／`folder`，路徑在 `obsidian.vaultPath`）：`notesPlace` 沒有筆記資料夾時問一次、`openNote` 依模式開筆記、`defaultNotesFolder`（文件／ZotMax 筆記）；沒有筆記位置時的「只在 Zotero」同步 |
 | `content/sidepanel.js`、`sidepanel.css` | 右側 ZotMax 面板（項目窗格與 PDF 閱讀器的側欄） |
 | `content/commands.js` | 指令目錄（另有不屬於任何階段的 `PROJECT`「研究專案頁…」，在工具列、分類右鍵、快速指令的第一項）：每個指令的階段（六個研究階段）、開關、作用對象、搜尋關鍵字；工具列、右鍵選單、快速指令都由它產生 |
@@ -82,13 +83,23 @@ npm run build    # 產生 dist/zotero-bridge-<version>.xpi，並更新 updates.j
 | `research-brain/` | Claude Code／Codex CLI 研究大腦設定檔 |
 | `test/` | `*.test.cjs`（`npm test`）、`e2e/`（真實 Zotero）、`live/check-links.mjs`（外部連線檢查，不在 `npm test` 內） |
 
+## 英文版
+
+程式只有一份，文字直接寫中文。`npm run build` 時 `scripts/english.mjs` 依對照表把每個中文字串、樣板和正規表達式換成英文，產生 `content/en/`，只放進 `.xpi`，不進版控。`bootstrap.js` 啟動時依偏好設定 `language` 載入其中一版。
+
+- **加一段新文字**：照常在程式裡寫中文，再到 `locale/en-US/catalog/<檔名>.json` 加一行 `"中文": "English"`；好幾個檔案共用的名稱（資料夾、標籤、狀態）放 `_shared.json`。
+- **查漏**：`node scripts/english.mjs` 列出還沒有英文的文字；有漏時建置和 `test/english.test.cjs` 都會失敗。
+- **樣板**：`${…}` 依序是 `{0}`、`{1}`…，一個都不能少，順序可以換；`{0:paper|papers}` 依數字選單複數。
+- **正規表達式**讀的是 ZotMax 自己寫出的筆記，英文要和寫出的英文一致；也要讀得懂使用者的中文時，兩種都寫。
+- **引用設定或指令的名稱**，要和那個標籤的英文一模一樣。
+
 ## 真實 Zotero 測試（e2e）
 
 `npm test` 用模擬的 Zotero；`.github/workflows/e2e.yml` 則把建置好的 `.xpi` 裝進**真正的 Zotero**（Linux 版）跑：當下最新的正式版和 Zotero 10 的最後一版各一次。每次 push、PR 自動執行，也可以在 GitHub → Actions → **e2e** → **Run workflow** 手動跑。不連 Notion 或任何 AI 服務。
 
 ### e2e 怎麼跑、檢查哪些項目
 
-`test/e2e/run.sh` 建立全新的 Zotero 設定檔，把外掛和測試用的小外掛（`test/e2e/harness/`）放進去，在 Xvfb 下啟動（另開一個已解鎖的 gnome-keyring）。Zotero 啟動兩次：先**不裝外掛**記下 Zotero 本身的主控台錯誤（`baseline.json`），再裝外掛執行檢查，結果寫進 `results.json`。結果表格在該次 Actions 的摘要；失敗時另外上傳 `results.json`、`zotero.log` 和測試用的 vault。
+`test/e2e/run.sh` 建立全新的 Zotero 設定檔，把外掛和測試用的小外掛（`test/e2e/harness/`）放進去，在 Xvfb 下啟動（另開一個已解鎖的 gnome-keyring）。Zotero 啟動三次：先**不裝外掛**記下 Zotero 本身的主控台錯誤（`baseline.json`），再以中文使用者的設定檔裝外掛執行檢查（`results.json`），最後用全新的英文設定檔檢查英文版（`results-english.json`）。結果表格在該次 Actions 的摘要；失敗時另外上傳結果、Zotero 的紀錄和測試用的 vault。Zotero 11.0 關閉第二個主視窗時本身偶爾會當掉（結束碼 139，不裝外掛也會），還沒寫出結果就當掉時重跑一次。
 
 - 外掛已啟用、所有模組都載入；啟動時沒有外掛的錯誤，也沒有「不裝外掛時不會出現」的錯誤
 - 右鍵（各一個 ZotMax 子選單）／工具選單、設定頁、條目窗格區塊都有註冊；快速指令視窗打得開、找「分類」第一個是文獻自動分類、Esc 關閉、快捷鍵有效；所有 Fluent 字串在 en-US 與 zh-TW 都找得到
@@ -106,6 +117,7 @@ npm run build    # 產生 dist/zotero-bridge-<version>.xpi，並更新 updates.j
 - 網頁版 AI：視窗從 `chrome://zotero-bridge/` 打開、樣式有載入，「複製提示詞」含這篇的資料，貼回的回答即時檢查後存成 AI 子筆記並同步到 Obsidian
 - 整理 vault：把前面測試寫出的平鋪 vault 搬到 `10 文獻/<分類>`、`00 首頁`、`90 系統`，使用者自己的連結跟著改，之後的同步寫在新位置
 - 停用再啟用外掛：選單、區塊、FTL、工具列按鈕都清掉再註冊回來
+- 英文版：新的設定檔直接是英文、精靈切換語言後停在同一步；同步寫出的檔案、選單、設定頁和快速指令沒有中文；切換語言後同一篇筆記換語言、不重複
 
 Zotero 10.0.6 每註冊一次外掛的語系檔就會在主控台記一筆 `uncaught exception: undefined`（不裝外掛時一樣會發生，由 baseline 驗證），不算外掛的錯誤。Zotero 的背景搜尋索引在測試期間關掉：測試用的掃描版 PDF 索引不了，它幾秒後會在主控台記「Full-text index queues aren't draining」，落在剛好在跑的測試上；外掛不使用這個索引。
 

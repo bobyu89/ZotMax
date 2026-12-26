@@ -1,0 +1,9 @@
+{
+	"使用者評註：{0}": "The user's comment: {0}",
+	"⚠️ {0} 個圖片劃線無法產生圖片（保留評註）": "⚠️ No picture could be made for {0} image {0:annotation|annotations} (the comments are kept)",
+	"⚠️ {0} 張圖片無法寫入 Obsidian": "⚠️ {0} {0:image|images} couldn't be written to Obsidian",
+	"⚠️ 這個 Zotero 版本無法上傳檔案到 Notion，圖片劃線只同步評註": "⚠️ This Zotero version can't upload files to Notion, so only the comments of image annotations are synced",
+	"⚠️ {0} 張圖片無法上傳到 Notion（保留評註）": "⚠️ {0} {0:image|images} couldn't be uploaded to Notion (the comments are kept)",
+	"圖片劃線只會傳給 Claude，其他服務只送評註": "Image annotations are only sent to Claude; other providers get the comments only",
+	"⚠️ {0} 張圖片劃線太大或太多，沒有傳給 AI": "⚠️ {0} image {0:annotation was|annotations were} too large or too many and {0:wasn't|weren't} sent to the AI"
+}

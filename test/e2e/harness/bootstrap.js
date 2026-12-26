@@ -35,6 +35,7 @@ var messages = [];
 var consoleListener = null;
 var finished = false;
 var results = null;
+var resultsName = "results.json";
 
 function log(text) {
 	try {
@@ -2340,22 +2341,11 @@ const TESTS = [
 				};
 				d.steps = [step()];
 				eq(step(), "identity", "first step");
-				// 中文／English: read from the add-on's own locale file, whatever language Zotero is in
-				let inLanguage = async (id) => {
-					$(`zb-su-language-${id}`).click();
-					await waitFor(() => root.getAttribute("lang") === id && !$("zb-su-next").disabled, `the wizard in ${id} (${$("zb-su-status").textContent})`, 10000);
-					eq(Zotero.Prefs.get(ZB_PREF + "setup.language", true), id, "setup.language");
-					return $("zb-su-next").textContent;
-				};
-				d.languages = [root.getAttribute("lang")];
-				if (d.languages[0] === "en-US") d.languages.push(await inLanguage("zh-TW"));
-				d.languages.push(await inLanguage("en-US"));
-				eq(d.languages.at(-1), "Start using ZotMax", "the main button in English");
-				eq(String(doc.title), "ZotMax Setup", "the window title in English");
+				// The Chinese ZotMax in an English Zotero: Fluent shows the wizard in Zotero's language, as before 1.3.0.
+				// Changing the language restarts the add-on: ENGLISH_TESTS
+				eq(root.getAttribute("lang"), "en-US", "the wizard's language");
+				eq($("zb-su-next").textContent, "Start using ZotMax", "the main button in English");
 				check(!/[\u4e00-\u9fff]/.test(root.textContent.replace("中文", "")), `Chinese in the English wizard: ${root.textContent.slice(0, 300)}`);
-				d.languages.push(await inLanguage("zh-TW"));
-				eq(d.languages.at(-1), "開始使用", "the main button in Chinese");
-				eq(step(), "identity", "the step after changing the language");
 				// Keep the profile's identity and switches: 略過 writes nothing (開始使用 would jump to 完成,
 				// the second button would apply the identity's switches)
 				await advance("zb-su-skip", "notes");
@@ -3189,6 +3179,185 @@ const TESTS = [
 	},
 ];
 
+// ---------- the English edition (content/en/): mode "english", a new profile in an English Zotero ----------
+
+const HAN_RE = /[\u3400-\u9fff]/;
+// Chinese that stays in English texts: names of Taiwan's databases, examples of Chinese references, the language's own name
+const HAN_ALLOWED = /華藝|臺灣博碩士論文|國圖|中文|陳|王小明|[Cc]hinese/;
+
+/** The text nodes, labels and tooltips under root that hold Chinese they shouldn't. */
+function chineseIn(root) {
+	let out = new Set();
+	let look = (text) => {
+		if (HAN_RE.test(text || "") && !HAN_ALLOWED.test(text)) out.add(String(text).trim().slice(0, 160));
+	};
+	for (let el of [root, ...root.querySelectorAll("*")]) {
+		if (["style", "script"].includes(el.localName)) continue;
+		for (let n of el.childNodes) if (n.nodeType === 3) look(n.data);
+		for (let a of ["label", "title", "tooltiptext", "placeholder", "aria-label"]) look(el.getAttribute && el.getAttribute(a));
+	}
+	return [...out];
+}
+
+async function filesUnder(dir) {
+	let out = [];
+	for (let path of await listFiles(dir)) {
+		if ((await IOUtils.stat(path)).type === "directory") out.push(...await filesUnder(path));
+		else out.push(path);
+	}
+	return out;
+}
+
+function openWindows(test) {
+	let out = [];
+	let all = Services.wm.getEnumerator(null);
+	while (all.hasMoreElements()) {
+		let w = all.getNext();
+		try {
+			if (!w.closed && test(w.document.documentURI)) out.push(w);
+		}
+		catch (e) {}
+	}
+	return out;
+}
+
+const ENGLISH_TESTS = [
+	{
+		name: "a new profile in an English Zotero starts the English ZotMax, and its setup wizard opens in English",
+		timeout: 90000,
+		async fn(d) {
+			let ZB = await waitFor(() => zb(), "Zotero.ZoteroBridge", 60000);
+			d.locale = Zotero.locale;
+			eq(ZB.languages.language, "en-US", "ZotMax's language");
+			eq(Zotero.Prefs.get(ZB_PREF + "language", true), "en-US", "the language is written down at the first start");
+			let win = await waitFor(() => openWindows(uri => uri === ZB.setup.DIALOG_URL)[0], "the setup wizard to open by itself", 30000);
+			check(/content\/en\/setup\.xhtml$/.test(win.document.documentURI), `the wizard is ${win.document.documentURI}`);
+			let ready = w => waitFor(() => w.document.querySelector("#zb-setup .zb-su-step"), "the wizard to render", 10000);
+			await ready(win);
+			await delay(500);
+			let root = win.document.documentElement;
+			d.text = root.textContent.replace(/\s+/g, " ").trim().slice(0, 300);
+			eq(chineseIn(root).join(" | "), "", "Chinese in the wizard");
+			// 中文 in the wizard: ZotMax starts again and the wizard is back on the same step; then English again
+			win.document.getElementById("zb-su-skip").click();
+			let step = w => w.document.querySelector(".zb-su-step").getAttribute("data-zb-step");
+			await waitFor(() => step(win) === "notes", "the notes step", 10000);
+			d.buttons = [];
+			for (let id of ["zh-TW", "en-US"]) {
+				let before = zb();
+				win.document.getElementById(`zb-su-language-${id}`).click();
+				await waitFor(() => zb() && zb() !== before && zb().languages && zb().languages.language === id, `ZotMax to start in ${id}`, 30000);
+				win = await waitFor(() => openWindows(uri => uri === zb().setup.DIALOG_URL)[0], `the wizard to open again in ${id}`, 30000);
+				await ready(win);
+				await waitFor(() => step(win) === "notes", "the wizard to be on the same step", 10000);
+				eq(win.document.getElementById("zb-setup").getAttribute("lang"), id, "the wizard's language");
+				d.buttons.push(win.document.getElementById("zb-su-next").textContent);
+			}
+			eq(chineseIn(win.document.documentElement).join(" | "), "", "Chinese in the wizard's notes step");
+			zb().setup.close();
+			await waitFor(() => win.closed, "the wizard to close", 10000);
+			setPref("setup.done", true);
+			let errs = pluginErrors(startupMessages());
+			check(!errs.length, errs.slice(0, 3).map(m => `${m.text} (${m.source})`).join(" | "));
+		},
+		// Each start registers the locale files, which logs these with any plugin (the baseline run)
+		allowUnattributed: Array.from({ length: 12 }, () => "uncaught exception: undefined"),
+	},
+	{
+		name: "a sync writes English notes into English folders",
+		async fn(d) {
+			let ZB = zb();
+			ctx.vault = PathUtils.join(workDir, "vault-english");
+			await IOUtils.makeDirectory(PathUtils.join(ctx.vault, ".obsidian"), { createAncestors: true, ignoreExisting: true });
+			setPref("obsidian.vaultPath", ctx.vault);
+			let collection = new Zotero.Collection({ name: "Falls" });
+			await collection.saveTx();
+			ctx.english = await createItem("journalArticle", { title: "Exercise and falls in hospital", date: "2024", publicationTitle: "J Adv Nurs", DOI: "10.5555/e2e.en" },
+				[{ firstName: "Mei", lastName: "Chen", creatorType: "author" }], ["RCT"], collection.id);
+			await ZB.main.run([ctx.english], { targets: ["obsidian"], ai: "none" });
+			let note = await findNoteDeep(ctx.vault, ctx.english.key);
+			check(note, "no literature note");
+			d.note = note.path.slice(ctx.vault.length);
+			// The first sync comes soon after the start: it has to wait for Zotero's citation styles
+			let apa = (await IOUtils.readUTF8(note.path)).split("\n").find(l => l.includes("**APA 7**"));
+			d.apa = apa;
+			check(apa && apa.includes("Chen, M. (2024)"), `APA reference in the note: ${apa}`);
+			await ZB.dashboard.update(ZB.main.readSettings());
+			let files = await filesUnder(ctx.vault);
+			d.files = files.map(p => p.slice(ctx.vault.length + 1));
+			let problems = d.files.filter(f => HAN_RE.test(f));
+			for (let path of files.filter(f => /\.(md|base|css|canvas)$/.test(f))) {
+				let line = (await IOUtils.readUTF8(path)).split("\n").find(l => HAN_RE.test(l) && !HAN_ALLOWED.test(l));
+				if (line) problems.push(`${PathUtils.filename(path)}: ${line.slice(0, 160)}`);
+			}
+			eq(problems.join(" | "), "", "Chinese in the files ZotMax wrote");
+			ctx.note = note;
+		},
+	},
+	{
+		name: "settings, Quick Commands and the toolbar menu are English in every tab",
+		async fn(d) {
+			let left = [];
+			let menu = await openToolbarMenu(mainWindow().document.getElementById("zotero-bridge-tb-button"));
+			d.menu = menu.labels.slice(0, 5);
+			left.push(...menu.labels.filter(l => HAN_RE.test(l)).map(t => `toolbar: ${t}`));
+			let win = Zotero.Utilities.Internal.openPreferences(PANE_ID);
+			try {
+				let pane = await waitFor(() => win.Zotero_Preferences && win.Zotero_Preferences.panes && win.Zotero_Preferences.panes.get(PANE_ID), "the pane", 30000);
+				await waitFor(() => pane.loaded, "the pane to load", 30000);
+				let c = pane.container;
+				await waitFor(() => c.querySelectorAll("#zb-features input[type=checkbox]").length, "the feature switches", 10000);
+				await delay(1500);
+				eq(c.querySelector("#zb-language").value, "en-US", "Language in Settings → Features");
+				d.headings = [...c.querySelectorAll("h2")].map(h => h.textContent);
+				left.push(...chineseIn(c).map(t => `settings: ${t}`));
+			}
+			finally {
+				win.close();
+			}
+			let palette = await zb().palette.open(mainWindow());
+			await delay(500);
+			left.push(...chineseIn(palette.document.documentElement).map(t => `Quick Commands: ${t}`));
+			palette.close();
+			eq(left.join(" | "), "", "Chinese in the windows");
+		},
+	},
+	{
+		name: "changing the language restarts ZotMax in Chinese, the note follows at the next sync; and back to English",
+		needs: ["a sync writes English notes into English folders"],
+		timeout: 120000,
+		async fn(d) {
+			let to = async (id) => {
+				let before = zb();
+				// Not awaited: the call's own scope goes away with the reload
+				before.languages.change(id);
+				await waitFor(() => zb() && zb() !== before && zb().languages, `ZotMax to start again (${id})`, 30000);
+				eq(zb().languages.language, id, "language after the reload");
+				await delay(1500);
+				await zb().main.run([ctx.english], { targets: ["obsidian"], ai: "none" });
+				let same = [];
+				for (let path of await filesUnder(ctx.vault)) {
+					if (path.endsWith(".md") && (await IOUtils.readUTF8(path)).includes(`zotero_key: "library/${ctx.english.key}"`)) same.push(path);
+				}
+				eq(same.length, 1, `literature notes of the paper: ${same.join(", ")}`);
+				return IOUtils.readUTF8(same[0]);
+			};
+			let zh = await to("zh-TW");
+			check(zh.includes("[!abstract] 重點") || HAN_RE.test(zh), "the note did not turn Chinese");
+			d.statusZh = fmValue(frontmatter(zh), "status");
+			eq(d.statusZh, "待讀", "status in Chinese");
+			let en = await to("en-US");
+			d.statusEn = fmValue(frontmatter(en), "status");
+			eq(d.statusEn, "To read", "status in English");
+			let left = en.split("\n").filter(l => HAN_RE.test(l));
+			d.left = left;
+			let errs = pluginErrors(messages);
+			check(!errs.length, errs.slice(0, 3).map(m => `${m.text} (${m.source})`).join(" | "));
+		},
+		allowUnattributed: Array.from({ length: 12 }, () => "uncaught exception: undefined"),
+	},
+];
+
 // ---------- runner ----------
 
 async function runTest(t, passed) {
@@ -3278,7 +3447,7 @@ async function finish(reason) {
 	results.ok = reason === "done" && results.tests.length > 0 && results.tests.every(t => t.ok);
 	results.allPluginMessages = plain(messages.filter(isPluginMessage).slice(-100));
 	try {
-		await IOUtils.writeUTF8(PathUtils.join(workDir, "results.json"), resultsJSON());
+		await IOUtils.writeUTF8(PathUtils.join(workDir, resultsName), resultsJSON());
 		log(`results written (${results.ok ? "all passed" : "FAILED"}: ${reason})`);
 	}
 	catch (e) {
@@ -3296,7 +3465,7 @@ async function finish(reason) {
 	}, 1000);
 }
 
-async function main() {
+async function main(tests) {
 	let deadline = setTimeout(() => {
 		results.tests.push({ name: "harness deadline", ok: false, error: `the whole run exceeded ${TOTAL_TIMEOUT_MS / 60000} min` });
 		finish("timeout");
@@ -3310,7 +3479,7 @@ async function main() {
 		results.locale = Services.locale.appLocaleAsBCP47;
 		log(`Zotero ${Zotero.version} (Gecko ${Services.appinfo.platformVersion}) ready`);
 		let passed = new Set();
-		for (let t of TESTS) {
+		for (let t of tests) {
 			if (finished) return;
 			await runTest(t, passed);
 		}
@@ -3382,9 +3551,10 @@ function startup({ id, version }) {
 	ctx.expectKeyStore = Services.prefs.getBoolPref(E2E_PREF + "expectKeyStore", false);
 	results = { harness: `${id} ${version}`, startedAt: new Date().toISOString(), tests: [] };
 	let mode = Services.prefs.getStringPref(E2E_PREF + "mode", "test");
+	if (mode === "english") resultsName = "results-english.json";
 	log(`harness started (${mode}), work dir ${workDir}`);
 	if (mode === "baseline") baseline();
-	else main();
+	else main(mode === "english" ? ENGLISH_TESTS : TESTS);
 }
 
 // A window opened by a test: Zotero logs an error for a plugin without these two

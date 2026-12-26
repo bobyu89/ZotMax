@@ -1,0 +1,19 @@
+{
+	"ZotMax：哪台電腦負責自動更新這個筆記資料夾（自動同步、撤稿提醒、定時搜尋）。要換電腦：Zotero 設定 → ZotMax → 同步 → 筆記資料夾 →「改由這台電腦負責」。": "ZotMax: which computer does the automatic updates of this notes folder (auto-sync, retraction alerts, scheduled searches). To change it: Zotero Settings → ZotMax → Sync → Notes folder → “Let this computer do it”.",
+	"# ZotMax：用 GitHub 同步筆記（Zotero 設定 → ZotMax → 同步 → 筆記資料夾 →「建立 .gitignore」）": "# ZotMax: syncing notes with GitHub (Zotero Settings → ZotMax → Sync → Notes folder → “Create .gitignore”)",
+	"# 每台電腦自己的 Obsidian 視窗配置": "# Obsidian's window layout, different on each computer",
+	"# Obsidian 的垃圾桶": "# Obsidian's trash",
+	"# 系統和暫存檔": "# System and temporary files",
+	"# PDF 留在 Zotero：GitHub 不收超過 100 MB 的檔案": "# PDFs stay in Zotero: GitHub refuses files over 100 MB",
+	"# 這兩個一定要同步：哪台電腦負責自動更新、ZotMax 產生的 citation key": "# These two must be synced: which computer does the automatic updates, and the citation keys ZotMax made",
+	"Windows 電腦": "Windows computer",
+	"Linux 電腦": "Linux computer",
+	"還沒有設定筆記資料夾": "the notes folder isn't set yet",
+	"找不到筆記資料夾": "the notes folder wasn't found",
+	"ZotMax：這台電腦不做自動更新": "ZotMax: this computer doesn't do the automatic updates",
+	"筆記資料夾的自動更新（自動同步、撤稿提醒、搜尋機器人和 PubMed 追蹤的定時搜尋）由「{0}」負責；你在這台電腦按的指令照常可用。": "“{0}” does the automatic updates of the notes folder (auto-sync, retraction alerts, the scheduled runs of the search bot and the PubMed watch). The commands you run on this computer still work.",
+	"要改由這台電腦負責：設定 → ZotMax → 同步 → 筆記資料夾。": "To let this computer do it: Settings → ZotMax → Sync → Notes folder.",
+	"ZotMax：自動更新暫停": "ZotMax: automatic updates paused",
+	"筆記資料夾裡的 .zotmax/auto-writer.json 讀不懂（多半是兩台電腦同時寫入造成的同步衝突），所以先不做自動更新。": ".zotmax/auto-writer.json in the notes folder can't be read (most likely a sync conflict: two computers wrote it at the same time), so automatic updates are on hold.",
+	"到 設定 → ZotMax → 同步 → 筆記資料夾 按「改由這台電腦負責」就會修好。": "Go to Settings → ZotMax → Sync → Notes folder and click “Let this computer do it” to fix it."
+}

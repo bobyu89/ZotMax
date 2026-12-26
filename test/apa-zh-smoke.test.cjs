@@ -333,6 +333,27 @@ test("sync, references.json and a synthesis with Chinese and English items", asy
 	await vm.runInContext("shutdown()", env.context);
 });
 
+test("a sync before Zotero has loaded its citation styles waits for them", async () => {
+	let env = await setup();
+	let { english } = addItems(env);
+	let styles = env.context.Zotero.Styles;
+	let get = styles.get;
+	let loaded = false;
+	styles.initialized = () => loaded; // a function, as in Zotero
+	styles.init = async () => {
+		await new Promise(resolve => setTimeout(resolve, 20));
+		loaded = true;
+	};
+	styles.get = id => {
+		if (!loaded) throw new Error("Styles not yet loaded");
+		return get(id);
+	};
+	await env.context.ZB.main.run([english], { targets: ["obsidian"], ai: "none" });
+	assert.deepEqual(env.errors, []);
+	assert.match(readNote(env.vault, "ENART001"), /\*\*APA 7\*\*: Lee, A\. \(2021\)\./);
+	await vm.runInContext("shutdown()", env.context);
+});
+
 test("settings: 台灣護理學會 punctuation, English order, or Chinese APA off", async () => {
 	let env = await setup({
 		"extensions.zotero-bridge.apaZh.style": "twna",

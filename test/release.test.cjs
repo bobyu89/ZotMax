@@ -38,15 +38,14 @@ function readZip(buf) {
 	return files;
 }
 
-test("the committed .xpi contains exactly the current sources", () => {
+test("the committed .xpi contains exactly the current sources and the English edition made from them", async () => {
 	let manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
 	let files = readZip(fs.readFileSync(path.join(ROOT, "dist", `zotero-bridge-${manifest.version}.xpi`)));
-	let walk = p => (fs.statSync(p).isDirectory() ? fs.readdirSync(p).flatMap(n => walk(path.join(p, n))) : [p]);
-	let sources = ["manifest.json", "bootstrap.js", "prefs.js", "content", "locale"]
-		.flatMap(p => walk(path.join(ROOT, p)))
-		.map(f => path.relative(ROOT, f).split(path.sep).join("/"));
-	assert.deepEqual(Object.keys(files).sort(), sources.sort());
-	for (let name of sources) {
-		assert.ok(files[name].equals(fs.readFileSync(path.join(ROOT, name))), `${name} in dist/*.xpi is stale: run \`npm run build\``);
+	let { packageFiles } = await import("../scripts/build.mjs");
+	let expected = packageFiles();
+	assert.deepEqual(Object.keys(files).sort(), expected.map(f => f.name).sort());
+	for (let { name, data } of expected) {
+		assert.ok(files[name].equals(data), `${name} in dist/*.xpi is stale: run \`npm run build\``);
 	}
+	assert.ok(!Object.keys(files).some(n => n.includes("/catalog/")), "the translations are only for the build");
 });

@@ -182,8 +182,7 @@
 	function t(doc, tag, name, args, attrs = {}) {
 		let [id, text] = STRINGS[name];
 		let el = h(doc, tag, attrs, fill(text, args));
-		el.setAttribute("data-l10n-id", id);
-		if (args) el.setAttribute("data-l10n-args", JSON.stringify(args));
+		ZB().languages.mark(el, id, args);
 		return el;
 	}
 
@@ -322,7 +321,7 @@
 	function summaryText(ctx, name) {
 		let [id, text] = STRINGS[name];
 		ctx.setSummary(text);
-		let l10n = ctx.doc.l10n;
+		let l10n = ZB().languages.fluent(ctx.doc);
 		if (!l10n || !l10n.formatValue) return;
 		Promise.resolve(l10n.formatValue(id)).then((value) => {
 			if (value && renders.get(ctx.body) === ctx.count) ctx.setSummary(value);
@@ -684,8 +683,7 @@
 				}
 				let mi = xul(doc, "menuitem");
 				mi.setAttribute("label", v.label);
-				mi.setAttribute("data-l10n-id", v.l10n);
-				if (v.args) mi.setAttribute("data-l10n-args", JSON.stringify(v.args));
+				ZB().languages.mark(mi, v.l10n, v.args);
 				listen(mi, "command", () => run(v));
 				popup.append(mi);
 			}
@@ -766,7 +764,7 @@
 		for (let [entry, l10n] of [[C().PALETTE, C().PALETTE.l10n], [C().SETTINGS, C().SETTINGS.toolsL10n]]) {
 			let mi = xul(doc, "menuitem");
 			mi.setAttribute("label", entry === C().SETTINGS ? C().SETTINGS.toolsLabel : entry.label);
-			mi.setAttribute("data-l10n-id", l10n);
+			ZB().languages.mark(mi, l10n);
 			mi.setAttribute("data-zb-entry", entry.id);
 			listen(mi, "command", () => C().execute(entry, sel));
 			popup.append(mi);
