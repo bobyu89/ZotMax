@@ -329,7 +329,7 @@
 	}
 
 	/**
-	 * The file after 「修改」: changes { text, next, links, project, name, reviewed }. Only the sentence, the first open
+	 * The file after 「修改」: changes { text, next, links, project, name, source, paper, reviewed }. Only the sentence, the first open
 	 * step and the evidence lines are replaced; whatever else the student added stays. A line of the sentence that says
 	 * the same as before stays as it is in the file, and a [[link]] the student wrote stays one in a line that changes.
 	 */
@@ -385,6 +385,11 @@
 			fm = setProperty(fm, "zm_project", changes.project);
 		}
 		if (changes.name !== undefined) fm = setProperty(fm, "zm_name", flat(changes.name));
+		if (changes.source !== undefined) {
+			if (!PAPER.test(changes.source)) throw new Error("Invalid paper");
+			fm = setProperty(fm, "zm_source", changes.source);
+		}
+		if (changes.paper !== undefined) fm = setProperty(fm, "zm_paper", flat(changes.paper));
 		if (changes.reviewed !== undefined) fm = setProperty(fm, "zm_reviewed", flat(changes.reviewed));
 		return `---\n${fm}\n---\n${rows.join("\n").replace(/\n*$/, "\n")}`;
 	}

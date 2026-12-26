@@ -61,11 +61,11 @@ main h3 { font-size: 23px; line-height: 1.35; margin: 0; }
 @keyframes zm-write { from { opacity: 0; } }
 
 /* ---------- 三步開始 ---------- */
-#install, .install, .stuck, .more-links, .video { scroll-margin-top: 16px; }
+#install, #video, .install, .stuck, .more-links, .video { scroll-margin-top: 16px; }
 .sec-head { display: grid; gap: 4px; }
 .sec-head p { color: var(--ink-2); }
-.phone, .mac { display: none; }
-html:not(.js) .mac, .on-mac .mac { display: block; }
+.phone, .mac, .win { display: none; }
+html:not(.js) .mac, .on-mac .mac, html:not(.js) .win, .on-win .win { display: block; }
 .on-phone .phone { display: block; margin-top: 10px; color: var(--ink); }
 .steps { list-style: none; counter-reset: step; margin: 22px 0 0; padding: 0; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-l); }
 .steps > li { counter-increment: step; position: relative; padding: 24px 20px 28px 68px; display: grid; gap: 8px; align-content: start; }
@@ -122,7 +122,8 @@ footer.foot { padding-top: 0; }
 footer.foot > :first-child { border-top: 1px solid var(--line); padding-top: 18px; }
 
 .video { padding-bottom: 56px; display: grid; gap: 16px; }
-.video video { width: 100%; height: auto; border-radius: var(--r-m); background: #000; }
+.video video { width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: var(--r-m); background: #000; display: block; }
+.video .body { padding-top: 10px; max-width: 72ch; font-size: 16px; line-height: 1.7; }
 
 @media print {
   .mast nav, .mast .lang, .skip, .go { display: none; }

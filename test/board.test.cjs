@@ -69,7 +69,6 @@ test("buildBoard: cards without data are left out, 下一步 says what is missin
 	assert.doesNotMatch(board, /zm-stats/, "no tiles without data");
 	assert.match(board, /- PDF 是掃描檔：先 OCR/);
 	assert.match(board, /- 產生 AI 筆記：/);
-	assert.match(core.buildBoard(d, { noAI: true }), /- 產生 AI 筆記（要先接上 AI）：/);
 	assert.match(board, /- 讀的時候劃線：/);
 	assert.doesNotMatch(board, /評讀/, "no appraisal step before there is an AI note");
 	// No PDF: no highlighting step

@@ -22,7 +22,7 @@ async function setup(opts = {}) {
 	let nextID = 1;
 	let env = {
 		home, docs, items, prefs: {}, errors: [], syncs: [], handed: [], asked: [], selected: [], opened: [], revealed: 0,
-		offline: false, syncError: "", duringSync: null,
+		offline: false, syncError: "", duringSync: null, observers: new Map(), onAdd() {},
 	};
 
 	class Item {
@@ -35,6 +35,7 @@ async function setup(opts = {}) {
 		isRegularItem() { return !["note", "attachment", "annotation"].includes(this.itemType); }
 		isFileAttachment() { return this.itemType === "attachment"; }
 		isPDFAttachment() { return this.itemType === "attachment"; }
+		isEditable() { let { editable, filesEditable } = env.libraries[this.libraryID]; return editable && (this.isRegularItem() || filesEditable); }
 		get attachmentFilename() { return path.basename(this.file); }
 		async getFilePathAsync() { return fs.existsSync(this.file) && this.file; }
 		getField(f) { return this.fields[f] || ""; }
@@ -49,15 +50,19 @@ async function setup(opts = {}) {
 		getAttachments() { return this.children("attachment").map(i => i.id); }
 		getNotes() { return this.children("note").map(i => i.id); }
 		getAnnotations() { return this.children("annotation"); }
-		async save() {
+		async save(options = {}) {
 			if (!this.id) {
 				this.id = nextID++;
 				this.key = `KEY${this.id}`;
 				items.set(this.id, this);
+				// Like Zotero: the observers by priority, then the item list, which selects a new item
+				let data = { [this.id]: { skipSelect: options.skipSelect } };
+				for (let { notify, priority } of env.observers.values()) if (priority < 50) notify("add", "item", [this.id], data);
+				if (!data[this.id].skipSelect) env.onAdd(this);
 			}
 			return this.id;
 		}
-		saveTx() { return this.save(); }
+		saveTx(options) { return this.save(options); }
 		async eraseTx() { items.delete(this.id); }
 		toJSON() {
 			return Object.assign({ key: this.key, version: 0, itemType: this.itemType, dateAdded: "a", dateModified: "b", collections: this.collections, relations: this.relations },
@@ -132,6 +137,10 @@ async function setup(opts = {}) {
 					env.asked.push(pdf.id);
 					if (env.recognize) await env.recognize(pdf);
 				},
+			},
+			Notifier: {
+				registerObserver: ({ notify }, types, id, priority) => { env.observers.set(id, { notify, priority }); return id; },
+				unregisterObserver: id => env.observers.delete(id),
 			},
 			ProgressQueues: { get: () => ({ getDialog: () => ({ isOpen: () => false }), cancel() {} }) },
 			Reader: { open: async id => env.opened.push(id) },
@@ -245,7 +254,7 @@ test("place(): Documents by default; the only vault that is really there; two va
 	assert.equal((await show())[0], "folder", "Notion without its key is not connected");
 	env.notionToken = "t";
 	assert.deepEqual(await show(), ["notion", "", "Notion", true]);
-	assert.deepEqual({ ...await env.F.preparePlace() }, { path: "", fellBack: false });
+	assert.deepEqual({ ...await env.F.preparePlace() }, { path: "", fellBack: "" });
 	delete env.prefs[P + "notion.databaseID"];
 	env.prefs[P + "rule"] = "db of a rule";
 	assert.equal((await show())[0], "notion", "a database that only a rule names counts");
@@ -258,7 +267,7 @@ test("place(): Documents by default; the only vault that is really there; two va
 test("preparePlace(): stores the folder it could write to; Documents refused: home; both refused: an error and nothing stored", async () => {
 	let env = await setup();
 	let notes = path.join(env.docs, "ZotMax 筆記");
-	assert.deepEqual({ ...await env.F.preparePlace() }, { path: notes, fellBack: false });
+	assert.deepEqual({ ...await env.F.preparePlace() }, { path: notes, fellBack: "" });
 	assert.equal(env.prefs[P + "obsidian.vaultPath"], notes);
 	assert.equal(env.prefs[P + "notes.app"], "folder");
 
@@ -268,8 +277,14 @@ test("preparePlace(): stores the folder it could write to; Documents refused: ho
 	assert.equal(env.prefs[P + "notes.app"], "obsidian");
 
 	env = await setup({ noWrite: ["Documents"] });
-	assert.deepEqual({ ...await env.F.preparePlace() }, { path: path.join(env.home, "ZotMax 筆記"), fellBack: true });
+	assert.deepEqual({ ...await env.F.preparePlace() }, { path: path.join(env.home, "ZotMax 筆記"), fellBack: "文件／ZotMax 筆記" });
 	assert.equal((await env.F.place()).label, "家目錄／ZotMax 筆記");
+
+	// The window had named the vault
+	env = await setup({ noWrite: ["V1"] });
+	env.vault("V1");
+	let { label } = await env.F.place();
+	assert.deepEqual({ ...await env.F.preparePlace() }, { path: path.join(env.docs, "ZotMax 筆記"), fellBack: label });
 
 	env = await setup({ noWrite: ["Documents", "ZotMax 筆記"] });
 	let { error, steps } = await env.make({ path: env.pdf("a.pdf") });
@@ -544,10 +559,58 @@ test("再查一次: found, the paper replaces the spare; not found or offline, e
 	let again = await env.F.lookUpAgain(env.window, item);
 	assert.equal(again.found, true);
 	assert.equal(again.item.getField("title"), "Found");
+	assert.equal(again.kept, false);
 	assert.equal(item.deleted, true);
 	assert.equal(env.syncs.at(-1).title, "Found");
 	assert.equal((await env.F.lookUpAgain(env.window, item)).item, again.item, "the replaced spare leads to it");
 	assert.equal(env.asked.length, 1);
+});
+
+test("再查一次 for a paper whose title the student corrected, as the window says: one paper and one note; with a tag of theirs it stays, and that is said", async () => {
+	for (let [touch, kept] of [[item => item.setField("title", "My own title"), false], [item => item.addTag("thesis"), true]]) {
+		let env = await setup();
+		let { item } = await env.make({ path: env.pdf("a.pdf") });
+		touch(item);
+		env.recognize = p => env.find(p);
+		env.syncError = "Notion：offline";
+		env.syncWritten = true;
+		let again = await env.F.lookUpAgain(env.window, item);
+		assert.deepEqual([again.found, again.kept, item.deleted, again.remark], [true, kept, !kept, "Notion：offline"]);
+		assert.equal(env.handed.length, kept ? 0 : 1, "its note goes along, or stays with it");
+	}
+});
+
+test("the student goes on to another paper while Zotero looks one up: that one stays selected", async () => {
+	let selected = [];
+	let env = await setup({ recognize: async (pdf, e) => { await e.during(pdf); await e.find(pdf); } });
+	env.window.ZoteroPane.getSelectedItems = () => selected;
+	env.onAdd = (item) => { selected = [item.id]; };
+	env.during = () => { selected = [99]; };
+	await env.make({ path: env.pdf("a.pdf") });
+	assert.deepEqual([env.selected, selected], [[], [99]]);
+	// Nothing found: the spare doesn't take the selection either
+	selected = [];
+	env.recognize = env.during;
+	await env.make({ path: env.pdf("none.pdf") });
+	assert.deepEqual([env.selected, selected], [[], [99]]);
+	env.recognize = async (pdf) => { await env.during(pdf); await env.find(pdf); };
+	// Still at the PDF, or at what was selected when it began
+	env.during = (pdf) => { selected = [pdf.id]; };
+	let { item } = await env.make({ path: env.pdf("b.pdf") });
+	selected = [99];
+	env.during = () => {};
+	let { item: other } = await env.make({ path: env.pdf("c.pdf") });
+	assert.deepEqual(env.selected, [item.id, other.id]);
+	assert.deepEqual(selected, [other.id]);
+	assert.equal(env.observers.size, 0);
+	// 再查一次
+	env.recognize = null;
+	let { item: spare } = await env.make({ path: env.pdf("d.pdf") });
+	env.selected.length = 0;
+	selected = [spare.id];
+	env.recognize = p => env.find(p);
+	let again = await env.F.lookUpAgain(env.window, spare);
+	assert.deepEqual(env.selected, [again.item.id]);
 });
 
 test("再查一次, and Zotero closes in the middle: at the next start the PDF is back under its paper", async () => {
@@ -559,9 +622,28 @@ test("再查一次, and Zotero closes in the middle: at the next start the PDF i
 	await env.F.lookUpAgain(env.window, item);
 	assert.equal(env.prefs[P + "setup.lookup"], "", "nothing is left over");
 	await env.F.init();
-	// What the next start finds
+	// What the next start finds; Zotero has not read the items yet, and a PDF in a collection can't be moved before
 	pdf.parentID = null;
 	env.prefs = halfway;
+	let loaded = false;
+	env.libraries[1].waitForDataLoad = async () => { await wait(20); loaded = true; };
+	let saveTx = pdf.saveTx;
+	pdf.saveTx = async () => {
+		if (loaded) return saveTx.call(pdf);
+		pdf.parentID = null;
+		throw new Error("'collections' not loaded for item");
+	};
+	await env.F.init();
+	assert.deepEqual(env.errors, []);
+	assert.equal(pdf.parentID, item.id);
+	assert.equal(env.prefs[P + "setup.lookup"], "");
+	// An error leaves it to the start after that
+	Object.assign(env.prefs, { [P + "setup.lookup"]: JSON.stringify([1, pdf.key, item.key]) });
+	pdf.parentID = null;
+	pdf.saveTx = async () => { pdf.parentID = null; throw new Error("disk full"); };
+	await env.F.init();
+	assert.equal(env.errors.splice(0).length, 1);
+	pdf.saveTx = saveTx;
 	await env.F.init();
 	assert.equal(pdf.parentID, item.id);
 	assert.equal(env.prefs[P + "setup.lookup"], "");
@@ -591,6 +673,8 @@ test("candidate(): the selected paper, else the last highlighted one, else the l
 	loose.libraryID = 5;
 	env.libraries[5] = { editable: false };
 	assert.equal(await env.F.candidate(env.window), other, "a PDF without a reference can't get one in a library that can only be read");
+	env.libraries[5] = { editable: true, filesEditable: false };
+	assert.equal(await env.F.candidate(env.window), other, "nor in a group whose members can't edit files: Zotero could not move it to its reference");
 	env.selection = [];
 	env.query = () => { throw new Error("no such column"); };
 	assert.equal(await env.F.candidate(env.window), null);

@@ -11,6 +11,8 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { JSDOM } = require("jsdom");
 
+const RECORDS = require("../content/records.js");
+
 const ROOT = path.join(__dirname, "..");
 const P = "extensions.zotero-bridge.";
 
@@ -143,42 +145,76 @@ test("a Notion token without a database: the file is written and nothing is wron
 	assert.deepEqual([result.ok, result.written, env.written()], [0, 1, 2], "the student has a note");
 	assert.match(result.errors[0], /Notion/);
 	assert.ok(fs.existsSync(path.join(env.notes, "Smith 2020 - Balance.md")));
-	// 下一步 speaks of connecting AI only when there is none
-	let text = () => fs.readFileSync(path.join(env.notes, "Smith 2020 - Falls.md"), "utf8");
-	assert.match(text(), /產生 AI 筆記（要先接上 AI）：/);
-	env.ZB.secrets.get = async () => "key";
-	env.prefs[P + "notion.database"] = "";
-	await env.sync([env.context.Zotero.Items.get(1)]);
-	assert.match(text(), /產生 AI 筆記：/);
 });
 
-test("handOver(): the spare's file and Notion page become the found paper's, with what the student wrote; a sync that waited follows, too", async () => {
+test("two computers share the notes, one has an AI key: neither rewrites what the other wrote", async () => {
+	let env = await setup();
+	let item = env.paper();
+	await env.sync([item]);
+	let file = path.join(env.notes, "Smith 2020 - Falls.md");
+	let text = fs.readFileSync(file, "utf8");
+	assert.match(text, /產生 AI 筆記：/);
+	env.ZB.secrets.get = async name => (name === "anthropicKey" ? "key" : "");
+	await env.sync([item]);
+	assert.equal(fs.readFileSync(file, "utf8"), text);
+});
+
+test("handOver(): the spare's file, evidence note and Notion page become the found paper's, with what the student wrote; a sync that waited follows, too", async () => {
 	let env = await setup();
 	let spare = env.paper();
 	await env.sync([spare]);
 	let [name] = fs.readdirSync(env.notes).filter(f => f.endsWith(".md"));
 	fs.appendFileSync(path.join(env.notes, name), "\n我的想法：樣本太小。\n");
+	let records = path.join(env.notes, "ZotMax", "Records");
+	fs.mkdirSync(records, { recursive: true });
+	fs.writeFileSync(path.join(records, "one.md"), RECORDS.note({ id: "evidence-one", type: "evidence", project: "library/collections/A", name: "碩論", time: 1, text: "我的一句", source: `library/${spare.key}`, paper: "scan 01" }));
 	let calls = [];
+	let pages = [{ id: "page-1", key: `library/${spare.key}` }];
+	let down = false;
 	let json = body => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(body) });
 	env.context.fetch = async (url, init) => {
 		let p = url.replace("https://api.notion.com/v1/", "");
 		calls.push({ method: init.method, path: p, body: init.body && JSON.parse(init.body) });
 		if (p.startsWith("databases/")) return json({ object: "database", data_sources: [{ id: "ds" }] });
 		if (p === "data_sources/ds") return json({ properties: { Name: { id: "t", type: "title" }, "Zotero Key": { id: "k", type: "rich_text" } } });
-		if (p === "data_sources/ds/query") return json({ results: [{ id: "page-1" }], has_more: false });
-		return json({ id: "page-1" });
+		if (p === "data_sources/ds/query") {
+			let { filter } = JSON.parse(init.body);
+			let keys = (filter.or || [filter]).map(f => f.rich_text.equals);
+			return json({ results: pages.filter(page => keys.includes(page.key)), has_more: false });
+		}
+		if (p === "pages") pages.push({ id: `page-${pages.length + 1}` });
+		if (/^pages/.test(p) && init.body) {
+			let page = p === "pages" ? pages.at(-1) : pages.find(x => p === `pages/${x.id}`);
+			let { properties, in_trash: trashed } = JSON.parse(init.body);
+			if (trashed) page.trashed = true;
+			if (properties && properties["Zotero Key"]) page.key = properties["Zotero Key"].rich_text[0].text.content;
+			return json({ id: page.id, url: "https://notion.example/1" });
+		}
+		return json({ id: "x", results: [], has_more: false });
 	};
+	let answer = env.context.fetch;
+	env.context.fetch = (...args) => (down ? Promise.reject(new Error("offline")) : answer(...args));
 	env.ZB.secrets.get = async key => (key === "notionToken" ? "ntn_test" : "");
 	env.prefs[P + "notion.database"] = "0123456789abcdef0123456789abcdef";
 	let found = new env.Item("journalArticle", { title: "Falls in elders", year: "2021" });
+	env.context.Zotero.Items.getByLibraryAndKey = (libraryID, key) => (key === found.key ? found : false);
+	env.context.Zotero.Libraries.userLibraryID = 1;
+	// Notion can't be reached while the note changes hands, and the spare is in the trash
+	down = true;
 	await env.ZB.main.handOver(`library/${spare.key}`, `library/${found.key}`);
-	let patch = calls.find(c => c.method === "PATCH" && c.path === "pages/page-1");
-	assert.equal(Object.values(patch.body.properties)[0].rich_text[0].text.content, `library/${found.key}`);
-	env.prefs[P + "notion.database"] = "";
+	spare.deleted = true;
+	let both = { targets: ["notion", "obsidian"], quiet: true };
+	assert.equal((await env.sync([found], both)).ok, 0);
+	down = false;
+	await env.ZB.main.archiveItems([`library/${spare.key}`]);
+	assert.ok(!pages[0].trashed, "what the student wrote on that page is not thrown away");
 	// Asked for the spare; its reference arrived meanwhile
 	env.ZB.firstPaper.current = item => (item === spare ? found : item);
-	spare.deleted = true;
-	await env.sync([spare]);
+	await env.sync([spare], both);
+	assert.deepEqual(pages.map(p => [p.id, p.key]), [["page-1", `library/${found.key}`]], "the same page, not a second one");
+	assert.equal(env.prefs[P + "notion.handOver"], "{}", "done");
+	let record = RECORDS.parse(fs.readFileSync(path.join(records, "one.md"), "utf8"));
+	assert.deepEqual([record.source, record.paper, record.text], [`library/${found.key}`, "Smith（2021）", "我的一句"]);
 	let files = fs.readdirSync(env.notes).filter(f => f.endsWith(".md"));
 	assert.deepEqual(files, ["Smith 2021 - Falls in elders.md"], "one note, under its new name");
 	assert.match(fs.readFileSync(path.join(env.notes, files[0]), "utf8"), /我的想法：樣本太小。/);

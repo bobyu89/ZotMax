@@ -12,7 +12,7 @@ This page starts with 1.3.0, the first version that is fully in English. Downloa
 - **Decide later where notes go.** At first they go to “ZotMax notes” in your Documents folder, or to your Obsidian vault if there is exactly one on your computer. Later, the same window lets you change the folder, [use Obsidian](setup.md#use-obsidian) or [connect Notion](setup.md#notion).
 - **[Connect AI](setup.md#connect-ai)** is one screen: OpenRouter (free), the ChatGPT, Claude or Gemini website, or a key you already have.
 - **Settings → Features** now has one set of standard settings and the switches. There is no identity to choose. To start over, press “Back to the standard settings…”. It tells you first what will change, and you can undo it.
-- **Website**: the home page is three steps, in Chinese and English, and the file you download is called `ZotMax.xpi`. New: a [page for teachers](https://bobyu89.github.io/ZotMax/teach.html?lang=en) for installing with a class. You can print it.
+- **Website**: the home page is three steps, in Chinese and English, and the file you download is called `ZotMax.xpi`. A [75-second video](https://bobyu89.github.io/ZotMax/?lang=en#video) goes from the installation to the first note. New: a [page for teachers](https://bobyu89.github.io/ZotMax/teach.html?lang=en) for installing with a class. You can print it.
 - **When you upgrade**: your switches, your menu, the identity you chose, where notes go, your keys and Notion stay as they are, and no window opens. You will see seven changes:
   1. **If you press Sync and no AI is connected**, you get a note with your highlights. Before, you got an error.
   2. **If you use a command that needs AI and none is connected**, “Connect AI” opens. Before, you were only told to go to the settings.
@@ -20,7 +20,7 @@ This page starts with 1.3.0, the first version that is fully in English. Downloa
   4. **If you press Sync on a PDF that has no reference yet**, ZotMax tells you to look up the reference first. Before, the command was grey.
   5. **If your notes are in a plain folder and you have opened that folder in Obsidian**, the next sync asks once whether your notes should open in Obsidian from now on. If you say no, everything stays as it was.
   6. **If you open a PDF that has no reference yet**, the panel on the right now has ZotMax too, with one button: “Make the note”. Before, there was nothing.
-  7. **A few words in your notes change at the next sync.** If no AI is connected, the line “Generate the AI note” under “Next” also says “connect AI first”. In the Chinese edition, the labels Authors, Year and Publication are now in Chinese.
+  7. **In the Chinese edition, a few words in your notes change at the next sync**: the labels Authors, Year and Publication are now in Chinese.
 - “Setup Wizard…” in the menu is now “Get started with ZotMax…”. Quick Commands still finds it if you type the old name.
 
 ## 1.4.0

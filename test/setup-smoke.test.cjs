@@ -51,6 +51,8 @@ function makeEnv({ prefs = {}, files = {}, logins = [], locale, root = ROOT } = 
 	let debug = [];
 	let prefsOpened = [];
 	let dialogs = [];
+	// Zotero's own windows with a page in them (Zotero.openInViewer)
+	let viewers = [];
 	let launched = [];
 	let copied = [];
 	let notices = [];
@@ -234,6 +236,7 @@ function makeEnv({ prefs = {}, files = {}, logins = [], locale, root = ROOT } = 
 					throw new Error(`no ${key}`);
 				},
 			},
+			wm: { getEnumerator: type => (type === "zotero:basicViewer" ? viewers : []) },
 			prefs: {
 				prefHasUserValue: k => k in prefStore,
 				getBranch: prefix => ({ getChildList: () => Object.keys({ ...defaults, ...prefStore }).filter(k => k.startsWith(prefix)).map(k => k.slice(prefix.length)) }),
@@ -256,7 +259,7 @@ function makeEnv({ prefs = {}, files = {}, logins = [], locale, root = ROOT } = 
 		},
 	});
 	vm.runInContext(fs.readFileSync(path.join(root, "bootstrap.js"), "utf8"), context, { filename: "bootstrap.js" });
-	return { reloads, asked, defaults, context, Zotero, MockItem, prefStore, notices, errors, debug, prefsOpened, dialogs, launched, copied, picker, selection, win, logins, files };
+	return { reloads, asked, defaults, context, Zotero, MockItem, prefStore, notices, errors, debug, prefsOpened, dialogs, viewers, launched, copied, picker, selection, win, logins, files };
 }
 
 async function setup(opts = {}) {
@@ -288,7 +291,7 @@ async function waitFor(fn, what, ms = 3000) {
 function firstPaper(env) {
 	let ZB = env.ZB;
 	let paper = env.paper = new env.MockItem("journalArticle", { title: PAPER });
-	let fp = env.fp = { candidate: null, pdf: "/pdf/paper.pdf", made: [], opened: [], lookups: 0, fail: null, noMetadata: false, found: false, hold: null, fellBack: false, remark: "", scanned: false, now: null };
+	let fp = env.fp = { candidate: null, pdf: "/pdf/paper.pdf", made: [], opened: [], lookups: 0, fail: null, noMetadata: false, found: false, hold: null, fellBack: "", remark: "", scanned: false, now: null };
 	ZB.firstPaper = {
 		candidate: async () => fp.candidate,
 		// fp.now: a reference that arrived late has replaced env.paper
@@ -326,7 +329,7 @@ function firstPaper(env) {
 		},
 		lookUpAgain: async () => {
 			fp.lookups++;
-			return { item: paper, found: fp.found };
+			return { item: paper, found: fp.found, kept: fp.kept, remark: fp.remark };
 		},
 		preview: async item => ({ title: item.getDisplayTitle(), byline: "Lin et al., 2026", abstract: "Sixty students took part.", highlights: 0, noMetadata: fp.noMetadata, scanned: fp.scanned }),
 		openPDF: async (win, item) => {
@@ -415,6 +418,9 @@ test("auto-open: a fresh install opens it once, after the main window is ready, 
 	await vm.runInContext(`startup({ id: ${JSON.stringify(PLUGIN_ID)}, version: "0.0.0", rootURI: ${JSON.stringify(ROOT_URI)} }, 5)`, env.context);
 	env.ZB = env.context.ZB;
 	firstPaper(env);
+	let viewer = viewerOriginalURI => ({ viewerOriginalURI, close() { env.viewers.splice(env.viewers.indexOf(this), 1); } });
+	let page = viewer("https://example.org/");
+	env.viewers.push(page, viewer("chrome://mozapps/content/extensions/aboutaddons.html"));
 	await tick(50);
 	assert.equal(env.dialogs.length, 0, "nothing before the main window is ready");
 	ready();
@@ -424,6 +430,7 @@ test("auto-open: a fresh install opens it once, after the main window is ready, 
 	let w = hands(env, dialog);
 	await w.until("start");
 	assert.equal(w.heading(), "選一篇論文，做成第一份筆記");
+	assert.deepEqual(env.viewers, [page], "the window with the plugins would lie on top of this one (Linux)");
 	assert.equal(env.prefStore[FIRST], "waiting");
 	assert.equal(env.prefStore[DONE], undefined, "opening alone does not mark it done");
 	// Only once per session
@@ -498,6 +505,18 @@ test("open(): 「auto」 is the first paper until something is set up, then what
 	await m.until("start");
 	assert.match(m.text(), /筆記放在：Obsidian「Thesis」裡的「Zotero」資料夾/);
 	assert.deepEqual([...env.errors, ...used.errors], []);
+});
+
+test("the film: the first window has its button, and it opens the film in the window's language", async () => {
+	for (const [language, words, lang] of [["zh-TW", "看 75 秒影片", "zh"], ["en-US", "Watch the 75-second video", "en"]]) {
+		let env = await setup(language === "en-US" ? { root: await builtRoot(), locale: "en-US", prefs: { [LANGUAGE]: "en-US" } } : {});
+		let w = await openStart(env);
+		assert.equal(w.$("video").textContent, words);
+		w.click("video");
+		await tick(20);
+		assert.deepEqual(env.launched, [`https://bobyu89.github.io/ZotMax/?lang=${lang}#video`]);
+		assert.deepEqual(env.errors, []);
+	}
 });
 
 // ---------- A and B: from a paper to its note ----------
@@ -609,10 +628,10 @@ test("what goes wrong is said next to a button that helps: the folder, the PDF, 
 	assert.equal(env.errors.length, 6);
 	// Documents can't be written: said, and still said with the note
 	await w.view.go("start");
-	env.fp.fellBack = true;
+	env.fp.fellBack = "文件／ZotMax 筆記";
 	w.click("pick");
 	await w.until("ready");
-	assert.match(w.text(), /「文件」不能寫入，筆記改放在：/);
+	assert.match(w.text(), /不能寫入文件／ZotMax 筆記，筆記改放在：/);
 });
 
 test("a scan: said on the screen of the note, with another PDF one press away; what failed beside the note is said, too", async () => {
@@ -715,6 +734,18 @@ test("no reference found: said in a line with a second try; a paper without a PD
 	w.click("look-up");
 	await waitFor(() => !w.doc.querySelector(".zb-su-warning"), "found");
 	assert.equal(env.fp.lookups, 2);
+	assert.doesNotMatch(w.text(), /原來那一筆/);
+	// The student had added something to the first item: it is still there, and the window says so
+	env.fp.kept = true;
+	env.fp.remark = "Notion：offline";
+	await w.view.go("ready", { noMetadata: true });
+	w.click("look-up");
+	await waitFor(() => /原來那一筆.*都還在/.test(w.text()), "what is still there");
+	assert.match(w.doc.querySelector(".zb-su-warning").textContent, /Notion：offline/);
+	await w.view.go("start");
+	w.click("pick");
+	await w.until("ready");
+	assert.doesNotMatch(w.text(), /原來那一筆/, "not said of the next paper");
 	assert.deepEqual(env.errors, []);
 });
 
@@ -1409,8 +1440,8 @@ test("language: every screen in English without Chinese", async () => {
 	assert.equal(w.$("language-en-US").getAttribute("aria-pressed"), "true");
 	assert.equal(w.$("pick").textContent, "Choose a PDF…");
 	await look("start");
-	env.fp.noMetadata = env.fp.fellBack = true;
-	await w.view.go("ready", { item: env.paper, made: true, first: true, noMetadata: true });
+	env.fp.noMetadata = true;
+	await w.view.go("ready", { item: env.paper, made: true, first: true, noMetadata: true, kept: true });
 	assert.equal(w.heading(), "✓ Your first note is ready");
 	await look("ready");
 	for (let ready of [false, true]) {

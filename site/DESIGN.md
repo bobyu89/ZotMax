@@ -64,7 +64,7 @@
 ## 版面
 
 - 內容最寬 1120px，左右 16px（`--gutter`），360px 寬無橫向捲動。
-- 首頁：一句話和一張筆記 → `#install` 三步開始 → 卡住了？ → 裝好以後想用再接（AI、Obsidian、Notion）／不用安裝的網頁。安裝只寫在這裡，README、說明和外掛都連過來；`#install` 不能改名。
+- 首頁：一句話和一張筆記 → `#video` 75 秒影片 → `#install` 三步開始 → 卡住了？ → 裝好以後想用再接（AI、Obsidian、Notion）／不用安裝的網頁。安裝只寫在這裡，README、說明和外掛都連過來；`#install` 不能改名。
 - 老師頁：一條規則 → 上課前兩天傳的訊息、USB → 課堂流程表。每種語言印出來剛好一張 A4（改了內容要再印成 PDF 看頁數）。窄螢幕把表格改成一段時間一張卡。
 - 課堂練習頁：一欄，最寬 720px：兩篇研究 → 寫判斷 → 對照重點（按了「寫好了」才出現，不打分數、不蓋印章）→ 帶走（複製、.md、.zip）→ 電腦上怎麼打開（收合，下載 .zip 後自動展開）→ 接著做。
   - 中英文共用一份結構，文字全部在頁尾的 `TEXTS`；`?lang=zh|en` 指定語言，沒指定就看瀏覽器。語言按鈕 `.lang` 在頁首色帶右側，`<html lang>` 和標題跟著換。
@@ -78,22 +78,25 @@
 ## 語言（首頁、老師頁）
 
 - 兩種語言都寫在 HTML 裡：`<div id="zh">`、`<div id="en">`。改一種，另一種跟著改。
-- `home.js` 在 `<head>` 決定語言：先看 `?lang=zh|en`，再看瀏覽器；不是中文就用英文。頁尾的 `zotmaxPage()` 拿掉另一種，英文時補上 `#install`。
+- `home.js` 在 `<head>` 決定語言：先看 `?lang=zh|en`，再看瀏覽器；不是中文就用英文。頁尾的 `zotmaxPage()` 拿掉另一種，英文時補上 `#install` 和 `#video`。
 - 沒有 JavaScript 時，兩種語言一前一後都看得到，語言按鈕跳到另一種。
-- 作業系統只影響 Zotero 的下載檔：Mac、Linux 換檔案和名稱，其他都給 Windows。手機會看到「請用電腦打開」。
+- 作業系統只影響 Zotero 的下載檔：Mac、Linux 換檔案和名稱，其他都給 Windows。第一步底下有一行寫下載以後怎麼裝：Windows（`.win`，`on-win`）和 Mac（`.mac`，`on-mac`）各一句，Linux 沒有；沒有 JavaScript 時兩句都在，前面寫明是哪一種電腦。手機會看到「請用電腦打開」。
 
 ## 圖（`site/img/`）
 
 `install-menu-*.webp`、`install-gear-*.webp` 是真的 Zotero 11 畫面（空的文獻庫、淺色、800×480、無損 WebP）。選單的字以 Zotero 為準：中文是「工具」→「附加元件」，英文是 Tools → Plugins；齒輪選單在兩種語言都是英文 Install Plugin From File…。Zotero 改了字，就重拍並改文字和 `alt`。
 
-## 影片
+## 影片（`site/video/`）
 
-還沒有影片，所以頁面上沒有播放器，也沒有連結。做好以後：
+「75 秒看懂 ZotMax」有中英文各一支：`intro-zh.mp4`、`intro-en.mp4`（H.264、AAC、1280×720、30 fps，字幕燒在畫面裡，每支 5 MB 上下），封面 `intro-zh.webp`、`intro-en.webp`。
 
-1. 影片放 `site/video/intro-zh.mp4`、`intro-en.mp4`（H.264，1280×720，字幕燒在畫面裡），封面放 `intro-zh.webp`、`intro-en.webp`。
-2. `index.html` 裡有四段 `VIDEO` 註解（中文兩段、英文兩段：按鈕和 `#video`），把註解記號拿掉。播放器用 `controls preload="none"`，不自動播放。
-3. `teach.html` 有兩段 `VIDEO` 註解：USB 清單加上影片；課堂流程的 0–2 和 15–25 分改成「放影片」。改完再確認還是一張 A4。
-4. 外掛的開始視窗：把 `content/setup.js` 最後的 `VIDEO_URL` 設成 `https://bobyu89.github.io/ZotMax/?lang={lang}#video`，「看 75 秒影片」就會出現。空著就沒有這顆按鈕。接上 AI 的影片是旁邊的 `AI_VIDEO_URL`。
+- **畫面是真的**：Zotero 11、ZotMax、Obsidian 和這個網站，都是跑起來錄的。後製只加放大、游標、點擊的圈、外框、字幕列和最後的網址。論文和人名是虛構的，書目由本機的替代查詢服務提供。
+- **安裝那一段在 Linux 錄**，選單在視窗裡，和 Windows 一樣；Mac 用一句話說明，選檔案的視窗在字幕註明「你的電腦上，這個視窗長得不一樣」。按「開啟」到 ZotMax 的視窗打開，中間沒有剪接。有了真的 Windows 或 Mac 錄影再換。
+- **字幕**在畫面上方的深色列，最多兩行，不蓋到畫面，也不會被播放器的控制列遮住；關掉聲音也看得懂。
+- **放在三個地方**：首頁的按鈕和播放器（`#video`、`#video-en`；`home.js` 在英文頁補上 `#video`）、老師頁的 USB 清單和課堂流程 0–2 分、外掛的開始視窗（`content/setup.js` 的 `VIDEO_URL`；空著就沒有這顆按鈕）。
+- **播放器**用 `controls preload="none"`，不自動播放，按了才下載。下面的文字稿和旁白一樣；旁白改了，文字稿跟著改。
+- 影片不放進 xpi。Zotero 的選單、開始視窗的按鈕或網站的三步改了字，就要重錄。
+- 接上 AI 的影片還沒有，所以 `AI_VIDEO_URL` 是空的。有了以後，老師頁的 15–25 分也改成放影片。
 
 ## 不做的事
 

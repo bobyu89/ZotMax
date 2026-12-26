@@ -57,7 +57,8 @@ function makeEnv({ prefs, fetch, logins }) {
 		isNote() { return this.itemType === "note"; }
 		isAttachment() { return this.itemType === "attachment"; }
 		isFileAttachment() { return this.itemType === "attachment"; }
-		isPDFAttachment() { return this.itemType === "attachment"; }
+		isPDFAttachment() { return this.itemType === "attachment" && !this.fields.epub; }
+		isEditable() { return Zotero.Libraries.get(this.libraryID).editable; }
 		get attachmentContentType() { return "application/pdf"; }
 		get attachmentFilename() { return "paper.pdf"; }
 		get annotationType() { return this.fields.type; }
@@ -599,6 +600,20 @@ test("reveal(): opens the side pane of the tab on show, the ZotMax section and æ
 	await new Promise(r => setTimeout(r, 400));
 	assert.deepEqual(scrolled, []);
 
+	// A file whose section never comes: folded again by the student it stays folded, and another tab ends the wait
+	reader.section.remove();
+	win.Zotero_Tabs.selectedID = "tab-reader";
+	win.ZoteroContextPane.collapsed = true;
+	let waiting = env.ZB.sidepanel.reveal(win);
+	assert.equal(win.ZoteroContextPane.collapsed, false);
+	win.ZoteroContextPane.collapsed = true;
+	await new Promise(r => setTimeout(r, 250));
+	assert.equal(win.ZoteroContextPane.collapsed, true);
+	win.Zotero_Tabs = { selectedID: "tab-library-2", selectedType: "library-2", selectedIsLibrary: true };
+	pane.collapsed = true;
+	assert.equal(await Promise.race([waiting, new Promise(r => setTimeout(r, 1000, "still waiting"))]), false);
+	assert.equal(pane.collapsed, true, "the library's pane is left alone");
+
 	// Remembered like a part the user opened
 	assert.equal(JSON.parse(env.prefStore[P + "pane.open"]).highlights, true);
 	// Gone with the plugin: no waiting, no error
@@ -764,6 +779,7 @@ test("a PDF without a reference: one button makes its note, said while it runs; 
 	env.ZB.main.notify = (title, text) => said.push(text);
 	button().click();
 	await until(() => opened.length, "the start window");
+	assert.equal(button().disabled, false);
 	assert.equal(opened[0].screen, "start");
 	assert.equal(opened[0].item, pdf);
 	assert.deepEqual(made, [], "nothing is written before the place was shown");
@@ -771,7 +787,10 @@ test("a PDF without a reference: one button makes its note, said while it runs; 
 	let answer;
 	result = () => new Promise((resolve, reject) => { answer = { resolve, reject }; });
 	button().click();
+	button().click();
 	await until(() => made.length, "make()");
+	await new Promise(r => setTimeout(r, 20));
+	assert.equal(made.length, 1, "two fast presses are one");
 	assert.equal(made[0], pdf);
 	assert.equal(button().disabled, true);
 	render();
@@ -797,8 +816,10 @@ test("new users: the first five readers opened after the first note have ZotMax 
 	let panel = env.notifiers.get("obs-zotero-bridge-panel");
 	let looks = 0;
 	Object.defineProperty(env.Zotero, "getMainWindow", { value: () => { looks++; return null; } });
-	let open = (id, type = "reader") => {
-		panel.ref.notify("add", "tab", [id], { [id]: { type } });
+	let paper = new env.MockItem("attachment", { title: "Loose PDF" });
+	let epub = new env.MockItem("attachment", { title: "Loose EPUB", epub: true });
+	let open = (id, type = "reader", item = paper) => {
+		panel.ref.notify("add", "tab", [id], { [id]: { type, itemID: item.id } });
 		panel.ref.notify("select", "tab", [id], { [id]: { type } });
 		panel.ref.notify("select", "tab", [id], { [id]: { type } });
 		return looks;
@@ -809,6 +830,7 @@ test("new users: the first five readers opened after the first note have ZotMax 
 	env.ZB.setup.noteWritten();
 	env.ZB.setup.noteWritten();
 	assert.equal(open("note", "note"), 0, "a note's tab is not a reader");
+	assert.equal(open("epub", "reader", epub), 0, "ZotMax has nothing to show beside an EPUB without a reference");
 	for (let i = 1; i <= 5; i++) assert.equal(open(`tab-${i}`), i, "once per reader, not at every look at its tab");
 	assert.equal(env.prefStore[P + "setup.firstNote"], "");
 	assert.equal(open("tab-6"), 5);

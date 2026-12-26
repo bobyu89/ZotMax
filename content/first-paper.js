@@ -131,19 +131,20 @@
 	}
 
 	/**
-	 * Make the notes place ready before the first note: { path, fellBack (Documents can't be written: home instead) }.
+	 * Make the notes place ready before the first note: { path, fellBack: the label of the place that was meant and can't
+	 * be written, else "" }.
 	 * A place in the settings stays as it is.
 	 */
 	async function preparePlace() {
 		let now = await place();
-		if (now.stored) return { path: now.path, fellBack: false };
+		if (now.stored) return { path: now.path, fellBack: "" };
 		let documents = ZB.main.defaultNotesFolder();
 		let home = ZB.main.defaultNotesFolder(["Home"]);
 		let reason = "";
 		for (let path of new Set([now.path, documents, home])) {
 			try {
 				await ZB.main.useNotesFolder(path);
-				return { path, fellBack: path === home && home !== documents };
+				return { path, fellBack: path === now.path ? "" : now.label };
 			}
 			catch (e) {
 				reason = e.message;
@@ -162,11 +163,14 @@
 
 	const isPDF = item => item.isFileAttachment() && item.isPDFAttachment();
 
-	/** The literature item an item belongs to, or a PDF that has no reference yet and can get one; else null. */
+	/**
+	 * The literature item an item belongs to, or a PDF that has no reference yet and can get one; else null. In a group
+	 * whose members can't edit files, Zotero makes the reference and then can't move the PDF to it (isEditable()).
+	 */
 	function paperOf(item) {
 		while (item && item.parentItem) item = item.parentItem;
 		if (!item || item.deleted || item.isFeedItem) return null;
-		return item.isRegularItem() || (isPDF(item) && Zotero.Libraries.get(item.libraryID).editable) ? item : null;
+		return item.isRegularItem() || (isPDF(item) && item.isEditable()) ? item : null;
 	}
 
 	/** The first paper of a query's item IDs. */
@@ -308,10 +312,18 @@
 
 	/**
 	 * Zotero's own lookup of a PDF without a parent; found, the PDF has a parent. Resolves when Zotero is done, which
-	 * can be long after the limit, or at once offline.
+	 * can be long after the limit, or at once offline. Zotero selects what it has found, as every new item; not when
+	 * the student has gone on (away()).
 	 */
-	async function recognize(pdf) {
+	async function recognize(pdf, away) {
 		if (Zotero.HTTP.browserIsOffline()) return;
+		let observer = Zotero.Notifier.registerObserver({
+			notify(event, type, ids, extraData) {
+				if (event !== "add" || !away()) return;
+				for (let id of ids) extraData[id] = Object.assign(extraData[id] || {}, { skipSelect: true });
+			}
+		// Before the item list, which selects
+		}, ["item"], "zotero-bridge-first-paper", 1);
 		try {
 			await Zotero.RecognizeDocument.recognizeItems([pdf]);
 			// As Zotero does after a single file: a row that stays opens its progress window at the next PDF
@@ -320,6 +332,9 @@
 		}
 		catch (e) {
 			Zotero.logError(e);
+		}
+		finally {
+			Zotero.Notifier.unregisterObserver(observer);
 		}
 	}
 
@@ -351,14 +366,14 @@
 	}
 
 	/** Give a PDF without a parent an article named after its file. Returns its parent, also when Zotero was faster. */
-	async function makeSpare(pdf) {
+	async function makeSpare(pdf, away) {
 		await Zotero.DB.executeTransaction(async () => {
 			if (pdf.parentItemID) return;
 			let spare = new Zotero.Item("journalArticle");
 			spare.libraryID = pdf.libraryID;
 			spare.setField("title", titleFor(pdf));
 			spare.setCollections(pdf.getCollections());
-			await spare.save();
+			await spare.save({ skipSelect: away() });
 			pdf.parentItemID = spare.id;
 			await pdf.save();
 			spares.set(spare.id, titleFor(pdf));
@@ -366,10 +381,10 @@
 		return pdf.parentItem;
 	}
 
-	/** Zotero has moved the PDF from the spare to an item with a reference: that one is the paper now. */
+	/** Zotero has moved the PDF from the spare to an item with a reference: that one is the paper now. Resolves as write() does. */
 	function adopt(pdf, spare) {
 		let found = pdf.parentItem;
-		if (!found || found.id === spare.id || replaced.has(spare.id)) return Promise.resolve();
+		if (!found || found.id === spare.id || replaced.has(spare.id)) return Promise.resolve("");
 		replaced.set(spare.id, found.id);
 		// After a sync that is running: it may be writing the spare's note, or an AI note
 		let done = ZB.main.enqueue(async () => {
@@ -403,28 +418,31 @@
 	}
 
 	/** The literature item of a PDF: its parent, the one Zotero finds, or a spare. */
-	async function referenceOf(pdf, tell) {
+	async function referenceOf(pdf, tell, away) {
 		if (pdf.parentItem) {
 			tell("lookup", "skipped");
 			return pdf.parentItem;
 		}
 		tell("lookup", "now");
-		let done = recognize(pdf);
+		let done = recognize(pdf, away);
 		await atMost(done);
-		let item = await makeSpare(pdf);
+		let item = await makeSpare(pdf, away);
 		let spare = spares.has(item.id);
 		if (spare) watch(done, pdf, item);
 		tell("lookup", spare ? "failed" : "done");
 		return item;
 	}
 
-	/** 「再查一次」 for an item without a reference: { item, found }. Not found, everything is as before. */
+	/**
+	 * 「再查一次」 for an item without a reference: { item, found, kept (the student had added something to the item, so it
+	 * is still there), remark (write()) }. Not found, everything is as before.
+	 */
 	async function lookUpAgain(win, item) {
 		item = current(item);
 		let pdf = attachmentOf(item);
 		if (!pdf || !noMetadata(item) || Zotero.HTTP.browserIsOffline()) return { item, found: !noMetadata(item) };
-		// Made in an earlier session, a spare is known by its file's name; Zotero renames the file when it finds the paper
-		if (!spares.has(item.id)) spares.set(item.id, titleFor(pdf));
+		// Whatever its title is now: the window says to correct it by hand, and asked for here is the one that replaces it
+		spares.set(item.id, item.getField("title"));
 		// Zotero only looks up a PDF without a parent
 		Zotero.Prefs.set(LOOKUP_PREF, JSON.stringify([pdf.libraryID, pdf.key, item.key]), true);
 		await Zotero.DB.executeTransaction(async () => {
@@ -432,7 +450,8 @@
 			pdf.setCollections(item.getCollections());
 			await pdf.save();
 		});
-		let done = recognize(pdf);
+		let own = [item.id, pdf.id];
+		let done = recognize(pdf, () => goneOn(win, own));
 		await atMost(done);
 		await Zotero.DB.executeTransaction(async () => {
 			if (pdf.parentItemID) return;
@@ -444,22 +463,27 @@
 			watch(done, pdf, item);
 			return { item, found: false };
 		}
-		await adopt(pdf, item);
-		select(win, pdf.parentItem);
-		return { item: pdf.parentItem, found: true };
+		// Before the old item goes to the trash: Zotero selects its neighbour then
+		select(win, pdf.parentItem, own);
+		let remark = await adopt(pdf, item);
+		return { item: pdf.parentItem, found: true, kept: !item.deleted, remark };
 	}
 
 	/** At startup: Zotero was closed in the middle of 「再查一次」, so the PDF goes back to its paper. */
 	async function init() {
 		let left = Zotero.Prefs.get(LOOKUP_PREF, true);
 		if (!left) return;
-		Zotero.Prefs.set(LOOKUP_PREF, "", true);
 		try {
 			let [libraryID, ...keys] = JSON.parse(left);
+			// Add-ons start before Zotero has read the items: until then a PDF in a collection can't be moved
+			await Zotero.Libraries.get(libraryID).waitForDataLoad("item");
 			let [pdf, item] = await Promise.all(keys.map(key => Zotero.Items.getByLibraryAndKeyAsync(libraryID, key)));
-			if (!pdf || !item || pdf.deleted || item.deleted || pdf.parentItemID) return;
-			pdf.parentItemID = item.id;
-			await pdf.saveTx();
+			if (pdf && item && !pdf.deleted && !item.deleted && !pdf.parentItemID) {
+				pdf.parentItemID = item.id;
+				await pdf.saveTx();
+			}
+			// Only now, so that the next start tries again after an error; not one that has begun meanwhile
+			if (Zotero.Prefs.get(LOOKUP_PREF, true) === left) Zotero.Prefs.set(LOOKUP_PREF, "", true);
 		}
 		catch (e) {
 			Zotero.logError(e);
@@ -479,9 +503,27 @@
 		throw failure("write", reason, item);
 	}
 
-	/** Show the item in the library behind the start window; a PDF being read stays on screen. */
-	function select(win, item) {
+	/** The IDs selected in the library. */
+	function selected(win) {
 		try {
+			return win.ZoteroPane.getSelectedItems(true);
+		}
+		catch (e) {
+			// The main window is gone
+			return [];
+		}
+	}
+
+	/** The student has selected another paper in the half minute a lookup takes: none of the IDs in from. */
+	function goneOn(win, from) {
+		let now = selected(win);
+		return !!now.length && !now.some(id => from.includes(id));
+	}
+
+	/** Show the item in the library behind the start window; a PDF being read stays on screen, and so does a paper the student has gone on to. */
+	function select(win, item, from) {
+		try {
+			if (goneOn(win, [item.id, ...from])) return;
 			if (win.Zotero_Tabs.selectedType === "library") Promise.resolve(win.ZoteroPane.selectItem(item.id)).catch(e => Zotero.logError(e));
 		}
 		catch (e) {
@@ -504,6 +546,7 @@
 				// The window closed; the note is still made
 			}
 		};
+		let before = selected(win);
 		let where = await preparePlace();
 		let step = "import";
 		let item = null;
@@ -516,12 +559,14 @@
 			}
 			else {
 				item = source.item ? current(source.item) : await importPDF(win, source.path);
+				before.push(item.id);
 				if (!source.item) tell("import", "done");
 				step = "lookup";
 				if (item.isRegularItem()) tell("lookup", "skipped");
-				else item = await referenceOf(item, tell);
+				else item = await referenceOf(item, tell, () => goneOn(win, before));
+				before.push(item.id);
 			}
-			select(win, item);
+			select(win, item, before);
 			step = "write";
 			tell("write", "now");
 			let remark = await write(item);

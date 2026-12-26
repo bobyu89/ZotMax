@@ -8,7 +8,7 @@
 
 ## 安裝
 
-安裝步驟和「卡住了？」都在[網站](https://bobyu89.github.io/ZotMax/?lang=zh#install)。需要 Zotero 10 或 11。之後 Zotero 會自動更新 ZotMax。
+安裝步驟和「卡住了？」都在[網站](https://bobyu89.github.io/ZotMax/?lang=zh#install)。[75 秒影片](https://bobyu89.github.io/ZotMax/?lang=zh#video)從安裝做到第一份筆記。需要 Zotero 10 或 11。之後 Zotero 會自動更新 ZotMax。
 
 要帶一班學生裝，看[給老師的一頁](https://bobyu89.github.io/ZotMax/teach.html?lang=zh)。
 

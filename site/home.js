@@ -32,12 +32,15 @@
     if (lang === 'en') {
       var title = document.querySelector('title');
       title.textContent = title.dataset.en;
-      // 外掛和舊的說明都連到 #install
-      var install = document.getElementById('install-en');
-      if (install) install.insertAdjacentHTML('beforebegin', '<span id="install"></span>');
+      // 外掛和說明連到 #install、#video，兩種語言都一樣
+      ['install', 'video'].forEach(function (id) {
+        var section = document.getElementById(id + '-en');
+        if (section) section.insertAdjacentHTML('beforebegin', '<span id="' + id + '"></span>');
+      });
     }
     if (phone) root.classList.add('on-phone');
-    if (os && os[0] === 'Mac') root.classList.add('on-mac');
+    // 步驟 1 底下那一行怎麼裝，只給這台電腦的（Linux 各家不同，不寫）
+    if (!phone && (!os || os[0] === 'Mac')) root.classList.add(os ? 'on-mac' : 'on-win');
     if (os) document.querySelectorAll('[data-zotero]').forEach(function (a) {
       a.href = a.href.replace(/platform=.*/, 'platform=' + os[1]);
       a.querySelector('[data-os]').textContent = os[0];

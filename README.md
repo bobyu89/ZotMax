@@ -4,7 +4,7 @@
 
 <p align="center"><img src="docs/images/note.png" width="760" alt="一篇文獻筆記：最上面是導覽列（首頁 › 碩論 › 跌倒，跳到劃線、評讀表、AI 筆記…），接著是「重點」看板：研究設計、樣本數、場域、證據等級的數字方塊，一句話、PICO、評讀燈號、主要發現、劃線色塊和下一步；下面只有四個摺疊區塊"></p>
 
-**[安裝：三個步驟](https://bobyu89.github.io/ZotMax/?lang=zh#install)** · **[Install in English](https://bobyu89.github.io/ZotMax/?lang=en#install)** · [給老師](https://bobyu89.github.io/ZotMax/teach.html?lang=zh) · [📖 使用說明](docs/guide/README.md) · [📖 English guide](docs/guide/en/README.md) · [醫學文獻快速搜尋](https://bobyu89.github.io/ZotMax/search.html) · [文獻評讀表](https://bobyu89.github.io/ZotMax/appraisal.html)
+**[安裝：三個步驟](https://bobyu89.github.io/ZotMax/?lang=zh#install)** · **[Install in English](https://bobyu89.github.io/ZotMax/?lang=en#install)** · [看 75 秒影片](https://bobyu89.github.io/ZotMax/?lang=zh#video) · [給老師](https://bobyu89.github.io/ZotMax/teach.html?lang=zh) · [📖 使用說明](docs/guide/README.md) · [📖 English guide](docs/guide/en/README.md) · [醫學文獻快速搜尋](https://bobyu89.github.io/ZotMax/search.html) · [文獻評讀表](https://bobyu89.github.io/ZotMax/appraisal.html)
 
 需要 Zotero 10 或 11。**Obsidian 不是必要的**：筆記先放在電腦的「文件」裡，想用 Obsidian 或 Notion 再接。快速搜尋、評讀表和[課堂練習](https://bobyu89.github.io/ZotMax/classroom.html)是網頁，不用安裝，手機也能用；課堂練習讀兩篇虛構的研究，寫下可以說到哪裡，老師也可以[帶到課堂上用](docs/guide/classroom.md)。
 
@@ -12,7 +12,7 @@
 
 ZotMax also works fully in English: windows, settings, notes, folders, tags and AI answers. It is a Zotero 10/11 plugin that coaches you from research question to writing: PICO, searching, daily new papers, screening and PRISMA, appraisal (CASP, JBI), GRADE, evidence tables and draft checks. You write the thesis; AI is optional and only coaches.
 
-**Install: [three steps on the website](https://bobyu89.github.io/ZotMax/?lang=en#install).** Then the window “Get started with ZotMax” opens. Choose a paper, and you have your first note: no account, no AI, no cost. If the window isn't in English, click **English** at its top right.
+**Install: [three steps on the website](https://bobyu89.github.io/ZotMax/?lang=en#install).** Then the window “Get started with ZotMax” opens. Choose a paper, and you have your first note: no account, no AI, no cost. The [75-second video](https://bobyu89.github.io/ZotMax/?lang=en#video) shows all of it. If the window isn't in English, click **English** at its top right.
 
 Menus follow Zotero's own language. New here? Read **[Getting started](docs/guide/en/setup.md)**, then look things up in the **[user guide in English](docs/guide/en/README.md)**: one page for each research stage, plus [FAQ, privacy and costs](docs/guide/en/faq.md). To keep what you read, save a highlight as an [evidence note](docs/guide/en/evidence-notes.md) in your own words; an optional plugin lets you do the same in Obsidian. Teachers can use a [page for installing with a class](https://bobyu89.github.io/ZotMax/teach.html?lang=en) and a [practice exercise](https://bobyu89.github.io/ZotMax/classroom.html?lang=en): two invented studies, and how much you can claim from them. Two pages of the website, the quick search and the appraisal form, are in Chinese only.
 

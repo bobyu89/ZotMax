@@ -46,7 +46,6 @@
 	"**年份**：{0}": "**Year**: {0}",
 	"**期刊**：{0}": "**Publication**: {0}",
 	"產生 AI 筆記：Zotero 右鍵 → ZotMax → 同步（沒有 AI 筆記才產生）": "Generate the AI note: right-click in Zotero → ZotMax → Sync (generate AI note if missing)",
-	"產生 AI 筆記（要先接上 AI）：Zotero 右鍵 → ZotMax → 同步（沒有 AI 筆記才產生）": "Generate the AI note (connect AI first): right-click in Zotero → ZotMax → Sync (generate AI note if missing)",
 	"讀的時候劃線：顏色代表的意義在 設定 → 劃線顏色與意義": "Highlight while you read: what each colour means is in Settings → Highlight colours and meanings",
 	"核對評讀：表上是 AI 初評，在 ZotMax 面板開啟文獻評讀表逐題確認": "Verify the appraisal: this is the AI's first pass, so open the appraisal form in the ZotMax panel and check each item",
 	"評讀還有 {0} 題沒答": "{0} appraisal {0:item is|items are} still unanswered",

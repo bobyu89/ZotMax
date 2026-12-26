@@ -271,6 +271,8 @@ pref("extensions.zotero-bridge.statsExplainer.confirmAbove", "0.05");
 pref("extensions.zotero-bridge.setup.done", false);
 pref("extensions.zotero-bridge.setup.firstNote", "");
 pref("extensions.zotero-bridge.setup.lookup", "");
+// Notion pages on their way from an item to the one that replaced it (content/main.js handOver()): JSON { new key: old key }
+pref("extensions.zotero-bridge.notion.handOver", "");
 // ZotMax's language (content/languages.js): "zh-TW", "en-US", or "" (not chosen: English on a new profile whose
 // Zotero isn't Chinese, else zh-TW). switched: used in the other language before, so its words are read in both.
 // notice: "done" once English was offered to a profile that uses the Chinese ZotMax in another Zotero

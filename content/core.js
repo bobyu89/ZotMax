@@ -792,10 +792,8 @@
 		let ft = String(data.fullTextStatus || "");
 		if (ft === "no_pdf") out.push("附上全文 PDF：沒有全文，AI 筆記和全文筆記只能用摘要");
 		else if (ft === "none" || ft === "partial") out.push("PDF 是掃描檔：先 OCR 加上文字層，AI 和全文筆記才讀得到內容");
-		if (!parts.ai) {
-			out.push(opts.noAI ? "產生 AI 筆記（要先接上 AI）：Zotero 右鍵 → ZotMax → 同步（沒有 AI 筆記才產生）"
-				: "產生 AI 筆記：Zotero 右鍵 → ZotMax → 同步（沒有 AI 筆記才產生）");
-		}
+		// The same on every computer, with or without a key there: they may share the file. Without one the command opens 「接上 AI」
+		if (!parts.ai) out.push("產生 AI 筆記：Zotero 右鍵 → ZotMax → 同步（沒有 AI 筆記才產生）");
 		if (!parts.groups.length && ft !== "no_pdf") out.push("讀的時候劃線：顏色代表的意義在 設定 → 劃線顏色與意義");
 		let board = opts.appraisalBoard;
 		if (board && board.toolName) {
@@ -813,7 +811,7 @@
 	 * 「重點」 as a board of cards (the 看板 layout): the byline, the study at a glance (研究設計, 樣本數, 場域, 證據等級
 	 * as tiles), 一句話, PICO beside 評讀, 主要發現, 我的劃線 and 下一步 as nested callouts, then the links. Reads as a
 	 * line and stacked callouts in plain Obsidian; the ZotMax CSS snippet (obsidian-style.js) lays the cards out as
-	 * a grid. opts: as buildNoteSections, plus appraisalBoard and noAI (no AI is connected).
+	 * a grid. opts: as buildNoteSections, plus appraisalBoard.
 	 */
 	function buildBoard(data, opts = {}) {
 		let parts = keyPoints(data, opts);

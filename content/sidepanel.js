@@ -155,8 +155,8 @@
 	let aiConnected = true;
 	// Windows holding the stylesheet
 	let windows = new Set();
-	// Reader tabs that were opened and not shown yet
-	let newReaders = new Set();
+	// Reader tabs that were opened and not shown yet → the ID of their file
+	let newReaders = new Map();
 	// PDFs without a reference whose note is being made
 	let making = new Set();
 
@@ -400,8 +400,12 @@
 			let win = doc.defaultView;
 			let tab = win.Zotero_Tabs && win.Zotero_Tabs.selectedID;
 			// Where notes go is still open: the start window shows the place before anything is written
-			if (!(await ZB().firstPaper.place()).stored) return ZB().setup.open(win, { screen: "start", item: pdf });
+			if (making.has(pdf.id)) return null;
 			making.add(pdf.id);
+			if (!(await ZB().firstPaper.place()).stored) {
+				making.delete(pdf.id);
+				return ZB().setup.open(win, { screen: "start", item: pdf });
+			}
 			show();
 			let said;
 			try {
@@ -1231,8 +1235,14 @@
 	function onNotify(event, type, ids, extraData) {
 		if (type === "tab") {
 			for (let id of ids) {
-				if (event === "add" && /^reader/.test(((extraData || {})[id] || {}).type)) newReaders.add(id);
-				else if (event === "select" && newReaders.delete(id) && ZB().setup.readerOpened()) reveal();
+				let { type: kind, itemID } = (extraData || {})[id] || {};
+				if (event === "add" && /^reader/.test(kind)) newReaders.set(id, itemID);
+				else if (event === "select" && newReaders.has(id)) {
+					let item = Zotero.Items.get(newReaders.get(id));
+					newReaders.delete(id);
+					// Not a file that has no ZotMax beside it, an EPUB without a reference
+					if ((targetItem(item) || loosePDF(item)) && ZB().setup.readerOpened()) reveal();
+				}
 			}
 			return;
 		}
@@ -1358,33 +1368,37 @@
 		return paneKey;
 	}
 
-	/** The <item-details> on show in a main window: the reader's side pane, or the library's item pane. Opens it when it is folded. */
-	function shownDetails(win) {
+	/** The <item-details> on show in a main window: the reader's side pane, or the library's item pane. unfold: open it when it is folded. */
+	function shownDetails(win, unfold) {
 		let tabs = win.Zotero_Tabs;
 		if (tabs && tabs.selectedID && !tabs.selectedIsLibrary && tabs.selectedType !== "library") {
 			let pane = win.ZoteroContextPane;
-			if (pane.collapsed) pane.collapsed = false;
+			if (unfold && pane.collapsed) pane.collapsed = false;
 			// The pane can show the library's notes instead of the item
-			if (pane.context && pane.context.mode === "notes") pane.context.mode = "item";
+			if (unfold && pane.context && pane.context.mode === "notes") pane.context.mode = "item";
 			return win.document.getElementById(`${tabs.selectedID}-context`);
 		}
 		let pane = win.ZoteroPane.itemPane;
-		if (pane.collapsed) pane.collapsed = false;
+		if (unfold && pane.collapsed) pane.collapsed = false;
 		return pane.querySelector("item-details");
 	}
 
 	/**
 	 * Bring the ZotMax section into view with 我的劃線 open, in the reader or the library (first-paper.js, after it
 	 * has opened the PDF). Zotero fills the side pane a moment after the tab, so this waits for it, REVEAL_TRIES
-	 * times at most. Resolves to whether the section is there.
+	 * times at most. The pane is opened once: folded again, or in another tab, the student wants something else.
+	 * Resolves to whether the section is there.
 	 */
 	async function reveal(win) {
 		win = win || Zotero.getMainWindow();
 		setOpen("highlights", true);
+		let tab = () => win.Zotero_Tabs && win.Zotero_Tabs.selectedID;
+		let here = win && tab();
 		for (let i = 0; i < REVEAL_TRIES && alive() && win && !win.closed; i++) {
 			if (i) await new Promise(resolve => setTimeout(resolve, 100));
 			try {
-				let details = shownDetails(win);
+				if (tab() !== here) return false;
+				let details = shownDetails(win, !i);
 				let section = details && [...details.querySelectorAll("item-pane-custom-section")].find(s => s.dataset.pane === paneKey);
 				let part = section && section.querySelector("[data-zb-sub=highlights], [data-zb-pane=loose]");
 				if (!part) {

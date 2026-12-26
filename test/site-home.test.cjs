@@ -94,6 +94,35 @@ test("the Zotero button gives the file for this computer; a phone is told to use
 	assert.equal(button(UA.mac, 5)[2], true, "iPad says it is a Mac");
 });
 
+test("step 1 says what to do with the download: one line, for this computer; without JavaScript both, each with its name", () => {
+	const css = read("home.css").replace(/\s+/g, " ");
+	assert.ok(css.includes(".phone, .mac, .win { display: none; }"));
+	assert.ok(css.includes("html:not(.js) .mac, .on-mac .mac, html:not(.js) .win, .on-win .win { display: block; }"));
+	const shown = (ua, touch) => [...load("index.html", { ua, touch }).doc.documentElement.classList].filter(c => /^on-(win|mac)$/.test(c));
+	assert.deepEqual(shown(UA.windows), ["on-win"]);
+	assert.deepEqual(shown(UA.mac), ["on-mac"]);
+	for (const [ua, touch] of [[UA.linux], [UA.iphone], [UA.android], [UA.mac, 5]]) assert.deepEqual(shown(ua, touch), [], ua);
+	const doc = still("index.html");
+	for (const lang of ["zh", "en"]) {
+		const step = doc.getElementById(lang).querySelector(".steps > li");
+		for (const [c, name] of [["win", "Windows"], ["mac", "Mac"]]) {
+			const line = step.querySelector(`p.${c}`);
+			assert.match(line.querySelector(".nojs").textContent, new RegExp(`^${name}`));
+			assert.match(line.textContent, /Zotero/);
+		}
+	}
+});
+
+test("the pages name the start window's buttons as the program does", () => {
+	const setup = fs.readFileSync(path.join(ROOT, "content", "setup.js"), "utf8");
+	const en = JSON.parse(fs.readFileSync(path.join(ROOT, "locale", "en-US", "catalog", "setup.js.json"), "utf8"));
+	const zh = "選一篇 PDF…";
+	assert.ok(setup.includes(zh));
+	assert.ok(still("teach.html").getElementById("zh").textContent.includes(`「${zh}」`));
+	assert.ok(JSON.stringify(en).includes("Choose a PDF…"));
+	assert.ok(still("teach.html").getElementById("en").textContent.includes("Choose a PDF…"));
+});
+
 test("the plugin is saved as ZotMax.xpi: the page asks for it, the deployment makes it", () => {
 	const wf = fs.readFileSync(path.join(ROOT, ".github", "workflows", "pages.yml"), "utf8");
 	assert.match(wf, /cp "dist\/zotero-bridge-\$\(node -p "require\('\.\/manifest\.json'\)\.version"\)\.xpi" site\/ZotMax\.xpi[\s\S]*upload-pages-artifact/);
@@ -139,11 +168,40 @@ test("every local link, picture and #place exists; nothing is loaded from anothe
 			else if (hash && !still(target).getElementById(hash)) bad.push(`${page}: ${link} (no such place)`);
 		}
 		for (const img of doc.querySelectorAll("img")) assert.ok(img.alt && img.getAttribute("width") && img.getAttribute("height"), img.src);
-		assert.equal(doc.querySelectorAll("video, iframe").length, 0, "no player before there is a film");
+		assert.equal(doc.querySelectorAll("iframe").length, 0);
 	}
 	for (const css of ["home.css", "zb.css"]) for (const m of read(css).matchAll(/url\(["']?([^"')]+)/g))
 		if (/^https?:/.test(m[1]) || !fs.existsSync(path.join(SITE, m[1]))) bad.push(`${css}: ${m[1]}`);
 	assert.deepEqual(bad, []);
+});
+
+test("the film: one player per language, loaded only when asked, with a transcript; #video in both languages (the plugin links to it)", () => {
+	const doc = still("index.html");
+	for (const lang of ["zh", "en"]) {
+		const section = doc.getElementById(lang === "zh" ? "video" : "video-en");
+		const players = doc.getElementById(lang).querySelectorAll("video");
+		assert.equal(players.length, 1);
+		assert.ok(section.contains(players[0]));
+		assert.ok(players[0].controls);
+		assert.match(doc.getElementById(players[0].getAttribute("aria-labelledby")).textContent, /75/, "has a name");
+		assert.equal(players[0].getAttribute("preload"), "none");
+		assert.equal(players[0].autoplay, false);
+		assert.equal(players[0].getAttribute("poster"), `video/intro-${lang}.webp`);
+		assert.equal(players[0].querySelector("source").getAttribute("src"), `video/intro-${lang}.mp4`);
+		assert.match(section.querySelector("details").textContent, /Install Plugin From File/);
+		assert.ok(doc.getElementById(lang).querySelector(`.go a[href="#${section.id}"]`), "a button at the top");
+		assert.ok(still("teach.html").getElementById(lang).querySelector(`a[download][href="video/intro-${lang}.mp4"]`), "for the USB stick");
+		assert.ok(fs.existsSync(path.join(SITE, "video", `intro-${lang}.webp`)));
+		const mp4 = fs.readFileSync(path.join(SITE, "video", `intro-${lang}.mp4`));
+		assert.ok(mp4.length < 8 * 1024 * 1024, "at most 8 MB");
+		assert.ok(mp4.indexOf("moov") < mp4.indexOf("mdat"), "plays before it is all there");
+
+		const page = load("index.html", { search: `?lang=${lang}#video` });
+		assert.equal(page.win.scrolledTo, "video");
+		assert.equal(page.doc.querySelectorAll("#video").length, 1);
+		const at = page.doc.getElementById("video");
+		assert.equal((at.matches("section") ? at : at.nextElementSibling).querySelector("source").getAttribute("src"), `video/intro-${lang}.mp4`);
+	}
 });
 
 test("the handwriting font has every character that is set in it", () => {

@@ -35,8 +35,9 @@
 	const FIRST_NOTE_PREF = "setup.firstNote";
 	// 0.44.0 asked existing users for an identity once ("pending"); nothing asks any more
 	const OLD_NOTICE_PREF = "features.identityNotice";
-	// Bootstrap reason (Firefox's BOOTSTRAP_REASONS), for the log only
+	// Bootstrap reason (Firefox's BOOTSTRAP_REASONS)
 	const ADDON_INSTALL = 5;
+	const ADDONS_URL = "chrome://mozapps/content/extensions/aboutaddons.html";
 	// After the main window is ready: let Zotero finish drawing before a window of ours appears
 	const AUTO_OPEN_DELAY_MS = 1500;
 	// A second press this soon would open a second browser tab
@@ -212,6 +213,21 @@
 		}
 	}
 
+	/**
+	 * Zotero's window with the plugins, where ZotMax was installed a moment ago. It is a dialog, and on Linux those stay
+	 * above other windows: ours would open behind it, and nothing would seem to have happened.
+	 */
+	function closeAddons() {
+		try {
+			for (let win of Services.wm.getEnumerator("zotero:basicViewer")) {
+				if (win.viewerOriginalURI === ADDONS_URL) win.close();
+			}
+		}
+		catch (e) {
+			log(e);
+		}
+	}
+
 	async function autoOpen(reason, resume) {
 		if (!alive() || autoTried) return null;
 		autoTried = true;
@@ -230,6 +246,7 @@
 		if (decision === "mark-done") setPref(DONE_PREF, true);
 		if (decision !== "open" || !win) return null;
 		setPref(FIRST_NOTE_PREF, "waiting");
+		if (reason === ADDON_INSTALL) closeAddons();
 		return open(win, { screen: "start" });
 	}
 
@@ -263,7 +280,7 @@
 	 * Returns { go(screen, patch), busy(), setLanguage(id), stop() }.
 	 *
 	 * state: screen; item (the paper at hand); first (it became the first note); made (its note was made here);
-	 * noMetadata; remark (what went wrong beside the note); asked (needAI(): a command wants AI) and purpose; back (the screen 換地方 and 接上 AI… came from).
+	 * noMetadata; remark (what went wrong beside the note); kept (lookUpAgain()); asked (needAI(): a command wants AI) and purpose; back (the screen 換地方 and 接上 AI… came from).
 	 */
 	function render(doc, rootEl, opts) {
 		let { win } = opts;
@@ -562,7 +579,7 @@
 				try {
 					let { path, fellBack } = await FP().preparePlace();
 					if (fellBack) {
-						moved = `「文件」不能寫入，筆記改放在：${path}`;
+						moved = `不能寫入${fellBack}，筆記改放在：${path}`;
 						note.say(moved);
 						rootEl.querySelector(".zb-su-where").remove();
 					}
@@ -580,7 +597,7 @@
 						if (alive()) ZB().main.notify("ZotMax", `筆記做好了：${made.item.getDisplayTitle()}`);
 						return;
 					}
-					await go("ready", { item: made.item, first, made: true, noMetadata: made.noMetadata, remark: made.remark, moved, back: "" });
+					await go("ready", { item: made.item, first, made: true, noMetadata: made.noMetadata, remark: made.remark, kept: false, moved, back: "" });
 				}
 				catch (e) {
 					log(e);
@@ -613,12 +630,13 @@
 					p("note-highlights", h("strong", {}, "你的劃線"), " ", seen.highlights ? `${seen.highlights} 句` : "還沒有")));
 				if (state.moved) content.push(p("hint", state.moved));
 				if (state.remark) content.push(p("warning", `筆記檔寫好了，但有一件事沒做成：${state.remark}`));
+				if (state.kept) content.push(p("hint", "你在原來那一筆加了東西，所以它和它的筆記都還在 Zotero 和筆記資料夾。PDF 和劃線移到這一筆了。"));
 				if (state.noMetadata) {
 					content.push(p("warning", "查不到這篇的書目，題名先用檔名。可以在 Zotero 右邊改，改完再同步一次。", " ",
 						button("look-up", "再查一次", () => work(async () => {
 							error.say("查書目中（最多 30 秒）…");
 							let again = await FP().lookUpAgain(win, item);
-							if (again.found) await go("ready", { item: again.item, noMetadata: false });
+							if (again.found) await go("ready", { item: again.item, noMetadata: false, kept: again.kept, remark: again.remark });
 							else if (here()) error.say("還是查不到。題名可以自己改，筆記照樣能用。");
 						}).catch(e => here() && error.say(`沒有查成：${because(e)}`, true)), "link")));
 				}
@@ -1164,7 +1182,7 @@
 		// a real account; until then the same button opens the page with the keys, and the box for the key is open
 		SIGN_IN_READY: false,
 		// The videos, "…?lang={lang}#video" ({lang}: zh or en); a link shows once there is a film (site/DESIGN.md 「影片」)
-		VIDEO_URL: "",
+		VIDEO_URL: "https://bobyu89.github.io/ZotMax/?lang={lang}#video",
 		AI_VIDEO_URL: "",
 		init, shutdown, open, close, needAI, waiting, noteWritten, readerOpened, decide, evidence, readKey,
 		get isOpen() { return isOpen(); },

@@ -778,7 +778,6 @@
 				&& await IOUtils.exists(PathUtils.join(opts.settings.vaultPath, ...previousLink.split("/").filter(Boolean)) + ".md")) {
 			fullTextLink = previousLink;
 		}
-		let { llm } = opts.settings || {};
 		let text = ZB.core.buildObsidianNote(existing, data, {
 			aiMarkdown: opts.ai && opts.ai.md,
 			aiModel: opts.ai && opts.ai.model,
@@ -795,7 +794,6 @@
 			layout: noteLayout(),
 			compactProperties: pref("obsidian.compactProperties") !== false,
 			appraisalBoard: opts.appraisal ? ZB.appraisalForm.boardInfo(opts.appraisal) : null,
-			noAI: !!llm && !llm.manual && !llm.apiKey,
 			colorMeanings: pref("annotations.colorMeanings") || "",
 			aiHighlights: opts.aiHighlights,
 			fullTextLink,
@@ -892,7 +890,7 @@
 		// The page status.js already looked up while merging the reading status
 		let page = opts.status && opts.status.notionPage !== undefined
 			? opts.status.notionPage
-			: await client.findPageByZoteroKey(dsId, zoteroKey);
+			: await findNotionPage(client, dsId, zoteroKey);
 		if (page) {
 			page = await client.request("PATCH", `pages/${page.id}`, { properties });
 		}
@@ -901,6 +899,11 @@
 				parent: { type: "data_source_id", data_source_id: dsId },
 				properties,
 			});
+		}
+		let moving = handedOver();
+		if (moving[zoteroKey]) {
+			delete moving[zoteroKey];
+			Zotero.Prefs.set(PREF + HANDOVER_PREF, JSON.stringify(moving), true);
 		}
 		ZB.status.notionWritten(opts.status);
 		// Image annotations are uploaded just before the blocks that show them are written
@@ -1637,7 +1640,9 @@
 		let errors = [];
 		if (settings.notionToken) {
 			try {
-				counts.notion = await eachNotionPage(settings, keys, errors, (client, page) => client.trashPage(page.id));
+				// The page of an item that was replaced belongs to the new one, which may not have reached Notion yet
+				let moving = Object.values(handedOver());
+				counts.notion = await eachNotionPage(settings, keys.filter(k => !moving.includes(k)), errors, (client, page) => client.trashPage(page.id));
 			}
 			catch (e) {
 				errors.push(`Notion：${e.message || e}`);
@@ -1658,7 +1663,7 @@
 		return counts;
 	}
 
-	/** fn(client, page, schema) for the Notion pages of these items; resolves to how many. */
+	/** fn(client, page) for the Notion pages of these items; resolves to how many. */
 	async function eachNotionPage(settings, keys, errors, fn) {
 		let client = notionClient(settings.notionToken);
 		// A deleted item's collections (and so its route) are unknown: look in every configured database
@@ -1678,7 +1683,7 @@
 				let schema = await client.getSchema(dsId);
 				if (schema.props["Zotero Key"] !== "rich_text") continue;
 				for (let page of await client.findPagesByZoteroKeys(dsId, keys)) {
-					await fn(client, page, schema);
+					await fn(client, page);
 					count++;
 				}
 			}
@@ -1706,14 +1711,33 @@
 		return count;
 	}
 
+	// Notion pages that are on their way from one item to another (handOver()): { new key: old key }. Kept until a sync of
+	// the new item has written the page, however long Notion can't be reached
+	const HANDOVER_PREF = "notion.handOver";
+
+	function handedOver() {
+		try {
+			return JSON.parse(pref(HANDOVER_PREF) || "{}");
+		}
+		catch (e) {
+			return {};
+		}
+	}
+
+	/** An item's page in a Notion database, or null: by its key, else by that of the item it replaced. */
+	async function findNotionPage(client, dsId, key) {
+		let from = handedOver()[key];
+		return await client.findPageByZoteroKey(dsId, key) || (from ? client.findPageByZoteroKey(dsId, from) : null);
+	}
+
 	/**
-	 * The note of one item becomes another's (zotero keys): its file and its Notion page get the new key, so the next
-	 * sync renames and fills them and what the user wrote there stays. For first-paper.js, when a reference arrives after
-	 * the note. Not queued: call it inside enqueue().
+	 * The note of one item becomes another's (zotero keys): its file gets the new key, its evidence notes too, and its
+	 * Notion page is found by the old one, so the next sync renames and fills them and what the user wrote there stays.
+	 * For first-paper.js, when a reference arrives after the note. Not queued: call it inside enqueue().
 	 */
 	async function handOver(from, to) {
 		let settings = await readSettings();
-		let errors = [];
+		if (notionTargets(settings).size) Zotero.Prefs.set(PREF + HANDOVER_PREF, JSON.stringify(Object.assign(handedOver(), { [to]: from })), true);
 		if (settings.vaultPath) {
 			for (let { path } of (await buildObsidianIndex(settings)).get(from) || []) {
 				let text = await IOUtils.readUTF8(path);
@@ -1724,13 +1748,8 @@
 					if (await IOUtils.exists(file)) await IOUtils.writeUTF8(file, (await IOUtils.readUTF8(file)).replace(from, to));
 				}
 			}
+			await ZB.evidenceNotes.moveToPaper(settings, from, to);
 		}
-		if (settings.notionToken) {
-			await eachNotionPage(settings, [from], errors, (client, page, schema) => client.request("PATCH", `pages/${page.id}`, {
-				properties: { [ZB.notion.propertyName(schema, "Zotero Key")]: { rich_text: [{ type: "text", text: { content: to } }] } },
-			}));
-		}
-		errors.forEach(e => Zotero.logError(new Error(e)));
 	}
 
 	// ---------- cross-paper synthesis ----------
@@ -2268,7 +2287,7 @@
 		// for status.js
 		enqueue, notify, buildObsidianIndex, saveQuietly,
 		// for first-paper.js
-		handOver,
+		handOver, findNotionPage,
 		// for sidepanel.js
 		noteLinks, vaultSettings,
 		// the notes place (design 1.0.0 §2.2): a folder for commands that write files, opening a note, the default folder

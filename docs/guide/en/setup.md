@@ -8,7 +8,7 @@ On this page: [Install](#install) · [Your first note](#your-first-note) · [Lan
 
 ## Install
 
-The steps, and help if you get stuck, are on the [website](https://bobyu89.github.io/ZotMax/?lang=en#install). You need Zotero 10 or 11. Zotero then updates ZotMax by itself.
+The steps, and help if you get stuck, are on the [website](https://bobyu89.github.io/ZotMax/?lang=en#install). The [75-second video](https://bobyu89.github.io/ZotMax/?lang=en#video) goes from the installation to the first note. You need Zotero 10 or 11. Zotero then updates ZotMax by itself.
 
 Installing with a class? See the [page for teachers](https://bobyu89.github.io/ZotMax/teach.html?lang=en).
 
