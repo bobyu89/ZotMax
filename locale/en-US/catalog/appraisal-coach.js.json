@@ -34,7 +34,6 @@
 	"全文已省略參考文獻、誌謝等段落。": "References, acknowledgements and similar sections are left out of the full text.",
 	"預估費用：約 {0}（輸入約 {1} tokens；最多約 {2}）。": "Estimated cost: about {0} (about {1} input tokens; {2} at most).",
 	"會先儲存目前的評讀表。要繼續嗎？": "Your current appraisal form is saved first. Continue?",
-	"評讀陪練要呼叫 AI 服務，但還沒有 API key：請到 設定 → ZotMax → AI 填入 Claude 或 OpenAI 的 API key。": "The appraisal coach needs an AI service, but there is no API key yet: go to Settings → ZotMax → AI and enter your Claude or OpenAI API key.",
 	"這篇沒有可讀的全文（{0}），也沒有摘要，AI 無從對照。": "This paper has no readable full text ({0}) and no abstract, so the AI has nothing to appraise.",
 	"AI 正在讀「{0}」並逐題作答（{1} 題）…": "The AI is reading “{0}” and answering each item ({1} {1:item|items})…",
 	"評讀陪練：{0}": "Appraisal coach: {0}",

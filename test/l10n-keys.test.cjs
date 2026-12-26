@@ -1,7 +1,7 @@
 // Fluent message IDs used anywhere in the plugin exist in both locales: data-l10n-id in the windows, `l10n:` and
-// `l10nID:` in the catalogs, the STRINGS tables of the windows that localize in code (setup.js, …) with their
-// zh-TW fallback equal to the zh-TW FTL. The setup wizard's messages are all used (1.0.0 dropped
-// zotero-bridge-setup-summary-notes-none), and its 試一次 hint with no notes place names the plain folder too.
+// `l10nID:` in the catalogs, the STRINGS tables of the windows that localize in code (sidepanel.js, …) with
+// their zh-TW fallback equal to the zh-TW FTL. The messages of the settings pane, the side panel and the old setup
+// wizard don't outlive the code that used them.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -61,7 +61,7 @@ test("every message ID the windows and catalogs use exists in both locales", () 
 		for (let m of text.matchAll(/setAttributes\([^,()]+,\s*"(zotero-bridge-[a-z0-9-]+)"/g)) add(m[1], file);
 		for (let m of text.matchAll(/\[\s*"(zotero-bridge-[a-z0-9-]+)",\s*"/g)) add(m[1], file);
 	}
-	assert.ok(used.size > 300, `found ${used.size} IDs`);
+	assert.ok(used.size > 250, `found ${used.size} IDs`);
 	let missing = [...used].filter(([id]) => !ZH.has(id) || !EN.has(id)).map(([id, file]) => `${id} (${file})`);
 	assert.deepEqual(missing, []);
 });
@@ -79,20 +79,10 @@ test("the zh-TW fallback text in code equals the zh-TW FTL (value or attribute)"
 	assert.deepEqual(differ, []);
 });
 
-test("setup wizard: every zotero-bridge-setup-* message is used by setup.js (no leftover like summary-notes-none)", () => {
-	let setup = fs.readFileSync(path.join(CONTENT, "setup.js"), "utf8");
-	let unused = [...ZH.keys()].filter(id => id.startsWith("zotero-bridge-setup-") && !setup.includes(`"${id}"`));
+test("no message of the settings pane, the side panel, the statistics part or the old setup wizard is left unused", () => {
+	let code = sources(/\.(js|xhtml)$/).map(([, text]) => text).join("\n");
+	let unused = [...ZH.keys()].filter(id => /^zotero-bridge-(setup|pane|prefs|features|stats)-/.test(id) && !code.includes(`"${id}"`));
 	assert.deepEqual(unused, []);
-	assert.equal(ZH.has("zotero-bridge-setup-summary-notes-none"), false);
-	assert.equal(EN.has("zotero-bridge-setup-summary-notes-none"), false);
-});
-
-test("setup wizard: 試一次 with no notes place points back to Obsidian, the plain folder and Notion", () => {
-	let id = "zotero-bridge-setup-try-no-target";
-	assert.match(ZH.get(id).value, /一般資料夾/);
-	assert.match(ZH.get(id).value, /Obsidian/);
-	assert.match(ZH.get(id).value, /Notion/);
-	assert.match(EN.get(id).value, /plain folder/);
-	let setup = fs.readFileSync(path.join(CONTENT, "setup.js"), "utf8");
-	assert.ok(setup.includes(`tryNoTarget: ["${id}", "${ZH.get(id).value}"]`), "setup.js mirrors the zh-TW text");
+	// Screens of the start window are catalog texts (setup.js.json)
+	assert.deepEqual([...ZH.keys()].filter(id => id.startsWith("zotero-bridge-setup-")), []);
 });

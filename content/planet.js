@@ -1248,7 +1248,7 @@
 		return ZB.main.enqueue(async () => {
 			// Switched off: say where to turn it on before asking for anything
 			if (!enabled()) {
-				ZB.main.notify(headline, "群島地圖已關閉：到 設定 → ZotMax → 功能 → 進階：逐項開關 →「主題頁與研究儀表板」底下打開「群島地圖」。");
+				ZB.main.notify(headline, "群島地圖已關閉：到 設定 → ZotMax → 功能 →「主題頁與研究儀表板」底下打開「群島地圖」。");
 				return null;
 			}
 			let settings;

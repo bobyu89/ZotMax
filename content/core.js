@@ -543,9 +543,9 @@
 	function infoMarkdown(data) {
 		let rows = [];
 		let authors = authorNames(data);
-		if (authors.length) rows.push(`**Authors**: ${authors.join("; ")}`);
-		if (data.year) rows.push(`**Year**: ${data.year}`);
-		if (data.publication) rows.push(`**Publication**: ${data.publication}`);
+		if (authors.length) rows.push(`**作者**：${authors.join("; ")}`);
+		if (data.year) rows.push(`**年份**：${data.year}`);
+		if (data.publication) rows.push(`**期刊**：${data.publication}`);
 		if (data.doi) rows.push(`**DOI**: [${data.doi}](https://doi.org/${encodeURI(data.doi)})`);
 		if (data.apa) rows.push(`**APA 7**: ${data.apaMarkdown || data.apa}`);
 		return rows.join("  \n");
@@ -792,6 +792,7 @@
 		let ft = String(data.fullTextStatus || "");
 		if (ft === "no_pdf") out.push("附上全文 PDF：沒有全文，AI 筆記和全文筆記只能用摘要");
 		else if (ft === "none" || ft === "partial") out.push("PDF 是掃描檔：先 OCR 加上文字層，AI 和全文筆記才讀得到內容");
+		// The same on every computer, with or without a key there: they may share the file. Without one the command opens 「接上 AI」
 		if (!parts.ai) out.push("產生 AI 筆記：Zotero 右鍵 → ZotMax → 同步（沒有 AI 筆記才產生）");
 		if (!parts.groups.length && ft !== "no_pdf") out.push("讀的時候劃線：顏色代表的意義在 設定 → 劃線顏色與意義");
 		let board = opts.appraisalBoard;

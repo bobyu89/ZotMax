@@ -5,7 +5,7 @@
 #
 # Zotero is started three times: without the plugin (baseline: which console errors Zotero itself logs at
 # startup, in baseline.json), with it in a profile that uses the Chinese ZotMax (the checks, results.json), and
-# in a new profile, which gets the English one (results-english.json).
+# in a new profile, which gets the English one and the start window (results-english.json).
 #
 # Usage: test/e2e/run.sh <zotero-dir> <work-dir>
 #   <zotero-dir>  unpacked Zotero for Linux (the folder with the `zotero` launcher)
@@ -24,6 +24,9 @@ START_TIMEOUT=${ZB_E2E_START_TIMEOUT:-240}
 rm -rf "$WORK"
 mkdir -p "$WORK/fixtures"
 WORK=$(cd "$WORK" && pwd)
+# The start window writes the first note into the documents folder: Zotero (not the keyring) gets a home of the test's own
+mkdir -p "$WORK/home/Documents" "$WORK/home/.config"
+echo 'XDG_DOCUMENTS_DIR="$HOME/Documents"' > "$WORK/home/.config/user-dirs.dirs"
 
 VERSION=$(node -p "require('$ROOT/manifest.json').version")
 PLUGIN_ID=$(node -p "require('$ROOT/manifest.json').applications.zotero.id")
@@ -66,12 +69,13 @@ user_pref("extensions.zb-e2e.mode", "$2");
 user_pref("extensions.zb-e2e.expectedVersion", "$VERSION");
 user_pref("extensions.zb-e2e.expectKeyStore", $EXPECT_KEYSTORE);
 EOF
-	# A profile that used the Chinese ZotMax before: it stays Chinese in this English Zotero, the setup wizard
-	# (content/setup.js) doesn't open by itself over the tests, and English was offered already. Mode "english"
-	# goes without these: a new user
+	# A profile that used the Chinese ZotMax 1.4.0 before (its settings version, and AI usage in the past): it stays
+	# Chinese in this English Zotero and English was offered already. setup.done isn't set: the start window
+	# (content/setup.js) has to see by itself that this isn't a new user. Mode "english" goes without these: a new user
 	if [ "$2" != english ]; then
 		cat >> "$profile/user.js" <<EOF
-user_pref("extensions.zotero-bridge.setup.done", true);
+user_pref("extensions.zotero-bridge.features.version", 15);
+user_pref("extensions.zotero-bridge.usage.ledger", "{\"2026-01\":{}}");
 user_pref("extensions.zotero-bridge.language.notice", "done");
 EOF
 	fi
@@ -80,7 +84,7 @@ EOF
 # launch <profile name> <log file>: runs Zotero until the harness quits it (or a timeout)
 launch() {
 	local profile="$WORK/$1" log="$2"
-	local cmd=(xvfb-run -a -s "-screen 0 1600x1200x24" "$ZOTERO_DIR/zotero" -profile "$profile" -no-remote -ZoteroDebugText)
+	local cmd=(env HOME="$WORK/home" XDG_CONFIG_HOME="$WORK/home/.config" xvfb-run -a -s "-screen 0 1600x1200x24" "$ZOTERO_DIR/zotero" -profile "$profile" -no-remote -ZoteroDebugText)
 	if [ "$EXPECT_KEYSTORE" = true ]; then
 		# A private D-Bus session with an unlocked keyring: libsecret (Mozilla's OSKeyStore on Linux) works
 		timeout --kill-after=30 "$TIMEOUT" dbus-run-session -- bash -c \

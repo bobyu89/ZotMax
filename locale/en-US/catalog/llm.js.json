@@ -8,7 +8,7 @@
 	"網頁版 AI": "AI website",
 	"US${0}／百萬 tokens": "US${0}/million tokens",
 	"價格見 OpenRouter": "see OpenRouter for the price",
-	"還沒有設定 AI 的 API key：到 設定 → ZotMax → AI 選服務商並貼上 key（OpenRouter 有免費模型）；": "No AI API key yet: go to Settings → ZotMax → AI, choose a provider and paste your key (OpenRouter has free models). ",
+	"還沒接上 AI。到 設定 → ZotMax → AI 按「接上 AI…」就好（OpenRouter 有免費模型）。": "AI isn't connected yet. Go to Settings → ZotMax → AI and press Connect AI… (OpenRouter has free models). ",
 	"AI 文獻筆記也可以不用 key，選「網頁版 AI（複製貼上）」。": "AI literature notes also work without a key: choose “AI website (copy and paste)”.",
 	"免費模型不用綁信用卡；沒有儲值時每天約 50 次、每分鐘 20 次，": "Free models need no credit card. Without credit you get about 50 requests a day and 20 a minute; ",
 	"帳戶累計儲值滿 US$10 後提高到每天約 1000 次（以 OpenRouter 公告為準）。": "once you have bought US$10 of credit in total, about 1,000 a day (OpenRouter's own announcements have the current limits).",
@@ -74,5 +74,9 @@
 	"/有效|改善|正向|較好|benefit|positive|effective|better|favou?rs? intervention|improve/i": "/有效|改善|正向|較好|benefit|positive|effective|better|favou?rs? intervention|improve/i",
 	"/[;；、\\n]/": "/[;；、\\n]/",
 	"/^[\"“「『]+|[\"”」』]+$/gu": "/^[\"“「『]+|[\"”」』]+$/gu",
-	"/^#{1,6}\\s+.*(結構化資料|json|structured data|study data)/i": "/^#{1,6}\\s+.*(結構化資料|json|structured data|study data)/i"
+	"/^#{1,6}\\s+.*(結構化資料|json|structured data|study data)/i": "/^#{1,6}\\s+.*(結構化資料|json|structured data|study data)/i",
+	"你的 OpenRouter 隱私設定擋掉了免費模型。打開 openrouter.ai/settings/privacy，允許免費模型用你的輸入來訓練，再試一次。": "Your OpenRouter privacy settings block every free model. Open openrouter.ai/settings/privacy, allow free models to train on your input, then try again. ",
+	"打開以後，送出的內容可能被留下或拿去訓練：不要放病人資料，也不要放還不能公開的稿子。": "After that, what you send may be kept or used for training: no patient data, and no manuscript you can't share. ",
+	"不想打開，就改用「網頁版 AI」。": "If you would rather not, use the website instead.",
+	"OpenRouter 的連接失效了。到 設定 → ZotMax → AI 按「接上 AI…」，重新連接就好，筆記都還在。": "Your OpenRouter connection has expired. Go to Settings → ZotMax → AI, press Connect AI… and connect again. Your notes are safe."
 }

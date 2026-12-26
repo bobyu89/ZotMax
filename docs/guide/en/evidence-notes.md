@@ -6,11 +6,11 @@
 
 On this page: [In Zotero](#in-zotero) · [Install the Obsidian plugin](#install-the-obsidian-plugin) · [In Obsidian](#in-obsidian) · [To check](#to-check) · [Where the files are](#where-the-files-are) · [Without Obsidian](#without-obsidian) · [Backup and two computers](#backup-and-two-computers) · [Remove the plugin](#remove-the-plugin)
 
-| Switch | 🎓 | 🩺 | ⚙️ | Notes |
-|---|:-:|:-:|:-:|---|
-| Evidence notes and next step (under 5 Reading and appraisal) | ✅ | — | ✅ | No network, no AI |
+| Switch | Standard | Notes |
+|---|:-:|---|
+| Evidence notes and next step (under 5 Reading and appraisal) | ✅ | No network, no AI |
 
-The switch is in Settings → ZotMax → Features → “Advanced: each switch”. If you upgraded from an older version, it is **off** until you turn it on. It covers the Zotero side only; the Obsidian plugin is installed separately.
+The switch is in Settings → ZotMax → Features. If you upgraded from an older version, it is **off** until you turn it on. It covers the Zotero side only; the Obsidian plugin is installed separately.
 
 ## Example (made-up data)
 

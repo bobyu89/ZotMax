@@ -110,6 +110,7 @@
 		"adolescent", "child", "child, preschool", "infant", "infant, newborn", "pregnancy", "retrospective studies",
 		"prospective studies", "cross-sectional studies", "surveys and questionnaires", "treatment outcome",
 		"cohort studies", "follow-up studies", "risk factors", "time factors",
+		"zotmax practice", // the practice paper's own tag (first-paper.js, English)
 	]);
 
 	// ---------- encoding and URLs (pure) ----------

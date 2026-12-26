@@ -353,6 +353,10 @@
 	cursor: progress;
 }
 
+[data-zb-pane=loose] .zb-sp-actions {
+	margin-top: var(--zb-space-2);
+}
+
 /* ---------- the whole AI note, folded under 重點 ---------- */
 
 .zb-sp-more > summary {

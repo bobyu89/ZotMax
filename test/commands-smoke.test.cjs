@@ -777,6 +777,32 @@ test("toolbar and palette commands keep the selection messages; Tools entries ru
 	same(env.errors, []);
 });
 
+test("a sync of a PDF without a reference says what it needs, from the toolbar, 快速指令 and a collection; other commands still ask for literature", async () => {
+	let env = await setup();
+	let { ZB, descriptions } = env;
+	let C = ZB.commands;
+	let pdf = new env.MockItem("attachment");
+	pdf.isPDFAttachment = () => true;
+	env.selection.items = [pdf];
+	for (let surface of ["toolbar", "palette"]) {
+		let sel = C.fromWindow(env.win, surface);
+		same(C.availability(C.get("sync"), sel), { ok: true });
+		await C.execute("sync", sel);
+		assert.match(descriptions.pop(), /^這個 PDF 還沒有書目。/);
+		same(C.availability(C.get("appraisal-coach"), sel), { ok: false, reason: "items" });
+	}
+	env.ZB.adapter.itemsInCollection = () => [];
+	let collection = { id: 7, name: "跌倒", getChildItems: () => [pdf] };
+	let menu = zbSubmenu(env, "zotero-bridge-collection").menus.find(m => m.l10nID === "zotero-bridge-menu-sync");
+	menu.onCommand({}, { collectionTreeRows: [row(collection)] });
+	await tick();
+	assert.match(descriptions.pop(), /^這個 PDF 還沒有書目。/);
+	env.selection.items = [];
+	await C.execute("sync", C.fromWindow(env.win, "toolbar"));
+	assert.equal(descriptions.pop(), "請先選取文獻。");
+	same(env.errors, []);
+});
+
 test("0.44.0: 匯出給 Gemini Notebook and 概念卡片 AI 綜整 are gone from every surface; nothing else is", async () => {
 	let env = await setup();
 	let { ZB } = env;
@@ -875,6 +901,10 @@ test("palette search: Chinese and English keywords, case- and width-insensitive,
 	assert.equal(top("文獻探討"), "review-draft");
 	assert.equal(top("advisor"), "progress-report");
 	assert.equal(top("儀表板"), "dashboard");
+	// 開始使用 ZotMax… was 設定精靈… until 1.5.0: who looks for the old name finds it
+	for (let q of ["設定精靈", "開始使用", "開始使用 ZotMax", "onboarding"]) assert.equal(top(q), "setup-wizard", q);
+	for (let q of ["精靈", "wizard"]) assert.ok(C.search(entries, q).slice(0, 2).some(e => e.id === "setup-wizard"), `${q}: next to 研究主題精靈`);
+	assert.equal(entries.find(e => e.id === "setup-wizard").label, "開始使用 ZotMax…");
 	// Variants are their own results; settings destinations too
 	assert.equal(top("標題摘要 納入"), "screen-ta-include");
 	assert.ok(C.search(entries, "notion").some(e => e.id === "settings:notion"));

@@ -63,8 +63,12 @@
 	// Sent to OpenRouter so its dashboard names the app (optional attribution headers)
 	const OPENROUTER_HEADERS = { "HTTP-Referer": "https://bobyu89.github.io/ZotMax/", "X-Title": "ZotMax" };
 	// Told to the user when a feature needs an API call and there is no key
-	const NO_KEY_MESSAGE = "還沒有設定 AI 的 API key：到 設定 → ZotMax → AI 選服務商並貼上 key（OpenRouter 有免費模型）；"
+	const NO_KEY_MESSAGE = "還沒接上 AI。到 設定 → ZotMax → AI 按「接上 AI…」就好（OpenRouter 有免費模型）。"
 		+ "AI 文獻筆記也可以不用 key，選「網頁版 AI（複製貼上）」。";
+	// The account's privacy settings leave no free model. The start window says it before the first draft, this file after
+	const PRIVACY_MESSAGE = "你的 OpenRouter 隱私設定擋掉了免費模型。打開 openrouter.ai/settings/privacy，允許免費模型用你的輸入來訓練，再試一次。"
+		+ "打開以後，送出的內容可能被留下或拿去訓練：不要放病人資料，也不要放還不能公開的稿子。"
+		+ "不想打開，就改用「網頁版 AI」。";
 	// OpenRouter's free-model limits (openrouter.ai/docs/api-reference/limits), shown in the settings and the errors
 	const OPENROUTER_FREE_LIMITS = "免費模型不用綁信用卡；沒有儲值時每天約 50 次、每分鐘 20 次，"
 		+ "帳戶累計儲值滿 US$10 後提高到每天約 1000 次（以 OpenRouter 公告為準）。";
@@ -627,6 +631,14 @@
 			err = new Error("OpenRouter 帳戶餘額不足（402）：付費模型要先到 openrouter.ai/settings/credits 儲值；"
 				+ "或把模型改回免費的 openrouter/free（名稱有 :free 的都免費）。");
 		}
+		else if (res.status === 404 && /data policy|privacy|guardrail|zero data retention|\bZDR\b/i.test((json && json.error && json.error.message) || "")) {
+			err = new Error(PRIVACY_MESSAGE);
+			err.code = "privacy";
+		}
+		else if (res.status === 401) {
+			err = new Error("OpenRouter 的連接失效了。到 設定 → ZotMax → AI 按「接上 AI…」，重新連接就好，筆記都還在。");
+			err.code = "key";
+		}
 		if (!err) return httpError("OpenRouter API", res, json, retries);
 		err.status = res.status;
 		return err;
@@ -980,7 +992,7 @@
 	}
 
 	return {
-		DEFAULT_MODELS, PROVIDERS, NO_KEY_MESSAGE, OPENROUTER_HEADERS, OPENROUTER_FREE_LIMITS, isDailyLimit, openRouterError, resetTime, normalizeProvider, providerInfo, parseOpenRouterModels, chatMessages, callChat,
+		DEFAULT_MODELS, PROVIDERS, NO_KEY_MESSAGE, PRIVACY_MESSAGE, OPENROUTER_HEADERS, OPENROUTER_FREE_LIMITS, isDailyLimit, openRouterError, resetTime, normalizeProvider, providerInfo, parseOpenRouterModels, chatMessages, callChat,
 		DEFAULT_SYSTEM_PROMPT, USER_PDF_NOTE, buildPrompt, formatAnnotationsForPrompt, PDF_ATTACHED_NOTE,
 		anthropicContent, openaiInput, callAnthropic, callOpenAI, generateText, generateNote, imageContent, extractSummary,
 		anthropicSystem, anthropicBody, anthropicHeaders, readAnthropicMessage, notePrompt, noteRequestBody,

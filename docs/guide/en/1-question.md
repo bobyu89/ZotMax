@@ -6,19 +6,19 @@
 
 ## Where the commands are
 
-| Command | 🎓 Thesis (graduate student) | 🩺 Clinical EBP report | ⚙️ Complete | Right-click, ZotMax ▸ |
-|---|---|---|---|---|
-| Research topic wizard… | 1 Research question | — | 1 Research question | collection |
-| PICO question card (current collection)… | 1 Research question | 1 Research question | 1 Research question | collection |
+| Command | Toolbar, ZotMax button | Right-click, ZotMax ▸ |
+|---|---|---|
+| Research topic wizard… | 1 Research question | collection |
+| PICO question card (current collection)… | 1 Research question | collection |
 
-“—” means the feature is off by default for this identity. Once you turn it on, its command appears under “More…”. Quick Commands (`Ctrl+Shift+P`, macOS `⇧⌘P`) finds every command, whatever your identity. Exporting the PICO table is described in [6 Writing](6-write.md#pico-table).
+“—” means the feature is off in the standard settings. Once you turn it on, its command appears under “More…”. Quick Commands (`Ctrl+Shift+P`, macOS `⇧⌘P`) finds every command. Exporting the PICO table is described in [6 Writing](6-write.md#pico-table).
 
 ## Switches
 
-| Switch | 🎓 | 🩺 | ⚙️ | Notes |
-|---|:-:|:-:|:-:|---|
-| PICO question card and PICO table | ✅ | ✅ | ✅ | No AI |
-| Research topic wizard | ✅ | — | ✅ | Needs “PICO question card and PICO table”; connects to PubMed |
+| Switch | Standard | Notes |
+|---|:-:|---|
+| PICO question card and PICO table | ✅ | No AI |
+| Research topic wizard | ✅ | Needs “PICO question card and PICO table”; connects to PubMed |
 
 **Without Obsidian**: the wizard and the question card are both saved in Zotero, so they need no notes folder. Two things are saved as files: the search log note from the wizard's last step (“Record”) and the bot's daily list. The first time, ZotMax asks which folder to put them in (see [Where notes go](setup.md#where-notes-go)).
 
@@ -43,7 +43,7 @@ Mei is a first-year master's student. She wants to write about “the effect of 
 
 ## At a glance
 
-- **Research topic wizard** (on by default for 🎓 Thesis (graduate student) and ⚙️ Complete; needs “PICO question card and PICO table”; connects to PubMed): for graduate students who are just starting to look for papers. It goes from a one-sentence topic to a daily PubMed bot in six steps: Topic → Keywords → MeSH → Search string and hits → Daily bot → Record. Any AI can suggest the keywords (no API key needed), and **you tick every term yourself**. **AI only suggests keywords; papers always come from PubMed.** → Right-click a collection → **ZotMax ▸ Research topic wizard…** (or the toolbar button, “1 Research question”, or Quick Commands). Settings: Settings → ZotMax → Find literature → Research topic wizard.
+- **Research topic wizard** (on by default; needs “PICO question card and PICO table”; connects to PubMed): for graduate students who are just starting to look for papers. It goes from a one-sentence topic to a daily PubMed bot in six steps: Topic → Keywords → MeSH → Search string and hits → Daily bot → Record. Any AI can suggest the keywords (no API key needed), and **you tick every term yourself**. **AI only suggests keywords; papers always come from PubMed.** → Right-click a collection → **ZotMax ▸ Research topic wizard…** (or the toolbar button, “1 Research question”, or Quick Commands). Settings: Settings → ZotMax → Find literature → Research topic wizard.
 
 - **PICO question card**: one PICO/PICOT card for each research project (collection). It holds the question type (treatment, diagnosis, prognosis, etiology, qualitative), P, I, C, O, time, your setting and the full question. Each field has a guiding question below it, and the “Focus check” only looks at what you wrote (no AI). The search string goes straight to PubMed, CINAHL, Cochrane, Google Scholar and Airiti (華藝, Chinese-language). Its **search terms** table lists the Chinese terms, English free-text terms, MeSH and CINAHL headings for P, I and O. Only the terms you tick go into the search strings, and you can copy a keyword table for your methods chapter. You write the question. → The ZotMax button or Quick Commands, or right-click a collection → **ZotMax ▸ PICO question card (current collection)…**
 
@@ -96,7 +96,7 @@ More about this step:
 **5. Daily bot**:
 - If this collection has no topic search bot yet: “**Create Daily Bot**” creates one with this search string. It searches PubMed every day and looks for new studies citing your core papers every week. It ranks them against your PICO and lists them as an Obsidian checklist. **Only the papers you tick are imported.** The core papers are the default ones: studies included at full text or, if there are none, papers you have read or cited.
 - If it already has a bot: “**Update the Bot's Search String**” **changes only the search string** (and turns on the daily PubMed search if it was off). Core papers, exclusion terms, citation sources and papers already seen are kept.
-- If “Topic search bot” is off (the default for 🩺 Clinical EBP report), the button says “Turn On Topic Search Bot and Create”. The feature is turned on only when you press it.
+- If “Topic search bot” is off, the button says “Turn On Topic Search Bot and Create”. The feature is turned on only when you press it.
 - **“Queue ticked papers for AI notes after the import”** (ticked by default): after you tick and import papers from the list, AI notes are generated for them with the provider in Settings → ZotMax → AI, and the papers are synced. As in a normal sync, you confirm the cost first when there are many papers. With an AI website nothing is generated automatically: right-click a paper → AI note by copy and paste. When “AI literature notes” is off, only the bibliographic data is synced. AI only writes the notes; the papers still come from PubMed.
 - If you don't want a bot: “Skip the Bot, Just Record”.
 
@@ -111,7 +111,7 @@ More about this step:
 
 ## PICO question card and PICO table
 
-The first step of evidence-based practice is to write your clinical question as PICO. In ZotMax this card belongs to your research project, so your searches, the PRISMA note and the evidence table all carry it. Neither feature calls an AI. Only “Look Up MeSH” in the search terms connects to NCBI. Both are on by default for all three identities (switch: “PICO question card and PICO table”).
+The first step of evidence-based practice is to write your clinical question as PICO. In ZotMax this card belongs to your research project, so your searches, the PRISMA note and the evidence table all carry it. Neither feature calls an AI. Only “Look Up MeSH” in the search terms connects to NCBI. Both are on by default (switch: “PICO question card and PICO table”).
 
 <p align="center"><img src="../../images/en/pico-card.png" width="560" alt="The PICO question card for Falls prevention: a question type menu, then a field for population, intervention, comparison and outcome, each with a guiding question below it"></p>
 

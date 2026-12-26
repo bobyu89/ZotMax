@@ -111,6 +111,16 @@ test("links into the repository's docs from the site, the plugin and the issue f
 	assert.deepEqual(bad, []);
 });
 
+test("the guide describes the OpenRouter button as it works now: a key to paste, or Authorize (SIGN_IN_READY in setup.js)", () => {
+	let ready = /\bSIGN_IN_READY: (true|false)/.exec(fs.readFileSync(path.join(ROOT, "content/setup.js"), "utf8"))[1] === "true";
+	for (let [file, start] of [["docs/guide/setup.md", "**免費的一種：OpenRouter。**"], ["docs/guide/en/setup.md", "**The free way: OpenRouter.**"]]) {
+		let text = fs.readFileSync(path.join(ROOT, file), "utf8").replace(/<!--[\s\S]*?-->/g, "");
+		let shown = text.split("\n").filter(l => l.startsWith(start));
+		assert.equal(shown.length, 1, `${file}: ${start}`);
+		assert.equal(/\*\*Authorize\*\*/.test(shown[0]), ready, `${file}: change that paragraph; the text is in the comment above it`);
+	}
+});
+
 test("the slug rule matches GitHub's for the headings other files link to", () => {
 	assert.equal(slug("Word 的中文 APA 引用"), "word-的中文-apa-引用");
 	assert.equal(slug("網頁版 AI（免 API key）"), "網頁版-ai免-api-key");

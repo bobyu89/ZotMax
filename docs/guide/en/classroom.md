@@ -33,6 +33,8 @@ The question is “Do AI hints improve students' clinical reasoning?” Both stu
 
 Students need a phone, tablet or computer with internet access. They don't need Zotero, ZotMax, Obsidian or an AI account.
 
+To install ZotMax with a class, use the other page, [for teachers](https://bobyu89.github.io/ZotMax/teach.html?lang=en). It has what to do before class, the steps to show on the screen and a message for your students.
+
 ## A 50-minute plan
 
 This is a suggestion. Change the times to suit your class.

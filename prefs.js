@@ -3,6 +3,8 @@
 // writes to settings.vaultPath works unchanged; "folder" = a plain folder, anything else reads as obsidian
 pref("extensions.zotero-bridge.obsidian.vaultPath", "");
 pref("extensions.zotero-bridge.notes.app", "obsidian");
+// The plain notes folder ZotMax has asked about once it had become an Obsidian vault (main.js offerObsidian)
+pref("extensions.zotero-bridge.notes.vaultAsked", "");
 pref("extensions.zotero-bridge.obsidian.vaultName", "");
 pref("extensions.zotero-bridge.obsidian.folder", "Zotero");
 pref("extensions.zotero-bridge.obsidian.filenameFormat", "citekey");
@@ -178,7 +180,7 @@ pref("extensions.zotero-bridge.searchLinks.meshHelper", true);
 // closest identity and asks for the one-time notice; 14 (1.0.0) writes 研究專案頁 on and, with a vault, pins
 // notes.app to obsidian for existing profiles; 15 (1.4.0) writes 證據摘記與下一步 off for existing profiles).
 // features.identity: graduate | clinical | complete;
-// features.identityNotice: "" | "pending" | "done" (content/setup.js shows the 0.44.0 window once)
+// features.identityNotice: "" | "pending" | "done": the window 0.44.0 to 1.4.0 showed once; "done" since 1.5.0 (setup.js)
 pref("extensions.zotero-bridge.features.version", 0);
 pref("extensions.zotero-bridge.features.identity", "graduate");
 pref("extensions.zotero-bridge.features.identityNotice", "");
@@ -262,9 +264,15 @@ pref("extensions.zotero-bridge.pane.open", "{}");
 // is over statsExplainer.confirmAbove US$; otherwise the estimate shows in the panel), "always" or "never"
 pref("extensions.zotero-bridge.statsExplainer.confirm", "above");
 pref("extensions.zotero-bridge.statsExplainer.confirmAbove", "0.05");
-// 設定精靈 (content/setup.js): true once the wizard was finished or closed, or set silently for a profile
-// that was already configured; while false and nothing is configured, the wizard opens by itself once
+// 開始使用 ZotMax (content/setup.js). done: true once the window was closed, or set silently for a profile that was
+// already set up; while false and nothing is set up, the window opens by itself once. firstNote: "waiting" from that
+// opening until a sync has written the first note, then "5" … "1": so many more readers open with ZotMax in view; else "".
+// lookup (content/first-paper.js): the paper 「再查一次」 is at work on, for a start after a crash
 pref("extensions.zotero-bridge.setup.done", false);
+pref("extensions.zotero-bridge.setup.firstNote", "");
+pref("extensions.zotero-bridge.setup.lookup", "");
+// Notion pages on their way from an item to the one that replaced it (content/main.js handOver()): JSON { new key: old key }
+pref("extensions.zotero-bridge.notion.handOver", "");
 // ZotMax's language (content/languages.js): "zh-TW", "en-US", or "" (not chosen: English on a new profile whose
 // Zotero isn't Chinese, else zh-TW). switched: used in the other language before, so its words are read in both.
 // notice: "done" once English was offered to a profile that uses the Chinese ZotMax in another Zotero

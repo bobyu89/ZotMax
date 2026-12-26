@@ -183,7 +183,7 @@ test("the configured database missing, not shared or in the trash: Chinese words
 		assert.equal(e.status, 404);
 		assert.match(e.message, /^找不到這個 Notion 資料庫：可能被刪除、移到垃圾桶，或沒有分享給 integration/);
 		assert.match(e.message, /建立新的資料庫…/);
-		assert.match(e.message, /設定精靈讓 ZotMax 重新建立/);
+		assert.match(e.message, /按「建立新的資料庫…」重新建立/);
 		return true;
 	});
 	assert.deepEqual(calls.map(x => `${x.method} ${x.path}`), [`GET databases/${PAGE_UUID}`, `GET data_sources/${PAGE_UUID}`]);

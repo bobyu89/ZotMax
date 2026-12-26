@@ -134,6 +134,7 @@ function makeEnv({ prefs = {}, home }) {
 		readUTF8: async p => fsp.readFile(p, "utf8"),
 		writeUTF8: async (p, t) => fsp.writeFile(p, t, "utf8"),
 		makeDirectory: async p => fsp.mkdir(p, { recursive: true }),
+		remove: async p => fsp.rm(p, { force: true }),
 		read: async p => new Uint8Array(await fsp.readFile(p)),
 		getChildren: async p => (await fsp.readdir(p)).map(name => path.join(p, name)),
 		stat: async (p) => {
@@ -243,6 +244,35 @@ test("nothing set: 同步 keeps the AI note under the Zotero item, writes no fil
 	assert.equal(env.prefStore[P + "obsidian.vaultPath"], undefined);
 	assert.equal(env.prefStore[P + "notes.app"], undefined);
 	assert.deepEqual(env.alerts, []);
+	assert.deepEqual(env.errors, []);
+});
+
+test("no AI key: 同步 still writes the note and says the AI is missing; only 重新產生 opens the window to connect it; with a key the next 同步 adds the AI note", async () => {
+	let env = await setup({ prefs: { [P + "llm.anthropicKey"]: "" } });
+	let { ZB } = env;
+	let item = paper(env);
+	// Nowhere to write yet: the folder question, not an API-key message
+	env.answers = ["use"];
+	await ZB.commands.get("sync").run({ surface: "item", items: [item] });
+	assert.equal(env.prompts.length, 1);
+	assert.ok(filesIn(DEFAULT_FOLDER(env)).some(f => /Falls in elders\.md$/.test(f)), String(filesIn(DEFAULT_FOLDER(env))));
+	assert.equal(env.descriptions.at(-1), "AI 還沒接上，這次先整理書目、摘要和你的劃線。");
+	assert.deepEqual(env.log, [], "no AI call");
+	let n = env.descriptions.length;
+	await ZB.main.run([item], { targets: ["obsidian"], ai: "missing", silent: true, background: true });
+	assert.equal(env.descriptions.length, n, "auto-sync doesn't nag about the key");
+	let asked = [];
+	ZB.setup.needAI = (win, opts) => { asked.push([opts.purpose, opts.item === item]); };
+	await ZB.main.run([item], { targets: ["obsidian"], ai: "missing" });
+	await ZB.main.run([item], { targets: ["obsidian"], ai: "regenerate", silent: true });
+	assert.deepEqual(asked, [], "a sync and work nobody asked for never open a window");
+	n = env.descriptions.length;
+	await ZB.main.run([item], { targets: ["obsidian"], ai: "regenerate" });
+	assert.deepEqual(asked, [["note", true]]);
+	assert.equal(env.descriptions.length, n, "the window says it, no notification on top");
+	await ZB.secrets.set("anthropicKey", "sk-ant-test");
+	await ZB.main.run([item], { targets: ["obsidian"], ai: "missing" });
+	assert.equal(aiNotes(env, item).length, 1);
 	assert.deepEqual(env.errors, []);
 });
 
@@ -494,6 +524,28 @@ test("nothing set: 選別的資料夾… on a folder that is already an Obsidian
 	await ZB.main.notesPlace("ZotMax", { purpose: "測試" });
 	assert.equal(env.prefStore[P + "notes.app"], "folder");
 	assert.deepEqual(env.errors, []);
+	await vm.runInContext("shutdown()", env.context);
+});
+
+test("another folder: the old vault's name goes; one that refuses files is not taken and nothing is stored", async () => {
+	let env = await setup({ prefs: { [P + "obsidian.vaultPath"]: "/old", [P + "obsidian.vaultName"]: "My Vault" } });
+	let { ZB } = env;
+	let folder = path.join(env.home, "唯讀");
+	let { writeUTF8 } = env.context.IOUtils;
+	env.context.IOUtils.writeUTF8 = async () => { throw new Error("read-only"); };
+	await assert.rejects(ZB.main.useNotesFolder(folder), /不能寫入檔案/);
+	assert.equal(ZB.main.vaultSettings().vaultPath, "/old");
+	assert.equal(ZB.main.vaultSettings().vaultName, "My Vault");
+	env.context.IOUtils.writeUTF8 = writeUTF8;
+	folder = path.join(env.home, "New Vault");
+	fs.mkdirSync(path.join(folder, ".obsidian"), { recursive: true });
+	await ZB.main.useNotesFolder(folder);
+	assert.deepEqual(fs.readdirSync(folder), [".obsidian"], "the trial file is gone");
+	assert.equal(ZB.main.vaultSettings().vaultName, "New Vault", "links into Obsidian open the new vault");
+	// The same folder again: a name given in the settings stays
+	env.prefStore[P + "obsidian.vaultName"] = "Named by me";
+	await ZB.main.useNotesFolder(folder);
+	assert.equal(ZB.main.vaultSettings().vaultName, "Named by me");
 	await vm.runInContext("shutdown()", env.context);
 });
 

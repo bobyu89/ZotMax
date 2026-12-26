@@ -5,3 +5,5 @@ node_modules/
 site/appraisal-tools.js
 # Build copy of content/query-check.js for GitHub Pages (made by .github/workflows/pages.yml)
 site/query-check.js
+# Build copy of dist/zotero-bridge-<version>.xpi for GitHub Pages (made by .github/workflows/pages.yml)
+site/ZotMax.xpi

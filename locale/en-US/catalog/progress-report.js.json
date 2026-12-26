@@ -134,7 +134,7 @@
 	"{0}（以「；」分隔，可留空）": "{0} (separate with “;”, can be left empty)",
 	"將用 {0} 依報告中的資料寫一段「本期摘要」，會產生一次 API 費用。": "{0} will write a “Period summary” from the report's data; this is one paid API call.",
 	"要繼續嗎？（取消：報告照常產生，只是沒有 AI 摘要）": "Continue? (Cancel: the report is still generated, just without the AI summary)",
-	"沒有設定 LLM API key，報告不含 AI 摘要。": "No LLM API key is set, so the report has no AI summary.",
+	"還沒接上 AI，報告不含 AI 摘要。": "AI isn't connected, so the report has no AI summary.",
 	"已取消 AI 摘要，報告不含「本期摘要」。": "AI summary cancelled; the report has no “Period summary”.",
 	"AI 整理本期摘要中…": "AI is writing the period summary…",
 	"⚠️ AI 沒有回傳摘要內容，報告不含「本期摘要」。": "⚠️ The AI returned no summary, so the report has no “Period summary”.",

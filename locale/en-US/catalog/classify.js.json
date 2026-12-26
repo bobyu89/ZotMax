@@ -80,7 +80,7 @@
 	"主題：「{0}」目前關閉，這次沒有主題建議。要使用的話：設定 → ZotMax → 功能，把它打開。": "Topics: “{0}” is off, so there are no topic suggestions this time. To use it, turn it on in Settings → ZotMax → Features.",
 	"主題：「{0}」要先打開「{1}」，這次沒有主題建議。": "Topics: “{0}” needs “{1}” to be on first, so there are no topic suggestions this time.",
 	"主題：設定有誤（{0}），這次略過。": "Topics: skipped this time, because something in the settings is wrong ({0}).",
-	"主題：還沒有設定 AI 的 API key（設定 → ZotMax → AI 服務），這次沒有主題建議。": "Topics: no AI API key is set (Settings → ZotMax → AI service), so there are no topic suggestions this time.",
+	"主題：還沒接上 AI，這次沒有主題建議。要接上：設定 → ZotMax → AI。": "Topics: AI isn't connected, so there are no topic suggestions this time. To connect it: Settings → ZotMax → AI.",
 	"主題：{0} 篇沒有標題也沒有摘要，沒有送給 AI。": "Topics: {0} {0:paper has|papers have} neither a title nor an abstract and {0:wasn't|weren't} sent to the AI.",
 	"這個模型沒有價格表，只能粗估 tokens：輸入約 {0}、輸出約 {1}。": "There is no price table for this model, so only the tokens can be roughly estimated: about {0} input, about {1} output.",
 	"預估費用：約 {0}（依字數粗估，實際以帳單為準）。": "Estimated cost: about {0} (a rough estimate from the text length; your bill is what counts).",

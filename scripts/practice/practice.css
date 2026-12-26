@@ -1,0 +1,19 @@
+@page { size: A4; margin: 14mm 20mm; }
+* { box-sizing: border-box; }
+body { margin: 0; color: #1b1b1b; font: 10.5pt/1.5 "Liberation Serif", "Noto Serif", "WenQuanYi Zen Hei", serif; }
+body:lang(zh-Hant) { font-family: "Liberation Sans", "WenQuanYi Zen Hei", sans-serif; line-height: 1.6; }
+.notice { margin: 0 0 6mm; padding: 1.5mm 3mm; border: 1pt solid #1b1b1b; font-weight: bold; text-align: center; }
+.journal { margin: 0; color: #444; font-size: 9.5pt; }
+h1 { margin: 2mm 0 3mm; font-size: 17pt; line-height: 1.35; }
+.authors { margin: 0 0 4mm; }
+h2 { margin: 3.5mm 0 .5mm; font-size: 12pt; }
+p { margin: 0 0 1mm; }
+.abstract { padding: 1mm 4mm 2mm; background: #f2f2f2; }
+.abstract h2 { margin-top: 2mm; }
+table { width: 100%; margin: 2mm 0 3mm; border-collapse: collapse; border-top: 1pt solid; border-bottom: 1pt solid; }
+caption { padding-bottom: 1mm; text-align: left; font-weight: bold; }
+th, td { padding: .8mm 2mm; text-align: left; font-weight: normal; }
+thead th { border-bottom: .5pt solid; font-weight: bold; }
+/* The Chinese font here has one weight: letters and figures next to it get the same, and size tells the headings */
+:lang(zh-Hant) :is(.notice, h1, h2, caption, th) { font-weight: normal; }
+:lang(zh-Hant) h2 { font-size: 13pt; }
