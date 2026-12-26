@@ -1,5 +1,5 @@
 /*
- * ZotMax — 「用 OpenRouter 登入」: an OpenRouter API key by signing in, without copying one.
+ * ZotMax — 「連接 OpenRouter」: an OpenRouter API key by signing in, without copying one.
  *
  * OAuth PKCE as in https://openrouter.ai/docs/guides/overview/auth/oauth: the browser opens
  * openrouter.ai/auth with a SHA-256 challenge, the student signs in and presses Authorize, the browser comes
@@ -32,24 +32,24 @@
 		okTitle: "連上了",
 		ok: "OpenRouter 已經接到你的 Zotero。這個分頁可以關掉，回到 Zotero 繼續。",
 		noTitle: "還沒連上",
-		denied: "你在 OpenRouter 沒有同意連接，所以什麼都沒有改。要連接的話，回到 Zotero 再按一次「用 OpenRouter 登入」。",
-		foreign: "這個網址不是你剛剛在 Zotero 開始的連接。回到 Zotero，再按一次「用 OpenRouter 登入」。",
+		denied: "你在 OpenRouter 沒有同意連接，所以什麼都沒有改。要連接的話，回到 Zotero 再按一次「連接 OpenRouter」。",
+		foreign: "這個網址不是你剛剛在 Zotero 開始的連接。回到 Zotero，再按一次「連接 OpenRouter」。",
 		notFound: "這裡沒有網頁。",
 		// Reasons: shown in the browser and in the wizard
-		codeExpired: "授權碼過期了（10 分鐘內有效）。回到 Zotero 再按一次「用 OpenRouter 登入」就好。",
-		codeRefused: "OpenRouter 不接受這組授權碼：它可能已經用過，或不是這次連接的。回到 Zotero 再按一次「用 OpenRouter 登入」。",
+		codeExpired: "授權碼過期了（10 分鐘內有效）。回到 Zotero 再按一次「連接 OpenRouter」就好。",
+		codeRefused: "OpenRouter 不接受這組授權碼：它可能已經用過，或不是這次連接的。回到 Zotero 再按一次「連接 OpenRouter」。",
 		network: "ZotMax 連不到 OpenRouter。確認電腦有上網，再到 Zotero 按「重試」。",
 		busy: "OpenRouter 現在很忙。等一分鐘，再到 Zotero 按「重試」。",
-		answer: "OpenRouter 的回覆看不懂，沒有拿到 key。回到 Zotero 再按一次「用 OpenRouter 登入」。",
+		answer: "OpenRouter 的回覆看不懂，沒有拿到 key。回到 Zotero 再按一次「連接 OpenRouter」。",
 		save: "key 拿到了，但存不進 Zotero。到 Zotero 按「重試」；還是不行就重開 Zotero。",
-		timeout: "等了 10 分鐘還沒完成，先停下來了。再按一次「用 OpenRouter 登入」。",
+		timeout: "等了 10 分鐘還沒完成，先停下來了。再按一次「連接 OpenRouter」。",
 		cancelled: "已取消，什麼都沒有改。",
 		listen: "這台電腦不讓 ZotMax 接收瀏覽器的回覆。請改用「顯示授權碼」，再把授權碼貼回來。",
 		launch: "瀏覽器沒有打開。按「複製網址」，自己貼到瀏覽器。",
 		pasteEmpty: "還沒貼上內容。",
 		pasteUnknown: "這看起來不是授權碼。請把 OpenRouter 畫面上的授權碼整段複製，再貼一次。",
 		pasteForeign: "這個網址是之前那一次的。請用最新打開的 OpenRouter 分頁。",
-		pasteLate: "這次連接已經結束。先按「用 OpenRouter 登入」，再貼新的授權碼。",
+		pasteLate: "這次連接已經結束。先按「連接 OpenRouter」，再貼新的授權碼。",
 	};
 
 	function text(key) {

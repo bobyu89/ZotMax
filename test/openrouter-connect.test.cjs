@@ -1,4 +1,4 @@
-// 「用 OpenRouter 登入」 (content/openrouter-connect.js) against a pretend OpenRouter: the address, the code for a key, what never
+// 「連接 OpenRouter」 (content/openrouter-connect.js) against a pretend OpenRouter: the address, the code for a key, what never
 // ends a connection, the errors and the paste box. The socket itself runs in the e2e suite.
 const test = require("node:test"), assert = require("node:assert/strict"), nodeCrypto = require("node:crypto");
 const OC = require("../content/openrouter-connect.js");
