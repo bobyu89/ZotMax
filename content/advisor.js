@@ -416,6 +416,7 @@
 		let carry = [];
 		let decided = [];
 		for (let q of items) {
+			if (tagOf(q.text) === "卡關" && !q.done && !current.has(q.text)) carry.push(q.text);
 			if (tagOf(q.text) !== "決定") continue;
 			if (!q.done) {
 				if (!current.has(q.text)) carry.push(q.text);

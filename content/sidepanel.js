@@ -462,7 +462,21 @@
 				t(doc, "span", "count", { count: g.items.length }, { class: "zb-sp-count" })));
 			let list = h(doc, "ul", { class: "zb-sp-anns" });
 			for (let { att, ann } of all ? g.items : g.items.slice(0, SHOWN_PER_MEANING)) {
-				list.append(h(doc, "li", {}, annotationButton(doc, att, ann)));
+				let row = h(doc, "li", {}, annotationButton(doc, att, ann));
+				let desk = ZB().workspace;
+				if (desk && desk.enabled()) {
+					let save = h(doc, "button", { type: "button", class: "zb-sp-link", "data-zb-action": "capture" }, desk.saveLabel);
+					listen(save, "click", async () => {
+						save.disabled = true;
+						try {
+							if (await desk.capture(doc.defaultView, item, data, att, ann)) save.textContent = desk.savedLabel;
+						}
+						catch (e) { Services.prompt.alert(doc.defaultView, "ZotMax", String(e.message || e)); }
+						finally { save.disabled = save.textContent === desk.savedLabel; }
+					});
+					row.append(save);
+				}
+				list.append(row);
 			}
 			group.append(list);
 			if (g.items.length > SHOWN_PER_MEANING) {

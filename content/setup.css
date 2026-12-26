@@ -508,3 +508,15 @@
 		transition: border-color 150ms ease-out, background-color 150ms ease-out;
 	}
 }
+
+.zb-su-short .zb-su-steps,
+.zb-su-short .zb-su-count {
+	display: none;
+}
+#zb-su-quick {
+	margin-bottom: var(--zb-space-4);
+}
+.zb-setup html|summary {
+	cursor: pointer;
+	padding: var(--zb-space-2) 0;
+}

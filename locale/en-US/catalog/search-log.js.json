@@ -181,5 +181,6 @@
 	"/筆$/": "/(?:筆|records?)$/i",
 	"/台/g": "/台/g",
 	"/（ZotMax 找重複）$/": "/\\s*(?:\\(ZotMax duplicate finder\\)|（ZotMax 找重複）)$/",
-	"- [{0}] {1}. {2}{3}：": "- [{0}] {1}. {2}{3}: "
+	"- [{0}] {1}. {2}{3}：": "- [{0}] {1}. {2}{3}: ",
+	"檢索紀錄無法讀取，已停止寫入。請先備份並檢查檔案。": "Cannot read the search log. No changes were written. Back up and check the file. "
 }

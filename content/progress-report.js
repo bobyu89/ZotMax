@@ -618,7 +618,7 @@
 		// 【決定】 questions get a checkbox, ticked when the user ticked it in today's note (a same-day rebuild)
 		let states = g.questionStates || new Map();
 		parts.push(g.questions.length
-			? g.questions.map((q, i) => (q.startsWith(DECIDE_TAG) ? `${i + 1}. [${states.get(q) ? "x" : " "}] ${q}` : `${i + 1}. ${q}`)).join("\n")
+			? g.questions.map((q, i) => ((q.startsWith(DECIDE_TAG) || q.startsWith("【卡關】")) ? `${i + 1}. [${states.get(q) ? "x" : " "}] ${q}` : `${i + 1}. ${q}`)).join("\n")
 			: PLACEHOLDER);
 		parts.push(`### ${GOALS_HEADING}`);
 		parts.push(g.next.length ? g.next.map(x => `- [${x.done ? "x" : " "}] ${x.text}`).join("\n") : PLACEHOLDER);
@@ -1109,11 +1109,22 @@ end
 	}
 
 	/** Dashboard hook: the newest report { date, link } (null without a vault or a report). Never throws. */
-	async function latestReport(settings) {
+	async function latestReport(settings, projectKey) {
 		try {
 			if (!settings || !settings.vaultPath) return null;
 			let files = await reportFiles(settings);
 			let last = files[files.length - 1];
+			if (projectKey) {
+				last = null;
+				for (const file of files.reverse()) {
+					const fm = await readFrontmatter(file.path);
+					if (!fm) continue;
+					if (["zm_project", "zotero_collection"].some(k => core.frontmatterScalar(fm, k) === projectKey)) {
+						last = file;
+						break;
+					}
+				}
+			}
 			return last ? { date: last.date, link: [...reportParts(settings), last.date].join("/") } : null;
 		}
 		catch (e) {

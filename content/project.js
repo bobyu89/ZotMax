@@ -606,7 +606,7 @@
 			out.outlinePref = await attempt("the outline pref", () => (Z.planet ? Z.planet.outlineOn() : Zotero.Prefs.get(PREF + "planet.outline", true) !== false), true);
 			out.synthesis = await attempt("the 文獻比較表 notes", () => synthesisNotes(collection), []);
 			if (vault) {
-				if (Z.progressReport) out.report = await attempt("the progress report", () => Z.progressReport.latestReport(settings), null);
+				if (Z.progressReport) out.report = await attempt("the progress report", () => Z.progressReport.latestReport(settings, scopeKey(Z, collection)), null);
 				if (Z.gapCards) out.gapCards = await attempt("the gap cards", () => gapCardCount(Z, settings, facts.path), 0);
 				if (Z.topics) {
 					await attempt("the topic page", async () => {
@@ -1103,14 +1103,27 @@
 				return;
 			}
 			let cur = currentStage(m);
-			if (cur) {
+			let desk = ZB().workspace;
+			if (desk && state.settings.vaultPath && state.facts.key) {
+				if (m.resume) {
+					banner.append(h("span", { class: "zb-pj-where" }, m.resume.text),
+						button({ class: "zb-pj-primary" }, desk.openLabel, () => ZB().main.openNote(state.settings, m.resume.rel)));
+				}
+				banner.append(button({}, desk.nextLabel, async () => {
+					try {
+						if (await desk.next(doc.defaultView, state.settings, state.facts.key, state.collection.name)) await load();
+					}
+					catch (e) { Services.prompt.alert(doc.defaultView, "ZotMax", String(e.message || e)); }
+				}));
+			}
+			if (!m.resume && cur) {
 				banner.append(h("span", { class: "zb-pj-where" }, TEXT.where(cur.label)));
 				if (cur.next) {
 					banner.append(button({ class: "zb-pj-primary", "data-zb-step": `current:${cur.id}`, "data-zb-command": cur.next.command || null, "data-zb-focus": "primary" },
 						cur.next.label, () => runStep(cur.next)));
 				}
 			}
-			else {
+			else if (!m.resume) {
 				banner.append(h("span", { class: "zb-pj-where" }, TEXT.allOff));
 			}
 			list.append(...m.stages.map(s => card(s, cur && cur.id === s.id)));
@@ -1137,6 +1150,9 @@
 					let settings = await settingsNow();
 					let facts = await gather(collection, { settings });
 					let m = model(facts);
+					if (ZB().workspace && settings.vaultPath) {
+						m.resume = await attempt("personal next step", () => ZB().workspace.resume(settings, facts.key), null);
+					}
 					if (token !== state.token) return null;
 					state.settings = settings;
 					state.facts = facts;

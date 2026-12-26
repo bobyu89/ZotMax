@@ -1,0 +1,34 @@
+filters:
+  or:
+    - file.hasProperty("zm_project")
+    - file.hasProperty("zotero_key")
+properties:
+  zm_name:
+    displayName: 專案
+  zm_text:
+    displayName: 判斷
+  zm_next:
+    displayName: 下一步
+views:
+  - type: table
+    name: 研究紀錄
+    filters:
+      and:
+        - file.hasProperty("zm_project")
+    order:
+      - zm_name
+      - zm_text
+      - zm_next
+      - file.name
+    sort:
+      - property: file.mtime
+        direction: DESC
+  - type: table
+    name: 文獻
+    filters:
+      and:
+        - file.hasProperty("zotero_key")
+    order:
+      - file.name
+      - year
+      - retraction

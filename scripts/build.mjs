@@ -97,7 +97,24 @@ function zip(entries) {
 	return Buffer.concat([...locals, ...centrals, end]);
 }
 
+export function workspaceBundles() {
+	const read = path => readFileSync(join(root, path));
+	// Embed the same, host-independent Markdown codec as the Zotero add-on. No runtime require of local files.
+	const main = 'const Records = (() => { const module = { exports: {} };\n' + read("content/records.js")
+		+ '\nreturn module.exports; })();\n' + read("obsidian/plugin.cjs");
+	const plugin = ["manifest.json", "styles.css", "main.js"].map(file => ({
+		name: "zotmax-workspace/" + file, data: file === "main.js" ? Buffer.from(main) : read("obsidian/" + file),
+	}));
+	const starter = readdirSync(join(root, "obsidian/starter")).sort().map(name => ({ name, data: read("obsidian/starter/" + name) }));
+	starter.push(...plugin.map(e => ({ ...e, name: ".obsidian/plugins/" + e.name })));
+	return {
+		"ZotMax-Starter.zip": zip(starter),
+		"ZotMax-Plugin.zip": zip(plugin),
+	};
+}
+
 function build() {
+	for (const [name, bytes] of Object.entries(workspaceBundles())) writeFileSync(join(root, "site", name), bytes);
 	const manifest = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8"));
 	const entries = packageFiles();
 	mkdirSync(join(root, "dist"), { recursive: true });
