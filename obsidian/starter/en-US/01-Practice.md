@@ -1,19 +1,27 @@
-# AI 提示有幫助嗎？
+# Do AI hints improve students’ clinical reasoning?
 
-這是虛構課堂練習，不能作為研究引用。
+## The two studies
 
-## 甲組
-學生操作模擬系統時有 AI 提示，當場完成的評估項目增加。沒有追蹤撤除提示之後的表現。
+Both studies are invented for this exercise. Please don’t cite them.
 
-## 乙組
-另一班在一週後不看提示做新案例，推理得分沒有明顯改變。兩班的評量方式不同。
+**Study A**: Sixty nursing students were randomly assigned to two groups and assessed the same simulated patient. The group that could see AI hints completed 18 of 20 assessment items on average; the group without hints completed 14 (difference 4 items, 95% CI 3 to 5). The study ended the same day.
 
-## 我的判斷
-我目前能說的是……，還不能推論……
+**Study B**: At another school, one class of 42 students used AI hints for two weeks. One week after they stopped, they worked through a new case and scored 71 out of 100 on average on a clinical reasoning test; before the two weeks, the average was 70 (difference 1 point, 95% CI −3 to 5). There was no comparison class.
 
-## 下次從哪裡開始
-- [ ] 我要查……
+## My conclusion
 
-> 提示：兩組量到的是同一種能力嗎？想清楚再看範例。
 
-%% 例如：甲組的即時表現改善，還無法推論獨立推理也會改善。下一步找同一批人撤除提示後的追蹤研究。 %%
+
+
+## My next step
+
+
+
+
+> [!check]- Points to check (open this after writing)
+> Did you mention these? You can add the others under “My conclusion”.
+>
+> - Study A assigned students at random, so you can say that students completed more of the assessment while they could see the AI hints. It didn’t measure what happens once the hints are gone.
+> - The two studies measured different things: A counted completed items, B tested clinical reasoning. Different results don’t mean that they contradict each other, and completing more items is not the same as reasoning better.
+> - In study B the difference is 1 point, and the confidence interval runs from −3 to 5, which includes 0. That means “no difference was shown”, not “AI hints were shown not to work”.
+> - Study B had no comparison class. The score may have stayed the same for other reasons, for example because the new case was harder.

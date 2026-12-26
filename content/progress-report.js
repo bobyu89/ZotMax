@@ -58,6 +58,8 @@
 	const REVIEW_GOALS_HEADING = "上次目標回顧";
 	// A question to settle with the advisor: numbered with a checkbox (advisor.js TAGS)
 	const DECIDE_TAG = "【決定】";
+	const STUCK_TAG = "【卡關】";
+	const MAX_QUESTIONS = 100;
 	const SUMMARY_HEADING = "本期摘要（AI 整理）";
 	const PANDOC_HEADING = "Pandoc 指令";
 	const USER_SECTION = "## ✍️ 我的筆記\n\n";
@@ -402,11 +404,16 @@
 	// ---------- questions and goals (pure) ----------
 
 	/** Lines of a free-text field or a Markdown list: bullets, numbers and checkboxes removed. */
-	function parseLines(text) {
+	function parseLines(text, max = 30) {
 		return String(text || "").split(/\r?\n/)
 			.map(l => l.replace(/^\s*(?:[-*+•]\s+|\d+[.)、]\s*)?(?:\[[ xX]\]\s+)?/, "").trim())
 			.filter(l => l && l !== PLACEHOLDER)
-			.slice(0, 30);
+			.slice(0, max);
+	}
+
+	/** parseLines for 本次想討論的問題: unsolved ones come back every time, so there can be many. */
+	function parseQuestions(text) {
+		return parseLines(text, MAX_QUESTIONS);
 	}
 
 	/** The text under a heading with exactly this text (any level), up to the next heading of the same or a higher level. */
@@ -428,13 +435,13 @@
 		return out === null ? "" : out.join("\n").trim();
 	}
 
-	/** Checklist items of a section: [{ text, done }]; plain list items count as not done. */
+	/** Checklist items of a section: [{ text, done, box }]; plain list items (box: false) count as not done. */
 	function parseChecklist(text) {
 		let out = [];
 		for (let line of String(text || "").split(/\r?\n/)) {
 			let m = /^\s*(?:[-*+]|\d+[.)])\s+(?:\[([ xX])\]\s+)?(.*\S)\s*$/.exec(line);
 			if (!m || m[2] === PLACEHOLDER) continue;
-			if (!out.some(g => g.text === m[2])) out.push({ text: m[2], done: !!m[1] && m[1] !== " " });
+			if (!out.some(g => g.text === m[2])) out.push({ text: m[2], done: !!m[1] && m[1] !== " ", box: !!m[1] });
 		}
 		return out;
 	}
@@ -615,10 +622,10 @@
 			? g.previous.map(x => `- [${x.done ? "x" : " "}] ${x.text}`).join("\n")
 			: (g.hasPrevious ? "上次報告沒有列出下次目標。" : "這是第一份報告。"));
 		parts.push(`### ${QUESTIONS_HEADING}`);
-		// 【決定】 questions get a checkbox, ticked when the user ticked it in today's note (a same-day rebuild)
+		// 【決定】 and 【卡關】 questions get a checkbox, ticked when the user ticked it in today's note (a same-day rebuild)
 		let states = g.questionStates || new Map();
 		parts.push(g.questions.length
-			? g.questions.map((q, i) => ((q.startsWith(DECIDE_TAG) || q.startsWith("【卡關】")) ? `${i + 1}. [${states.get(q) ? "x" : " "}] ${q}` : `${i + 1}. ${q}`)).join("\n")
+			? g.questions.map((q, i) => (q.startsWith(DECIDE_TAG) || q.startsWith(STUCK_TAG) ? `${i + 1}. [${states.get(q) ? "x" : " "}] ${q}` : `${i + 1}. ${q}`)).join("\n")
 			: PLACEHOLDER);
 		parts.push(`### ${GOALS_HEADING}`);
 		parts.push(g.next.length ? g.next.map(x => `- [${x.done ? "x" : " "}] ${x.text}`).join("\n") : PLACEHOLDER);
@@ -1109,22 +1116,11 @@ end
 	}
 
 	/** Dashboard hook: the newest report { date, link } (null without a vault or a report). Never throws. */
-	async function latestReport(settings, projectKey) {
+	async function latestReport(settings) {
 		try {
 			if (!settings || !settings.vaultPath) return null;
 			let files = await reportFiles(settings);
 			let last = files[files.length - 1];
-			if (projectKey) {
-				last = null;
-				for (const file of files.reverse()) {
-					const fm = await readFrontmatter(file.path);
-					if (!fm) continue;
-					if (["zm_project", "zotero_collection"].some(k => core.frontmatterScalar(fm, k) === projectKey)) {
-						last = file;
-						break;
-					}
-				}
-			}
 			return last ? { date: last.date, link: [...reportParts(settings), last.date].join("/") } : null;
 		}
 		catch (e) {
@@ -1385,7 +1381,7 @@ end
 			goals: {
 				hasPrevious: !!ctx.previous,
 				previous: carryOverGoals(previousNote, ctx.currentNote || ""),
-				questions: questionLines(parseLines(answer.questions), answer.picked),
+				questions: questionLines(parseQuestions(answer.questions), answer.picked),
 				questionStates,
 				next: parseLines(answer.goals).map(text => ({ text, done: nextStates.get(text) || false })),
 			},
@@ -1503,11 +1499,11 @@ end
 					candRows.push({ c, box, text, tag });
 				}
 				if (init.more > 0) candWrap.append(el("div", small, `另有 ${init.more} 條沒有列出（每類最多幾條）。`));
-				candWrap.append(el("div", small, "【決定】是要請老師拍板的事：下次產生報告時，還沒打勾的會自動帶過來，打勾的可以記進決策紀錄。"));
+				candWrap.append(el("div", small, "【決定】是要請老師拍板的事，【卡關】是卡住、想請老師幫忙的事。下次產生報告時，還沒打勾的會自動帶過來；打勾的【決定】可以記進決策紀錄。"));
 			}
 			let tagged = Array.isArray(init.carry);
 			let questions = area(QUESTIONS_HEADING, tagged
-				? "每行一個問題，會列在報告中。開頭加【決定】或【卡關】可以標記；上次標【決定】還沒打勾的已經帶過來了，不需要可以刪掉。"
+				? "每行一個問題，會列在報告中。開頭加【決定】或【卡關】可以標記。上次有標記、還沒打勾的已經帶過來；解決了就把那一行刪掉。"
 				: "每行一個問題，會列在報告中。", init.questions, "例如：研究對象的納入條件要不要排除失智症病人？");
 			// 上次已決定的事: the previous report's ticked 【決定】 questions, offered (unticked) for the decision log
 			let decided = init.decided || [];
@@ -1617,7 +1613,7 @@ end
 	}
 
 	function askWithPrompts(win, init) {
-		let questions = { value: parseLines(init.questions).join("；") };
+		let questions = { value: parseQuestions(init.questions).join("；") };
 		if (!Services.prompt.prompt(win, DIALOG_TITLE, `${QUESTIONS_HEADING}（以「；」分隔，可留空）`, questions, null, {})) return null;
 		let goals = { value: parseLines(init.goals).join("；") };
 		if (!Services.prompt.prompt(win, DIALOG_TITLE, `${GOALS_HEADING}（以「；」分隔，可留空）`, goals, null, {})) return null;
@@ -1667,7 +1663,7 @@ end
 			period: { start: period.start, end: period.end },
 			previousDate: prevDate,
 			sections: sectionFlags(saved.sections),
-			questions: currentNote ? parseLines(extractSection(currentNote, QUESTIONS_HEADING)).join("\n") : "",
+			questions: currentNote ? parseQuestions(extractSection(currentNote, QUESTIONS_HEADING)).join("\n") : "",
 			goals: currentNote ? parseChecklist(extractSection(currentNote, GOALS_HEADING)).map(g => g.text).join("\n") : "",
 			aiAvailable: !!settings.llm.apiKey,
 			copy: saved.copy !== false,
@@ -1694,7 +1690,7 @@ end
 
 	/**
 	 * 指導教授會議 (advisor.js): the dialog's 想問老師 candidates, 先自己核對 and 上次已決定的事, and the previous report's
-	 * unticked 【決定】 questions added to init.questions. Each part in its own try: a failure leaves it out.
+	 * unticked 【決定】 and 【卡關】 questions added to init.questions. Each part in its own try: a failure leaves it out.
 	 */
 	async function advisorInit(settings, init, previous, currentNote, saved) {
 		let A = scope.ZB.advisor;
@@ -1715,7 +1711,7 @@ end
 			let logText = (await IOUtils.exists(logPath)) ? await IOUtils.readUTF8(logPath) : "";
 			let { carry, decided } = A.decisionCarry(previousNote, currentNote, logText);
 			init.carry = carry;
-			let have = parseLines(init.questions);
+			let have = parseQuestions(init.questions);
 			let added = carry.filter(l => !have.includes(l));
 			if (added.length) init.questions = [...have, ...added].join("\n");
 			if (pref("advisor.decisionLog") !== false && previous) {
@@ -1932,7 +1928,7 @@ end
 		parseStatusLog, capStatusLog, appendStatusLog, readingChanges,
 		parseHistory, updateHistory, previousEntry, reviewRecord, prismaSnapshot, diffPrisma,
 		userText, countWords, draftRecord, digestSummary,
-		parseLines, extractSection, parseChecklist, carryOverGoals, questionLines,
+		parseLines, parseQuestions, extractSection, parseChecklist, carryOverGoals, questionLines,
 		buildSections, toPlainText, stripWikilinks, buildSummaryPrompt, estimateSummaryCost, processSummary,
 		reportPaths, pickReferenceDoc, buildRegion, reportBoard, buildReportNote, buildPlainReport, buildNotionMarkdown,
 		// Zotero

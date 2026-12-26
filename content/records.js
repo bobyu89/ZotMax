@@ -69,8 +69,10 @@
 	// Only what would change the note's structure or load something is escaped, so 「p < .05，OR = 1.2」 stays as typed
 	const guard = text => text.replace(/\\(?=[\\`*_{}[\]<>()#+\-.!|~=$%])/g, "\\\\").replace(/\[\[/g, "\\[\\[").replace(/!\[/g, "\\!\\[")
 		.replace(/<(?=[a-z/!?])/gi, "\\<").replace(/%%/g, "\\%\\%");
-	const guardStart = text => text.replace(/^([ \t]*)(#{1,6}(?=\s|$)|>|-{3,}[ \t]*$|={3,}[ \t]*$|\|)/gm, "$1\\$2")
-		.replace(/^([ \t]*)([-*+])(?=\s+\[)/gm, "$1\\$2").replace(/^([ \t]*)(```|~~~)/gm, "$1\\$2");
+	// A line of only - or = makes the line above it a heading, however short it is; $$ at the start of a line takes in
+	// everything up to the next $$, the rest of the note included
+	const guardStart = text => text.replace(/^([ \t]*)(#{1,6}(?=\s|$)|>|-+[ \t]*$|=+[ \t]*$|\|)/gm, "$1\\$2")
+		.replace(/^([ \t]*)([-*+])(?=\s+\[)/gm, "$1\\$2").replace(/^([ \t]*)(```|~~~|\$\$)/gm, "$1\\$2");
 	/** The student's words in the body: their own **bold** and lists work. */
 	const own = text => guardStart(guard(lines(text)));
 	/** A paper's words in the body: nothing in them is formatting. */
@@ -93,6 +95,11 @@
 		return fill(w.cite, who, flat(year) || w.undated);
 	}
 
+	const COLOURS = "(?:🟡|🔴|🟢|🔵|🟣|🟠|🟤|⚪|⚫|🩷)";
+	const HIGHLIGHT = new RegExp(`^(?:==)?${COLOURS}`, "u");
+	/** A highlight's line with its link: the marked words, and the 「 · [p. 5](zotero://…)」 at the end. */
+	const MARKED = new RegExp(`^(\\s*(?:>\\s*)*(?:[-*+]\\s+)?==${COLOURS}.*?==).*?(\\s·\\s\\[[^\\]]*\\]\\(zotero:[^)]*\\).*)$`, "u");
+
 	/**
 	 * A passage as selected in a literature note, without ZotMax's Markdown: { quote, uri, page }.
 	 * "> > - ==🟡Falls decreased by 30%== · [p. 5](zotero://open-pdf/…)" → "Falls decreased by 30%", the link, "5"
@@ -101,6 +108,17 @@
 		let text = String(selected || "");
 		let uri = (text.match(/zotero:\/\/open(?:-pdf)?\/[^\s)\]]+/g) || []).find(u => LINK.test(u)) || "";
 		let page = "";
+		// Of a highlight only the marked words are the paper's: not what ZotMax prints after them (the meaning of the
+		// colour), and not the lines below (the student's own 💬 comment, tags)
+		let below = false;
+		text = text.split(/\r?\n/).filter((l) => {
+			l = l.replace(/^\s*(?:>\s*)*/, "");
+			if (l.startsWith("💬")) below = true;
+			else if (!l || /^[-*+]\s/.test(l) || HIGHLIGHT.test(l)) below = false;
+			let keep = !below;
+			if (/ · \[[^\]]*\]\(zotero:[^)]*\)\s*$/.test(l)) below = true;
+			return keep;
+		}).map(l => l.replace(MARKED, "$1$2")).join("\n");
 		text = text.replace(/\s*·?\s*\[(?:p\.\s*|第\s*)([^\]]+?)(?:\s*頁)?\]\([^)]*\)/g, (_, p) => {
 			page = page || p.trim();
 			return "";
@@ -113,7 +131,12 @@
 		text = text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/!?\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1");
 		text = text.split(/\r?\n/).filter(l => !/^\s*(?:>\s*)*\[![\w-]+/.test(l))
 			.map(l => l.replace(/^\s*(?:>\s*)*(?:[-*+]\s+)?/, "")).join("\n");
-		text = text.replace(/==(?:🟡|🔴|🟢|🔵|🟣|🟠|🟤|⚪|⚫|🩷)?([\s\S]*?)==/gu, "$1").replace(/^\s*(?:🟡|🔴|🟢|🔵|🟣|🟠|🟤|⚪|⚫|🩷)\s*/gmu, "");
+		// The marks go one by one, as a selection can begin or end inside a highlight: 「==🟡」 and the 「==」 beside a word
+		// (not that of 「a == b」), the colour as rendered in a full text, <u> of an underline. A picture's line,
+		// 「🟣 *[圖片註記]*」, has no words of the paper
+		text = text.replace(new RegExp(`^${COLOURS} \\*?\\[[^\\]]*\\]\\*?$`, "gmu"), "")
+			.replace(new RegExp(`${COLOURS} ?`, "gu"), "").replace(/==(?=\S)|(?<=\S)==/g, "")
+			.replace(/<\/?(?:u|sup|sub|mark)>/gi, "");
 		return { quote: lines(plain(text)), uri, page: page || pageOf(uri) };
 	}
 
@@ -305,7 +328,8 @@
 
 	/**
 	 * The file after 「修改」: changes { text, next, links, project, name, reviewed }. Only the sentence, the first open
-	 * step and the evidence lines are replaced; whatever else the student added stays.
+	 * step and the evidence lines are replaced; whatever else the student added stays. A line of the sentence that says
+	 * the same as before stays as it is in the file, and a [[link]] the student wrote stays one in a line that changes.
 	 */
 	function revise(file, changes, opts = {}) {
 		let { fm, body } = split(file);
@@ -323,7 +347,10 @@
 				else edits.push([parts.start, parts.end - parts.start, [`- [ ] ${guard(flat(changes.text))}`]]);
 			}
 			else {
-				let fresh = own(changes.text).split("\n");
+				let kept = new Map(rows.slice(parts.start, parts.end).map(l => [plain(l).trimEnd(), l]));
+				let typed = lines(changes.text).split("\n");
+				let links = new Set([...kept.values()].join("\n").match(/(?<![!\\])\[\[[^\]\n]+\]\]/g));
+				let fresh = own(changes.text).split("\n").map((l, k) => kept.get(typed[k]) || [...links].reduce((x, link) => x.replaceAll(guard(link), () => link), l));
 				if (parts.end === parts.start && parts.start < rows.length) fresh.push("");
 				edits.push([parts.start, parts.end - parts.start, fresh]);
 			}
@@ -337,12 +364,17 @@
 		}
 		if (changes.links) {
 			if (r.type !== "claim" || !changes.links.length) throw new Error("A claim needs evidence");
-			let fresh = changes.links.map(l => evidenceLine(w, l));
-			if (parts.roles.length) {
-				edits.push([parts.roles[0], 1, fresh]);
-				for (let at of parts.roles.slice(1)) edits.push([at, 1, []]);
+			// Each in its place, with what the student wrote behind the link. Obsidian may have shortened the path
+			let name = link => link.split("|")[0].split("/").pop();
+			let fresh = changes.links.map(l => /^(.*?\[\[)(.*?)(\]\].*)$/.exec(evidenceLine(w, l)));
+			for (let at of parts.roles) {
+				let old = /\[\[(.*?)(\]\].*)$/.exec(rows[at]) || ["", "", ""];
+				let k = fresh.findIndex(m => name(m[2]) === name(old[1]));
+				let [m] = k < 0 ? [] : fresh.splice(k, 1);
+				edits.push([at, 1, m ? [m[1] + m[2] + old[2]] : []]);
 			}
-			else edits.push([parts.end, 0, ["", ...fresh]]);
+			let last = parts.roles[parts.roles.length - 1];
+			if (fresh.length) edits.push(last === undefined ? [parts.end, 0, ["", ...fresh.map(m => m[0])]] : [last + 1, 0, fresh.map(m => m[0])]);
 			fm = setProperty(fm, "zm_refs", changes.links.map(l => `${l.role}:${l.id}`));
 		}
 		edits.sort((a, b) => b[0] - a[0]).forEach(([from, count, fresh]) => rows.splice(from, count, ...fresh));
@@ -366,11 +398,37 @@
 		return head + rows.join("\n");
 	}
 
+	/**
+	 * The file with an open step worded anew (「改寫」). Found by its text like tick(), because a record can hold several
+	 * steps and revise() only knows the first. The file unchanged when the step is gone or done.
+	 */
+	function reword(file, text, fresh) {
+		if (!flat(fresh)) throw new Error("Empty record");
+		let { fm, body } = split(file);
+		let head = file.slice(0, file.length - body.length);
+		let { rows, steps } = layout(body);
+		let step = steps.find(s => s.text === text && !s.done);
+		if (!step) return file;
+		rows[step.line] = rows[step.line].replace(TASK, (_, a, b, c) => `${a}${b}${c}${guard(flat(fresh))}`);
+		// zm_text is the copy of a next step's own sentence
+		if (step === steps[0] && properties(fm).zm_type === "next") head = `---\n${setProperty(fm, "zm_text", flat(fresh))}\n---\n`;
+		return head + rows.join("\n");
+	}
+
 	/** 「2026-12-26 運動組跌倒少三成」: the date and how the sentence starts. No extension; the caller avoids a clash. */
 	function fileName(r) {
 		let d = new Date(r.time);
 		let pad = n => String(n).padStart(2, "0");
-		let text = [...flat(lines(r.text).split("\n")[0]).replace(/[\\/:*?"<>|#^[\]%]/g, " ").replace(/ {2,}/g, " ").trim()].slice(0, 24).join("").replace(/[. ]+$/, "");
+		let chars = [...flat(lines(r.text).split("\n")[0]).replace(/[\\/:*?"<>|#^[\]%]/g, " ").replace(/ {2,}/g, " ").trim()];
+		// 24 Chinese characters, or twice as many letters, which take half the room; never half a word
+		let n = 0;
+		for (let room = 24; n < chars.length; n++) {
+			room -= chars[n] < "\u0250" ? 0.5 : 1;
+			if (room < 0) break;
+		}
+		let text = chars.slice(0, n).join("");
+		if (/[A-Za-z0-9]/.test(chars[n] || "")) text = text.replace(/ [A-Za-z0-9'’-]+$/, "");
+		text = text.replace(/[. ]+$/, "");
 		return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}${text ? ` ${text}` : ""}`;
 	}
 
@@ -429,7 +487,7 @@
 	return {
 		VERSION, FOLDER, PROJECTS, TYPES, ROLES, CSS_CLASS, PROJECT, PAPER, LINK, ID,
 		words, fill, flat, lines, short, cite, passage, pageOf,
-		split, properties, read, parse, note, revise, tick, fileName, openSteps, unique,
+		split, properties, read, parse, note, revise, tick, reword, fileName, openSteps, unique,
 		projectsText, parseProjects, family,
 	};
 });

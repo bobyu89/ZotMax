@@ -219,5 +219,7 @@
 	"段（或以上）每段只引用一篇時提醒（2–10）": "or more paragraphs in a row that each cite only one paper (2–10)",
 	"在 Zotero 分類上按右鍵 → ZotMax → 缺口論證卡（目前分類）…：只針對可以論證的缺口（還沒有研究的「介入 × 結果」組合、有 RCT 卻沒有系統性回顧），你點了才建立卡片，存在 30 評讀與綜整/缺口論證。缺口是從 AI 筆記的字詞推算的，不是系統性檢索；「已確認不是漏找」由你自己勾，理由由你寫。": "Right-click a Zotero collection → ZotMax → Gap argument cards (current collection)…. It only covers gaps you can argue for (an intervention × outcome pair with no studies yet, or RCTs but no systematic review), and creates a card only when you click. Cards are saved in 30 Appraisal and Synthesis/Gap arguments. The gaps are worked out from the words in your AI notes, not from a systematic search: you tick “Confirmed not a search miss” yourself, and you write the reasons.",
 	"建立論證卡時，查 PubMed「介入 AND 結果」的筆數（會連到 NCBI；關掉時只給檢索式）": "When creating a gap card, look up the number of PubMed hits for “intervention AND outcome” (connects to NCBI; when off, you only get the search string)",
-	"。": "."
+	"。": ".",
+	"在 Obsidian 裡也能存證據摘記、寫主張。選用的，不裝也能用 ZotMax。": "Save evidence notes and write claims in Obsidian too. Optional: ZotMax works without it.",
+	"安裝 Obsidian 外掛": "Install the Obsidian plugin"
 }

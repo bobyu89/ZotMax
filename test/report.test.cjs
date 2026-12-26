@@ -169,7 +169,7 @@ test("identityDiff: the switches that differ from the stored identity (an unknow
 	assert.deepEqual(R.identityDiff(F.FEATURES, Object.assign(values("complete"), { pubmedWatch: false }), "complete"),
 		{ identity: "complete", on: [], off: ["pubmedWatch"] });
 	assert.deepEqual(R.identityDiff(F.FEATURES, values("graduate"), "guided"), { identity: "graduate", on: [], off: [] });
-	assert.equal(R.identityDiff(F.FEATURES, values("clinical"), "graduate").off.length, 12);
+	assert.equal(R.identityDiff(F.FEATURES, values("clinical"), "graduate").off.length, 13);
 	assert.deepEqual(Object.keys(R.IDENTITY_LABELS), F.IDENTITY_ORDER);
 	for (let name of F.IDENTITY_ORDER) {
 		assert.equal(R.IDENTITY_LABELS[name], `${F.IDENTITIES[name].icon} ${F.IDENTITIES[name].label}`);

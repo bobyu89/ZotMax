@@ -1,6 +1,7 @@
 name: pages
 
-# Publishes site/ (install wizard index.html + literature search search.html + appraisal checklists appraisal.html) to GitHub Pages: https://bobyu89.github.io/ZotMax/
+# Publishes site/ (install wizard index.html + class exercise classroom.html + literature search search.html + appraisal checklists appraisal.html) to GitHub Pages: https://bobyu89.github.io/ZotMax/
+# ZotMax-Class.zip, ZotMax-Class-en.zip and ZotMax-Obsidian.zip are committed: npm run build makes them (siteBundles() in scripts/build.mjs).
 # appraisal.html loads the shared checklist catalog, copied from content/appraisal-tools.js at deploy time (site/appraisal-tools.js is git-ignored).
 # search.html loads the shared query checker (檢索式體檢), copied from content/query-check.js the same way (site/query-check.js is git-ignored).
 on:

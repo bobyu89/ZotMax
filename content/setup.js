@@ -100,7 +100,7 @@
 		identityWillOff: ["zotero-bridge-setup-identity-will-off", "會關掉：{ $list }（筆記和資料都保留，之後可以再打開）"],
 		identityDefault: ["zotero-bridge-identity-default-tag", "預設"],
 		identity_graduate: ["zotero-bridge-identity-graduate", "🎓 研究生論文"],
-		identity_graduate_desc: ["zotero-bridge-identity-graduate-desc", "寫碩博士論文：研究主題精靈、PICO、檢索與引文追蹤、每日新文獻、篩選與 PRISMA、AI 筆記與評讀、GRADE、草稿健檢和進度報告都打開；AI 寫的文獻探討草稿、自動分類、群島地圖等選用功能先關著。"],
+		identity_graduate_desc: ["zotero-bridge-identity-graduate-desc", "寫碩博士論文：研究主題精靈、PICO、檢索與引文追蹤、每日新文獻、篩選與 PRISMA、AI 筆記與評讀、證據摘記、GRADE、草稿健檢和進度報告都打開；AI 寫的文獻探討草稿、自動分類、群島地圖等選用功能先關著。"],
 		identity_clinical: ["zotero-bridge-identity-clinical", "🩺 臨床 EBP 報告"],
 		identity_clinical_desc: ["zotero-bridge-identity-clinical-desc", "寫實證讀書報告、案例分析或臨床 EBP 報告：PICO 問題卡、醫學文獻快速搜尋（6S）、檢索日誌、篩選、評讀表與評讀陪練、AI 筆記、PICO 表和中文 APA；每日機器人、寫作工具和選用功能先關著。"],
 		identity_complete: ["zotero-bridge-identity-complete", "⚙️ 完整"],

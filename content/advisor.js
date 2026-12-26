@@ -401,27 +401,30 @@
 	}
 
 	/**
-	 * From the previous report: carry = its 【決定】 questions not ticked (the line as written: tag, text and links), unless
-	 * the current note (a same-day rebuild) has them already; decided = the ticked ones not yet in the decision log
-	 * (`%% q:<hash> %%`): [{ text, links, qhash, date }]. Reports without tags give nothing.
+	 * From the previous report: carry = its 【決定】 and 【卡關】 questions not ticked (the line as written: tag, text and
+	 * links); none on a same-day rebuild, where today's list already has them, without the ones the user deleted. A
+	 * 【卡關】 only when it has a checkbox, as reports up to 1.3.1 gave it none and nobody could mark it solved. decided = the ticked 【決定】 not yet in the
+	 * decision log (`%% q:<hash> %%`): [{ text, links, qhash, date }]. Reports without tags give nothing.
 	 */
 	function decisionCarry(previousNote, currentNote, logText) {
 		let P = progressReport();
 		let heading = "本次想討論的問題";
 		let items = P.parseChecklist(P.extractSection(previousNote || "", heading));
-		let current = new Set(P.parseLines(P.extractSection(currentNote || "", heading)));
+		// Empty when today's report was made without that section
+		let listed = !!P.extractSection(currentNote || "", heading);
 		let fm = core.splitFrontmatter(String(previousNote || "")).frontmatter || "";
 		let date = core.frontmatterScalar(fm, "date");
 		let log = String(logText || "");
 		let carry = [];
 		let decided = [];
 		for (let q of items) {
-			if (tagOf(q.text) === "卡關" && !q.done && !current.has(q.text)) carry.push(q.text);
-			if (tagOf(q.text) !== "決定") continue;
+			let tag = tagOf(q.text);
+			if (tag !== "決定" && !(tag === "卡關" && q.box)) continue;
 			if (!q.done) {
-				if (!current.has(q.text)) carry.push(q.text);
+				if (!listed) carry.push(q.text);
 				continue;
 			}
+			if (tag !== "決定") continue;
 			let qhash = hash(q.text);
 			if (log.includes(`%% q:${qhash} %%`)) continue;
 			decided.push(Object.assign(splitQuestion(q.text), { qhash, date }));
@@ -1078,7 +1081,8 @@
 					chaseRound: Number.isFinite(round) && round > 0 ? round : null, limits: [] };
 				let coll = collectionFor(fmText(n.fm.zotero));
 				if (coll) {
-					let log0 = z.searchLog && featureOn("searchLog") ? await z.searchLog.summaryFor(coll) : null;
+					// An unreadable log costs only its own facts
+					let log0 = z.searchLog && featureOn("searchLog") ? await z.searchLog.summaryFor(coll).catch(e => log(e)) : null;
 					if (log0 && log0.hasLog) {
 						review.databases = log0.databases.map(d => d.name);
 						review.limits = log0.entries.filter(e => e.kind === "search" && e.limits).map(e => ({ database: e.database, limits: e.limits, reason: e.limitsReason || "" }));

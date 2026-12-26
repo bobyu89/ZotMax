@@ -33,7 +33,7 @@ test("an evidence note reads as a note: the sentence first, as typed; then the q
 
 test("text can't change the note: headings, embeds, links, HTML, tasks and comments stay text, and come back unchanged", () => {
 	for (let text of ["# 標題\n> 引用\n---", "![[秘密]] 和 [[連結]]", "<script>alert(1)</script><img src=x>", "- [ ] 不是下一步\n- 一般的清單", "%% 註解 %% `code` \\* 100%",
-		"```\ncode\n```", "| a | b |", "OR = 1.2 [0.7~0.8] n_1 *重要*"]) {
+		"```\ncode\n```", "| a | b |", "OR = 1.2 [0.7~0.8] n_1 *重要*", "第一句\n--\n第二句\n=\n第三句\n-", "費用\n$$\n沒關"]) {
 		for (let field of ["text", "quote"]) {
 			let file = R.note(Object.assign({}, EVIDENCE, { next: "" }, { [field]: text }), { lang: "zh-TW" });
 			let r = R.parse(file);
@@ -41,6 +41,8 @@ test("text can't change the note: headings, embeds, links, HTML, tasks and comme
 			assert.deepEqual(r.steps, [], text);
 			let body = R.split(file).body;
 			assert.doesNotMatch(body.replace(/\\[[!<%]/g, ""), /!\[\[|(?<!\])<script|(?<!\\)<img|%%/, text);
+			// A line of only - or = under a sentence would turn that sentence into a heading; an open $$ takes in the rest of the note
+			assert.doesNotMatch(body, /^[ \t]*(-+|=+|\$\$)$/m, text);
 		}
 	}
 	assert.throws(() => R.note(Object.assign({}, EVIDENCE, { uri: "javascript:alert(1)" })), /Invalid link/);
@@ -75,6 +77,19 @@ test("a next step is a task line, so any Markdown app can finish it; tick() chan
 	assert.equal(R.openSteps(rows).length, 1);
 });
 
+test("reword() changes that open step only, also a second one; a next step's own sentence keeps its copy", () => {
+	let next = R.note({ id: "next-1234", type: "next", project: EVIDENCE.project, name: "跌倒", time: TIME, text: "寫信問圖書館" }, { lang: "zh-TW" });
+	let fresh = R.reword(next, "寫信問圖書館", "問 [[圖書館]]");
+	assert.equal(R.parse(fresh).text, "問 [[圖書館]]");
+	assert.equal(R.properties(R.split(fresh).fm).zm_text, "問 [[圖書館]]");
+	assert.equal(R.split(fresh).body, R.split(next).body.replace("寫信問圖書館", "問 \\[\\[圖書館]]"));
+	let two = `${R.note(EVIDENCE, { lang: "zh-TW" })}- [ ] 第二步\n- [x] 做過的\n`;
+	assert.equal(R.reword(two, "第二步", "改成這樣"), two.replace("第二步", "改成這樣"));
+	assert.equal(R.reword(two, "做過的", "x"), two, "a finished step stays as it is");
+	assert.equal(R.reword(two, "沒有這一步", "x"), two);
+	assert.throws(() => R.reword(two, "第二步", "  "), /Empty/);
+});
+
 test("a claim names its evidence with a role; revise() keeps what the student added", () => {
 	let links = [
 		{ role: "support", id: EVIDENCE.id, path: "ZotMax/Records/2026-12-26 運動組跌倒少三成.md", text: "運動組跌倒少三成 [x]|y", paper: "Chen 與 Smith（2024）" },
@@ -96,6 +111,18 @@ test("a claim names its evidence with a role; revise() keeps what the student ad
 	assert.match(next, /\n- Not comparable: \[\[/);
 	assert.doesNotMatch(next, /支持：/);
 	assert.equal(R.revise(file, {}), file);
+	// What the student wrote behind the evidence stays, also when Obsidian shortened the link; new evidence comes below
+	let noted = file.replace("|社區]]", "|社區]]，只當背景").replace("[[ZotMax/Records/b|", "[[b|") + "\n別的\n";
+	let kept = R.revise(noted, { links: [{ role: "support", id: "33333333", path: "ZotMax/Records/c.md", text: "新的" }, { ...links[1], role: "indirect" }] }, { lang: "zh-TW" });
+	assert.equal(R.split(kept).body, "\n住院病人的運動可能減少跌倒\n\n- 間接：[[ZotMax/Records/b|社區]]，只當背景\n- 支持：[[ZotMax/Records/c|新的]]\n\n別的\n");
+	assert.deepEqual(R.parse(kept).refs.map(x => x.id), ["33333333", "22222222"]);
+	// A link the student wrote in a line they leave as it is stays a link
+	let linked = file.replace(/(---\n\n)/, "$1參考 [[Chen 2024]] 的 **表 2**\n");
+	assert.notEqual(linked, file);
+	let sentence = R.parse(linked).text;
+	assert.match(sentence, /^參考 \[\[Chen 2024\]\] 的 \*\*表 2\*\*\n/);
+	assert.match(R.revise(linked, { text: `我再${sentence}，和 [[別篇]]` }), /\n我再參考 \[\[Chen 2024\]\] 的 \*\*表 2\*\*\n[^]*，和 \\\[\\\[別篇\]\]/);
+	assert.match(R.revise(linked, { text: `${sentence}\n多一行` }), /\n參考 \[\[Chen 2024\]\] 的 \*\*表 2\*\*\n[^]*\n多一行\n/);
 	assert.throws(() => R.revise(file.replace("zm_version: 1", "zm_version: 9"), { text: "x" }), /can change/);
 	// The step of an evidence note: changed, then removed
 	let ev = R.revise(R.note(EVIDENCE, { lang: "zh-TW" }), { next: "問老師" });
@@ -111,6 +138,22 @@ test("passage(): a highlight of ZotMax's own note, selected in the source or in 
 	assert.deepEqual(R.passage("🟡Falls decreased by 30% · p. 5"), { quote: "Falls decreased by 30%", uri: "", page: "5" });
 	assert.deepEqual(R.passage("> [!quote] 🟡 重要發現（1）\n> 第一句\n> 第二句 [[x|連結]]"), { quote: "第一句\n第二句 連結", uri: "", page: "" });
 	assert.equal(R.passage("p < .05 [0.7, 0.8]").quote, "p < .05 [0.7, 0.8]");
+	// The whole item: neither the meaning of the colour nor the student's comment is the paper's text
+	let classic = core.buildObsidianNote(null, sampleItem(), { aiMarkdown: AI_MD, layout: "classic" }).split("\n");
+	assert.equal(R.passage(classic.find(l => /== 重要發現 · \[p/.test(l))).quote, "Falls decreased by 30%");
+	let at = classic.findIndex(l => /💬 key result/.test(l));
+	assert.equal(R.passage(classic.slice(at - 1, at + 3).join("\n")).quote, "Falls decreased by 30%");
+	assert.equal(R.passage([...classic.slice(at - 1, at + 3), "> - ==🟡Second== · [p. 6](zotero://open-pdf/library/items/PDF00001?page=6)"].join("\n")).quote, "Falls decreased by 30%\nSecond");
+	// An underline, tags, a passage that begins or ends inside a highlight, colours in the middle of a full text
+	let link = "[p. 5](zotero://open-pdf/library/items/PDF00001?page=5)";
+	assert.equal(R.passage(`- 🟡 <u>CO<sub>2</sub> fell</u> · ${link}\n  #方法`).quote, "CO2 fell");
+	assert.equal(R.passage("==🔵Falls decr").quote, "Falls decr");
+	assert.equal(R.passage(`by 30%== · ${link}`).quote, "by 30%");
+	assert.equal(R.passage("Twelve weeks. ==🟡Falls fell== after that, if a == b.").quote, "Twelve weeks. Falls fell after that, if a == b.");
+	assert.equal(R.passage("Twelve weeks. 🟡Falls fell after that.").quote, "Twelve weeks. Falls fell after that.");
+	assert.equal(R.passage(`- 🟣 *[圖片註記]* · ${link}\n  💬 我的`).quote, "", "a picture has no words to quote");
+	assert.equal(R.passage("🟣 [Image annotation] · p. 5").quote, "");
+	assert.equal(R.passage("[Table 2]").quote, "[Table 2]");
 });
 
 test("file names say what is inside and work on Windows; citations in both languages", () => {
@@ -118,6 +161,7 @@ test("file names say what is inside and work on Windows; citations in both langu
 	assert.equal(R.fileName({ time: TIME, text: "a/b: c? [[d]]..." }), "2026-12-26 a b c d");
 	assert.equal(R.fileName({ time: TIME, text: "???" }), "2026-12-26");
 	assert.equal([...R.fileName({ time: TIME, text: "😀".repeat(40) })].length, 11 + 24);
+	assert.equal(R.fileName({ time: TIME, text: "Exercise probably reduces falls in hospital, but not yet at home" }), "2026-12-26 Exercise probably reduces falls in hospital, but");
 	assert.deepEqual([["Chen, Mei"], ["Chen, Mei", "Smith, John"], ["陳美玲", "林大明", "王小明"], []].map(a => R.cite(a, 2024, "zh-TW")),
 		["Chen（2024）", "Chen 與 Smith（2024）", "陳美玲 等（2024）", ""]);
 	assert.equal(R.cite(["Chen, Mei", "Smith, John", "Li, X"], "", "en-US"), "Chen et al. (n.d.)");

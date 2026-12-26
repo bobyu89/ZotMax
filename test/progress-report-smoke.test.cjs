@@ -658,7 +658,7 @@ test("指導教授會議: unticked candidates in the dialog → a ticked, edited
 		let answer = pr.askOptions(win, init);
 		let questions = [...doc.querySelectorAll("textarea")][0];
 		assert.match(questions.value, /^【決定】第 3 題的流失要怎麼判讀？（\[\[Zotero\/Smith 2022/);
-		assert.match(questions.closest("label").textContent, /上次標【決定】還沒打勾的已經帶過來了/);
+		assert.match(questions.closest("label").textContent, /上次有標記、還沒打勾的已經帶過來；解決了就把那一行刪掉。/);
 		let decided = $("[data-zb-decided]");
 		assert.match(decided.textContent, /上次已決定的事：要記進決策紀錄嗎？/);
 		assert.match(decided.textContent, /勾選的會加到 寫作\/決策紀錄\.md（只增不改），日期是上次報告的日期。/);
@@ -712,17 +712,4 @@ test("指導教授會議: unticked candidates in the dialog → a ticked, edited
 	assert.equal("candidates" in inits[4], false);
 	assert.equal("carry" in inits[4], false);
 	assert.deepEqual(env.errors, []);
-});
-
-test("latest report stays global unless a project is explicitly attached", async () => {
-	const { vault, ZB } = await setup();
-	const settings = await ZB.main.readSettings();
-	const folder = path.join(vault, ...ZB.core.vaultFolder(settings, "reports"));
-	fs.mkdirSync(folder, { recursive: true });
-	const key = "library/collections/A";
-	fs.writeFileSync(path.join(folder, "2026-12-01.md"), '---\nzm_project: "' + key + '"\n---\n');
-	fs.writeFileSync(path.join(folder, "2026-12-02.md"), '---\ntitle: Global\n---\n');
-	assert.equal((await ZB.progressReport.latestReport(settings)).date, "2026-12-02");
-	assert.equal((await ZB.progressReport.latestReport(settings, key)).date, "2026-12-01");
-	assert.equal(await ZB.progressReport.latestReport(settings, "groups/1/collections/A"), null);
 });

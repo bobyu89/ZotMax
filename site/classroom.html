@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>課堂練習｜ZotMax</title>
+<meta name="description" content="讀兩篇虛構的研究，寫下你敢說到哪裡，再對照重點。不用安裝，手機也可以。A short critical appraisal exercise, also in English.">
+<meta name="theme-color" content="#16233F">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="zb.css">
+<style>
+/* 一欄，最寬 720px：兩篇研究 → 寫判斷 → 對照重點 → 帶走 → 電腦上怎麼打開 → 接著做 */
+main.shell, .pagehead, footer.foot { max-width: calc(720px + 2 * var(--gutter)); }
+.shell > * { min-width: 0; }
+/* 中文標題和按鈕在標點或空格換行，不要把詞拆開 */
+h1, h2, .btn { word-break: keep-all; }
+.btn { white-space: normal; text-wrap: balance; }
+
+.study { display: grid; grid-template-columns: 4em minmax(0, 1fr); gap: 4px 14px; align-items: baseline; }
+.study h3 { font-size: 16px; white-space: nowrap; }
+.study + .study { border-top: 1px solid var(--line); padding-top: 16px; }
+@media (max-width: 560px) { .study { grid-template-columns: minmax(0, 1fr); } }
+
+.field { display: grid; gap: 4px; }
+.field .lbl { font-size: 16px; margin: 0; }
+.field .small { margin-bottom: 4px; }
+.after { display: grid; gap: 8px; justify-items: start; }
+
+.points { border: 0; margin: 0; padding: 0; display: grid; gap: 2px; min-width: 0; }
+.points legend { padding: 0; margin-bottom: 6px; }
+.points label { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 12px; padding: 8px 0; cursor: pointer; }
+.points input { margin-top: 5px; }
+
+.take { display: flex; flex-wrap: wrap; gap: 10px; }
+.take textarea { flex: 1 1 100%; }
+.status:empty { display: none; }
+/* 手機和平板打不開課堂資料夾：留一個安靜的連結就好 */
+@media (pointer: coarse) {
+  .take .btn { flex: 1 1 100%; }
+  .take .btn.zip, .take .btn.zip:hover { background: none; border-color: transparent; color: var(--pen); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+}
+
+.steps { margin: 0; padding-left: 1.5em; display: grid; gap: 10px; }
+.steps li { padding-left: 4px; }
+details.more .body { font-size: 15px; gap: 14px; }
+details.more > summary { font-size: 16px; }
+@media (min-width: 720px) { details.more > summary { padding-inline: 28px; } details.more .body { padding: 0 28px 24px; } }
+
+.lang { font: inherit; font-size: 14px; font-weight: 600; color: var(--mast-ink); background: none; border: 1px solid var(--mast-muted); border-radius: 6px; padding: 4px 12px; min-height: 32px; cursor: pointer; }
+.lang:hover { border-color: var(--mast-ink); }
+.mast nav { margin-left: auto; }
+@media (max-width: 640px) { .mast nav { order: 1; flex: 1 1 100%; } }
+@media (pointer: coarse) { .lang { min-height: 40px; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-device" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></symbol>
+</svg>
+
+<noscript>
+  <main class="shell">
+    <h1>課堂練習</h1>
+    <p>這一頁要打開 JavaScript 才能寫。也可以下載<a href="ZotMax-Class.zip" download>課堂資料夾（.zip）</a>，題目和對照重點都在裡面的 01-Practice.md。</p>
+    <p lang="en">This page needs JavaScript. You can also download the <a href="ZotMax-Class-en.zip" download>class folder (.zip)</a>: the exercise and the points to check are in 01-Practice.md.</p>
+  </main>
+</noscript>
+
+<!-- 文字都在下面的 TEXTS，兩種語言共用這一份結構：data-t 是文字，data-h 是含連結的文字 -->
+<div id="page" hidden>
+<a class="skip" href="#answer" data-t="skip"></a>
+<header class="mast">
+  <div class="mast-in">
+    <span class="home"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg><a href="./" data-t="home"></a></span>
+    <nav data-label="site">
+      <a href="search.html" data-only="zh">🔎 醫學文獻快速搜尋</a>
+      <a href="appraisal.html" data-only="zh">📋 文獻評讀表</a>
+      <a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/README.md" target="_blank" rel="noopener" data-only="en">User guide</a>
+      <span class="here" aria-current="page" data-t="here"></span>
+    </nav>
+    <button type="button" class="lang" id="lang" data-t="other"></button>
+  </div>
+</header>
+
+<div class="pagehead">
+  <h1 data-t="h1"></h1>
+  <p data-t="intro"></p>
+</div>
+
+<main class="shell">
+  <section class="card" aria-labelledby="h-studies">
+    <h2 id="h-studies" data-t="title"></h2>
+    <p class="note info" data-t="fiction"></p>
+    <div class="study"><h3 data-t="nameA"></h3><p data-t="studyA"></p></div>
+    <div class="study"><h3 data-t="nameB"></h3><p data-t="studyB"></p></div>
+  </section>
+
+  <form class="card" id="write" aria-labelledby="h-write">
+    <h2 id="h-write" data-t="write"></h2>
+    <div class="field">
+      <label class="lbl" for="answer" data-t="askAnswer"></label>
+      <p class="small" id="answer-help" data-t="helpAnswer"></p>
+      <textarea id="answer" rows="4" aria-describedby="answer-help"></textarea>
+    </div>
+    <div class="field">
+      <label class="lbl" for="next" data-t="askNext"></label>
+      <p class="small" id="next-help" data-t="helpNext"></p>
+      <input type="text" id="next" autocomplete="off" aria-describedby="next-help">
+    </div>
+    <div class="after">
+      <button class="btn" type="submit" id="show" data-t="show"></button>
+      <p class="status" id="show-status" role="status"></p>
+      <p class="small"><span data-t="privacy"></span> <button type="button" class="linkbtn" id="clear" data-t="clear" hidden></button></p>
+    </div>
+  </form>
+
+  <section class="card" id="check" aria-labelledby="h-check" hidden>
+    <h2 id="h-check" tabindex="-1" data-t="check"></h2>
+    <fieldset class="points" id="points"><legend data-t="checkAsk"></legend></fieldset>
+    <div class="field">
+      <label class="lbl" for="more" data-t="askMore"></label>
+      <p class="small" id="more-help" data-t="helpMore"></p>
+      <textarea id="more" rows="3" aria-describedby="more-help"></textarea>
+    </div>
+  </section>
+
+  <section class="card" id="take" aria-labelledby="h-take" hidden>
+    <h2 id="h-take" data-t="take"></h2>
+    <div class="take">
+      <button type="button" class="btn" id="copy" data-t="copy"></button>
+      <button type="button" class="btn ghost" id="md" data-t="md"></button>
+      <button type="button" class="btn ghost zip" id="zip" data-t="zip"></button>
+      <textarea id="manual" rows="8" readonly hidden data-label="manual"></textarea>
+    </div>
+    <p class="status" id="take-status" role="status"></p>
+  </section>
+
+  <details class="more" id="obsidian">
+    <summary data-t="open"></summary>
+    <div class="body">
+      <p data-t="openWhy"></p>
+      <ol class="steps" id="steps"></ol>
+      <p data-h="blank"></p>
+    </div>
+  </details>
+
+  <section class="card" aria-labelledby="h-go">
+    <h2 id="h-go" data-t="go"></h2>
+    <p data-t="goText"></p>
+    <div class="row"><a class="btn ghost" id="goLink" data-t="goLink"></a></div>
+    <p class="small" data-h="teachers"></p>
+  </section>
+</main>
+
+<footer class="foot">
+  <span data-h="foot"></span>
+</footer>
+</div>
+
+<script src="lesson.js"></script>
+<script>
+(function () {
+  var GUIDE = 'https://github.com/bobyu89/ZotMax/blob/main/docs/guide/';
+  var ISSUE = 'https://github.com/bobyu89/ZotMax/issues/new?template=';
+  // 兩種語言的 key 要一樣（test/classroom.test.cjs）。題目、對照重點和標題也寫進筆記，要和
+  // obsidian/starter/<語言>/01-Practice.md 一字不差；Obsidian 的按鈕名稱照它的介面。
+  var TEXTS = {
+    zh: {
+      lang: 'zh-Hant', pageTitle: '課堂練習｜ZotMax', other: 'English', otherLang: 'en', colon: '：',
+      skip: '跳到寫判斷', site: '網站', home: '← ZotMax 安裝精靈', here: '課堂練習',
+      h1: '兩篇研究，你敢說到哪裡？',
+      intro: '讀兩篇虛構的研究，寫下你敢說的，再對照重點。不用安裝，也不打分數。',
+      title: '用 AI 提示，學生的臨床推理會變好嗎？',
+      fiction: '兩篇都是虛構的，請勿引用。',
+      nameA: '研究甲', nameB: '研究乙',
+      studyA: '60 位護理系學生隨機分成兩組，評估同一個模擬病人。看得到 AI 提示的一組，20 項評估平均完成 18 項；沒有提示的一組完成 14 項（相差 4 項，95% 信賴區間 3 到 5）。研究當天就結束。',
+      studyB: '另一所學校的一個班，42 人，用了兩週 AI 提示。停用一週後做新的案例，臨床推理測驗平均 71 分；使用前是 70 分（滿分 100，相差 1 分，95% 信賴區間 −3 到 5）。沒有對照班。',
+      write: '寫下你的判斷',
+      askAnswer: '根據這兩篇，你現在敢說什麼？',
+      helpAnswer: '一到兩句就好。寫下你看到什麼，和還不能說什麼。',
+      askNext: '我的下一步（可以不寫）',
+      helpNext: '寫一件下次坐下來就能做的事，例如用哪些關鍵字、找哪一種研究。',
+      show: '寫好了，看對照重點',
+      empty: '先在上面寫一句，再來對照。',
+      privacy: '你寫的字只留在這個分頁，關掉就清除，不會傳出去。請不要輸入病人資料。',
+      clear: '清空重寫', clearAsk: '清空你寫的字，從頭開始？',
+      check: '對照重點',
+      checkAsk: '你有寫到這幾點嗎？寫到的就打勾，沒寫到的可以補。',
+      points: [
+        '甲是隨機分組，可以說：看得到 AI 提示時，學生當場完成的評估比較多。拿掉提示以後還是不是這樣，甲沒有量。',
+        '兩篇量的東西不一樣：甲算的是完成幾項評估，乙考的是臨床推理。結果不同，不等於互相矛盾；做得多，也不等於推理得好。',
+        '乙只差 1 分，信賴區間從 −3 到 5，包含 0。這是「看不出差別」，不是「證明沒有效」。',
+        '乙沒有對照班。分數沒變，也可能有別的原因，例如新的案例比較難。'
+      ],
+      askMore: '想補一句？（可以不寫）',
+      helpMore: '會另外放在「對照後補上」，你第一次寫的不會動。',
+      take: '帶走你寫的',
+      copy: '複製我的答案', md: '下載筆記（.md）', zip: '下載 Obsidian 課堂資料夾（.zip，電腦用）',
+      copied: '已複製，貼到 LINE、Notion 或 Word 都可以。',
+      copyFailed: '沒辦法自動複製。請選取下面的文字，自己複製。', manual: '你寫的內容',
+      mdDone: '已下載 ZotMax-Practice.md，用記事本、Obsidian 或任何筆記軟體都能打開。',
+      zipWait: '正在準備課堂資料夾…',
+      zipDone: '已下載 ZotMax-Class.zip，你寫的已經放在裡面。接著看下面的步驟。',
+      zipFailed: '沒有拿到課堂資料夾，可能是網路斷了。等一下再按一次，或先按「下載筆記（.md）」。',
+      zipFile: 'ZotMax-Class.zip',
+      myAnswer: '我的判斷', myMore: '對照後補上', myNext: '我的下一步',
+      noteStudies: '兩篇研究', noteCheck: '對照重點（寫好再打開）', noteAsk: '你有寫到這幾點嗎？沒寫到的，可以補在「我的判斷」下面。',
+      copyNote: '（課堂練習，兩篇虛構的研究）',
+      open: '在電腦上用 Obsidian 打開',
+      openWhy: '課堂資料夾就是一個放筆記的資料夾，用 Obsidian 打開，下次可以接著寫。學校電腦不能安裝程式的話，按「複製我的答案」帶走就好。',
+      steps: [
+        '先裝好 <a href="https://obsidian.md/download" target="_blank" rel="noopener">Obsidian</a>（免費，不用註冊）。',
+        '把剛才下載的 ZotMax-Class.zip 解壓縮。Windows：在檔案上按右鍵，選「解壓縮全部」。Mac：按兩下；用 Safari 下載的通常已經自動解開。',
+        '把解開的 ZotMax-Class 資料夾搬到「文件」。用學校電腦的話，下課前把整個資料夾複製到隨身碟或雲端，電腦重開機可能會清掉。',
+        '打開 Obsidian，在「開啟資料夾為儲存庫」按「開啟」，選那個資料夾，裡面要直接看得到 00-Start。已經在用 Obsidian 的話，先按左下角的儲存庫名稱，選「管理儲存庫...」。',
+        'Obsidian 會問「您信任此儲存庫的作者嗎？」，按「在受限模式下瀏覽儲存庫」就好。沒有問，通常是選到外面一層，重選一次。如果按了「信任作者並啟用外掛程式」，會多開一個設定視窗，關掉就好。',
+        '第一頁就是你寫的判斷。關掉 Obsidian 再打開，它還在，就完成了。'
+      ],
+      blank: '還沒下載，或老師要發空白的：<a href="ZotMax-Class.zip" download>下載空白的課堂資料夾（.zip）</a>，打開後按第一頁的「課堂練習」開始寫。',
+      go: '接著讀自己的文獻',
+      goText: 'ZotMax 是裝在 Zotero 裡的外掛，筆記可以放 Obsidian、一般資料夾、Notion，或只留在 Zotero。',
+      goLink: '看安裝精靈', goHref: './#install',
+      teachers: '老師：<a href="' + GUIDE + 'classroom.md" target="_blank" rel="noopener">怎麼用這一頁上課</a>',
+      foot: '<a href="' + ISSUE + 'bug.yml" target="_blank" rel="noopener">回報問題</a> · <a href="' + ISSUE + 'feedback.yml" target="_blank" rel="noopener">試用回饋</a>（公開討論，請勿附上個案資料）'
+    },
+    en: {
+      lang: 'en', pageTitle: 'Practice exercise | ZotMax', other: '中文', otherLang: 'zh-Hant', colon: ': ',
+      skip: 'Skip to writing', site: 'Website', home: '← ZotMax', here: 'Practice exercise',
+      h1: 'Two studies: how much can you claim?',
+      intro: 'Read two invented studies, write down what you think you can say, then check it against a few key points. Nothing to install, and no score.',
+      title: 'Do AI hints improve students’ clinical reasoning?',
+      fiction: 'Both studies are invented for this exercise. Please don’t cite them.',
+      nameA: 'Study A', nameB: 'Study B',
+      studyA: 'Sixty nursing students were randomly assigned to two groups and assessed the same simulated patient. The group that could see AI hints completed 18 of 20 assessment items on average; the group without hints completed 14 (difference 4 items, 95% CI 3 to 5). The study ended the same day.',
+      studyB: 'At another school, one class of 42 students used AI hints for two weeks. One week after they stopped, they worked through a new case and scored 71 out of 100 on average on a clinical reasoning test; before the two weeks, the average was 70 (difference 1 point, 95% CI −3 to 5). There was no comparison class.',
+      write: 'Write down what you think',
+      askAnswer: 'What can you say from these two studies?',
+      helpAnswer: 'One or two sentences are enough. Write what you see, and what you can’t say yet.',
+      askNext: 'My next step (optional)',
+      helpNext: 'One thing you could start on next time you sit down, for example which keywords to search or what kind of study to look for.',
+      show: 'Done. Show me the points to check',
+      empty: 'Write a sentence above first, then check it.',
+      privacy: 'What you write stays in this tab and is gone when you close it. Nothing is sent anywhere. Please don’t enter patient data.',
+      clear: 'Clear and start over', clearAsk: 'Clear everything you wrote and start over?',
+      check: 'Points to check',
+      checkAsk: 'Did you mention these? Tick the ones you did. You can add the others below.',
+      points: [
+        'Study A assigned students at random, so you can say that students completed more of the assessment while they could see the AI hints. It didn’t measure what happens once the hints are gone.',
+        'The two studies measured different things: A counted completed items, B tested clinical reasoning. Different results don’t mean that they contradict each other, and completing more items is not the same as reasoning better.',
+        'In study B the difference is 1 point, and the confidence interval runs from −3 to 5, which includes 0. That means “no difference was shown”, not “AI hints were shown not to work”.',
+        'Study B had no comparison class. The score may have stayed the same for other reasons, for example because the new case was harder.'
+      ],
+      askMore: 'Anything to add? (optional)',
+      helpMore: 'This goes under “Added after checking”. Your first answer stays as you wrote it.',
+      take: 'Take it with you',
+      copy: 'Copy my answer', md: 'Download the note (.md)', zip: 'Download the class folder for Obsidian (.zip, for a computer)',
+      copied: 'Copied. Paste it into Word, Notion or a message.',
+      copyFailed: 'Your browser didn’t allow copying. Select the text below and copy it yourself.', manual: 'What you wrote',
+      mdDone: 'Downloaded ZotMax-Practice.md. It opens in Notepad, TextEdit, Obsidian or any other notes app.',
+      zipWait: 'Preparing the class folder…',
+      zipDone: 'Downloaded ZotMax-Class-en.zip, with what you wrote inside. The steps below show how to open it.',
+      zipFailed: 'The class folder couldn’t be downloaded. You may be offline. Try again in a moment, or choose “Download the note (.md)”.',
+      zipFile: 'ZotMax-Class-en.zip',
+      myAnswer: 'My conclusion', myMore: 'Added after checking', myNext: 'My next step',
+      noteStudies: 'The two studies', noteCheck: 'Points to check (open this after writing)', noteAsk: 'Did you mention these? You can add the others under “My conclusion”.',
+      copyNote: ' (practice exercise, two invented studies)',
+      open: 'Open it in Obsidian on a computer',
+      openWhy: 'The class folder is an ordinary folder with notes. Open it in Obsidian and you can carry on writing next time. If you can’t install programs on this computer, “Copy my answer” is all you need.',
+      steps: [
+        'Install <a href="https://obsidian.md/download" target="_blank" rel="noopener">Obsidian</a> first (free, no account needed).',
+        'Unzip ZotMax-Class-en.zip, the file you just downloaded. Windows: right-click it and choose “Extract All”. Mac: double-click it; Safari has usually unzipped it already.',
+        'Move the unzipped ZotMax-Class-en folder to Documents. On a shared computer, copy the whole folder to a USB stick or cloud storage before you leave: files may be wiped when the computer restarts.',
+        'Open Obsidian. Next to “Open folder as vault”, select “Open” and choose that folder. You should see 00-Start directly inside it. If you already use Obsidian, first select the vault name at the bottom left, then “Manage vaults...”.',
+        'Obsidian asks “Do you trust the author of this vault?” Select “Browse vault in Restricted Mode”. If it doesn’t ask, you have probably chosen the folder one level up; choose again. If you selected “Trust author and enable plugins”, a settings window opens; just close it.',
+        'The first page shows your conclusion. Close Obsidian and open it again: if your words are still there, you are done.'
+      ],
+      blank: 'Nothing downloaded yet, or you need a blank one for your class? <a href="ZotMax-Class-en.zip" download>Download a blank class folder (.zip)</a>, open it and follow the link “practice exercise” on the first page.',
+      go: 'Next: your own papers',
+      goText: 'ZotMax is a plugin for Zotero. Your notes can live in Obsidian, an ordinary folder, Notion, or only in Zotero.',
+      goLink: 'Getting started with ZotMax', goHref: GUIDE + 'en/setup.md',
+      teachers: 'Teachers: <a href="' + GUIDE + 'en/classroom.md" target="_blank" rel="noopener">how to use this page in class</a>',
+      foot: '<a href="' + ISSUE + 'bug.yml" target="_blank" rel="noopener">Report a problem</a> · <a href="' + ISSUE + 'feedback.yml" target="_blank" rel="noopener">Give feedback</a> (public, so please don’t include patient data)'
+    }
+  };
+
+  function $(id) { return document.getElementById(id); }
+  var FIELDS = ['answer', 'next', 'more'];
+  var KEY = 'zotmax-classroom';
+  // 只存在這個分頁（共用電腦也不會留給下一個人）；瀏覽器不能儲存時照常可以寫
+  var store = {
+    get: function () { try { return JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch (e) { return {}; } },
+    set: function (v) { try { sessionStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} },
+    clear: function () { try { sessionStorage.removeItem(KEY); } catch (e) {} }
+  };
+  var saved = store.get();
+  var shown = false, t;
+
+  // 語言：網址的 ?lang= 優先，再看瀏覽器；瀏覽器不是中文就用英文
+  function firstLanguage() {
+    var asked = /[?&]lang=(zh|en)/i.exec(location.search);
+    return asked ? asked[1].toLowerCase() : /^zh/i.test((navigator.languages && navigator.languages[0]) || navigator.language || '') ? 'zh' : 'en';
+  }
+
+  function render(lang) {
+    t = TEXTS[lang];
+    document.documentElement.lang = t.lang;
+    document.title = t.pageTitle;
+    document.querySelectorAll('[data-t]').forEach(function (el) { el.textContent = t[el.dataset.t]; });
+    document.querySelectorAll('[data-h]').forEach(function (el) { el.innerHTML = t[el.dataset.h]; });
+    document.querySelectorAll('[data-label]').forEach(function (el) { el.setAttribute('aria-label', t[el.dataset.label]); });
+    document.querySelectorAll('[data-only]').forEach(function (el) { el.hidden = el.dataset.only !== lang; });
+    $('lang').lang = t.otherLang;
+    $('goLink').href = t.goHref;
+    $('steps').innerHTML = t.steps.map(function (s) { return '<li>' + s + '</li>'; }).join('');
+    document.querySelectorAll('#points span').forEach(function (el, i) { el.textContent = t.points[i]; });
+    ['show-status', 'take-status'].forEach(function (id) { $(id).textContent = ''; });
+    $('manual').hidden = true;
+  }
+
+  function words() { return { answer: $('answer').value, more: $('more').value, next: $('next').value }; }
+  function boxes() { return Array.prototype.slice.call(document.querySelectorAll('#points input')); }
+  function remember() {
+    var w = words();
+    w.shown = shown;
+    w.checks = boxes().map(function (b) { return b.checked; });
+    store.set(w);
+  }
+  function refresh() {
+    var written = !!$('answer').value.trim();
+    $('show').setAttribute('aria-disabled', String(!written));
+    $('show').hidden = shown;
+    $('check').hidden = $('take').hidden = !shown;
+    $('clear').hidden = !shown && !FIELDS.some(function (id) { return $(id).value; });
+  }
+
+  TEXTS.zh.points.forEach(function () {
+    var label = document.createElement('label'), box = document.createElement('input');
+    box.type = 'checkbox';
+    box.addEventListener('change', remember);
+    label.append(box, document.createElement('span'));
+    $('points').append(label);
+  });
+  FIELDS.forEach(function (id) {
+    if (typeof saved[id] === 'string') $(id).value = saved[id];
+    $(id).addEventListener('input', function () { $('show-status').textContent = ''; refresh(); remember(); });
+  });
+  if (Array.isArray(saved.checks)) boxes().forEach(function (b, i) { b.checked = saved.checks[i] === true; });
+  shown = saved.shown === true;
+  render(firstLanguage());
+  refresh();
+  $('page').hidden = false;
+
+  $('lang').addEventListener('click', function () {
+    var lang = t === TEXTS.zh ? 'en' : 'zh';
+    render(lang);
+    try { history.replaceState(null, '', '?lang=' + lang + location.hash); } catch (e) {}
+  });
+  // Enter 在「我的下一步」會送出表單，等於按按鈕
+  $('write').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!$('answer').value.trim()) { $('show-status').textContent = t.empty; $('answer').focus(); return; }
+    if (shown) return;
+    shown = true;
+    refresh(); remember();
+    $('h-check').focus();
+  });
+  $('clear').addEventListener('click', function () {
+    if (!window.confirm(t.clearAsk)) return;
+    FIELDS.forEach(function (id) { $(id).value = ''; });
+    boxes().forEach(function (b) { b.checked = false; });
+    shown = false;
+    store.clear();
+    render(t === TEXTS.zh ? 'zh' : 'en');
+    refresh();
+    $('answer').focus();
+  });
+
+  function done(text) { $('take-status').textContent = text; }
+  function download(blob, name) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+  }
+  $('copy').addEventListener('click', function () {
+    var now = t, text = lessonCopy(t, words());
+    $('manual').hidden = true;
+    new Promise(function (ok) { ok(navigator.clipboard.writeText(text)); }).then(function () { done(now.copied); }, function () {
+      $('manual').value = text;
+      $('manual').hidden = false;
+      done(now.copyFailed);
+      $('manual').focus();
+      $('manual').select();
+    });
+  });
+  $('md').addEventListener('click', function () {
+    download(new Blob([lessonNote(t, words())], { type: 'text/markdown;charset=utf-8' }), 'ZotMax-Practice.md');
+    done(t.mdDone);
+  });
+  $('zip').addEventListener('click', function () {
+    var now = t, note = lessonNote(t, words());
+    $('zip').disabled = true;
+    done(now.zipWait);
+    fetch(now.zipFile, { credentials: 'omit' }).then(function (r) {
+      if (!r.ok) throw Error(r.status);
+      return r.arrayBuffer();
+    }).then(function (bytes) {
+      download(lessonZip(bytes, note), now.zipFile);
+      done(now.zipDone);
+      $('obsidian').open = true;
+    }).catch(function () { done(now.zipFailed); }).then(function () { $('zip').disabled = false; });
+  });
+  if (location.hash === '#obsidian') { $('obsidian').open = true; $('obsidian').scrollIntoView(); }
+})();
+</script>
+</body>
+</html>

@@ -201,17 +201,21 @@ test("decisionCarry: unticked 【決定】 carried with links, ticked → decide
 		"4. [x] 【決定】已經記過的事",
 		"5. 【卡關】收案太慢",
 		"6. [x] 【卡關】已排除的問題",
+		"7. [ ] 【卡關】CINAHL 帳號打不開",
 	].join("\n"));
 	let logged = `### 2026-10-01｜已經記過的事\n- 決定：已經記過的事\n%% q:${A.hash("【決定】已經記過的事")} %%\n`;
 	let r = A.decisionCarry(prev, "", logged);
-	assert.deepEqual(r.carry, ["【決定】只收 2015 年以後的研究？（[[Zotero/Reviews/跌倒|跌倒]]）", "【卡關】收案太慢"]);
+	assert.deepEqual(r.carry, ["【決定】只收 2015 年以後的研究？（[[Zotero/Reviews/跌倒|跌倒]]）", "【卡關】CINAHL 帳號打不開"], "the 【卡關】 without a checkbox is from 1.3.1 or earlier");
 	assert.deepEqual(r.decided, [{
 		text: "排除失智症病人？", links: [{ target: "Zotero/10 文獻/p1", label: "Smith 2022" }, { target: "Zotero/10 文獻/p2", label: "Lee 2021" }],
 		qhash: A.hash("【決定】排除失智症病人？（[[Zotero/10 文獻/p1|Smith 2022]]、[[Zotero/10 文獻/p2|Lee 2021]]）"), date: "2026-10-01",
 	}]);
-	// A same-day rebuild already has the carried line: not again
+	// A same-day rebuild: today's list stands, a line the user deleted as solved doesn't come back
 	let current = report("1. [ ] 【決定】只收 2015 年以後的研究？（[[Zotero/Reviews/跌倒|跌倒]]）", "2026-10-15");
-	assert.deepEqual(A.decisionCarry(prev, current, "").carry, ["【卡關】收案太慢"]);
+	assert.deepEqual(A.decisionCarry(prev, current, "").carry, []);
+	assert.deepEqual(A.decisionCarry(prev, report("（未填寫）", "2026-10-15"), "").carry, []);
+	// … unless today's report was made without the questions
+	assert.equal(A.decisionCarry(prev, "---\ndate: 2026-10-15\n---\n## 本期閱讀\n", "").carry.length, 2);
 	// Old numbered reports and reports without tags: nothing
 	assert.deepEqual(A.decisionCarry(report("1. 樣本數怎麼估？\n2. 收案場域？"), "", ""), { carry: [], decided: [] });
 	assert.deepEqual(A.decisionCarry("", "", ""), { carry: [], decided: [] });

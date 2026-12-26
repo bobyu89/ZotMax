@@ -50,5 +50,6 @@
 	"資料夾已經是新的結構。": "The folders already have the new structure.",
 	"整理失敗：{0}": "Couldn't organise the folders: {0}",
 	"安裝中…": "Installing…",
-	"讀取 Notion 欄位中…": "Reading the Notion columns…"
+	"讀取 Notion 欄位中…": "Reading the Notion columns…",
+	"沒有裝好：{0}": "Not installed: {0}"
 }

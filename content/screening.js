@@ -454,6 +454,7 @@
 		["reasonWithoutExclude", "warn", "有排除原因，但全文決定不是「排除」（原因不計入）"],
 		["countMismatch", "warn", "計數不一致"],
 		// Added by generateReportNow from search-log.js reconcile(); computePrisma() never raises it
+		// (logUnreadable: from there too, with its own message)
 		["logMismatch", "warn", "檢索日誌和來源標籤的筆數對不上（只提醒，PRISMA 辨識數仍用 Zotero 標籤計數）"],
 		["taPending", "info", "尚未完成標題摘要篩選（沒有決定或「待定」）"],
 		["ftPending", "info", "已通過標題摘要篩選，但還沒有全文決定"],
@@ -1526,16 +1527,62 @@
 		let key = collectionKey(collection);
 		let base = core.sanitizeFilename(collection.name);
 		let target = null;
-		for (let i = 0; ; i++) {
-			let name = i === 0 ? base : base + " (" + collection.key + ")" + (i === 1 ? "" : " (" + i + ")");
+		let owner = "";
+		for (let name of [base, `${base} (${collection.key})`]) {
 			let path = PathUtils.join(dir, name + ".md");
 			let existing = (await IOUtils.exists(path)) ? await IOUtils.readUTF8(path) : null;
-			let owner = existing === null ? "" : core.frontmatterScalar(core.splitFrontmatter(existing).frontmatter || "", "zotero_collection");
-			// A key in a filename is not proof of ownership.
+			// An empty note (Obsidian makes one when a link to it is clicked first) is taken over
+			if (existing !== null && !existing.trim()) existing = null;
+			owner = existing === null ? "" : core.frontmatterScalar(core.splitFrontmatter(existing).frontmatter || "", "zotero_collection");
+			// The second name has the collection key in it, so it is this collection's either way
 			target = { dir, dirParts, name, path, existing };
-			if (existing === null || owner === key) break;
+			if (existing === null || owner === key) return target;
 		}
+		if (owner) throw new Error(`「${target.name}.md」是另一個分類的筆記，所以沒有寫入。請把那個檔案改名，再產生一次。`);
 		return target;
+	}
+
+	// What ZotMax last wrote as 「<note> 證據表.csv」, kept in the managed block (as the decision log keeps its %% q:… %%):
+	// in the note rather than a pref, so another computer with the same vault knows it too
+	const CSV_MARK_RE = /^%% zotmax-csv:([\w-]+) %%[ \t]*$/m;
+
+	/**
+	 * A fingerprint of a file's bytes: Excel's changes needn't be valid UTF-8 (it saves Big5 in Taiwan). Without the
+	 * CRs: a vault synced with Git gets other line ends on the next computer, which is no change of the user's.
+	 */
+	function fingerprint(bytes) {
+		let h = 0x811c9dc5;
+		let n = 0;
+		for (let b of bytes) {
+			if (b === 13) continue;
+			h = Math.imul(h ^ b, 0x01000193) >>> 0;
+			n++;
+		}
+		return `${n.toString(36)}-${h.toString(16).padStart(8, "0")}`;
+	}
+
+	/**
+	 * The evidence table next to the note, always under the same name. A file that isn't what ZotMax last wrote there
+	 * (edited, or saved again by Excel) is kept under another name first. Returns { mark, kept: its new name or "" }.
+	 */
+	async function writeEvidenceCSV(target, csv, lastMark) {
+		let path = PathUtils.join(target.dir, `${target.name} 證據表.csv`);
+		let mark = fingerprint(new TextEncoder().encode(csv));
+		let kept = "";
+		if (await IOUtils.exists(path)) {
+			let have = fingerprint(await IOUtils.read(path));
+			if (have === mark) return { mark, kept };
+			if (have !== lastMark) {
+				let d = new Date();
+				let day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, "0")).join("-");
+				for (let i = 1; !kept || await IOUtils.exists(PathUtils.join(target.dir, kept)); i++) {
+					kept = `${target.name} 證據表（保留 ${day}${i > 1 ? ` (${i})` : ""}）.csv`;
+				}
+				await IOUtils.move(path, PathUtils.join(target.dir, kept), { noOverwrite: true });
+			}
+		}
+		await IOUtils.writeUTF8(path, csv);
+		return { mark, kept };
 	}
 
 	function generateReport(collection) {
@@ -1669,9 +1716,23 @@
 				}
 				catch (e) {
 					Zotero.logError(e);
+					let at = result.issues.findIndex(i => i.level === "info");
+					result.issues.splice(at < 0 ? result.issues.length : at, 0, {
+						code: "logUnreadable", level: "warn", records: [],
+						message: "檢索日誌的檔案讀不到，所以這次沒有「檢索紀錄對帳」。打開這個分類的「檢索日誌」看說明，處理好再產生一次",
+					});
 				}
 			}
-			let target = settings.vaultPath ? await reviewNotePath(settings, collection) : null;
+			// A plain notes folder (settings.app "folder") is named as such
+			let place = settings.app === "folder" ? "筆記資料夾" : "Obsidian";
+			let target = null;
+			// A note that can't be used must not keep the Notion page from being updated
+			try {
+				if (settings.vaultPath) target = await reviewNotePath(settings, collection);
+			}
+			catch (e) {
+				errors.push(`${place}：${e.message || e}`);
+			}
 			// 🩺 檢索健康檢查: signals and questions only; the stop reason is the user's (read, never written)
 			if (Zotero.Prefs.get(PREF + "screening.healthCheck", true) !== false) {
 				try {
@@ -1705,28 +1766,31 @@
 				}
 			}
 			if (target) {
-				// A plain notes folder (settings.app "folder") is named as such
-				let place = settings.app === "folder" ? "筆記資料夾" : "Obsidian";
 				line.setText(`寫入 ${place}…`);
+				let csv = false;
 				try {
 					await IOUtils.makeDirectory(target.dir, { createAncestors: true, ignoreExisting: true });
-					// Preserve edited CSVs and reuse matching exports.
-					let csv = buildCSV(rows);
-					for (let i = 1; ; i++) {
-						let stem = target.name + (i === 1 ? "" : " (" + i + ")");
-						let file = `${stem} 證據表.csv`;
-						let path = PathUtils.join(target.dir, file);
-						if (!(await IOUtils.exists(path))) await IOUtils.writeUTF8(path, csv, { mode: "create" });
-						else if ((await IOUtils.readUTF8(path)).replace(/^\ufeff/, "") !== csv.replace(/^\ufeff/, "")) continue;
-						meta.csvPath = [...target.dirParts, file].join("/");
-						break;
+					let mark = (CSV_MARK_RE.exec(target.existing || "") || [])[1] || "";
+					// Its own try: a CSV held by Excel must not stop the note
+					try {
+						let written = await writeEvidenceCSV(target, buildCSV(rows), mark);
+						mark = written.mark;
+						csv = true;
+						if (written.kept) pw.addDescription(`原來的證據表可能有你改過的內容，已另存成「${written.kept}」；新的表寫在原來的檔名。`);
 					}
+					catch (e) {
+						Zotero.logError(e);
+					}
+					if (await IOUtils.exists(PathUtils.join(target.dir, `${target.name} 證據表.csv`))) meta.csvPath = [...target.dirParts, `${target.name} 證據表.csv`].join("/");
 					let layout = core.layoutPref();
 					let section = buildReviewSection(result, rows, Object.assign({}, meta, { links: true, layout }));
+					if (mark) section += `\n\n%% zotmax-csv:${mark} %%`;
 					let placeholders = meta.health ? { [STOP_KEY]: "\"\"" } : null;
 					let text = buildReviewNote(target.existing, frontmatterFor(result, meta), meta.title, section, undefined, { layout, placeholders });
 					if (text !== target.existing) await IOUtils.writeUTF8(target.path, text);
-					outputs.push(`${place}（${[...target.dirParts, target.name + ".md"].join("/")}）`, "CSV");
+					outputs.push(`${place}（${[...target.dirParts, target.name + ".md"].join("/")}）`);
+					if (csv) outputs.push("CSV");
+					else errors.push("證據表 CSV 沒有寫入，檔案可能正在 Excel 裡開著；關掉 Excel 再產生一次。筆記已經更新。");
 				}
 				catch (e) {
 					errors.push(`${place}：${e.message || e}`);

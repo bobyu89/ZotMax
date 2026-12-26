@@ -223,6 +223,15 @@ function makeEnv(prefs) {
 			startCloseTimer() {}
 		},
 		isWin: false,
+		// Files of the add-on: the companion's are made by the build (scripts/build.mjs)
+		File: {
+			getContentsFromURLAsync: async (url) => {
+				let { companionFiles } = await import("../scripts/build.mjs");
+				let f = companionFiles().find(c => url === `${ROOT_URI}content/companion/${c.name}`);
+				if (!f) throw new Error(`no file ${url}`);
+				return f.data.toString("utf8");
+			},
+		},
 		launchURL: (u) => { launched.push(u); },
 		logError: (e) => { errors.push(e); },
 		debug: () => {},
@@ -734,3 +743,91 @@ for (let kind of ["stub", "real"]) {
 		assert.deepEqual(env.errors, []);
 	});
 }
+
+// ---------- the Obsidian plugin (companion.js) ----------
+
+test("安裝 Obsidian 外掛: a button for an Obsidian vault only; one press installs, says what to do next, then 已是最新版", async (t) => {
+	let vault = await tempVault(t);
+	let plugin = path.join(vault, ".obsidian", "plugins", "zotmax");
+	let version = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8")).version;
+	let env = await boot("real", { [P + "obsidian.vaultPath"]: vault });
+	let p = openPane(env);
+	await p.api.refreshCompanion();
+	// Obsidian hasn't opened the folder: what to do first, no button
+	assert.ok(p.hidden("#zb-companion-install"));
+	assert.match(p.$("#zb-companion-line").textContent, /先用 Obsidian 打開這個資料夾一次/);
+	await fsp.mkdir(path.join(vault, ".obsidian"));
+	await p.api.refreshCompanion();
+	assert.ok(p.shown("#zb-companion-install"));
+	let button = p.$("#zb-companion-install");
+	let line = p.$("#zb-companion-line");
+	assert.equal(button.getAttribute("label"), "安裝 Obsidian 外掛");
+	assert.equal(line.textContent, "在 Obsidian 裡也能存證據摘記、寫主張。選用的，不裝也能用 ZotMax。");
+	assert.equal(button.getAttribute("aria-describedby"), line.id);
+	assert.equal(fs.existsSync(plugin), false, "looking writes nothing");
+	for (let words of ["安裝 Obsidian 外掛", "community plugin", "證據摘記"]) {
+		p.api.search(words);
+		assert.ok(!p.$('[data-zb-section="obsidian"]').classList.contains("zb-search-miss"), words);
+	}
+	p.api.search("");
+
+	// Pressed with the keyboard (jsdom can't focus a XUL button)
+	let doc = button.ownerDocument;
+	Object.defineProperty(doc, "activeElement", { value: button, configurable: true });
+	p.command("#zb-companion-install");
+	delete doc.activeElement;
+	await until(() => p.hidden("#zb-companion-line"), "installed");
+	assert.equal(doc.activeElement, p.$("#zb-companion-status"), "the button is gone; the keyboard goes on from the message");
+	assert.deepEqual((await fsp.readdir(plugin)).sort(), ["main.js", "manifest.json", "styles.css"]);
+	assert.equal(fs.existsSync(path.join(vault, ".obsidian", "community-plugins.json")), false);
+	assert.ok(fs.existsSync(path.join(vault, "ZotMax", "projects.json")));
+	let status = p.$("#zb-companion-status");
+	assert.equal(status.getAttribute("role"), "status");
+	assert.match(status.textContent, /^已放進 Obsidian。關掉 Obsidian 再打開/);
+	assert.match(status.textContent, /「離開受限模式」/, "a new vault starts in Obsidian's restricted mode");
+	assert.equal(p.shown("#zb-companion-install"), false);
+
+	// The next time the pane opens
+	await p.api.refreshCompanion();
+	assert.equal(status.textContent, "");
+	assert.equal(line.textContent, `Obsidian 外掛已是最新版（${version}）`);
+	assert.ok(p.shown("#zb-companion-line"));
+	// An older copy
+	await fsp.writeFile(path.join(plugin, "manifest.json"), "{\"version\":\"0.9.0\"}");
+	await p.api.refreshCompanion();
+	assert.equal(button.getAttribute("label"), `更新 Obsidian 外掛（0.9.0 → ${version}）`);
+	await p.api.installCompanion();
+	assert.equal(status.textContent, `已更新成 ${version}。關掉 Obsidian 再打開，就會用新版。`);
+	// A plain folder: gone
+	env.Zotero.Prefs.set(P + "notes.app", "folder");
+	await until(() => p.hidden("#zb-companion"), "a plain folder has no Obsidian plugin");
+	p.unload();
+	assert.deepEqual(env.errors, []);
+});
+
+test("安裝 Obsidian 外掛: a failed write says so and the button stays; choosing another folder meanwhile leaves no message there", async (t) => {
+	let vault = await tempVault(t);
+	let other = await tempVault(t);
+	for (let v of [vault, other]) await fsp.mkdir(path.join(v, ".obsidian"));
+	let env = await boot("real", { [P + "obsidian.vaultPath"]: vault });
+	let p = openPane(env);
+	let write = env.IOUtils.writeUTF8;
+	env.IOUtils.writeUTF8 = async () => {
+		throw new Error("磁碟滿了");
+	};
+	await p.api.installCompanion();
+	assert.equal(p.$("#zb-companion-status").textContent, "沒有裝好：磁碟滿了");
+	assert.ok(p.shown("#zb-companion-install"));
+	assert.equal(p.$("#zb-companion-install").hasAttribute("disabled"), false);
+	assert.equal(env.errors.splice(0).length, 1);
+	env.IOUtils.writeUTF8 = async (file, text) => {
+		await write(file, text);
+		if (file.endsWith("manifest.json")) env.Zotero.Prefs.set(P + "obsidian.vaultPath", other);
+	};
+	await p.api.installCompanion();
+	assert.ok(fs.existsSync(path.join(vault, ".obsidian", "plugins", "zotmax", "manifest.json")));
+	assert.equal(fs.existsSync(path.join(other, ".obsidian", "plugins")), false);
+	assert.equal(p.$("#zb-companion-status").textContent, "");
+	assert.ok(p.shown("#zb-companion-install"), "the other vault has no copy");
+	p.unload();
+});

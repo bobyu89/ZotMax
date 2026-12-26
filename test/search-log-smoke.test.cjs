@@ -28,6 +28,7 @@ function makeEnv({ prefs, dataDir, confirm = () => true }) {
 	let clipboard = [];
 	let confirms = [];
 	let tagNames = new Map();
+	let locked = new Set();
 
 	class MockItem {
 		constructor(type, fields = {}) {
@@ -140,8 +141,21 @@ function makeEnv({ prefs, dataDir, confirm = () => true }) {
 
 	let IOUtils = {
 		exists: async p => fs.existsSync(p),
-		readUTF8: async p => fsp.readFile(p, "utf8"),
-		writeUTF8: async (p, t) => fsp.writeFile(p, t, "utf8"),
+		// As Gecko's: bytes that aren't UTF-8 are refused, and the old file becomes the backup
+		readUTF8: async (p) => {
+			if (locked.has(p)) throw new Error(`Could not open \`${p}': NS_ERROR_FILE_IS_LOCKED`);
+			try {
+				return new TextDecoder("utf-8", { fatal: true }).decode(await fsp.readFile(p));
+			}
+			catch (e) {
+				throw new Error(`Could not read \`${p}': file is not UTF-8 encoded`);
+			}
+		},
+		writeUTF8: async (p, t, opts = {}) => {
+			if (opts.backupFile && fs.existsSync(p)) await fsp.rename(p, opts.backupFile);
+			await fsp.writeFile(p, t, "utf8");
+		},
+		move: async (from, to) => fsp.rename(from, to),
 		makeDirectory: async p => fsp.mkdir(p, { recursive: true }),
 		getChildren: async p => (await fsp.readdir(p)).map(name => path.join(p, name)),
 		stat: async (p) => {
@@ -174,7 +188,7 @@ function makeEnv({ prefs, dataDir, confirm = () => true }) {
 	});
 	vm.runInContext(fs.readFileSync(path.join(ROOT, "bootstrap.js"), "utf8"), context, { filename: "bootstrap.js" });
 	return {
-		context, Zotero, MockItem, items, descriptions, progressLines, errors, observers, launched, clipboard, confirms, prefStore, tagNames, window, addCollection,
+		context, Zotero, MockItem, items, descriptions, progressLines, errors, observers, launched, clipboard, confirms, prefStore, tagNames, locked, window, addCollection,
 		setActiveCollection: (c) => { activeCollection = c; },
 	};
 }
@@ -459,15 +473,96 @@ test("without a vault the exports go where the PICO 表 goes; the switch off mak
 	same(env.errors, []);
 });
 
-test("a corrupt, future or mismatched search log cannot be overwritten", async () => {
-	let env = await setup({ noVault: true });
-	let c = env.addCollection(1, "課堂", []);
-	await env.log.append(c, { database: "PubMed", query: "education" });
-	let file = path.join(env.dataDir, "zotero-bridge", "search-log", "library_collections_COLL1.json");
-	let data = JSON.parse(fs.readFileSync(file, "utf8"));
-	for (let bad of ["{", "{}", JSON.stringify({ ...data, v: 2 }), JSON.stringify({ ...data, scope: "library" }), JSON.stringify({ ...data, entries: [null] })]) {
+const logFile = env => path.join(env.dataDir, "zotero-bridge", "search-log", "library_collections_COLL1.json");
+
+test("a damaged log file is made up from the vault note, whatever is wrong with it; reading changes nothing on disk", async () => {
+	for (let damage of [
+		raw => raw.slice(0, 200), () => "", () => "{}", () => Buffer.from([0x7b, 0xb6, 0x5e, 0xad]),
+		raw => JSON.stringify({ ...JSON.parse(raw), scope: "library" }), raw => JSON.stringify({ ...JSON.parse(raw), entries: [null] }),
+	]) {
+		let env = await setup();
+		let { log } = env;
+		let c = env.addCollection(1, "跌倒預防", []);
+		await log.append(c, { database: "PubMed", query: "falls[tiab]", hits: 120 });
+		await log.append(c, { database: "CINAHL", hits: 30 });
+		let file = logFile(env);
+		fs.rmSync(file + ".bak");
+		let bad = damage(fs.readFileSync(file, "utf8"));
 		fs.writeFileSync(file, bad);
-		await assert.rejects(env.log.append(c, { database: "Other", query: "test" }), /停止寫入/);
-		assert.equal(fs.readFileSync(file, "utf8"), bad);
+		let s = await log.summaryFor(c);
+		assert.equal(s.formal, 2);
+		assert.equal(Buffer.compare(fs.readFileSync(file), Buffer.from(bad)), 0, "a read leaves the file alone");
+		assert.equal(env.descriptions.length, 0);
+		// The next write puts the damaged file aside, writes the whole log and says so once
+		await log.append(c, { database: "華藝", hits: 7 });
+		let kept = path.join(path.dirname(file), "library_collections_COLL1.damaged-20261029.json");
+		assert.equal(Buffer.compare(fs.readFileSync(kept), Buffer.from(bad)), 0);
+		same(JSON.parse(fs.readFileSync(file, "utf8")).entries.map(e => e.database).sort(), ["CINAHL", "PubMed", "華藝"].sort());
+		same(env.descriptions, [`「跌倒預防」的檢索日誌檔案壞了，已從備份還原 2 筆。壞掉的檔案留在：${kept}`]);
+		await log.append(c, { database: "Embase" });
+		assert.equal(env.descriptions.length, 1);
 	}
+});
+
+test("without a vault the .bak of the last write brings a damaged log back; a lost file too", async () => {
+	let env = await setup({ noVault: true });
+	let { log } = env;
+	let c = env.addCollection(1, "課堂", []);
+	await log.append(c, { database: "PubMed" });
+	await log.append(c, { database: "CINAHL" });
+	fs.writeFileSync(logFile(env), "{");
+	await log.append(c, { database: "Embase" });
+	same((await log.read(c)).entries.map(e => e.database), ["PubMed", "Embase"]);
+	assert.match(env.descriptions.at(-1), /已從備份還原 1 筆/);
+	fs.writeFileSync(logFile(env), "{");
+	await log.append(c, { database: "Scopus" });
+	assert.ok(fs.existsSync(path.join(path.dirname(logFile(env)), "library_collections_COLL1.damaged-20261029-2.json")), "a second one the same day keeps the first");
+	fs.renameSync(logFile(env), logFile(env) + ".bak");
+	assert.equal((await log.read(c)).damaged, false);
+	same((await log.read(c)).entries.map(e => e.database), ["PubMed", "Scopus"]);
+});
+
+test("no copy to restore from, a newer ZotMax's log or a file in use: nothing is written, and the typed query is copied", async () => {
+	let env = await setup({ noVault: true });
+	let { log } = env;
+	let c = env.addCollection(1, "課堂", []);
+	await log.append(c, { database: "PubMed", query: "education" });
+	let file = logFile(env);
+	let good = fs.readFileSync(file, "utf8");
+	log.runtime.form = prefill => ({ entry: Object.assign({}, prefill, { database: "CINAHL", query: "(MH \"Education\")" }), collection: c });
+	let cases = [
+		["{", /「課堂」的檢索日誌檔案壞了，也找不到備份。這次沒有寫入/],
+		[JSON.stringify({ ...JSON.parse(good), v: 2 }), /是較新版的 ZotMax 寫的，請先更新這台電腦的 ZotMax/],
+		[good, /現在讀不到，可能有別的程式正在用/],
+	];
+	for (let [text, message] of cases) {
+		fs.writeFileSync(file, text);
+		if (text === good) env.locked.add(file);
+		await assert.rejects(log.append(c, { database: "Other" }), message);
+		await assert.rejects(log.summaryFor(c), message);
+		env.clipboard.length = 0;
+		assert.equal(await log.addEntry(env.window, { status: "formal" }, { collection: c }), null);
+		assert.match(env.descriptions.at(-1), message);
+		assert.match(env.descriptions.at(-1), /^沒有記下：[^]*\n你打的檢索式已經複製，可以先貼到別的地方。$/);
+		same(env.clipboard, ["(MH \"Education\")"]);
+		assert.equal(await log.logDedupe(c, { groups: 1 }), null, "an automatic entry is skipped, never thrown");
+		assert.equal(fs.readFileSync(file, "utf8"), text);
+		same(fs.readdirSync(path.dirname(file)), [path.basename(file)]);
+	}
+	// Without a query there is nothing to copy
+	log.runtime.form = prefill => ({ entry: Object.assign({}, prefill, { database: "CINAHL" }), collection: c });
+	await log.addEntry(env.window, { status: "formal" }, { collection: c });
+	assert.doesNotMatch(env.descriptions.at(-1), /已經複製/);
+});
+
+test("the vault note written by a newer ZotMax is left as it is", async () => {
+	let env = await setup();
+	let { log } = env;
+	let c = env.addCollection(1, "跌倒預防", []);
+	await log.append(c, { database: "PubMed" });
+	let notePath = path.join(env.vault, "Zotero", "Reviews", "檢索日誌", "跌倒預防.md");
+	let text = fs.readFileSync(notePath, "utf8").replace("{\"v\":1", "{\"v\":2");
+	fs.writeFileSync(notePath, text);
+	await assert.rejects(log.append(c, { database: "CINAHL" }), /較新版的 ZotMax/);
+	assert.equal(fs.readFileSync(notePath, "utf8"), text);
 });

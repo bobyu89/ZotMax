@@ -129,7 +129,8 @@ function makeEnv({ prefs, fetch, confirm = () => true }) {
 
 	let IOUtils = {
 		exists: async p => fs.existsSync(p),
-		readUTF8: async p => fsp.readFile(p, "utf8"),
+		// As Gecko's: refuses bytes that aren't UTF-8 (without dropping the BOM)
+		readUTF8: async p => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await fsp.readFile(p)),
 		writeUTF8: async (p, t) => fsp.writeFile(p, t, "utf8"),
 		makeDirectory: async p => fsp.mkdir(p, { recursive: true }),
 		read: async (p, opts = {}) => {
@@ -504,9 +505,13 @@ test("PRISMA note, CSV and Notion page for a collection; a rerun keeps the user'
 	await ZB.main.enqueue(() => {});
 	assert.deepEqual(env.errors, []);
 	let note2 = fs.readFileSync(notePath, "utf8");
-	assert.equal(fs.readFileSync(editedCSV, "utf8"), "reviewer edits");
-	assert.ok(fs.existsSync(path.join(path.dirname(notePath), "跌倒預防 SR (2) 證據表.csv")));
-	assert.ok(note2.includes("跌倒預防 SR (2) 證據表.csv"));
+	let keptCSVs = () => fs.readdirSync(path.dirname(notePath)).filter(f => /保留/.test(f));
+	assert.equal(keptCSVs().length, 1);
+	assert.match(keptCSVs()[0], /^跌倒預防 SR 證據表（保留 \d{4}-\d{2}-\d{2}）\.csv$/);
+	assert.equal(fs.readFileSync(path.join(path.dirname(notePath), keptCSVs()[0]), "utf8"), "reviewer edits");
+	assert.ok(env.descriptions.includes(`原來的證據表可能有你改過的內容，已另存成「${keptCSVs()[0]}」；新的表寫在原來的檔名。`));
+	assert.match(note2, /evidence_csv: "Zotero\/Reviews\/跌倒預防 SR 證據表\.csv"\n/);
+	assert.match(fs.readFileSync(editedCSV, "utf8"), /^\ufeff.*\r\n"Author1, 2024"/);
 	assert.match(note2, /reviewer2: "Lin"/);
 	assert.match(note2, /與第二位審查者討論\n$/);
 	assert.match(note2, /prisma_excluded_screening: 2\n/);
@@ -521,6 +526,13 @@ test("PRISMA note, CSV and Notion page for a collection; a rerun keeps the user'
 	assert.match(JSON.stringify(page.children), /語言不符（language） \(n = 1\)/);
 	// Blocks went in right after the anchor (no position API needed)
 	assert.ok(env.log.filter(l => l.method === "PATCH" && /^blocks\/rev-1\/children$/.test(l.path)).slice(-1)[0].body.after);
+
+	// ZotMax's own table is replaced, nothing is kept
+	let table = fs.readFileSync(editedCSV, "utf8");
+	inc2.fields.title = "A corrected title";
+	await ZB.screening.generateReport(collection);
+	assert.notEqual(fs.readFileSync(editedCSV, "utf8"), table);
+	assert.equal(keptCSVs().length, 1);
 
 	// The Notion page was deleted: a new one is made
 	env.notion.pages.get("rev-1").in_trash = true;
@@ -550,6 +562,94 @@ test("PRISMA note, CSV and Notion page for a collection; a rerun keeps the user'
 	let latest = [...env.notion.pages.values()].at(-1);
 	assert.equal(latest.children.filter(b => b.type === "table").length, 2, "Notion: the tables as before");
 	assert.deepEqual(env.errors, []);
+});
+
+test("the evidence table saved again by Excel in Big5, or held open by it, never stops the PRISMA note", async () => {
+	let env = await setup({ prefs: { "extensions.zotero-bridge.screening.notionParent": "" } });
+	let { ZB } = env.context;
+	let one = paper(env, 1, { tags: ["篩選/標題摘要/納入", "篩選/全文/納入"] });
+	let collection = env.addCollection(1, "跌倒預防 SR", [one]);
+	let dir = path.join(env.vault, "Zotero", "Reviews");
+	let csv = path.join(dir, "跌倒預防 SR 證據表.csv");
+	let run = () => ZB.screening.generateReport(collection);
+	let count = () => /prisma_included: (\d+)/.exec(fs.readFileSync(path.join(dir, "跌倒預防 SR.md"), "utf8"))[1];
+	let first = await run();
+	assert.deepEqual([...first.errors], []);
+	assert.equal(count(), "1");
+	// 「跌倒」 in Big5: Gecko's readUTF8 refuses it
+	let big5 = Buffer.from([0xb6, 0x5e, 0xad, 0xcb, 0x0d, 0x0a]);
+	fs.writeFileSync(csv, big5);
+	one.tags = ["篩選/標題摘要/排除"];
+	assert.deepEqual([...(await run()).errors], []);
+	assert.equal(count(), "0");
+	let kept = fs.readdirSync(dir).filter(f => /保留/.test(f));
+	assert.equal(kept.length, 1);
+	assert.equal(Buffer.compare(fs.readFileSync(path.join(dir, kept[0])), big5), 0);
+	// Git on the next computer changed only the line ends: not the user's change
+	fs.writeFileSync(csv, fs.readFileSync(csv, "utf8").replace(/\r\n/g, "\n"));
+	one.tags = ["篩選/標題摘要/納入", "篩選/全文/納入"];
+	await run();
+	assert.match(fs.readFileSync(csv, "utf8"), /\r\n"Author1, 2024"/);
+	assert.equal(fs.readdirSync(dir).filter(f => /保留/.test(f)).length, 1);
+	one.tags = ["篩選/標題摘要/排除"];
+	// Changed again the same day: a second kept file
+	fs.appendFileSync(csv, "x");
+	await run();
+	assert.equal(fs.readdirSync(dir).filter(f => /保留 .* \(2\)）\.csv$/.test(f)).length, 1);
+	// Open in Excel: the note is written, and the message says what to do
+	one.tags = ["篩選/標題摘要/納入", "篩選/全文/納入"];
+	let write = env.context.IOUtils.writeUTF8;
+	env.context.IOUtils.writeUTF8 = async (p, ...rest) => {
+		if (p.endsWith(".csv")) throw new Error("NS_ERROR_FILE_IS_LOCKED");
+		return write(p, ...rest);
+	};
+	let out = await run();
+	assert.deepEqual([...out.errors], ["證據表 CSV 沒有寫入，檔案可能正在 Excel 裡開著；關掉 Excel 再產生一次。筆記已經更新。"]);
+	assert.equal(count(), "1");
+	assert.ok(![...out.outputs].includes("CSV"));
+});
+
+test("the PRISMA note has two possible names: an empty note is taken over, one without its property stays this collection's", async () => {
+	let env = await setup({ prefs: { "extensions.zotero-bridge.screening.notionParent": "" } });
+	let { ZB } = env.context;
+	let dir = path.join(env.vault, "Zotero", "Reviews");
+	fs.mkdirSync(dir, { recursive: true });
+	let notes = () => fs.readdirSync(dir).filter(f => f.endsWith(".md")).sort();
+	fs.writeFileSync(path.join(dir, "A.md"), "\n");
+	await ZB.screening.generateReport(env.addCollection(1, "A", [paper(env, 1)]));
+	assert.deepEqual(notes(), ["A.md"]);
+	assert.match(fs.readFileSync(path.join(dir, "A.md"), "utf8"), /^---\ntitle: "A：篩選與 PRISMA 2020"/);
+	// Another collection called A; then the student removes the property from its note
+	let second = env.addCollection(2, "A", [paper(env, 2)]);
+	await ZB.screening.generateReport(second);
+	let file = path.join(dir, "A (COLL2).md");
+	fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/^zotero_collection: .*\n/m, "") + "停止搜尋的理由\n");
+	await ZB.screening.generateReport(second);
+	assert.deepEqual(notes(), ["A (COLL2).md", "A.md"]);
+	assert.match(fs.readFileSync(file, "utf8"), /zotero_collection: "library\/collections\/COLL2"[^]*停止搜尋的理由/);
+	// The second name really is another collection's: said, not numbered on
+	fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/^(zotero_collection: ".*)COLL2"/m, "$1COLL9\""));
+	let before = fs.readFileSync(file, "utf8");
+	// … and the Notion page is still updated
+	env.prefStore["extensions.zotero-bridge.screening.notionParent"] = "https://www.notion.so/Reviews-22222222222222222222222222222222";
+	let out = await ZB.screening.generateReport(second);
+	assert.equal(out.errors.length, 1);
+	assert.match(out.errors[0], /^Obsidian：「A \(COLL2\)\.md」是另一個分類的筆記，所以沒有寫入/);
+	assert.ok(env.descriptions.some(d => d.includes("「A (COLL2).md」是另一個分類的筆記")));
+	assert.deepEqual([...out.outputs], ["Notion"]);
+	assert.equal(fs.readFileSync(file, "utf8"), before);
+	assert.equal(fs.existsSync(path.join(dir, "A (COLL2) 證據表.csv")), true, "the earlier table stays");
+});
+
+test("an unreadable search log is named in the PRISMA note's checks", async () => {
+	let env = await setup({ prefs: { "extensions.zotero-bridge.screening.notionParent": "" } });
+	let { ZB } = env.context;
+	let collection = env.addCollection(1, "A", [paper(env, 1)]);
+	ZB.searchLog.summaryFor = async () => {
+		throw new Error("broken");
+	};
+	await ZB.screening.generateReport(collection);
+	assert.match(fs.readFileSync(path.join(env.vault, "Zotero", "Reviews", "A.md"), "utf8"), /⚠️ 檢索日誌的檔案讀不到，所以這次沒有「檢索紀錄對帳」/);
 });
 
 test("PRISMA without a selected collection or settings explains what is missing", async () => {

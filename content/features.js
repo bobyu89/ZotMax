@@ -24,7 +24,8 @@
  * skipped versions ends where 0.43.0 would have left it. Step 13 (0.44.0) pins every pref whose default
  * changed to its old default, so no switch changes its effective value, maps the profile to the closest
  * identity and asks for the one-time notice. Step 14 (1.0.0) writes the new 研究專案頁 switch on and pins
- * the notes place to Obsidian where a vault is set. A fresh profile gets nothing written.
+ * the notes place to Obsidian where a vault is set. Step 15 (1.4.0) writes the new 證據摘記與下一步 switch off, so
+ * nothing on their screen changes. A fresh profile gets nothing written.
  *
  * Pure catalog + functions over a prefs accessor, so Node tests can require this file.
  */
@@ -40,7 +41,7 @@
 	const PREF = "extensions.zotero-bridge.";
 	// Bumped when a later version needs another one-time migration (see MIGRATIONS)
 	const MIGRATION_PREF = "features.version";
-	const MIGRATION_VERSION = 14;
+	const MIGRATION_VERSION = 15;
 	// The identity the user chose (a string; invalid or empty = graduate) and the one-time upgrade
 	// notice of 0.44.0 ("" nothing to show, "pending" show it once, "done" shown or answered)
 	const IDENTITY_PREF = "features.identity";
@@ -64,7 +65,7 @@
 		graduate: {
 			icon: "🎓",
 			label: "研究生論文",
-			desc: "寫碩博士論文：研究主題精靈、PICO、檢索與引文追蹤、每日新文獻、篩選與 PRISMA、AI 筆記與評讀、GRADE、草稿健檢和進度報告都打開；AI 寫的文獻探討草稿、自動分類、群島地圖等選用功能先關著。",
+			desc: "寫碩博士論文：研究主題精靈、PICO、檢索與引文追蹤、每日新文獻、篩選與 PRISMA、AI 筆記與評讀、證據摘記、GRADE、草稿健檢和進度報告都打開；AI 寫的文獻探討草稿、自動分類、群島地圖等選用功能先關著。",
 			l10n: "zotero-bridge-identity-graduate",
 		},
 		clinical: {
@@ -173,6 +174,10 @@
 			usesAI: true, usesNetwork: true, requires: ["appraisalForm", "aiNotes"],
 			label: "評讀陪練",
 			desc: "自己答完評讀表後，請 AI 只看原文獨立作答，列出跟你不同的題目和原文依據；要不要改由你決定。執行前先告訴你預估費用。" },
+		// On for new thesis profiles; step 15 writes it off for existing ones (1.4.0 changes nothing on their screen)
+		{ id: "evidenceNotes", group: "read", pref: "feature.evidenceNotes", identities: G, since: 15,
+			label: "證據摘記與下一步",
+			desc: "在 ZotMax 面板把一段劃線存成證據摘記：一句自己的話，加上回到 PDF 的連結；在研究專案頁留下自己的下一步。" },
 		{ id: "grade", group: "read", pref: "feature.grade", identities: G, since: 7,
 			label: "GRADE 證據確定性",
 			desc: "每個結果指標分開評 GRADE 證據確定性：隨機試驗從「高」、觀察性研究從「低」開始，五個面向的升降級由你選並寫理由；提示取自評讀結果、AI 筆記的結論方向、樣本數和 PICO 問題卡。產出證據摘要表（Summary of Findings）、證據剖面、CSV，可貼進 Word。不連網，也不呼叫 AI。" },
@@ -616,6 +621,18 @@
 		return out;
 	}
 
+	/**
+	 * Step 15 (1.4.0, 證據摘記與下一步). A new profile (as step 13 decides it) gets nothing written: prefs.js has the
+	 * switch on. An existing one gets it written off, whatever its identity: an upgrade changes nothing on the
+	 * screen, the user turns it on in the settings. A value the profile has is kept. Returns { evidenceNotes }:
+	 * whether it was written.
+	 */
+	function migrateEvidenceNotes(s, ctx) {
+		if ((!ctx.done && !ctx.evidence.length) || ownValue(s, "feature.evidenceNotes")) return { evidenceNotes: false };
+		s.set("feature.evidenceNotes", false);
+		return { evidenceNotes: true };
+	}
+
 	// One-time steps, in order; MIGRATION_PREF records the last one done. Each step is its own entry,
 	// so steps from different branches merge as separate lines. run(s, ctx): ctx = { done (the version
 	// before this startup), evidence (set by step 1) }.
@@ -648,6 +665,8 @@
 		{ version: 13, run: (s, ctx) => migrateIdentity(s, ctx) },
 		// v1.0.0: 研究專案頁 (projectPage) written on, the notes place pinned to Obsidian where a vault is set
 		{ version: 14, run: (s, ctx) => migrateProjectPage(s, ctx) },
+		// v1.4.0: 證據摘記與下一步 (evidenceNotes) written off
+		{ version: 15, run: (s, ctx) => migrateEvidenceNotes(s, ctx) },
 	];
 
 	/**
@@ -672,8 +691,9 @@
 	/**
 	 * Once per profile and version, at startup: run the one-time steps this profile hasn't had yet.
 	 * Returns null when there was nothing to do, else { preset, evidence, steps, added, newSwitches,
-	 * fresh, identity, pinned, projectPage, notesApp } (preset/evidence from step 1 when it ran, else
-	 * preset null; fresh/identity/pinned from step 13; projectPage/notesApp from step 14).
+	 * fresh, identity, pinned, projectPage, notesApp, evidenceNotes } (preset/evidence from step 1 when it
+	 * ran, else preset null; fresh/identity/pinned from step 13; projectPage/notesApp from step 14; evidenceNotes
+	 * from step 15).
 	 */
 	function migrate() {
 		let s = recording(store());

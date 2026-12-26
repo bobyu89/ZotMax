@@ -47,6 +47,14 @@
   .col.mine li { font-size: 21px; }
 }
 
+/* 先做一題 */
+@media (min-width: 720px) {
+  .first { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .first > .small { grid-column: 1 / -1; }
+}
+.first > .btn { justify-self: start; }
+.first > .small { border-top: 1px solid var(--line); padding-top: 14px; }
+
 /* ---------- 一般段落 ---------- */
 .sec { display: grid; gap: 16px; }
 .sec > h2 { font-family: var(--font-hand); font-weight: 700; font-size: clamp(26px, 4.4vw, 34px); line-height: 1.3; margin: 0; letter-spacing: .02em; }
@@ -302,9 +310,11 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
     <span class="brand"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg>ZotMax</span>
     <nav aria-label="網站">
       <a href="#install">安裝精靈</a>
+      <a href="classroom.html">課堂練習</a>
       <a href="search.html">🔎 醫學文獻快速搜尋</a>
       <a href="appraisal.html">📋 文獻評讀表</a>
       <a href="https://github.com/bobyu89/ZotMax#readme" target="_blank" rel="noopener">說明（GitHub）</a>
+      <a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/README.md" lang="en" target="_blank" rel="noopener">English</a>
     </nav>
   </div>
 </header>
@@ -350,6 +360,16 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
       <p class="spec">Zotero 10 或 11（Windows／macOS）· Obsidian 1.14 以上、Notion 免費版，或都不用（一般資料夾）· AI 功能要自備 API 金鑰，依用量付費</p>
     </div>
   </article>
+
+  <!-- 還沒用過的人：先做一題；英文讀者：說明在 GitHub -->
+  <section class="card first" aria-labelledby="h-first">
+    <div class="head">
+      <h2 id="h-first">第一次用？先做一題</h2>
+      <p class="lead">讀兩篇虛構的研究，寫下你敢說到哪裡，再對照重點。不用安裝，手機也可以。老師也能拿來上課。</p>
+    </div>
+    <a class="btn ghost" href="classroom.html">做課堂練習</a>
+    <p class="small" lang="en">ZotMax is a Zotero 10/11 plugin that coaches you from research question to writing. It works in English: <a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/setup.md" target="_blank" rel="noopener">Getting started</a> · <a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/README.md" target="_blank" rel="noopener">User guide</a> · <a href="classroom.html?lang=en">Practice exercise</a>. The rest of this website is in Chinese.</p>
+  </section>
 
   <!-- 三個身分的功能開關 -->
   <section class="sec" aria-labelledby="h-presets">
@@ -539,7 +559,7 @@ nav.pager .hint { font-size: 13px; color: var(--ink-2); }
           <li><span>到 OpenRouter 用 Google 帳號（或 email）註冊登入。
             <span class="copyline"><a href="https://openrouter.ai/keys" target="_blank" rel="noopener">https://openrouter.ai/keys</a><button type="button" class="btn small ghost" data-copy="https://openrouter.ai/keys" data-what="OpenRouter 金鑰網址">複製</button></span></span></li>
           <li><span>按 <kbd class="long">Create API Key</kbd>，複製 <code>sk-or-</code> 開頭的金鑰。它只會顯示一次，先存在密碼管理程式。</span></li>
-          <li><span>不用綁信用卡、不儲值也能用：ZotMax 預設用 <code>openrouter/free</code>，自動挑免費模型，品質較不穩定。次數限制：沒有儲值時每天約 50 次（一篇的 AI 筆記算一次）；帳戶累計儲值滿 US$10 後提高到每天約 1000 次（以 OpenRouter 公告為準）。當天用完，ZotMax 會直接告訴你，隔天再同步就會補上。想要穩定，再到 <b>Credits</b> 儲值、在 ZotMax 設定換成付費模型。免費模型的提供者可能保留送出的內容，含病人資料時請改用付費模型或「網頁版 AI」。</span></li>
+          <li><span>不用綁信用卡、不儲值也能用：ZotMax 預設用 <code>openrouter/free</code>，自動挑免費模型，品質較不穩定。次數限制：沒有儲值時每天約 50 次（一篇的 AI 筆記算一次）；帳戶累計儲值滿 US$10 後提高到每天約 1000 次（以 OpenRouter 公告為準）。當天用完，ZotMax 會直接告訴你，隔天再同步就會補上。想要穩定，再到 <b>Credits</b> 儲值、在 ZotMax 設定換成付費模型。免費模型的提供者可能保留你送出的內容。不管用哪一種 AI，都不要送出可辨識病人的資料。</span></li>
         </ol>
         <ol class="how only-openai">
           <li><span>到 OpenAI 的 API 平台登入，先在 <b>Billing</b> 儲值。

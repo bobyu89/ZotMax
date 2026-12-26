@@ -199,7 +199,7 @@ test("5 閱讀與評讀: nothing started → todo; all read, verified and (GRADE
 	assert.deepEqual([noGrade.state, noGrade.lines], ["done", ["2 篇要讀：AI 筆記 2/2、已讀 2/2、評讀已核對 2/2"]]);
 	assert.equal(r({ total: 2, read: 2, status: 2, appraised: 0, verified: 0, grade: 1 }, offs("appraisalForm")).state, "done", "評讀表 off: reading is enough");
 	assert.equal(r({ total: 0 }).state, "todo");
-	assert.equal(r({}, offs("sync", "aiNotes", "appraisalForm", "appraisalCoach", "grade")).state, "off");
+	assert.equal(r({}, offs("sync", "aiNotes", "appraisalForm", "appraisalCoach", "grade", "evidenceNotes")).state, "off");
 });
 
 test("6 寫作: nothing → todo; any output → doing, never 完成; a report older than 14 days, the first gap card, then 草稿健檢", () => {

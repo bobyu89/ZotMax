@@ -123,3 +123,14 @@ test("broken or blocked storage does not break the wizard", () => {
 	blocked.doc.getElementById("nextBtn").click();
 	assert.deepEqual(blocked.ids(), ["download"]);
 });
+
+test("the home page leads to the class exercise and to the English guide", () => {
+	const { doc } = load();
+	assert.equal(doc.querySelector('.mast nav a[href="classroom.html"]').textContent, "課堂練習");
+	const card = doc.querySelector('[aria-labelledby="h-first"]');
+	assert.equal(card.querySelector("h2").textContent, "第一次用？先做一題");
+	assert.equal(card.querySelector("a.btn").getAttribute("href"), "classroom.html");
+	const english = card.querySelector('[lang="en"]');
+	assert.deepEqual([...english.querySelectorAll("a")].map(a => [a.textContent, a.getAttribute("href").replace(/^.*\/main\//, "")]),
+		[["Getting started", "docs/guide/en/setup.md"], ["User guide", "docs/guide/en/README.md"], ["Practice exercise", "classroom.html?lang=en"]]);
+});

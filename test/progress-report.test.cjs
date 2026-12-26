@@ -249,6 +249,17 @@ function facts() {
 	};
 }
 
+test("本次想討論的問題 keeps up to 100 lines (goals 30), and a checklist line says whether it has a checkbox", () => {
+	let many = Array.from({ length: 120 }, (_, i) => `- [ ] 問題 ${i + 1}`).join("\n");
+	assert.equal(pr.parseQuestions(many).length, 100);
+	assert.equal(pr.parseLines(many).length, 30);
+	assert.deepEqual(pr.parseChecklist("1. [ ] 【卡關】統計怎麼跑\n2. [x] 【決定】收 2015 年以後\n3. 【卡關】舊報告的寫法"), [
+		{ text: "【卡關】統計怎麼跑", done: false, box: true },
+		{ text: "【決定】收 2015 年以後", done: true, box: true },
+		{ text: "【卡關】舊報告的寫法", done: false, box: false },
+	]);
+});
+
 test("the note: managed region rebuilt, the user's text and keys kept; plain text and Notion versions", () => {
 	let sections = pr.buildSections(facts(), {});
 	assert.match(sections, /^## 本期閱讀\n\n讀完 \*\*1\*\* 篇 · 新加入 \*\*1\*\* 篇 · AI 文獻筆記 \*\*0\*\* 篇 · 完成核對的嚴格評讀 \*\*1\*\* 篇/);

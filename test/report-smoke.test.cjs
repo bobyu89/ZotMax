@@ -346,7 +346,8 @@ test("settings pane: 回報問題… and 試用回饋… at the foot of 功能 r
 test("回報問題: the dialog shows the exact environment text; 複製 copies it and shows the dialog again; then GitHub opens with it", async () => {
 	let env = await setup(configured({ answers: [2, 0] }));
 	// A configured profile from before the switches is on 進階, so ⚙️ 完整 (features.js migrate)
-	assert.ok(env.ZB.features.matchesIdentity("complete"));
+	// An existing profile: the switch that came with 1.4.0 is off
+	assert.deepEqual([...env.ZB.features.identityDiff("complete").on], ["evidenceNotes"]);
 	assert.equal(env.ZB.features.identity(), "complete");
 	let result = await env.ZB.commands.execute("report-issue", env.ZB.commands.fromWindow(env.win, "toolbar"));
 	assert.equal(result.action, "open");
@@ -370,7 +371,7 @@ test("回報問題: the dialog shows the exact environment text; 複製 copies i
 	assert.ok(result.url.length <= 6000);
 
 	let env1 = result.env;
-	for (let line of ["ZotMax：0.14.0", "Zotero：10.0.3", "系統：macOS 15.1", "語言：zh-TW", "身分：⚙️ 完整", "和身分不同的開關：無",
+	for (let line of ["ZotMax：0.14.0", "Zotero：10.0.3", "系統：macOS 15.1", "語言：zh-TW", "身分：⚙️ 完整（另外打開 0 項、關掉 1 項）", "和身分不同的開關：關掉 evidenceNotes",
 		"筆記：Obsidian 有設定，Notion 有設定", "筆記資料夾同步：Git 無；自動更新：還沒指定", "AI：有設定（Claude）", "設定精靈：已完成", "文獻數：100–1000"]) {
 		assert.ok(env1.split("\n").includes(line), `${line} in\n${env1}`);
 	}
