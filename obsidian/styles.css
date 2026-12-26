@@ -1,0 +1,87 @@
+/* ZotMax for Obsidian. Only Obsidian's own variables: light, dark and themes follow by themselves. */
+
+/* A record is read as a note: its zm_ properties are for programs. The student's own properties stay. */
+.zotmax-record .metadata-property:is([data-property-key^="zm_"], [data-property-key="cssclasses"]) { display: none; }
+.zotmax-record .metadata-container:not(:has(.metadata-property:not([data-property-key^="zm_"], [data-property-key="cssclasses"]))) { --metadata-display-reading: none; --metadata-display-editing: none; }
+
+/* ── The panel ── */
+.zotmax-panel { font-size: var(--font-ui-small); line-height: 1.5; color: var(--text-normal); overflow-wrap: anywhere; }
+.zotmax-panel :is(p, h4, ul, blockquote) { margin: 0; }
+.zotmax-panel [hidden] { display: none !important; }
+.zotmax-panel :is(select, textarea, input:not([type="checkbox"])) { width: 100%; min-width: 0; max-width: 100%; }
+.zotmax-panel textarea { resize: vertical; line-height: 1.6; padding: var(--size-4-2); font-size: var(--font-ui-medium); max-height: 50vh; }
+.zotmax-panel .dropdown { text-overflow: ellipsis; }
+
+/* Text that is a button: looks like text, says so on hover and focus */
+.zotmax-panel button.zotmax-plain { display: inline; height: auto; padding: 0; background: none; box-shadow: none; border-radius: var(--radius-s); font: inherit; color: inherit; text-align: start; white-space: normal; cursor: var(--cursor-link, pointer); }
+.zotmax-panel .zotmax-main > button.zotmax-text, .zotmax-pick .zotmax-text { white-space: pre-line; }
+.zotmax-panel button.zotmax-plain:hover { text-decoration: underline; text-decoration-color: var(--text-faint); text-underline-offset: 3px; }
+.zotmax-panel button.zotmax-plain:focus-visible { box-shadow: 0 0 0 2px var(--background-modifier-border-focus); }
+.zotmax-panel .zotmax-link, .zotmax-panel button.zotmax-link { color: var(--text-accent); text-decoration: none; white-space: nowrap; }
+.zotmax-panel .zotmax-note-link { color: inherit; text-decoration: none; }
+.zotmax-panel .zotmax-note-link:hover { text-decoration: underline; }
+.zotmax-panel .zotmax-link:hover { color: var(--text-accent-hover); text-decoration: underline; }
+
+.zotmax-muted, .zotmax-meta { color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.zotmax-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--size-4-2); }
+
+/* Top: the project, the one main action */
+.zotmax-project { display: flex; align-items: center; gap: var(--size-4-1); }
+.zotmax-project .dropdown { flex: 1; font-weight: var(--font-medium); }
+.zotmax-icon { flex: none; }
+.zotmax-top { margin-top: var(--size-4-3); }
+.zotmax-panel .zotmax-wide { width: 100%; height: auto; min-height: var(--input-height); white-space: normal; }
+.zotmax-hint { margin-top: var(--size-4-1) !important; text-align: center; }
+.zotmax-hint.is-asking { color: var(--text-normal); }
+.zotmax-status { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--size-4-2); margin-top: var(--size-4-2); }
+.zotmax-note { color: var(--text-muted); }
+.zotmax-warning { color: var(--text-error); }
+.zotmax-warning:empty { display: none; }
+.zotmax-panel > :is(.zotmax-note, .zotmax-line, .zotmax-warning) { margin-top: var(--size-4-2); }
+
+/* Sections */
+.zotmax-section { margin-top: var(--size-4-5); }
+.zotmax-heading { font-size: var(--font-ui-small); font-weight: var(--font-semibold); color: var(--text-normal); line-height: 1.5; }
+.zotmax-panel > .zotmax-note + .zotmax-heading { margin-top: var(--size-4-4); }
+.zotmax-section > .zotmax-heading { margin-bottom: var(--size-4-1) !important; }
+.zotmax-count { margin-inline-start: var(--size-4-2); font-weight: var(--font-normal); color: var(--text-faint); }
+
+.zotmax-row { display: flex; align-items: flex-start; gap: var(--size-4-2); padding: var(--size-4-1) 0; }
+.zotmax-main { flex: 1; min-width: 0; }
+.zotmax-row .zotmax-icon { margin: -2px -4px 0 0; color: var(--text-faint); }
+.zotmax-row:is(:hover, :focus-within) .zotmax-icon { color: var(--icon-color); }
+.zotmax-panel .zotmax-check { flex: none; margin: 2px 0 0; }
+.zotmax-panel button.zotmax-line { display: flex; align-items: center; gap: var(--size-4-1); padding: var(--size-4-1) 0; color: var(--text-muted); }
+.zotmax-panel button.zotmax-line:hover { color: var(--text-normal); text-decoration: none; }
+.zotmax-where { display: inline-flex; align-items: center; gap: var(--size-2-1); }
+.zotmax-line-icon { display: flex; flex: none; --icon-size: var(--icon-xs); }
+
+/* Claims and the evidence behind them */
+.zotmax-refs { list-style: none; padding: 0; margin-top: var(--size-2-1) !important; color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.zotmax-role { margin-inline-end: var(--size-4-2); font-weight: var(--font-semibold); }
+.zotmax-refs .zotmax-tag { margin-inline-start: var(--size-4-2); }
+.zotmax-tag { color: var(--text-error); font-size: var(--font-ui-smaller); font-weight: var(--font-medium); white-space: nowrap; }
+.zotmax-checking { display: flex; flex-wrap: wrap; gap: 0 var(--size-4-2); margin-top: var(--size-2-1); color: var(--text-muted); font-size: var(--font-ui-smaller); }
+
+/* Evidence notes, by paper */
+.zotmax-paper { margin-top: var(--size-4-2); }
+.zotmax-paper-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--size-4-2); color: var(--text-muted); font-weight: var(--font-medium); }
+.zotmax-quote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.zotmax-search { margin: var(--size-4-1) 0; }
+.zotmax-foot { margin-top: var(--size-4-4); padding-top: var(--size-4-2); border-top: 1px solid var(--background-modifier-border); }
+
+/* Forms */
+.zotmax-header { display: flex; align-items: center; gap: var(--size-4-1); margin-inline-start: -4px; }
+.zotmax-field, .zotmax-passage { margin-top: var(--size-4-4); }
+.zotmax-field > :is(label:not(.zotmax-toggle), .zotmax-label) { display: block; margin-bottom: var(--size-4-1); font-weight: var(--font-medium); }
+.zotmax-panel .zotmax-field > p { margin-block: var(--size-4-1); }
+.zotmax-passage blockquote { padding: 0 0 0 var(--size-4-3); border-inline-start: 2px solid var(--blockquote-border-color, var(--interactive-accent)); max-height: 12em; overflow: auto; white-space: pre-line; }
+.zotmax-passage .zotmax-meta { margin-top: var(--size-4-1); padding-inline-start: calc(var(--size-4-3) + 2px); }
+.zotmax-pick { padding: var(--size-4-1) 0; }
+.zotmax-panel .zotmax-pick select.dropdown { width: auto; margin-inline-start: auto; font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.zotmax-panel .zotmax-pick select.is-chosen { color: var(--text-normal); font-weight: var(--font-semibold); }
+.zotmax-toggle { display: flex; align-items: center; gap: var(--size-4-1); margin-top: var(--size-4-2); }
+.zotmax-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-2); margin-top: var(--size-4-4); }
+/* The list of evidence can be long: saving stays in sight, above Obsidian's status bar */
+.zotmax-actions.is-sticky { position: sticky; bottom: calc(-1 * var(--size-4-8)); margin-inline: calc(-1 * var(--size-4-3)); padding: var(--size-4-3) var(--size-4-3) var(--size-4-8); background: var(--background-secondary); border-top: 1px solid var(--background-modifier-border); }
+.zotmax-actions .zotmax-warning { flex-basis: 100%; }

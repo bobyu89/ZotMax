@@ -6,7 +6,7 @@
 
 web
 
-ZotMax 是 Zotero 10／11 的外掛（bootstrap plugin），介面跑在 Zotero 內建的 Gecko（Zotero 10 是 Firefox 140，Zotero 11 是 Firefox 153）裡：設定頁（preferences.xhtml）、項目窗格區塊（Item Pane section）、右鍵／工具選單與對話框。另有一個 GitHub Pages 靜態網站（`site/`：首頁、醫學文獻快速搜尋、文獻評讀表），可在一般瀏覽器與手機上使用。
+ZotMax 是 Zotero 10／11 的外掛（bootstrap plugin），介面跑在 Zotero 內建的 Gecko（Zotero 10 是 Firefox 140，Zotero 11 是 Firefox 153）裡：設定頁（preferences.xhtml）、項目窗格區塊（Item Pane section）、右鍵／工具選單與對話框。另有一個 GitHub Pages 靜態網站（`site/`：首頁、課堂練習、醫學文獻快速搜尋、文獻評讀表），可在一般瀏覽器與手機上使用。選用的 Obsidian 外掛（`obsidian/`）讀寫同一批證據摘記、主張和下一步，不裝也能用 ZotMax。
 
 ## Users
 
@@ -16,24 +16,24 @@ ZotMax 是 Zotero 10／11 的外掛（bootstrap plugin），介面跑在 Zotero 
 
 ## Product Purpose
 
-把 Zotero 的文獻、標註與評讀結果整理到使用者自己的筆記空間（Obsidian / Notion），並在研究流程中提供工具。成功的定義是**使用者自己找到文獻、自己寫出東西，而且覺得有趣、有成就感**，工具只是讓過程比較順，不是替他們做完。
+把 Zotero 的文獻、標註與評讀結果整理到使用者自己的筆記空間（Obsidian / Notion），並在研究流程中提供工具。成功的定義是**使用者自己找到文獻、自己寫出東西，而且覺得有趣、有成就感**，工具只是讓過程比較順，不是替他們做完。證據摘記和主張（1.4.0）是同一個想法：使用者用自己的話寫一句，ZotMax 只負責附上出處和回到 PDF 的連結。
 
 ## Positioning
 
-一般的 AI 文獻工具把「找」和「寫」都自動化；ZotMax 刻意把**找文獻與寫作留給使用者**，只在整理、追蹤、評讀等雜事上幫忙。所有功能都可以逐一開關，並有兩種預設組合：
+一般的 AI 文獻工具把「找」和「寫」都自動化；ZotMax 刻意把**找文獻與寫作留給使用者**，只在整理、追蹤、評讀等雜事上幫忙。所有功能都可以逐一開關，第一次打開時選一種身分，決定哪些先打開：
 
-- **研究生引導**（新使用者的預設）：自動找文獻（PubMed 追蹤、引文追蹤）與 AI 寫作（綜整、文獻回顧草稿、進度報告、概念 AI 綜整、批次 AI）預設關閉。
-- **進階**：全部打開。
+- 🎓 **研究生論文**（預設）：論文每一階段會用到的都打開；AI 寫的文獻探討草稿、自動分類、AI 標重點等選用功能關著。
+- 🩺 **臨床 EBP 報告**：PICO、快速搜尋、篩選、評讀和中文 APA；每日機器人、寫作工具和證據摘記關著。
+- ⚙️ **完整**：全部打開。
 
-使用者改了任何一個開關，就變成「自訂」。
+身分隨時可以換，也可以只改其中幾個開關。
 
 ## Operating Context
 
 - Zotero 10 或 11 桌面版（Windows / macOS），設定頁在 Zotero 設定視窗裡，跟 Zotero 自己的設定頁並列；外觀要跟著 Zotero 的淺色／深色主題。
 - 筆記端：Obsidian vault（Markdown、frontmatter、Bases）或 Notion 資料庫。
 - 研究流程：PICO 問題 → 搜尋（PubMed、CINAHL、Cochrane、華藝等）→ 篩選（PRISMA 2020）→ 評讀（CASP / JBI）→ 整合 → 寫作 → 指導教授會議。
-- AI 使用者自備 API key（Claude 或 OpenAI），要花錢，所以費用要透明。
-- 外部 AI 工具：有些使用者把文獻放進 Gemini Notebook（原 NotebookLM）問問題。個人帳號沒有官方 API，所以 ZotMax 只匯出檔案（全文 Markdown、APA 參考文獻、使用說明），上傳由使用者自己來。
+- AI 使用者自備 API key（Claude、OpenAI 或 OpenRouter；OpenRouter 有免費模型），或把提示詞貼到網頁版 AI。用 API 可能要花錢，所以費用要透明。
 
 ## Capabilities and Constraints
 
@@ -42,7 +42,6 @@ ZotMax 是 Zotero 10／11 的外掛（bootstrap plugin），介面跑在 Zotero 
 - 設定頁必須用 Zotero 的設定頁機制（XHTML fragment + `preferences.js`），不能載入外部字型或 CDN。
 - 網站是純靜態 HTML/CSS/JS，不能放 API key。
 - 已發布版本的 `updates.json` 項目不可更動。
-- 給外部 AI 工具的匯出（匯出給 Gemini Notebook）只寫入使用者電腦上的檔案，不代為上傳；要說清楚上傳就是把全文交給 Google，AI 的回答要回原文核對。
 
 ## Brand Commitments
 

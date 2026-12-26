@@ -2,13 +2,14 @@
 
 [User guide](README.md) › Project page and overview pages
 
-**In short:** a research project is one Zotero collection. Select the collection and click the ZotMax toolbar button → **Project page…**. You see how far each of the six stages has come, the next step in each, and what you have made so far. Click a next step to run it. The page only reads Zotero and your notes, stays offline and uses no AI, and it **works without Obsidian**. If you have a notes folder, ZotMax also writes a home page, a topic page for each collection (with the same six stages at the top) and a research dashboard.
+**In short:** a research project is one Zotero collection. Select the collection and click the ZotMax toolbar button → **Project page…**. You see how far each of the six stages has come, the next step in each, and what you have made so far. Click a next step to run it. You can also write down your own next step here. The page stays offline and uses no AI, and it **works without Obsidian**. If you have a notes folder, ZotMax also writes a home page, a topic page for each collection (with the same six stages at the top) and a research dashboard.
 
 On this page: [Project page](#project-page) · [Overview pages in the notes folder](#overview-pages-in-the-notes-folder) · [Research dashboard](#research-dashboard) · [Folder structure](#folder-structure) · [Home page and topic pages](#home-page-and-topic-pages) · [Planets and islands](#planets-and-islands) · [Synonym list and concept notes](#synonym-list-and-concept-notes)
 
 | Switch | What it does | 🎓 | 🩺 | ⚙️ |
 |---|---|:-:|:-:|:-:|
 | Project page (under Interface) | The project page window, and “🧭 Research project: six stages” at the top of each topic page | ✅ | ✅ | ✅ |
+| Evidence notes and next step (under 5 Reading and appraisal) | “My next step” on the project page, and the lists of evidence notes and claims (see [Evidence notes and claims](evidence-notes.md)) | ✅ | — | ✅ |
 | Topic pages and dashboard (under 6 Writing) | Writes the home page, topic pages and research dashboard in your notes folder | ✅ | — | ✅ |
 | ↳ Planet map (optional) | Draws a collection with sub-collections as a planet with islands | — | — | ✅ |
 | ↳ Weekly quests (optional) | Each week, picks a few tasks for the islands that need the most work | — | — | ✅ |
@@ -31,6 +32,7 @@ The switches are in Settings → ZotMax → Features → “Advanced: each switc
 
 - **At the top**: “Research project: <collection>”, a menu of collections with their number of papers, and “Refresh”.
 - **Where you are**: “You are here: 4 Screening”, with the button for that stage's next step. This is the first of stages 1, 2, 4, 5 and 6 that isn't done. Stage 3, Daily new papers, runs alongside the others and isn't counted. When everything is done, it stays at 6 Writing.
+- **My next step** (if “Evidence notes and next step” is on): click **+ Write my next step** and write one thing to do next time, for example “ask the library for the full text”. Three steps are shown; “n more” shows the rest. Click “Done” when you have done it, or “Edit” to change it. To-dos that you wrote in evidence notes and claims are listed here too.
 - **Six stage cards**, each with a status, one to three lines of facts, a “Next step:” button and links under “What you've made:”.
   - The statuses are ⚪ Not started, 🟡 In progress, ✅ Done, 🔄 Ongoing (only for 3 Daily new papers) and ⏸️ Off.
   - If every switch of a stage is off, the card has just one line: “Off: turn it on in Settings → ZotMax → Features”.
@@ -38,9 +40,9 @@ The switches are in Settings → ZotMax → Features → “Advanced: each switc
   - “Update Home and Topic Pages”: if “Topic pages and dashboard” is on and you have a notes folder
   - “Open Topic Page”: if the collection has one
   - “Open Planet Map”: if “Planet map” is on and the collection is a planet or an island
-  - “Copy as Markdown”: to paste the six stages into a report or message
+  - “Copy as Markdown”: to paste the six stages and your next steps into a report or message
   - “Close”
-- **The last line**: “Only reads Zotero and your notes; no network, no AI. The next steps are only suggestions; whether to do them is up to you.”
+- **The last line**: “Only reads Zotero and your notes; no network, no AI. Your notes are written only when you press a button. The next steps are only suggestions; whether to do them is up to you.” If “Evidence notes and next step” is off, the middle sentence is left out.
 
 ### How each stage is worked out
 
@@ -56,6 +58,7 @@ The switches are in Settings → ZotMax → Features → “Advanced: each switc
 - Only features that are **on** are suggested. If one is off, ZotMax goes to the next suggestion.
 - “Generate AI notes for n papers” first selects those papers in Zotero, then runs the sync. As always, you confirm the cost before anything is spent.
 - “Go through the n papers to review” opens the **Checklist** window. Tick what you want to read and click “Import n Ticked Papers”. What you don't tick stays out of your library (see [Topic search bot](3-inbox.md#topic-search-bot)).
+- If you have evidence notes, card 5 also shows “Evidence notes: n”. If you have claims, card 6 shows “Claims: n (k to check)”. Open the line for a list, and click a sentence to open the note. These lines don't change whether a stage counts as done. See [what “To check” means](evidence-notes.md#to-check).
 - If one part of the data can't be read, that card says “Couldn't be read” and the others work as usual.
 
 ### Example (made-up data)
@@ -79,13 +82,14 @@ With a notes folder and “Topic pages and dashboard” on, the top of each topi
 
 - the first line is “You are here: **4 Screening** · Next step: …”;
 - each stage has one line with its status (⚪🟡✅🔄⏸️), linked to the notes you have made;
+- if you wrote next steps, there is a line “My next step: …”;
 - the last line is “Open “Project page…” in Zotero to run the next step directly.”
 
 The topic cards on the home page also show “🧭 Now at: 4 Screening”. If you turn “Project page” off, these parts are left out.
 
 ### Without Obsidian
 
-The project page needs no notes folder: the PICO question card, search log, screening tags, appraisal forms and GRADE are all stored in Zotero. With a plain folder, links to notes under “What you've made:” (such as a PRISMA note or a progress report) open in your computer's Markdown app. With no notes folder at all, those links and “Update Home and Topic Pages” don't appear.
+The project page needs no notes folder: the PICO question card, search log, screening tags, appraisal forms and GRADE are all stored in Zotero. With a plain folder, links to notes under “What you've made:” (such as a PRISMA note or a progress report) open in your computer's Markdown app. With no notes folder at all, those links and “Update Home and Topic Pages” don't appear. “My next step” is then kept in the Zotero settings of this computer, and “Done” deletes a step. With a notes folder, finished steps stay in the notes.
 
 ## Overview pages in the notes folder
 
@@ -144,6 +148,8 @@ Zotero/
 ├─ 50 New papers/                     ← daily PubMed lists
 └─ 90 System/                         ← .base tables, references.json, records of moved files
 ```
+
+If you saved evidence notes, your notes folder also has a folder `ZotMax/` next to `Zotero/`, with one file for each note (see [Where the files are](evidence-notes.md#where-the-files-are)). “Reorganise Obsidian folders…” doesn't move it.
 
 - **Which collection a note goes to**: if a paper is in several collections, the deepest one (in both `Thesis` and `Thesis/Falls` → `Thesis/Falls`). If they are equally deep, the first in sort order. The topic pages of the other collections link to it. Papers in no collection go to `Unfiled`. If a routing rule (Settings → ZotMax → Sync → Routing rules) names an Obsidian folder, the rule wins.
 - **If you move a paper to another collection in Zotero**: at the next sync the note moves too, with its full text and images. All links to it are updated, including those in your own notes, canvases and bookmarks, and folders left empty are deleted. Notes that you moved out of `10 Literature` yourself aren't moved back.

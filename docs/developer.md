@@ -5,12 +5,12 @@
 ```bash
 npm install
 npm test         # 單元測試 + 模擬 Zotero 環境的整合測試
-npm run build    # 產生 dist/zotero-bridge-<version>.xpi，並更新 updates.json
+npm run build    # 產生 dist/zotero-bridge-<version>.xpi 和 site/ 的三個 .zip，並更新 updates.json
 ```
 
 - **名稱**：ZotMax 舊名 Zotero Bridge（0.10 以前）。改的只是顯示名稱：外掛 ID `zotero-bridge@bobyu89.github.io`、偏好設定 `extensions.zotero-bridge.*`、儲存 API key 的登入資料、`chrome://zotero-bridge/`、Fluent 檔名與訊息 ID、repo 與網址、`.xpi` 檔名都沒變，所以舊版會自動更新並保留設定；舊版寫的筆記標記（例如 Notion 頁面上「Zotero Bridge｜…」的區塊）仍會被認得並就地更新。
 - **產品與設計**：[PRODUCT.md](../PRODUCT.md)（使用者、定位、原則）、[DESIGN.md](../DESIGN.md)（設定頁與網站的視覺規範）。功能開關的目錄在 `content/features.js`，Fluent 字串在 `locale/*/zotero-bridge.ftl`，英文版的對照表在 `locale/en-US/catalog/`（見[英文版](#英文版)），預設值在 `prefs.js`。
-- **發布新版本**：改 `manifest.json` 的 `version` → `npm run build`（`.xpi` 與 `updates.json` 都要提交；`test/release.test.cjs` 會檢查兩者一致）→ 推送到 `main`，GitHub Actions（`release.yml`）建立 Release，Zotero 自動更新。已發布版本在 `updates.json` 的項目不可更動。
+- **發布新版本**：改 `manifest.json` 的 `version` → `npm run build`（`.xpi`、`updates.json` 和 `site/ZotMax-*.zip` 都要提交；`test/release.test.cjs` 會檢查它們和原始碼一致）→ 推送到 `main`，GitHub Actions（`release.yml`）建立 Release，Zotero 自動更新。已發布版本在 `updates.json` 的項目不可更動。
 - **Zotero 11 的文獻庫分頁**：一個視窗可以有好幾個文獻庫分頁，各有自己的工具列，而且比 `onMainWindowLoad` 晚出現。要改文獻庫畫面的東西放在 `bootstrap.js` 的 `onLibraryViewLoad`／`onLibraryViewUnload`；只有第一個分頁保留原本的元素 ID，其他的 ID 後面會加分頁 ID（class 相同），所以找元素用 `libraryView.getElement(id)`，CSS 用 class。Zotero 10 不會呼叫這兩個 hook。
 - **Zotero 出新的大版本**：在新版 beta 上安裝外掛，照[安裝精靈](https://bobyu89.github.io/ZotMax/)第 7 步試跑一篇文獻、一次文獻比較表；沒問題就執行 `npm run compat -- 12.*`（以 Zotero 12 為例；`test/e2e/harness/manifest.json` 和 `e2e.yml` 的版本範圍也要一起改），把 `manifest.json` 與 `updates.json` 推到 `main`，已安裝的使用者檢查更新後就會恢復啟用，不用發新版。有問題就修正後發新版。依 Zotero 規定，相容版本只能宣告到目前已測試的大版本。
 
@@ -21,16 +21,20 @@ npm run build    # 產生 dist/zotero-bridge-<version>.xpi，並更新 updates.j
 | `bootstrap.js` | 外掛生命週期、載入腳本、註冊設定頁 |
 | `content/languages.js` | 語言：啟動時選中文版或英文版、切換並重新啟動外掛、兩種語言的狀態與標籤互讀、問一次要不要換英文；`scripts/english.mjs` 建置英文版 |
 | `content/main.js` | 同步流程、自動同步；筆記位置（`notes.app` = `obsidian`／`folder`，路徑在 `obsidian.vaultPath`）：`notesPlace` 沒有筆記資料夾時問一次、`openNote` 依模式開筆記、`defaultNotesFolder`（文件／ZotMax 筆記）；沒有筆記位置時的「只在 Zotero」同步 |
-| `content/sidepanel.js`、`sidepanel.css` | 右側 ZotMax 面板（項目窗格與 PDF 閱讀器的側欄） |
+| `content/sidepanel.js`、`sidepanel.css` | 右側 ZotMax 面板（項目窗格與 PDF 閱讀器的側欄），含「我的劃線」每一列的「存證據」和表單 |
 | `content/commands.js` | 指令目錄（另有不屬於任何階段的 `PROJECT`「研究專案頁…」，在工具列、分類右鍵、快速指令的第一項）：每個指令的階段（六個研究階段）、開關、作用對象、搜尋關鍵字；工具列、右鍵選單、快速指令都由它產生 |
 | `content/menus.js` | 條目與分類右鍵的「ZotMax ▸」子選單、工具選單（設定、快速指令、批次項目） |
 | `content/palette.js`／`palette.xhtml`／`.css` | 快速指令視窗：搜尋、鍵盤操作、不能用的原因、快捷鍵 |
 | `content/setup.js`／`setup.xhtml`／`.css` | 首次設定精靈：第一次安裝時自動開啟一次、第一題選身分、每步確認才存、筆記放哪裡（Obsidian、一般資料夾、Notion、兩個都要、先不用）、試同步一篇、「完成」的筆記設定與研究專案頁；0.43 以前的使用者一次性的「選單改成研究的六個階段」視窗 |
 | `content/stages.js` | 工具列依身分的版面（純函式）：每個階段最上層的指令與小子選單（每階段 ≤ 3、整個選單 ≤ 18）、需要時才出現的項目、復原跟著原指令、「更多…」；`VIA_PROJECT`（更新研究儀表板、開啟群島地圖）在「研究專案頁」開著時不放進 🎓／🩺 的「更多…」，由研究專案頁的按鈕取代（關掉時回到「更多…」） |
-| `content/project.js`／`project.xhtml`／`.css` | 研究專案頁：一個分類（含子分類）的六階段模型（純函式 `model`：狀態、你現在在、下一步、做好的東西）、唯讀的資料收集（`gather`，不連網、不呼叫 AI、不寫檔）、視窗，以及主題頁的「🧭 研究專案：六個階段」區塊（`markdownBlock`／`blockFor`） |
+| `content/project.js`／`project.xhtml`／`.css` | 研究專案頁：一個分類（含子分類）的六階段模型（純函式 `model`：狀態、你現在在、下一步、做好的東西）、唯讀的資料收集（`gather`，不連網、不呼叫 AI、不寫檔）、視窗（只有「我的下一步」的「儲存」和「做完了」會寫，經由 evidence-notes.js），以及主題頁的「🧭 研究專案：六個階段」區塊（`markdownBlock`／`blockFor`） |
+| `content/records.js` | 證據摘記、主張、下一步、想法的檔案格式：產生、讀取、修改、檔名（純函式；沒有 Zotero 或 Obsidian 的 API）。Zotero 外掛和 Obsidian 外掛用同一份，見[證據摘記的檔案格式](#證據摘記的檔案格式) |
+| `content/evidence-notes.js` | 「證據摘記與下一步」的 Zotero 端：一篇文獻屬於哪些研究專案、把劃線存成證據摘記、讀出一個專案（含子分類）的摘記和主張、下一步的新增、修改、做完；沒有筆記資料夾時，下一步存在偏好設定 `evidenceNotes.steps`。不刪檔案、不連網、不呼叫 AI |
+| `content/companion.js` | 設定頁的「安裝 Obsidian 外掛」：比對 vault 裡的版本、按了才寫入 `.obsidian/plugins/zotmax/` 的三個檔案，不降版、不改 Obsidian 的外掛清單；vault 裡有這個外掛時，把 Zotero 分類寫進 `ZotMax/projects.json` |
+| `obsidian/` | 選用的 Obsidian 外掛：`plugin.cjs`（側欄、指令、兩種語言的文字）、`styles.css`（只用 Obsidian 的變數）、`manifest.json`；`starter/` 是課堂資料夾的筆記（zh-TW、en-US）和 Obsidian 設定 |
 | `content/checklist.js`／`checklist.xhtml`／`.css` | 勾選清單視窗：主題搜尋機器人與引文追蹤的候選，勾選後只改清單筆記裡 `[ ]`／`[x]` 那一個字元（`setTicks`，純函式）、匯入勾選的文獻 |
 | `content/toolbar.js`／`.css` | 工具列的 ZotMax 按鈕：快速指令、研究專案頁、依 stages.js 排出六個階段與「更多…」、依開關與身分即時更新、方向鍵焦點 |
-| `content/features.js` | 功能開關目錄（六個階段、附屬與選用標記）、三種身分（開關值、差異、套用與復原、最接近的身分）、一次性升級遷移（`features.version` 14：既有設定檔寫入 `feature.projectPage`，有 vault 時寫入 `notes.app` = `obsidian`）、依開關隱藏選單 |
+| `content/features.js` | 功能開關目錄（六個階段、附屬與選用標記）、三種身分（開關值、差異、套用與復原、最接近的身分）、一次性升級遷移（`features.version` 15：既有設定檔的 `feature.evidenceNotes` 寫成關閉；14：寫入 `feature.projectPage`，有 vault 時寫入 `notes.app` = `obsidian`）、依開關隱藏選單 |
 | `content/preferences.xhtml`／`.js`／`.css` | 設定頁（「功能」的身分卡片與進階：逐項開關、依開關收合的區段；「同步」的筆記資料夾：Obsidian vault 或一般資料夾） |
 | `content/zotero-adapter.js` | 讀取條目、註記、全文、APA；存 AI 筆記 |
 | `content/llm.js` | 筆記模板、評讀與結構化資料的提示詞、JSON 解析、服務商表、Claude／OpenAI／OpenRouter API（重試、用量、OpenRouter 免費額度） |
@@ -62,11 +66,11 @@ npm run build    # 產生 dist/zotero-bridge-<version>.xpi，並更新 updates.j
 | `content/pubmed-watch.js` | PubMed 新文獻追蹤（E-utilities、去重、匯入、每日清單）、測試檢索式與檢索式體檢的畫面（主題搜尋機器人共用） |
 | `content/citation-chase.js` | 引文追蹤（OpenAlex 查詢、去重、勾選清單、匯入）與追蹤輪次（輪次資料區塊、下一輪的種子、「可能已飽和」訊號；純函式） |
 | `content/topic-bot.js` | 主題搜尋機器人（PubMed EFetch、OpenAlex 被引用、依 PICO 排序、臨床指引層級、「🔔 可能影響 GRADE」、已過期摺疊與放回、勾選清單、匯入、排程） |
-| `content/search-log.js` | 檢索日誌：紀錄、正式／探索、自動草稿、依 ID 合併 Zotero 資料夾與 vault 筆記的副本、PRISMA 對帳、PRISMA-S 草稿與 CSV（純函式）、記一筆表單、日誌視窗、來源標籤批次 |
+| `content/search-log.js` | 檢索日誌：紀錄、備份與壞檔還原、正式／探索、自動草稿、依 ID 合併 Zotero 資料夾與 vault 筆記的副本、PRISMA 對帳、PRISMA-S 草稿與 CSV（純函式）、記一筆表單、日誌視窗、來源標籤批次 |
 | `content/search-validation.js` | 檢索驗證：存下的檢索式、預設基準文獻、PubMed 基準文獻查詢與回收率、漏掉文獻的 MeSH、資料庫重疊、驗證筆記與資料區塊（純函式）、對話框 |
 | `content/retraction.js` | 撤稿提醒：讀 Zotero 的撤稿資料（`Zotero.Retractions`）、撤稿資訊整理（純函式）、撤稿狀態改變時重寫已存在的筆記（`retraction.seen`） |
 | `content/query-check.js` | 檢索式體檢：結構提醒、PubMed 解讀的中文說明、筆數說明、PICO 欄位提示（純函式，外掛、網頁、Node 共用） |
-| `content/screening.js` | 篩選標籤、找重複（含去重紀錄）、PRISMA 2020 計數與流程圖、證據表、檢索健康檢查 |
+| `content/screening.js` | 篩選標籤、找重複（含去重紀錄）、PRISMA 2020 計數與流程圖、證據表（CSV 被使用者改過就先另存）、檢索健康檢查 |
 | `content/appraisal-tools.js` | CASP／JBI 清單目錄與純函式（外掛、網頁、Node 共用） |
 | `content/appraisal-form.js` | 評讀表面板、子筆記、同步、評讀總表 |
 | `content/grade.js`／`grade.xhtml`／`grade.css` | GRADE 證據確定性（結果指標、起始、五個降級與三個升級面向、規則式提示、證據摘要表與證據剖面；純函式）、視窗、寫檔與剪貼簿 |
@@ -74,14 +78,60 @@ npm run build    # 產生 dist/zotero-bridge-<version>.xpi，並更新 updates.j
 | `content/vocab.js` | PICO 檢索詞表：詞表資料（中文詞、英文自由詞、MeSH 與 Entry Terms、CINAHL 主題詞）、PubMed／CINAHL／華藝檢索式、已在檢索式、方法章關鍵字表、寫回概念卡片同義詞（純函式）、問題卡視窗裡的區塊 |
 | `content/stats-explainer.js` | 讀懂統計：PDF 選取框的按鈕、方法／統計分析節錄、提示與 JSON 解析、數字核對、面板的「統計解釋」、存到筆記 |
 | `content/appraisal-coach.js` | 評讀陪練：只送原文與題目的提示、解析 AI 的 JSON、引文核對、差異比對與你的決定 |
-| `content/synthesis.js`、`review-draft.js`、`progress-report.js` | 文獻比較表、文獻探討草稿、進度報告（含【決定】問題的勾選框、帶到下一期） |
+| `content/synthesis.js`、`review-draft.js`、`progress-report.js` | 文獻比較表、文獻探討草稿、進度報告（含【決定】和【卡關】問題的勾選框、帶到下一期） |
 | `content/advisor.js` | 指導教授會議：想問老師的候選問題（規則、各類上限、全部不勾）、⚠️ 句子的想問老師標記、只增不改的決策紀錄（純函式）、面板的「⚠️ 還沒查證的句子」、決策紀錄與口試準備的寫入 |
 | `content/defense-questions.js` | 口試問題庫：依專案狀態出題的規則與出處、口試準備筆記（回答的標題只加不改；純函式） |
 | `content/draft-check.js` | 草稿綜整健檢：段落、Pandoc 與 APA 引文、第一作者＋年份對照、五項檢查、健檢筆記與「忽略這一項」（純函式）、對話框 |
 | `content/gap-cards.js` | 缺口論證卡：可以論證的缺口、PubMed 檢索式、卡片的事實區塊與你的回答、狀態、主題頁的缺口行（純函式）、對話框、PubMed 筆數、儀表板更新時離線重算 |
-| `site/` | GitHub Pages：安裝精靈、快速搜尋、評讀表（部署時把 `content/appraisal-tools.js` 和 `content/query-check.js` 複製進去，複本不進版控） |
+| `site/` | GitHub Pages：安裝精靈、課堂練習（`classroom.html`、`lesson.js`，中英文同一頁）、快速搜尋、評讀表；`ZotMax-Obsidian.zip`、`ZotMax-Class.zip`、`ZotMax-Class-en.zip` 由 `npm run build` 產生，要進版控（部署時把 `content/appraisal-tools.js` 和 `content/query-check.js` 複製進去，複本不進版控） |
 | `research-brain/` | Claude Code／Codex CLI 研究大腦設定檔 |
 | `test/` | `*.test.cjs`（`npm test`）、`e2e/`（真實 Zotero）、`live/check-links.mjs`（外部連線檢查，不在 `npm test` 內） |
+
+## Obsidian 外掛和課堂資料夾怎麼打包
+
+都在 `scripts/build.mjs`，不用另外的工具：
+
+- **`companionFiles()`**：Obsidian 外掛的三個檔案。`main.js` 是 `content/records.js` 接上 `obsidian/plugin.cjs`；`manifest.json` 的版本跟著根目錄 `manifest.json`，所以設定頁看得出 vault 裡的那份是不是舊的。它們放進 `.xpi` 的 `content/companion/`。
+- **`siteBundles()`**：網站的三個下載檔。`ZotMax-Obsidian.zip` 只有外掛；`ZotMax-Class.zip` 和 `ZotMax-Class-en.zip` 是課堂資料夾（`obsidian/starter/<語言>`、當作 `.obsidian` 的 `obsidian/starter/config`，加上外掛）。`01-Practice.md` 一定放最後，`site/lesson.js` 會把它換成學生寫的那份。
+- 改了 `content/records.js`、`obsidian/` 或版本號，就要重新 `npm run build`，三個 `.zip` 一起提交。Obsidian 外掛的文字兩種語言都寫在 `obsidian/plugin.cjs` 裡，不經過英文版的對照表。
+
+## 證據摘記的檔案格式
+
+格式版本 1，寫在 `content/records.js`。一則一個 Markdown 檔，新的放在筆記資料夾的 `ZotMax/Records/`，檔名是日期加那句話的開頭。下面是程式寫出來的一則（虛構的資料）：
+
+```markdown
+---
+zm_version: 1
+zm_id: "m9x2k1ab-4f7q0zr8ty"
+zm_type: "evidence"
+zm_label: "證據摘記"
+zm_time: 1798246800000
+zm_project: "library/collections/ABCD1234"
+zm_name: "碩論/跌倒"
+zm_text: "運動組跌倒少三成，但只追蹤 12 週。"
+zm_source: "library/ITEM0001"
+zm_paper: "王大明 與 李小華（2024）"
+zm_page: "5"
+zm_uri: "zotero://open-pdf/library/items/ATTACH01?page=5&annotation=ANNOT001"
+zm_annotation: "ANNOT001"
+zm_quote: "The exercise group had fewer falls."
+cssclasses: ["zotmax-record"]
+---
+
+運動組跌倒少三成，但只追蹤 12 週。
+
+> The exercise group had fewer falls.
+
+[王大明 與 李小華（2024），第 5 頁](zotero://open-pdf/library/items/ATTACH01?page=5&annotation=ANNOT001) · [[Zotero/10 文獻/碩論/跌倒/王 2024|文獻筆記]]
+```
+
+- **內文算數**：使用者看到、改到的是內文。最前面的段落是那句話，`- [ ]` 的行是下一步，打勾就是做完。`zm_text` 只是給表格用的複本。
+- **`zm_type`**：`idea` 想法、`evidence` 證據摘記、`claim` 主張、`next` 下一步。
+- **`zm_project`**：`library/collections/KEY`、`groups/N/collections/KEY`，或在 Obsidian 自己建立的 `local-…`。
+- **主張**另有 `zm_refs`，例如 `["support:<zm_id>"]`；關係是 `support` 支持、`challenge` 反駁、`indirect` 間接、`different` 不能比較。內文每一筆證據一行：`- 支持：[[路徑|那句話]] · 文獻`。使用者按過「我處理好了」會多 `zm_reviewed`。
+- **認 `zm_id`，不認檔名**：改檔名、搬到子資料夾都沒關係；雲端同步產生的衝突複本 ID 相同，只算一則。
+- **改檔案的規則**：先重讀，只換有變的行，其他照原樣；欄位沒有值就不寫；`zm_version` 比自己新的只讀不改。要讀寫這些檔案一律用 `records.js` 的函式（`parse`、`read`、`note`、`revise`、`reword`、`tick`），不要自己組字串。只有舊版會讀錯新格式時，才把 `zm_version` 加一。
+- **`ZotMax/projects.json`**：`{ "version": 1, "projects": [{ "key", "name", "parent" }] }`，一個分類一行，方便 Git 合併。由 Zotero 端寫、Obsidian 端讀，只在 vault 裡有 Obsidian 外掛，而且內容有變時才寫。
 
 ## 英文版
 
@@ -133,7 +183,7 @@ Zotero 10.0.6 每註冊一次外掛的語系檔就會在主控台記一筆 `unca
 ## 使用說明怎麼寫
 
 - `README.md` 只有一頁（約 120 行以內）：是什麼、安裝、第一次打開、六個階段、研究專案頁、沒有 Obsidian 也可以、費用與隱私、去哪裡找幫忙。兩個舊的深層連結標題「Word 的中文 APA 引用」「評讀表網頁」留著當指標（Word 引用樣式檔和評讀表網頁連到它們）。
-- 詳細說明在 `docs/guide/`：每個研究階段一頁（`1-question.md` … `6-write.md`），加上 `setup.md`、`project-page.md`、`faq.md`、`changelog.md`。每一頁開頭先講結論，再列指令在三種身分的位置、開關、沒有 Obsidian 時的差異和一個虛構資料的例子。
+- 詳細說明在 `docs/guide/`：每個研究階段一頁（`1-question.md` … `6-write.md`），加上 `setup.md`、`project-page.md`、`evidence-notes.md`、`classroom.md`（給老師）、`sync-github.md`、`faq.md`、`changelog.md`。每一頁開頭先講結論，再列指令在三種身分的位置、開關、沒有 Obsidian 時的差異和一個虛構資料的例子。
 - 英文說明在 `docs/guide/en/`，檔名和中文版相同。改了中文頁的事實、按鈕或開關，就在同一個 PR 改英文頁。按鈕、設定、標籤和資料夾名稱照英文版介面（`locale/en-US/catalog/*.json`、`zotero-bridge.ftl`），不要自己翻。只和中文文獻有關的內容，英文頁只寫幾句並連到中文頁。英文截圖放 `docs/images/en/`。
 - 圖片放在 `docs/images/`，說明頁用 `../images/x.png`。程式、CSL 檔或網站連到的標題，文字不要改（GitHub 依標題文字產生錨點）。
 - 範例一律用虛構的資料；學術主張照舊用 APA 格式附出處。

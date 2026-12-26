@@ -297,7 +297,7 @@ test("an install used before the switches keeps everything: migrated to 進階 f
 	let vault = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-features-"));
 	let env = await setup({ [P + "obsidian.vaultPath"]: vault, [P + "llm.batchAPI"]: true });
 	let F = env.ZB.features;
-	assert.ok(F.matchesIdentity("complete"), "every switch as in ⚙️");
+	assert.deepEqual(JSON.parse(JSON.stringify(F.identityDiff("complete"))), { on: ["evidenceNotes"], off: [] }, "every switch as in ⚙️ but the one that came with 1.4.0");
 	for (let id of Object.keys(GATED_IN_GUIDED)) assert.ok(allShown(env, id, { items: [new env.MockItem("journalArticle")], collectionTreeRows: [{ isCollection: () => true, ref: {} }] }), id);
 	// The user goes back to 研究生引導; the next start keeps it
 	F.applyIdentity("graduate");
@@ -323,7 +323,7 @@ test("switched-off features do no background work and make no network calls", as
 	assert.equal(F.identity(), "graduate");
 	// (what applying 🎓 would change)
 	assert.deepEqual(JSON.parse(JSON.stringify(F.identityDiff("graduate"))), {
-		on: ["citationChase", "topicBot", "aiBatch", "appraisalCoach", "progressReport", "synthesis"],
+		on: ["citationChase", "topicBot", "aiBatch", "appraisalCoach", "evidenceNotes", "progressReport", "synthesis"],
 		off: ["autoClassify", "planetMap", "weeklyQuests"],
 	});
 	assert.equal(env.prefStore[P + F.NOTICE_PREF], "pending", "the one-time upgrade notice is asked for");
@@ -463,7 +463,7 @@ function openPane(env, prepare) {
 }
 
 // What choosing 🩺 臨床 EBP 報告 turns off on a fresh (🎓) profile: design §1.2, G on and C off
-const CLINICAL_OFF = ["topicWizard", "searchValidation", "citationChase", "topicBot", "grade", "draftCheck", "progressReport", "advisorMeeting",
+const CLINICAL_OFF = ["topicWizard", "searchValidation", "citationChase", "topicBot", "evidenceNotes", "grade", "draftCheck", "progressReport", "advisorMeeting",
 	"synthesis", "gapCards", "dashboard", "concepts"];
 
 test("settings pane: identity cards, the diff line, 復原, and every switch under 進階 by stage with folded ones nested", async () => {
@@ -519,7 +519,7 @@ test("settings pane: identity cards, the diff line, 復原, and every switch und
 	assert.deepEqual(stageLines()[0], ["1 研究問題", "研究主題精靈、PICO 問題卡與 PICO 表"]);
 	assert.doesNotMatch($(".zb-identity-stages").textContent, /檢索日誌|群島地圖|文獻自動分類/, "folded and switched-off features are not listed");
 
-	// 進階：逐項開關 (38 項): closed for 🎓, a <summary> first, every switch inside
+	// 進階：逐項開關 (39 項): closed for 🎓, a <summary> first, every switch inside
 	assert.equal(advanced.localName, "details");
 	assert.ok(advanced.classList.contains("zb-more"));
 	assert.equal(advanced.open, false);
@@ -527,9 +527,9 @@ test("settings pane: identity cards, the diff line, 復原, and every switch und
 	assert.equal(summary.localName, "summary");
 	assert.equal(summary.textContent, `進階：逐項開關（${F.FEATURES.length} 項）`);
 	assert.equal(summary.getAttribute("data-l10n-id"), "zotero-bridge-features-advanced");
-	assert.deepEqual(JSON.parse(summary.getAttribute("data-l10n-args")), { count: 38 });
+	assert.deepEqual(JSON.parse(summary.getAttribute("data-l10n-args")), { count: 39 });
 	let switches = [...doc.querySelectorAll("#zb-features input[type=checkbox]")];
-	assert.equal(switches.length, 38);
+	assert.equal(switches.length, 39);
 	assert.ok(switches.every(s => advanced.contains(s)));
 	// By stage (six, then 介面)
 	assert.deepEqual([...advanced.querySelectorAll(".zb-feature-group h3")].map(h => h.textContent), [...F.GROUPS.map(g => g.label)]);
@@ -558,7 +558,7 @@ test("settings pane: identity cards, the diff line, 復原, and every switch und
 			assert.equal(box.previousElementSibling, $(`.zb-feature[data-feature="${f.folded}"]`), f.id);
 		}
 	}
-	assert.equal(advanced.querySelectorAll(".zb-feature:not(.zb-feature-sub)").length, 25, "25 rows, 13 options under them");
+	assert.equal(advanced.querySelectorAll(".zb-feature:not(.zb-feature-sub)").length, 26, "26 rows, 13 options under them");
 	assert.deepEqual([...advanced.querySelectorAll(".zb-feature-sub")].map(r => r.getAttribute("data-feature")),
 		[...F.FEATURES.filter(f => !f.folded).flatMap(f => [...F.foldedUnder(f.id).map(s => s.id)])]);
 	assert.deepEqual([...advanced.querySelectorAll('.zb-feature[data-feature="sync"] + .zb-feature-subs .zb-feature')].map(r => r.getAttribute("data-feature")),

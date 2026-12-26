@@ -305,10 +305,10 @@
 	outline-color: var(--zb-accent);
 	background-color: var(--zb-tint);
 }
-.zotero-bridge-prefs html|h2[tabindex="-1"]:focus {
+.zotero-bridge-prefs :is(html|h2, html|p)[tabindex="-1"]:focus {
 	outline: none;
 }
-.zotero-bridge-prefs html|h2[tabindex="-1"]:focus-visible {
+.zotero-bridge-prefs :is(html|h2, html|p)[tabindex="-1"]:focus-visible {
 	outline: 2px solid var(--zb-accent);
 	outline-offset: 2px;
 	border-radius: var(--zb-radius-sm);

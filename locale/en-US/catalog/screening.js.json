@@ -147,5 +147,10 @@
 	"/[-‐‑‒–—―−~,，]/": "/[-‐‑‒–—―−~,，]/",
 	"/\\b(randomi[sz]ed|RCT)\\b|隨機(分派|對照)/i": "/\\b(randomi[sz]ed|RCT)\\b|隨機(分派|對照)/i",
 	"/quasi|non-?randomi[sz]ed|類實驗|非隨機/i": "/quasi|non-?randomi[sz]ed|類實驗|非隨機/i",
-	"/systematic review|meta-?analy|umbrella|guideline|系統性(文獻)?回顧|統合分析|後設分析|指引|指南/i": "/systematic review|meta-?analy|umbrella|guideline|系統性(文獻)?回顧|統合分析|後設分析|指引|指南/i"
+	"/systematic review|meta-?analy|umbrella|guideline|系統性(文獻)?回顧|統合分析|後設分析|指引|指南/i": "/systematic review|meta-?analy|umbrella|guideline|系統性(文獻)?回顧|統合分析|後設分析|指引|指南/i",
+	"「{0}.md」是另一個分類的筆記，所以沒有寫入。請把那個檔案改名，再產生一次。": "“{0}.md” is the note of another collection, so nothing was written. Rename that file, then generate again.",
+	"{0} 證據表（保留 {1}{2}）.csv": "{0} evidence table (kept {1}{2}).csv",
+	"檢索日誌的檔案讀不到，所以這次沒有「檢索紀錄對帳」。打開這個分類的「檢索日誌」看說明，處理好再產生一次": "The search log file can't be read, so there is no “Search log reconciliation” this time. Open this collection's “Search log” to see why, then generate again",
+	"原來的證據表可能有你改過的內容，已另存成「{0}」；新的表寫在原來的檔名。": "The previous evidence table may contain your changes, so it was kept as “{0}”. The new table has the usual file name.",
+	"證據表 CSV 沒有寫入，檔案可能正在 Excel 裡開著；關掉 Excel 再產生一次。筆記已經更新。": "The evidence table CSV was not written; it may be open in Excel. Close Excel and generate again. The note was updated."
 }

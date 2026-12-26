@@ -5,12 +5,17 @@
 // links running catalog commands on the window's collection (stage 3's import in review mode), re-reading after a step
 // settles and on focus, a switched-off stage as one line, the footer buttons following their switches, 「複製成 Markdown」
 // = plainText, Esc, switched off → no window, shutdown; and never a network request or an AI call while it is open.
+// 證據摘記與下一步: off → the window, 「複製成 Markdown」 and the topic page's block are 1.3.1's to the byte; on →
+// 我的下一步 under the banner (write, reword, finish; real files), the evidence notes and claims in stages 5 and 6.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const fsp = require("node:fs/promises");
+const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
 const { JSDOM } = require("jsdom");
+const records = require("../content/records.js");
 
 const ROOT = path.join(__dirname, "..");
 const ROOT_URI = "file://" + ROOT + "/";
@@ -32,7 +37,27 @@ const XHTML = {
 	"chrome://zotero-bridge/content/palette.xhtml": "palette.xhtml",
 };
 
-function makeEnv({ prefs = {} } = {}) {
+/** The parts of IOUtils ZotMax uses, on real files; writes: the files written. */
+function realFiles(writes) {
+	return {
+		exists: async p => fs.existsSync(p),
+		readUTF8: async p => fsp.readFile(p, "utf8"),
+		read: async p => new Uint8Array(await fsp.readFile(p)),
+		writeUTF8: async (p, t) => {
+			writes.push(p);
+			await fsp.writeFile(p, t, "utf8");
+		},
+		makeDirectory: async p => fsp.mkdir(p, { recursive: true }),
+		getChildren: async p => (await fsp.readdir(p)).map(name => path.join(p, name)),
+		stat: async (p) => {
+			let st = await fsp.stat(p);
+			return { type: st.isDirectory() ? "directory" : "regular", size: st.size, lastModified: st.mtimeMs };
+		},
+	};
+}
+
+/** realIO: the notes folder is a real one (a temporary folder). */
+function makeEnv({ prefs = {}, realIO = false } = {}) {
 	let items = new Map();
 	let collections = new Map();
 	let nextID = 100;
@@ -148,7 +173,7 @@ function makeEnv({ prefs = {} } = {}) {
 		Items: {
 			get: ids => (Array.isArray(ids) ? ids.map(id => items.get(id)) : items.get(ids)),
 			exists: id => items.has(id),
-			getByLibraryAndKey: () => false,
+			getByLibraryAndKey: (lib, key) => [...items.values()].find(i => i.libraryID === lib && i.key === key) || false,
 			getAll: async () => [...items.values()],
 		},
 		Libraries: {
@@ -197,7 +222,7 @@ function makeEnv({ prefs = {} } = {}) {
 	let writes = [];
 	let context = vm.createContext({
 		Zotero, console, TextDecoder, TextEncoder,
-		IOUtils: {
+		IOUtils: realIO ? realFiles(writes) : {
 			exists: async p => files.has(p),
 			readUTF8: async (p) => {
 				if (!files.has(p)) throw new Error(`no file ${p}`);
@@ -355,8 +380,31 @@ function spies(env, names) {
 	return calls;
 }
 
+/** The records' own clock: noon, days before NOW. */
+const daysAgo = n => new Date(2026, 11, 3 - n, 12).getTime();
+const FALLS = "library/collections/COLL7";
+
+/** A notes folder with records (records.js), as ZotMax or its Obsidian plugin left them: { vault, dir, add(fields, opts) → its path }. */
+async function notesFolder() {
+	let vault = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-project-"));
+	let dir = path.join(vault, "ZotMax", "Records");
+	await fsp.mkdir(dir, { recursive: true });
+	let n = 0;
+	let add = async (fields, opts) => {
+		let r = Object.assign({ id: `record-${++n}`, project: FALLS, name: "跌倒回顧", time: daysAgo(n) }, fields);
+		let file = path.join(dir, `${records.fileName(r)}.md`);
+		await fsp.writeFile(file, records.note(r, Object.assign({ lang: "zh-TW" }, opts)));
+		return file;
+	};
+	return {
+		vault, dir, add,
+		// Someone who had ZotMax before 1.4.0 switches it on themselves
+		open: () => setup({ realIO: true, prefs: { [P + "feature.evidenceNotes"]: true, [P + "obsidian.vaultPath"]: vault, [P + "obsidian.vaultName"]: "論文" } }),
+	};
+}
+
 test("the six cards of the fixture library: states, fact lines, next steps, links; banner 「你現在在：4 篩選」; nothing written, no network", async () => {
-	let env = await setup();
+	let env = await setup({ prefs: { [P + "feature.evidenceNotes"]: false } });
 	let { falls } = library(env);
 	let { dialog, view, doc, root } = await openProject(env, falls);
 	assert.equal(env.dialogs[0].url, "chrome://zotero-bridge/content/project.xhtml");
@@ -764,4 +812,302 @@ test("a window that can't open is reported in words; the main window closing clo
 	assert.equal(env.errors.length, 1, "logged for the debug output");
 	env.win.openDialog = open;
 	assert.equal(env.ZB.project.windowCount, 0);
+});
+
+// ---------- 證據摘記與下一步 ----------
+
+test("證據摘記與下一步 off: the window, 「複製成 Markdown」 and the topic page's 🧭 block are 1.3.1's to the byte, whatever notes there are", async () => {
+	// fixtures/project-1.3.1.json: this function run on ZotMax 1.3.1
+	let folder = await notesFolder();
+	await folder.add({ type: "next", text: "寫信問圖書館" });
+	await folder.add({ type: "evidence", text: "運動組跌倒少三成", source: "library/KEY100", paper: "Chen（2024）" });
+	let env = await setup({ realIO: true, prefs: {
+		[P + "feature.evidenceNotes"]: false, [P + "obsidian.vaultPath"]: folder.vault, [P + "obsidian.vaultName"]: "論文",
+		[P + "evidenceNotes.steps"]: JSON.stringify({ [FALLS]: [{ id: "step-1", text: "約老師討論", time: daysAgo(1), name: "跌倒回顧" }] }),
+	} });
+	let { falls } = library(env);
+	let { root } = await openProject(env, falls);
+	click(root.querySelector('[data-zb-foot="copy"]'));
+	let settings = await env.ZB.main.readSettings();
+	let got = {
+		window: root.outerHTML, copied: env.copied[0],
+		board: await env.ZB.project.blockFor(falls, { settings, layout: "board" }),
+		classic: await env.ZB.project.blockFor(falls, { settings, layout: "classic" }),
+	};
+	assert.deepEqual(got, JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "project-1.3.1.json"), "utf8")));
+	assert.deepEqual(env.writes, []);
+	env.ZB.project.close();
+	assert.deepEqual(env.errors, []);
+});
+
+/** The window's 我的下一步 block as text: { heading, steps: [the lines], buttons: [every button's words] }. */
+function mine(root) {
+	let el = root.querySelector("#zb-pj-mine");
+	return el && {
+		heading: (el.querySelector("h2") || {}).textContent || null,
+		steps: [...el.querySelectorAll(".zb-pj-step-text")].map(s => s.textContent),
+		buttons: [...el.querySelectorAll("button")].map(b => b.textContent),
+	};
+}
+
+const byText = (el, text) => [...el.querySelectorAll("button")].find(b => b.textContent === text);
+
+test("on: 我的下一步 under the banner, evidence notes by paper in stage 5, claims in stage 6; the Markdown has the steps", async () => {
+	let folder = await notesFolder();
+	let evidence = (id, over) => Object.assign({ id, type: "evidence", source: "library/KEY100", paper: "Chen（2024）", annotation: "ANN1", page: "5",
+		uri: "zotero://open-pdf/library/items/KEY900?page=5&annotation=ANN1" }, over);
+	await folder.add(evidence("evidence-1", { text: "運動組跌倒少三成", next: "查分組方法" }));
+	await folder.add(evidence("evidence-2", { text: "只收一家醫院", page: "7" }));
+	await folder.add(evidence("evidence-3", { text: "跌倒多半在夜間", source: "library/KEY101", paper: "Lin（2023）", uri: "zotero://select/library/items/KEY900", project: "library/collections/COLL71", name: "跌倒回顧/居家" }));
+	let link = (role, id) => ({ role, id, path: `ZotMax/Records/${id}`, text: id });
+	await folder.add({ id: "claim-1", type: "claim", text: "運動能減少跌倒" }, { links: [link("support", "evidence-1")] });
+	await folder.add({ id: "claim-2", type: "claim", text: "夜間要加強巡房" }, { links: [link("support", "evidence-3")] });
+	await folder.add({ id: "claim-3", type: "claim", text: "成本不高" }, { links: [link("support", "evidence-9")] });
+	await folder.add({ id: "next-1", type: "next", text: "寫信問圖書館" });
+	await folder.add({ id: "next-2", type: "next", text: "約老師討論", project: "library/collections/COLL71", time: new Date(2025, 11, 20, 12).getTime() });
+	await folder.add({ id: "next-3", type: "next", text: "別的研究的事", project: "library/collections/COLL8" });
+	await folder.add({ id: "next-4", type: "next", text: "重跑檢索", time: daysAgo(30) });
+
+	let env = await folder.open();
+	let { falls, p1, p2 } = library(env);
+	assert.deepEqual([p1.key, p2.key], ["KEY100", "KEY101"]);
+	env.ZB.retraction.isRetracted = item => item === p2;
+	let pdf = new env.MockItem("attachment");
+	pdf.key = "KEY900";
+	pdf.isFileAttachment = () => true;
+	let opened = [];
+	env.Zotero.Reader = { open: async (id, at) => opened.push([id, JSON.parse(JSON.stringify(at))]) };
+	let { view, doc, root } = await openProject(env, falls);
+
+	// The banner comes first and is as before; the student's steps are not in the live region
+	let banner = root.querySelector("#zb-pj-banner");
+	assert.equal(banner.querySelector(".zb-pj-where").textContent, "你現在在：4 篩選");
+	assert.equal(banner.nextElementSibling.id, "zb-pj-mine");
+	assert.equal(banner.querySelector("#zb-pj-mine"), null);
+	// Newest first, three at most, a sub-collection's with its name, another project's not at all
+	assert.deepEqual(mine(root), {
+		heading: "我的下一步",
+		steps: ["（12/2）查分組方法", "（11/26）寫信問圖書館", "（11/3）重跑檢索"],
+		buttons: ["做完了", "修改", "做完了", "修改", "做完了", "修改", "還有 1 個", "＋ 寫下我的下一步"],
+	});
+	byText(root, "還有 1 個").focus();
+	click(byText(root, "還有 1 個"));
+	assert.deepEqual(mine(root).steps.slice(3), ["居家：（2025/12/20）約老師討論"]);
+	assert.equal(doc.activeElement.textContent, "收起", "the focus stays");
+	click(byText(root, "收起"));
+	assert.equal(mine(root).steps.length, 3);
+	assert.equal(root.querySelector('#zb-pj-mine [data-zb-focus^="mine:done"]').getAttribute("aria-label"), "做完了：查分組方法");
+
+	// Stage 5: the count opens the list, by paper
+	let read = root.querySelector('[data-zb-stage="read"]');
+	assert.deepEqual(cards(root)[4].lines.slice(0, 2), ["1 篇要讀：AI 筆記 1/1、已讀 0/1、評讀已核對 0/1", "還沒有 GRADE"]);
+	let notes = read.querySelector("details");
+	assert.equal(notes.open, false);
+	assert.equal(notes.querySelector("summary").textContent, "證據摘記：3 筆");
+	assert.deepEqual([...notes.querySelectorAll(".zb-pj-paper")].map(p => p.textContent), ["Chen（2024）", "Lin（2023）已撤稿"]);
+	assert.deepEqual([...notes.querySelectorAll("li")].map(li => [...li.children].map(c => c.textContent)), [
+		["運動組跌倒少三成", "p. 5", "回到 PDF"], ["只收一家醫院", "p. 7", "回到 PDF"], ["跌倒多半在夜間", "p. 5", "居家", "在 Zotero 開啟"],
+	]);
+	// Open stays open when the window reads again
+	notes.open = true;
+	notes.dispatchEvent(new doc.defaultView.Event("toggle"));
+	await view.refresh();
+	notes = root.querySelector('[data-zb-stage="read"] details');
+	assert.equal(notes.open, true);
+	click(byText(notes, "運動組跌倒少三成"));
+	await tick();
+	assert.match(env.launched.at(-1)[1], /^obsidian:\/\/open\?vault=.*Records.*2026-12-02/);
+	click(byText(notes, "回到 PDF"));
+	await tick();
+	assert.deepEqual(opened, [[pdf.id, { pageIndex: 4, annotationID: "ANN1" }]]);
+	pdf.deleted = true;
+	click(byText(notes, "回到 PDF"));
+	await tick();
+	assert.equal(root.querySelector("#zb-pj-message").textContent, "在 Zotero 找不到這段原文，可能已經刪掉了。");
+
+	// Stage 6: a claim that cites a retracted paper or a missing note is marked
+	let write = root.querySelector('[data-zb-stage="write"] details');
+	assert.equal(write.querySelector("summary").textContent, "主張：3 句（2 句要回查）");
+	assert.deepEqual([...write.querySelectorAll("li")].map(li => li.textContent), ["運動能減少跌倒", "夜間要加強巡房要回查", "成本不高要回查"]);
+	assert.equal(root.querySelector(".zb-pj-fine").textContent, "只讀 Zotero 和你的筆記，不連網、不呼叫 AI；你按按鈕時才會寫筆記。下一步只是建議，做不做由你決定。");
+
+	// The copy and the topic page's block
+	click(root.querySelector('[data-zb-foot="copy"]'));
+	let line = "我的下一步：查分組方法（12/2）；寫信問圖書館（11/26）；重跑檢索（11/3）；還有 1 個";
+	assert.ok(env.copied[0].startsWith(`## 🧭 研究專案：六個階段\n\n你現在在：**4 篩選** · 下一步：選出待篩的 2 篇\n\n${line}\n\n- `), env.copied[0]);
+	assert.match(env.copied[0], /還沒有 GRADE；證據摘記：3 筆\n/);
+	assert.match(env.copied[0], /；主張：3 句（2 句要回查）\n/);
+	let settings = await env.ZB.main.readSettings();
+	let board = (await env.ZB.project.blockFor(falls, { settings, layout: "board" })).split("\n");
+	assert.match(board[1], /^> 你現在在：.* {2}$/);
+	assert.deepEqual(board.slice(2, 4), [`> ${line}`, ">"]);
+
+	// Opening and reading wrote no note; the collections' names for the Obsidian plugin at most
+	assert.deepEqual(env.writes.filter(p => !p.includes("projects.json")), []);
+	env.ZB.project.close();
+	assert.deepEqual(env.requests, []);
+	assert.deepEqual(env.errors, []);
+});
+
+function type(input, text) {
+	input.focus();
+	input.value = text;
+	input.dispatchEvent(new input.ownerDocument.defaultView.Event("input", { bubbles: true }));
+}
+
+test("我的下一步: written, reworded and finished in place; what is being typed survives a redraw, another project and closing", async () => {
+	let folder = await notesFolder();
+	let kept = await folder.add({ id: "evidence-1", type: "evidence", text: "運動組跌倒少三成", next: "查分組方法" });
+	await fsp.appendFile(kept, "\n學生自己加的一段。\n");
+	let env = await folder.open();
+	let { falls, sleep } = library(env);
+	let { dialog, view, doc, root } = await openProject(env, falls);
+	let notes = () => fs.readdirSync(folder.dir).length;
+
+	// Esc puts the form away, not the window
+	click(byText(root, "＋ 寫下我的下一步"));
+	let input = root.querySelector("#zb-pj-mine-new");
+	assert.equal(doc.activeElement, input);
+	assert.equal(root.querySelector('label[for="zb-pj-mine-new"]').textContent, "寫下我的下一步");
+	type(input, "不要了");
+	press(doc, input, "Escape");
+	assert.equal(dialog.closed, false);
+	assert.equal(root.querySelector("#zb-pj-mine input"), null);
+	assert.equal(doc.activeElement.textContent, "＋ 寫下我的下一步");
+	assert.equal(notes(), 1);
+
+	// Typed, not saved: read again, another project and back, closed and opened again
+	click(byText(root, "＋ 寫下我的下一步"));
+	type(root.querySelector("#zb-pj-mine-new"), "寫信問圖書館");
+	let before = root.querySelector("#zb-pj-mine-new");
+	await view.refresh();
+	assert.equal(root.querySelector("#zb-pj-mine-new"), before, "the field being typed in is not replaced");
+	await view.show(sleep);
+	assert.equal(root.querySelector("#zb-pj-mine-new"), null, "睡眠 has its own");
+	assert.deepEqual(mine(root).buttons, ["＋ 寫下我的下一步"], "no step: only the quiet line");
+	assert.equal(mine(root).heading, null);
+	env.ZB.project.close();
+	({ dialog, view, doc, root } = await openProject(env, falls));
+	input = root.querySelector("#zb-pj-mine-new");
+	assert.equal(input.value, "寫信問圖書館");
+
+	// Enter of an input method picks a word; the next one saves, as a note of its own
+	input.focus();
+	input.dispatchEvent(new doc.defaultView.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, isComposing: true }));
+	await tick();
+	assert.equal(notes(), 1);
+	press(doc, input, "Enter");
+	await waitFor(() => mine(root).steps.length === 2, "the new step");
+	assert.equal(root.querySelector("#zb-pj-mine input"), null);
+	assert.match(mine(root).steps[0], /^（\d+\/\d+）寫信問圖書館$/);
+	let file = fs.readdirSync(folder.dir).find(f => f.includes("寫信問圖書館"));
+	let text = fs.readFileSync(path.join(folder.dir, file), "utf8");
+	assert.match(text, /\n- \[ \] 寫信問圖書館\n$/);
+	assert.equal(records.parse(text).project, FALLS);
+
+	// 修改: the step of an evidence note, in its own file; nothing else in it moves
+	let was = fs.readFileSync(kept, "utf8");
+	let li = [...root.querySelectorAll("#zb-pj-mine li")].find(l => l.textContent.includes("查分組方法"));
+	click(byText(li, "修改"));
+	input = root.querySelector("#zb-pj-mine li input");
+	assert.equal(input.value, "查分組方法");
+	type(input, "查分組與盲性");
+	click(byText(input.closest("div"), "儲存"));
+	await waitFor(() => mine(root).steps.some(s => s.endsWith("查分組與盲性")), "reworded");
+	assert.equal(fs.readFileSync(kept, "utf8"), was.replace("- [ ] 查分組方法", "- [ ] 查分組與盲性"));
+
+	// 做完了: ticked in the note, the note stays
+	li = [...root.querySelectorAll("#zb-pj-mine li")].find(l => l.textContent.includes("查分組與盲性"));
+	click(byText(li, "做完了"));
+	await waitFor(() => mine(root).steps.length === 1, "finished");
+	assert.equal(fs.readFileSync(kept, "utf8"), was.replace("- [ ] 查分組方法", "- [x] 查分組與盲性"));
+	assert.equal(root.querySelector("#zb-pj-message").textContent, "「查分組與盲性」做完了。");
+
+	// Nothing written: said next to the field, the text stays
+	click(byText(root, "＋ 寫下我的下一步"));
+	press(doc, root.querySelector("#zb-pj-mine-new"), "Enter");
+	await waitFor(() => root.querySelector("#zb-pj-mine-new-error").textContent, "empty");
+	assert.equal(root.querySelector("#zb-pj-mine-new-error").textContent, "先寫下一步要做什麼，再按「儲存」。");
+	type(root.querySelector("#zb-pj-mine-new"), "約老師討論");
+	fs.renameSync(folder.vault, folder.vault + "-gone");
+	press(doc, root.querySelector("#zb-pj-mine-new"), "Enter");
+	await waitFor(() => root.querySelector("#zb-pj-mine-new-error").textContent.includes("找不到筆記資料夾"), "the folder is gone");
+	assert.equal(root.querySelector("#zb-pj-mine-new").value, "約老師討論");
+	assert.equal(fs.existsSync(folder.vault), false, "no new folder in its place");
+	await view.refresh();
+	assert.ok(root.querySelector('#zb-pj-mine-new'));
+	fs.renameSync(folder.vault + "-gone", folder.vault);
+	press(doc, root.querySelector("#zb-pj-mine-new"), "Enter");
+	await waitFor(() => mine(root).steps.length === 2, "saved after all");
+	env.ZB.project.close();
+	assert.deepEqual(env.requests, []);
+	assert.deepEqual(env.errors, []);
+});
+
+test("我的下一步 changed in Obsidian meanwhile: 「做完了」 doesn't claim it, a rewording is kept for a new step; a double click finishes one step", async () => {
+	let folder = await notesFolder();
+	let file = await folder.add({ type: "next", text: "寫信問圖書館" });
+	await folder.add({ type: "next", text: "約老師討論" });
+	let env = await folder.open();
+	let { falls } = library(env);
+	let { doc, root } = await openProject(env, falls);
+	let edit = (from, to) => fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(from, to));
+	let line = text => [...root.querySelectorAll("#zb-pj-mine li")].find(l => l.textContent.includes(text));
+	let message = () => root.querySelector("#zb-pj-message").textContent;
+
+	edit("- [ ] 寫信問圖書館", "- [ ] 寫信問館員");
+	click(byText(line("寫信問圖書館"), "做完了"));
+	await waitFor(() => line("寫信問館員"), "read again");
+	assert.equal(message(), "這個下一步在別的地方改過、做完或刪掉了，這裡已經重新讀取。");
+	assert.match(fs.readFileSync(file, "utf8"), /- \[ \] 寫信問館員/);
+
+	click(byText(line("寫信問館員"), "修改"));
+	type(root.querySelector("#zb-pj-mine li input"), "星期五以前寫信問館員");
+	edit("- [ ] 寫信問館員", "- [x] 寫信問館員");
+	press(doc, root.querySelector("#zb-pj-mine li input"), "Enter");
+	await waitFor(() => root.querySelector("#zb-pj-mine > div input"), "the form that keeps the words");
+	let input = root.querySelector("#zb-pj-mine > div input");
+	assert.equal(input.value, "星期五以前寫信問館員");
+	assert.equal(doc.activeElement, input);
+	assert.match(root.querySelector("#zb-pj-mine [role=alert]").textContent, /^還沒存：原來的下一步在別的地方改過、做完或刪掉了。/);
+	press(doc, input, "Enter");
+	await waitFor(() => mine(root).steps.length === 2, "a step of its own");
+	assert.equal(root.querySelector("#zb-pj-mine input"), null);
+	assert.match(mine(root).steps[0], /星期五以前寫信問館員$/);
+
+	// The second click of a double click lands on the step that moved up
+	let second = new doc.defaultView.MouseEvent("click", { bubbles: true, cancelable: true, detail: 2 });
+	byText(line("約老師討論"), "做完了").dispatchEvent(second);
+	await tick(20);
+	assert.equal(mine(root).steps.length, 2);
+	env.ZB.project.close();
+	assert.deepEqual(env.errors, []);
+});
+
+test("我的下一步 without a notes folder is kept in Zotero; with the folder gone the page says what is missing", async () => {
+	let env = await setup();
+	let { falls } = library(env);
+	let { doc, root } = await openProject(env, falls);
+	click(byText(root, "＋ 寫下我的下一步"));
+	type(root.querySelector("#zb-pj-mine-new"), "寫信問圖書館");
+	press(doc, root.querySelector("#zb-pj-mine-new"), "Enter");
+	await waitFor(() => mine(root).steps.length === 1, "saved");
+	assert.equal(JSON.parse(env.prefStore[P + "evidenceNotes.steps"])[FALLS][0].text, "寫信問圖書館");
+	click(byText(root, "修改"));
+	type(root.querySelector("#zb-pj-mine li input"), "打電話問圖書館");
+	press(doc, root.querySelector("#zb-pj-mine li input"), "Enter");
+	await waitFor(() => mine(root).steps[0] && mine(root).steps[0].endsWith("打電話問圖書館"), "reworded");
+	click(byText(root, "做完了"));
+	await waitFor(() => mine(root).steps.length === 0, "finished");
+	assert.deepEqual(JSON.parse(env.prefStore[P + "evidenceNotes.steps"]), {});
+	assert.deepEqual(env.writes, []);
+	env.ZB.project.close();
+	assert.deepEqual(env.errors, []);
+
+	env = await setup({ prefs: { [P + "feature.evidenceNotes"]: true, [P + "obsidian.vaultPath"]: "/vault" } });
+	({ root } = await openProject(env, library(env).falls));
+	assert.equal(root.querySelector("#zb-pj-mine .zb-pj-hint").textContent, "找不到筆記資料夾「/vault」，存在裡面的下一步、證據摘記和主張現在讀不到。");
+	assert.equal(root.querySelectorAll("section.zb-pj-stage").length, 6, "the rest of the page is there");
+	env.ZB.project.close();
+	assert.deepEqual(env.errors, []);
 });

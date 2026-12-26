@@ -44,7 +44,7 @@ On this page: [What you need](#what-you-need) · [1 First computer](#1-first-com
 **Also good to know**
 
 - If your notes folder is in OneDrive, Dropbox, iCloud or another cloud folder, stop the cloud from syncing it once you use Git. Two kinds of sync together easily create conflict files. To move the folder, first close Zotero and Obsidian, move it, and then change the folder location in the ZotMax settings.
-- In all of this, ZotMax only writes two small files on your computer: `.gitignore` and `.zotmax/auto-writer.json`.
+- For syncing with GitHub, ZotMax writes only two extra small files: `.gitignore` and `.zotmax/auto-writer.json`.
 
 ## 1 First computer: put the notes folder on GitHub
 
@@ -71,7 +71,7 @@ Do this section on **the computer where you set up the topic search bot and the 
 | `.DS_Store`, `Thumbs.db`, `desktop.ini`, `*.tmp` | System and temporary files |
 | `*.pdf` | PDFs stay in Zotero (use Zotero's file syncing). GitHub doesn't accept files over 100 MB |
 
-The last two lines, `!.zotmax/` and `!.zotero-bridge-citekeys.json`, mean that these two **must** be uploaded. The first records which computer does the automatic updates; the second holds the citation keys that ZotMax made. Obsidian's other settings (plugins, appearance, CSS snippets) are uploaded too, so the second computer has the same plugins and board style as soon as you open the folder.
+The last two lines, `!.zotmax/` and `!.zotero-bridge-citekeys.json`, mean that these two **must** be uploaded. The first records which computer does the automatic updates; the second holds the citation keys that ZotMax made. The folder `ZotMax/` (without a dot) with your [evidence notes](evidence-notes.md) is uploaded too. Obsidian's other settings (plugins, appearance, CSS snippets) are uploaded too, so the second computer has the same plugins and board style as soon as you open the folder.
 
 - If the folder already has a `.gitignore`, the button is called **Complete .gitignore** and adds only the missing lines: “Added n lines to .gitignore; everything you had is kept.” If nothing is missing, there is no button.
 - If writing fails, you see “Could not write .gitignore: …”. Usually you aren't allowed to write in that folder, or another program has locked the file.
@@ -122,7 +122,7 @@ Go back to Zotero's settings → ZotMax → Sync. If the settings window was ope
 
 **Install the plugin**
 
-1. Obsidian → **Settings** → **Community plugins**. The first time, press **Turn on community plugins** (this turns off Restricted mode).
+1. Obsidian → **Settings** → **Community plugins**. The first time, press **Exit Restricted mode**.
 2. Press **Browse**, search for “Git”, and choose **Git** by Vinzent (this is Obsidian Git). Press **Install**, then **Enable**.
 
 **Set it up (Settings → Git, on the left under Community plugins)**
@@ -277,6 +277,8 @@ While the file can't be read, both computers show “ZotMax: automatic updates p
 |---|---|
 | Made by ZotMax: the part of a literature note between `%% zotero-bridge:start %%` and `%% zotero-bridge:end %%`, the research dashboard, the home page, topic pages | Keep either one (**Keep theirs** is the least work). Then, on the computer that does the automatic updates, sync the paper again, or press “Update Home and Topic Pages” on the project page (Quick Commands: Update Research Dashboard). ZotMax writes the right content again |
 | Written by you: “✍️ My notes”, text outside that part, your own notes | **Keep both**, then edit the two into one |
+| Evidence notes, claims and next steps in `ZotMax/Records/` | You wrote these. Read both versions and keep the right sentence. Keep only one set of the properties at the top that start with `zm_` |
+| `ZotMax/projects.json` | Keep either one; ZotMax writes it again |
 | `.zotmax/auto-writer.json` | Keep either one. Or leave it and press **Let this computer do it** on the computer that should do the automatic updates; ZotMax then writes the file again |
 
 **How to avoid conflicts**: when you start, let Obsidian Git download first (open Obsidian and wait for Pull on startup), then write. When you stop, run **Git: Commit-and-sync**. Don't change the same note on both computers at the same time.

@@ -57,7 +57,7 @@
 			hides them while 一般資料夾 is chosen.
 		-->
 		<groupbox data-zb-section="obsidian">
-			<label data-search-strings-raw="Obsidian, vault, notes folder, plain folder, Markdown, folder, file name, citekey, Base, dashboard, child notes, sync, layout, board, CSS, snippet, Git, GitHub, GitHub Desktop, Obsidian Git, .gitignore, two computers, 筆記資料夾, 一般資料夾, 沒有 Obsidian, 資料夾, 檔名, 研究儀表板, 子筆記, 同步, 看板, 版面, 樣式, 卡片, 兩台電腦, 同步筆記, 自動更新, 負責"><html:h2>筆記資料夾（Obsidian 或一般資料夾）</html:h2></label>
+			<label data-search-strings-raw="Obsidian, vault, notes folder, plain folder, Markdown, folder, file name, citekey, Base, dashboard, child notes, sync, layout, board, CSS, snippet, Git, GitHub, GitHub Desktop, Obsidian Git, .gitignore, two computers, 筆記資料夾, 一般資料夾, 沒有 Obsidian, 資料夾, 檔名, 研究儀表板, 子筆記, 同步, 看板, 版面, 樣式, 卡片, 兩台電腦, 同步筆記, 自動更新, 負責, Obsidian plugin, community plugin, evidence notes, claims, 安裝 Obsidian 外掛, 更新 Obsidian 外掛, 第三方外掛程式, 證據摘記, 主張"><html:h2>筆記資料夾（Obsidian 或一般資料夾）</html:h2></label>
 			<radiogroup id="zb-notes-app" preference="extensions.zotero-bridge.notes.app" orient="horizontal">
 				<radio value="obsidian" label="Obsidian vault"/>
 				<radio value="folder" label="一般資料夾（沒有 Obsidian）"/>
@@ -138,6 +138,14 @@
 				<button id="zb-style-install" label="安裝看板樣式到 Obsidian" oncommand="ZoteroBridgePrefs.installObsidianStyle()"/>
 			</hbox>
 			<html:p id="zb-style-status" class="zb-hint" role="status" data-zb-notes-app="obsidian"></html:p>
+			<!-- The ZotMax plugin for Obsidian (companion.js): shown by preferences.js refreshCompanion() for a vault only -->
+			<vbox id="zb-companion" hidden="true">
+				<hbox align="center">
+					<button id="zb-companion-install" label="安裝 Obsidian 外掛" aria-describedby="zb-companion-line"/>
+				</hbox>
+				<html:p id="zb-companion-line" class="zb-hint">在 Obsidian 裡也能存證據摘記、寫主張。選用的，不裝也能用 ZotMax。</html:p>
+				<html:p id="zb-companion-status" class="zb-hint" role="status" tabindex="-1"></html:p>
+			</vbox>
 			<vbox data-zb-feature="sync">
 				<checkbox label="一併同步 Zotero 子筆記" preference="extensions.zotero-bridge.includeNotes"/>
 				<checkbox data-zb-notes-app="obsidian" label="建立「Zotero 文獻庫.base」總表（表格 + 閱讀進度看板，需要 Obsidian 1.14 以上）" preference="extensions.zotero-bridge.obsidian.createBase"/>

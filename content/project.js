@@ -20,16 +20,21 @@
  *                                      commands.execute (or selects papers in the main window); the window reads again on
  *                                      focus and after a step it started settles. It writes nothing but project.last.
  *
+ * With 證據摘記與下一步 on (evidence-notes.js), facts.notes and model.notes hold the student's own notes of the project:
+ * 我的下一步 in a block under the banner (written, reworded and finished in place), the evidence notes folded into stage 5
+ * and the claims into stage 6, 「我的下一步：…」 in the Markdown. 「儲存」 and 「做完了」 there are the window's only writes to
+ * the notes. With the switch off facts.notes is not there, and everything above is as it was before 1.4.0.
+ *
  * The functions down to "Zotero" are pure (Node tests); the rest needs Zotero.
  */
 (function (root, factory) {
 	if (typeof module === "object" && module.exports) {
-		module.exports = factory(require("./core.js"), globalThis);
+		module.exports = factory(require("./core.js"), require("./records.js"), require("./evidence-notes.js"), globalThis);
 	}
 	else {
-		(root.ZB = root.ZB || {}).project = factory(root.ZB.core, root);
+		(root.ZB = root.ZB || {}).project = factory(root.ZB.core, root.ZB.records, root.ZB.evidenceNotes, root);
 	}
-})(this, function (core, scope) {
+})(this, function (core, records, evidenceNotes, scope) {
 	const FEATURE = "projectPage";
 	const PREF = "extensions.zotero-bridge.";
 
@@ -46,7 +51,7 @@
 		search: ["searchLinks", "searchLog", "searchValidation", "citationChase"],
 		inbox: ["topicBot", "pubmedWatch", "zhMeta", "autoClassify"],
 		screen: ["screening", "retraction"],
-		read: ["sync", "aiNotes", "appraisalForm", "appraisalCoach", "grade"],
+		read: ["sync", "aiNotes", "appraisalForm", "appraisalCoach", "grade", "evidenceNotes"],
 		write: ["draftCheck", "gapCards", "progressReport", "advisorMeeting", "synthesis", "reviewDraft", "bibliography", "apaZh", "dashboard"],
 	};
 	const OFF_SWITCHES = Object.assign({}, SWITCHES, { inbox: ["topicBot", "pubmedWatch"] });
@@ -63,6 +68,9 @@
 	const BOT_STALE_DAYS = 2;
 	const DEDUP_MIN_ITEMS = 20;
 	const SYNTHESIS_TAG = "zotero-bridge-synthesis";
+	// 我的下一步: this many at first, the others behind 「還有 n 個」
+	const STEPS_SHOWN = 3;
+	const SENTENCE = 90;
 
 	// ---------- the model (pure) ----------
 
@@ -220,6 +228,33 @@
 		},
 	};
 
+	/**
+	 * facts.notes (evidenceNotes.read) as the page shows it: { steps: [… day], papers: [{ paper, retracted, items }] (the
+	 * evidence notes by paper, the paper with the newest note first), claims, newer, missing, failed, lines: { read, write } — the fact
+	 * line of stages 5 and 6, "" without any }.
+	 */
+	function projectNotes(notes, now) {
+		let lang = evidenceNotes.language();
+		let papers = new Map();
+		for (let r of notes.evidence) {
+			let key = r.source || r.paper;
+			if (!papers.has(key)) papers.set(key, { paper: r.paper || "沒有寫是哪一篇", retracted: false, items: [] });
+			let p = papers.get(key);
+			p.retracted = p.retracted || r.retracted;
+			p.items.push({ id: r.id, text: records.short(r.text, SENTENCE), page: r.page, sub: r.sub, rel: r.rel, uri: r.uri, annotation: r.annotation, source: r.source });
+		}
+		let claims = notes.claims.map(r => ({ id: r.id, text: records.short(r.text, SENTENCE), sub: r.sub, rel: r.rel, check: r.check }));
+		let check = claims.filter(c => c.check).length;
+		return {
+			steps: notes.steps.map(s => Object.assign({}, s, { day: evidenceNotes.dayLabel(s.time, now, lang) })),
+			papers: [...papers.values()], claims, newer: notes.newer, missing: notes.missing, failed: !!notes.failed,
+			lines: {
+				read: notes.evidence.length ? `證據摘記：${notes.evidence.length} 筆` : "",
+				write: claims.length ? `主張：${claims.length} 句${check ? `（${check} 句要回查）` : ""}` : "",
+			},
+		};
+	}
+
 	/** The live switches (features.js, commands.js); everything on without them (Node). */
 	function liveIsOn(id, kind) {
 		let Z = scope.ZB;
@@ -242,7 +277,8 @@
 	 * The project's stages from gather()'s facts. opts: { isOn(id, kind) — kind "feature" (a switch) or "command" (a
 	 * catalog command switched on); default the live switches; now }. Returns null for null facts, else
 	 * { name, path, stages: [{ id, n, caption, label, state, lines, next: { command, label, vaultLabel? (the vault block's wording, no day count), select? } | null, links,
-	 * unreadable? }], current: a stage id (where the student is) | null, inbox: stage 3 }.
+	 * unreadable?, fold? (its line about the student's own notes, listed in the window) }], current: a stage id (where the
+	 * student is) | null, inbox: stage 3, notes? (projectNotes, when facts.notes is there) }.
 	 */
 	function model(facts, opts = {}) {
 		if (!facts) return null;
@@ -259,6 +295,7 @@
 		let commandOn = id => ask(id, "command");
 		let now = toDate(opts.now) || toDate(facts.now) || new Date();
 		let stepOn = s => !!(s.command || s.feature) && (!s.command || commandOn(s.command)) && (!s.feature || on(s.feature));
+		let notes = facts.notes ? projectNotes(facts.notes, now) : null;
 		let stages = STAGES.map((id, k) => {
 			let stage = { id, n: k + 1, caption: CAPTIONS[id], label: `${k + 1} ${CAPTIONS[id]}` };
 			if (!OFF_SWITCHES[id].some(on)) return Object.assign(stage, { state: "off", lines: [OFF_LINE], next: null, links: [] });
@@ -269,12 +306,14 @@
 			let next = step ? Object.assign({ command: step.command || null, label: step.label }, step.vaultLabel ? { vaultLabel: step.vaultLabel } : {},
 				step.select ? { select: step.select.slice() } : {}) : null;
 			let links = (r.links || []).filter(l => l.kind !== "command" || commandOn(l.target));
-			return Object.assign(stage, { state: r.state, lines: r.lines, next, links });
+			let fold = (notes && notes.lines[id]) || "";
+			return Object.assign(stage, { state: r.state, lines: fold ? [...r.lines, fold] : r.lines, next, links }, fold ? { fold } : {});
 		});
 		let byID = id => stages.find(s => s.id === id);
 		let current = WHERE.map(byID).find(s => !s.unreadable && (s.state === "todo" || s.state === "doing"));
 		if (!current) current = [...WHERE].reverse().map(byID).find(s => s.state !== "off") || null;
-		return { name: String(facts.name || ""), path: String(facts.path || ""), stages, current: current ? current.id : null, inbox: byID("inbox") };
+		return Object.assign({ name: String(facts.name || ""), path: String(facts.path || ""), stages, current: current ? current.id : null, inbox: byID("inbox") },
+			notes ? { notes } : {});
 	}
 
 	/** The stage the student is in (model.current), or null. */
@@ -301,6 +340,16 @@
 		return parts.filter(Boolean).join(" · ");
 	}
 
+	/** 「我的下一步：寫信問圖書館（12/20）」, "" without one. The words are the student's: nothing in them may end the page's block. */
+	function stepsLine(m) {
+		let steps = m.notes ? m.notes.steps : [];
+		if (!steps.length) return "";
+		let safe = s => records.flat(s).replace(/%%/g, "％％").replace(/<(?=[a-z/!?])/gi, "\\<");
+		let words = steps.slice(0, STEPS_SHOWN).map(s => `${s.sub ? `${safe(s.sub)}：` : ""}${safe(s.text)}${s.day ? `（${s.day}）` : ""}`);
+		if (steps.length > STEPS_SHOWN) words.push(`還有 ${steps.length - STEPS_SHOWN} 個`);
+		return `我的下一步：${words.join("；")}`;
+	}
+
 	/**
 	 * The vault block (topic pages): 看板 a `> [!zm-project]` callout, classic a `## 🧭` section; "" when the model is
 	 * null. opts: { layout, links: false (no wikilinks), self: the page's own link (not linked to) }.
@@ -310,12 +359,13 @@
 		let links = opts.links !== false;
 		let cur = currentStage(m);
 		let banner = cur ? `你現在在：**${cur.label}**${cur.next ? ` · 下一步：${cur.next.vaultLabel || cur.next.label}` : ""}` : "";
+		let top = [banner, stepsLine(m)].filter(Boolean);
 		let rows = m.stages.map(s => stageLine(s, { links, self: opts.self }));
 		if (opts.layout === "board") {
-			let body = [...(banner ? [banner, ""] : []), ...rows.map((r, k) => `${r}${k < rows.length - 1 ? "  " : ""}`), "", TAIL];
+			let body = [...top.map((l, k) => `${l}${k < top.length - 1 ? "  " : ""}`), ...(top.length ? [""] : []), ...rows.map((r, k) => `${r}${k < rows.length - 1 ? "  " : ""}`), "", TAIL];
 			return [`> [!zm-project] ${TITLE}`, ...body.map(l => (l ? `> ${l}` : ">"))].join("\n");
 		}
-		return [`## ${TITLE}`, ...(banner ? [banner] : []), rows.map(r => `- ${r}`).join("\n"), TAIL].join("\n\n");
+		return [`## ${TITLE}`, ...top, rows.map(r => `- ${r}`).join("\n"), TAIL].join("\n\n");
 	}
 
 	/** 「複製成 Markdown」: the classic block without wikilinks. */
@@ -489,7 +539,8 @@
 	/**
 	 * The facts model() reads, from Zotero, the prefs and the notes folder; never writes, never throws. null without a
 	 * collection. { name, path, key, libraryID, collectionID, vault, app, now, items, question, search, inbox, screen,
-	 * read, write } — a stage's facts null when its module is missing or throws.
+	 * read, write } — a stage's facts null when its module is missing or throws; notes (evidenceNotes.read) only while
+	 * 證據摘記與下一步 is on.
 	 */
 	async function gather(collection, opts = {}) {
 		if (!collection) return null;
@@ -503,6 +554,9 @@
 		};
 		facts.path = await attempt("the collection path", () => Z.adapter.collectionPath(collection) || facts.name, facts.name);
 		facts.key = await attempt("the collection key", () => scopeKey(Z, collection), "");
+		if (evidenceNotes.enabled() && facts.key) {
+			facts.notes = await attempt("the evidence notes", () => evidenceNotes.read(settings, facts.key), { steps: [], evidence: [], claims: [], newer: 0, missing: false, failed: true });
+		}
 		let items = await attempt("the items", () => Z.adapter.itemsInCollection(collection, true), null);
 		if (!items) return facts;
 		facts.items = items.length;
@@ -675,11 +729,39 @@
 		off: "這一步的功能已關閉：到 設定 → ZotMax → 功能 打開。",
 		needs: "這一步需要先在主視窗選取文獻。",
 		fine: "只讀 Zotero 和你的筆記，不連網、不呼叫 AI。下一步只是建議，做不做由你決定。",
+		fineNotes: "只讀 Zotero 和你的筆記，不連網、不呼叫 AI；你按按鈕時才會寫筆記。下一步只是建議，做不做由你決定。",
+		mine: "我的下一步",
+		addStep: "＋ 寫下我的下一步",
+		writeStep: "寫下我的下一步",
+		stepExample: "例如：寫信問圖書館有沒有全文",
+		day: d => `（${d}）`,
+		from: name => `${name}：`,
+		finish: "做完了",
+		reword: "修改",
+		save: "儲存",
+		cancel: "取消",
+		moreSteps: n => `還有 ${n} 個`,
+		fewerSteps: "收起",
+		finished: text => `「${text}」做完了。`,
+		stepChanged: "這個下一步在別的地方改過、做完或刪掉了，這裡已經重新讀取。",
+		stepLost: "還沒存：原來的下一步在別的地方改過、做完或刪掉了。按「儲存」會另外存成一個新的下一步，按「取消」就不存。",
+		notesMissing: path => `找不到筆記資料夾「${path}」，存在裡面的下一步、證據摘記和主張現在讀不到。`,
+		notesFailed: "你存的下一步、證據摘記和主張現在讀不到。按「重新整理」再試一次。",
+		notesNewer: n => `有 ${n} 則是較新版的 ZotMax 寫的，這裡沒有列出來。請先更新這台電腦的 ZotMax。`,
+		retracted: "已撤稿",
+		check: "要回查",
+		checkWhy: "要回查：引用的文獻已撤稿，或引用的證據摘記找不到了。打開主張，看看還能不能這樣寫。",
+		openPDF: "回到 PDF",
+		openInZotero: "在 Zotero 開啟",
+		noSource: "在 Zotero 找不到這段原文，可能已經刪掉了。",
 		failed: e => `研究專案頁沒有開啟（${e}）。可以改用工具列的 ZotMax 按鈕或右鍵選單。`,
 		readFailed: e => `讀不到這個研究專案（${e}）。`,
 	};
 
 	let openCount = 0;
+	// 我的下一步 being typed: "<project key>|<step>" → { value, error, busy, step, lost }. Kept until saved or cancelled,
+	// also when the window is drawn again, shows another project or closes. lost: the step it rewords is gone
+	let stepDrafts = new Map();
 	// main window → { dialog, view, onUnload }
 	let windows = new Map();
 
@@ -822,8 +904,9 @@
 		catch (e) {}
 		if (!pane || !pane.selectItems || !ids.length) return 0;
 		try {
-			let current = pane.getSelectedCollection ? pane.getSelectedCollection() : null;
-			if (collection && (!current || current.id !== collection.id) && pane.collectionsView && pane.collectionsView.selectCollection) {
+			// Zotero 11 can have several selected
+			let selected = pane.getSelectedCollections ? pane.getSelectedCollections() : [];
+			if (collection && (selected.length !== 1 || selected[0].id !== collection.id) && pane.collectionsView && pane.collectionsView.selectCollection) {
 				await pane.collectionsView.selectCollection(collection.id);
 			}
 		}
@@ -878,7 +961,9 @@
 			}
 			return el;
 		};
-		let state = { collection: null, facts: null, model: null, settings: {}, json: "", token: 0, loading: null, loadedAt: 0, first: true };
+		let state = { collection: null, facts: null, model: null, settings: {}, json: "", token: 0, loading: null, loadedAt: 0, first: true,
+			// The notes lists the student opened, and whether every step is listed
+			open: new Set(), allSteps: false, stale: false };
 
 		let title = h("h1", { id: "zb-pj-title", class: "zb-cl-title zb-pj-title" });
 		let select = h("select", { id: "zb-pj-collection", class: "zb-pj-select", "data-zb-focus": "collection" });
@@ -887,7 +972,10 @@
 			h("div", { class: "zb-pj-pick" }, h("label", { for: "zb-pj-collection", class: "zb-pj-pick-label" }, TEXT.pick), select, refreshButton));
 		let banner = h("div", { id: "zb-pj-banner", class: "zb-pj-banner", role: "status", "aria-live": "polite" });
 		let list = h("ol", { id: "zb-pj-stages", class: "zb-pj-stages", "aria-label": TEXT.stages });
-		let body = h("div", { class: "zb-cl-list zb-pj-body" }, banner, list, h("p", { class: "zb-pj-fine" }, TEXT.fine));
+		// 我的下一步: in the window only while its switch is on, and outside the banner, which is read out when it changes
+		let mine = h("section", { id: "zb-pj-mine", class: "zb-pj-mine", "aria-label": TEXT.mine });
+		let fine = h("p", { class: "zb-pj-fine" }, TEXT.fine);
+		let body = h("div", { class: "zb-cl-list zb-pj-body" }, banner, list, fine);
 		let message = h("p", { id: "zb-pj-message", class: "zb-cl-summary zb-pj-message", role: "status", "aria-live": "polite" });
 		let buttons = h("div", { class: "zb-cl-buttons zb-pj-buttons" });
 		rootEl.replaceChildren(head, body, h("footer", { class: "zb-cl-foot zb-pj-foot" }, message, buttons));
@@ -1030,7 +1118,7 @@
 			let b = h("button", Object.assign({ type: "button" }, attrs), text);
 			b.addEventListener("click", (ev) => {
 				ev.preventDefault();
-				onClick();
+				onClick(ev);
 			});
 			return b;
 		};
@@ -1050,7 +1138,10 @@
 				headRow.append(h("span", { class: "zb-pj-off" }, s.lines.join("；")));
 				return h("li", { class: "zb-pj-item" }, section);
 			}
-			if (!s.unreadable && s.lines.length) section.append(h("ul", { class: "zb-pj-lines" }, ...s.lines.map(l => h("li", {}, l))));
+			// The line about the student's own notes is the heading of their list
+			let lines = s.fold ? s.lines.filter(l => l !== s.fold) : s.lines;
+			if (!s.unreadable && lines.length) section.append(h("ul", { class: "zb-pj-lines" }, ...lines.map(l => h("li", {}, l))));
+			if (s.fold) section.append(notesList(s));
 			if (s.next) {
 				section.append(h("div", { class: "zb-pj-next" }, h("span", { class: "zb-pj-label" }, TEXT.next),
 					button({ class: "zb-pj-step", "data-zb-step": s.id, "data-zb-command": s.next.command || null, "data-zb-focus": `step:${s.id}` },
@@ -1062,6 +1153,216 @@
 			}
 			return h("li", { class: "zb-pj-item" }, section);
 		};
+
+		/** The evidence notes by paper (stage 5) or the claims (stage 6), folded under their count. */
+		let notesList = (s) => {
+			let notes = state.model.notes;
+			let details = h("details", { class: "zb-pj-notes", "data-zb-notes": s.id }, h("summary", { "data-zb-focus": `notes:${s.id}` }, s.fold));
+			details.open = state.open.has(s.id);
+			details.addEventListener("toggle", () => {
+				if (details.open) state.open.add(s.id);
+				else state.open.delete(s.id);
+			});
+			let tag = text => h("span", { class: "zb-pj-tag" }, text);
+			let sentence = r => button({ class: "zb-pj-link", "data-zb-note": r.id, "data-zb-focus": `note:${r.id}` }, r.text, () => openLink({ kind: "note", target: r.rel }));
+			let from = r => (r.sub ? h("span", { class: "zb-pj-sub" }, r.sub) : null);
+			if (s.id === "write") {
+				details.append(h("ul", { class: "zb-pj-lines" }, ...notes.claims.map(c => h("li", {}, sentence(c), from(c), c.check ? tag(TEXT.check) : null))));
+				if (notes.claims.some(c => c.check)) details.append(h("p", { class: "zb-pj-hint" }, TEXT.checkWhy));
+				return details;
+			}
+			for (let p of notes.papers) {
+				details.append(h("p", { class: "zb-pj-paper" }, p.paper, p.retracted ? tag(TEXT.retracted) : null),
+					h("ul", { class: "zb-pj-lines" }, ...p.items.map(r => h("li", {}, sentence(r),
+						r.page ? h("span", { class: "zb-pj-page" }, `p. ${r.page}`) : null, from(r),
+						r.uri || r.source ? button({ class: "zb-pj-link zb-pj-quiet", "data-zb-source": r.id, "data-zb-focus": `source:${r.id}` },
+							/^zotero:\/\/open-pdf\//.test(r.uri) ? TEXT.openPDF : TEXT.openInZotero, () => openSource(r)) : null))));
+			}
+			return details;
+		};
+
+		let openSource = async (r) => {
+			let found = false;
+			try {
+				found = await evidenceNotes.openSource(r, ctx.mainWin);
+			}
+			catch (e) {
+				Zotero.logError(e);
+			}
+			if (!found) say(TEXT.noSource);
+		};
+
+		// ---------- 我的下一步 ----------
+
+		let draftKey = step => `${state.facts.key}|${step ? `${step.id}|${step.text}` : ""}`;
+
+		/** The line to type a step in: a new one, or one worded anew. Enter saves, Esc cancels. */
+		let stepForm = (key, name) => {
+			let draft = stepDrafts.get(key);
+			let step = draft.lost ? null : draft.step;
+			let input = h("input", { type: "text", id: `zb-pj-mine-${name}`, "data-zb-focus": `mine:input:${name}`, placeholder: step ? null : TEXT.stepExample, "aria-describedby": `zb-pj-mine-${name}-error` });
+			input.value = draft.value;
+			input.readOnly = !!draft.busy;
+			input.addEventListener("input", () => {
+				draft.value = input.value;
+			});
+			let done = () => {
+				stepDrafts.delete(key);
+				drawMine(true);
+				let to = mine.querySelector(`[data-zb-focus="${step ? `mine:reword:${name}` : "mine:add"}"]`) || mine.querySelector('[data-zb-focus="mine:add"]');
+				if (to) to.focus();
+			};
+			let save = async () => {
+				if (draft.busy) return;
+				draft.busy = true;
+				draft.error = "";
+				let project = { key: state.facts.key, name: state.facts.path };
+				try {
+					let settings = await settingsNow();
+					if (!step) await evidenceNotes.addStep(settings, project, draft.value);
+					else if (!await evidenceNotes.rewordStep(settings, step, draft.value)) {
+						// Not in its note any more: read again, the form says so and keeps the words (see drawMine)
+						draft.busy = false;
+						if (win.closed || !state.facts || state.facts.key !== project.key) return;
+						await load();
+						drawMine(true);
+						focusStep(draft.lost ? lostName(key) : name);
+						return;
+					}
+				}
+				catch (e) {
+					let known = e instanceof evidenceNotes.Problem;
+					if (!known) Zotero.logError(e);
+					draft.busy = false;
+					draft.error = known ? e.message : evidenceNotes.MESSAGES.notWritten(e.message || e);
+					if (win.closed) return;
+					drawMine(true);
+					focusStep(name);
+					return;
+				}
+				stepDrafts.delete(key);
+				if (win.closed || !state.facts || state.facts.key !== project.key) return;
+				await load();
+				done();
+			};
+			let form = h("div", { class: "zb-pj-form" },
+				h("label", { for: `zb-pj-mine-${name}` }, step ? TEXT.reword : TEXT.writeStep), input,
+				button({ "data-zb-focus": `mine:save:${name}` }, TEXT.save, save),
+				button({ "data-zb-focus": `mine:cancel:${name}` }, TEXT.cancel, done),
+				h("p", { id: `zb-pj-mine-${name}-error`, class: "zb-pj-error", role: "alert" }, draft.error || null));
+			form.addEventListener("keydown", (ev) => {
+				if (ev.isComposing || (ev.key !== "Escape" && !(ev.key === "Enter" && ev.target === input))) return;
+				// Esc closes the window only when nothing is being typed
+				ev.preventDefault();
+				ev.stopPropagation();
+				if (ev.key === "Enter") save();
+				else if (!draft.busy) done();
+			});
+			return form;
+		};
+
+		let lostName = key => `lost-${stepDrafts.get(key).step.id}`;
+
+		let focusStep = (name) => {
+			let input = mine.querySelector(`[data-zb-focus="mine:input:${name}"]`);
+			if (!input) return;
+			input.focus();
+			input.setSelectionRange(input.value.length, input.value.length);
+		};
+
+		let openStep = (step, name) => {
+			let key = draftKey(step);
+			if (!stepDrafts.has(key)) stepDrafts.set(key, { value: step ? step.text : "", error: "", busy: false, step });
+			drawMine(true);
+			focusStep(name);
+		};
+
+		/** Drafts of this project whose step was reworded, finished or deleted elsewhere: what was typed is not lost with it. */
+		let lostDrafts = (notes) => {
+			// Not when the notes just can't be read now
+			if (notes.missing || notes.failed) return [];
+			let there = new Set(notes.steps.map(draftKey));
+			let keys = [];
+			for (let [key, d] of stepDrafts) {
+				if (!d.step || d.busy || there.has(key) || !key.startsWith(`${state.facts.key}|`)) continue;
+				if (records.flat(d.value) === d.step.text) {
+					stepDrafts.delete(key);
+					continue;
+				}
+				if (!d.lost) Object.assign(d, { lost: true, error: TEXT.stepLost });
+				keys.push(key);
+			}
+			return keys;
+		};
+
+		let finishStep = async (step, ev) => {
+			// The second click of a double click: the step below has moved up under the mouse
+			if (ev.detail > 1) return;
+			let done = false;
+			try {
+				done = await evidenceNotes.finishStep(await settingsNow(), step);
+			}
+			catch (e) {
+				if (!(e instanceof evidenceNotes.Problem)) Zotero.logError(e);
+				say(e.message || String(e));
+				return;
+			}
+			if (win.closed) return;
+			say(done ? TEXT.finished(records.short(step.text, SENTENCE)) : TEXT.stepChanged);
+			await load();
+			let add = mine.querySelector('[data-zb-focus="mine:add"]');
+			if (add && !mine.contains(doc.activeElement)) add.focus();
+		};
+
+		/** The student's own next steps under the banner. Not while they are typing one (an input method would lose its place), unless force. */
+		let drawMine = (force) => {
+			let notes = state.model && state.model.notes;
+			if (!notes) {
+				mine.remove();
+				return;
+			}
+			if (!mine.isConnected) banner.after(mine);
+			let active = doc.activeElement;
+			state.stale = !force && mine.contains(active) && active.localName === "input";
+			if (state.stale) return;
+			let shown = notes.steps.map((step, k) => ({ step, name: `${step.id}-${k}` }))
+				.filter(({ step }, k) => state.allSteps || k < STEPS_SHOWN || stepDrafts.has(draftKey(step)));
+			let hidden = notes.steps.length - shown.length;
+			let lost = lostDrafts(notes);
+			let hint = text => h("p", { class: "zb-pj-hint" }, text);
+			mine.replaceChildren(...[
+				notes.steps.length || lost.length || stepDrafts.has(draftKey(null)) ? h("h2", { class: "zb-pj-mine-title" }, TEXT.mine) : null,
+				shown.length ? h("ul", { class: "zb-pj-steps" }, ...shown.map(({ step, name }) => h("li", { "data-zb-step-id": step.id }, ...(stepDrafts.has(draftKey(step))
+					? [stepForm(draftKey(step), name)]
+					: [
+						h("span", { class: "zb-pj-step-text" }, step.sub ? h("span", { class: "zb-pj-sub" }, TEXT.from(step.sub)) : null,
+							step.day ? h("span", { class: "zb-pj-day" }, TEXT.day(step.day)) : null,
+							// （） carry their own space, () don't
+							step.day && !/^zh/.test(evidenceNotes.language()) ? " " : null, step.text),
+						button({ class: "zb-pj-link zb-pj-quiet", "data-zb-focus": `mine:done:${name}`, "aria-label": `${TEXT.finish}：${step.text}` }, TEXT.finish, ev => finishStep(step, ev)),
+						button({ class: "zb-pj-link zb-pj-quiet", "data-zb-focus": `mine:reword:${name}`, "aria-label": `${TEXT.reword}：${step.text}` }, TEXT.reword, () => openStep(step, name)),
+					])))) : null,
+				hidden || (state.allSteps && notes.steps.length > STEPS_SHOWN)
+					? button({ class: "zb-pj-link zb-pj-quiet zb-pj-more", "data-zb-focus": "mine:more", "aria-expanded": state.allSteps ? "true" : "false" },
+						state.allSteps ? TEXT.fewerSteps : TEXT.moreSteps(hidden), () => {
+							state.allSteps = !state.allSteps;
+							keepFocus(() => drawMine(true));
+						})
+					: null,
+				...lost.map(key => stepForm(key, lostName(key))),
+				stepDrafts.has(draftKey(null)) ? stepForm(draftKey(null), "new")
+					: button({ class: "zb-pj-link zb-pj-quiet zb-pj-add", "data-zb-focus": "mine:add" }, TEXT.addStep, () => openStep(null, "new")),
+				notes.missing ? hint(TEXT.notesMissing(state.settings.vaultPath)) : null,
+				notes.failed ? hint(TEXT.notesFailed) : null,
+				notes.newer ? hint(TEXT.notesNewer(notes.newer)) : null,
+			].filter(Boolean));
+		};
+		mine.addEventListener("focusout", () => {
+			// What was held back while they typed; not at once, a button of the block may just be being pressed
+			setTimeout(() => {
+				if (state.stale && !win.closed) keepFocus(() => drawMine());
+			}, 400);
+		});
 
 		let footer = () => {
 			let out = [];
@@ -1083,12 +1384,14 @@
 		let keepFocus = (fn) => {
 			let active = doc.activeElement;
 			let key = active && active.getAttribute ? active.getAttribute("data-zb-focus") : null;
+			let caret = active && active.localName === "input" ? [active.selectionStart, active.selectionEnd] : null;
 			fn();
 			if (!key) return;
 			let again = rootEl.querySelector(`[data-zb-focus="${key}"]`);
 			if (again && again !== doc.activeElement) {
 				try {
 					again.focus();
+					if (caret) again.setSelectionRange(...caret);
 				}
 				catch (e) {}
 			}
@@ -1098,6 +1401,8 @@
 			let m = state.model;
 			banner.replaceChildren();
 			list.replaceChildren();
+			drawMine();
+			fine.textContent = m && m.notes ? TEXT.fineNotes : TEXT.fine;
 			if (!m) {
 				footer();
 				return;
@@ -1174,7 +1479,10 @@
 			state.facts = null;
 			state.model = null;
 			state.json = "";
+			state.open.clear();
+			state.allSteps = false;
 			state.token++;
+			drawMine(true);
 			say("");
 			setTitle();
 			let rows = fillPicker();
@@ -1194,6 +1502,8 @@
 			list.replaceChildren();
 			footer();
 			let m = await load();
+			// The collections for the Obsidian plugin (companion.js decides whether anyone needs them; it never throws)
+			if (m && ZB().companion) ZB().companion.shareProjects(state.settings);
 			if (state.first && m) {
 				state.first = false;
 				let target = rootEl.querySelector(".zb-pj-primary") || select;
@@ -1330,13 +1640,14 @@
 	/** At shutdown (palette.shutdown): every window closes, no listener stays on a main window. */
 	function shutdown() {
 		close();
+		stepDrafts.clear();
 	}
 
 	return {
 		FEATURE, STAGES, CAPTIONS, STATE_LABELS, STATE_ICONS, SWITCHES, TITLE, OFF_LINE, UNREADABLE, TAIL, NO_FOLDER_LINE, runtime,
 		WINDOW_URL, WINDOW_ROOT, LAST_PREF, TEXT,
 		// pure
-		model, currentStage, markdownBlock, plainText, vocabTerms, pickerRows, selectionFor,
+		model, projectNotes, currentStage, markdownBlock, plainText, vocabTerms, pickerRows, selectionFor,
 		// Zotero (read-only)
 		enabled, collectionForPath, gather, modelFor, blockFor,
 		// the window

@@ -1381,7 +1381,7 @@ test("upgrade: a configured profile with the notice pending gets the one-screen 
 	// Ticked: the lines, or 「開關已經跟這個身分一樣。」
 	$("zb-su-upgrade-switches").click();
 	assert.equal($("zb-su-upgrade-diff").hidden, false);
-	assert.equal($("zb-su-upgrade-diff").textContent, "開關已經跟這個身分一樣。");
+	assert.equal($("zb-su-upgrade-diff").textContent, "會打開：證據摘記與下一步");
 	choose(doc, "zb-su-identity-clinical");
 	let off = F.identityDiff("clinical").off;
 	assert.equal($("zb-su-upgrade-diff").textContent, `會關掉：${off.map(id => F.get(id).label).join("、")}（筆記和資料都保留，之後可以再打開）`);

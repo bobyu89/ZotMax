@@ -609,7 +609,14 @@
 			if (found) {
 				let name = fileName(found);
 				if (opts.rename && name !== basename && name !== altName) {
+					let from = found.relParts.join("/").replace(/\.md$/i, "");
 					name = (await renameNote(found, basename, altName, zoteroKey)) || name;
+					let to = found.relParts.join("/").replace(/\.md$/i, "");
+					// Links to it elsewhere (the evidence notes' 「文獻筆記」) follow, also when it moved in this run
+					if (opts.moves && to !== from) {
+						for (let [k, v] of opts.moves) if (v === from) opts.moves.set(k, to);
+						opts.moves.set(from, to);
+					}
 				}
 				return obsidianTarget(settings, found.relParts.slice(0, -1), name);
 			}
@@ -1424,6 +1431,8 @@
 		}
 		// The 看板 CSS snippet in the vault (obsidian-style.js): installed once, refreshed when outdated; never throws
 		if (ok && settings.vaultPath && !folderGated && ZB.obsidianStyle) await ZB.obsidianStyle.afterSync(settings);
+		// The collections for the ZotMax plugin in Obsidian (companion.js): not waited for; never throws
+		if (ok && settings.vaultPath && !folderGated && action.targets.has("obsidian")) ZB.companion.shareProjects(settings);
 		// 研究儀表板 after manual runs (dashboard.js); must never fail the sync
 		if (ok && !action.silent) {
 			try {
@@ -2086,6 +2095,8 @@
 		catch (e) {
 			Zotero.logError(e);
 		}
+		// The ZotMax plugin for Obsidian (companion.js): its files are in the add-on
+		ZB.companion.init({ rootURI, chrome: !!opts.chrome });
 		// The vault layout (vault-layout.js): picked once, so the item pane finds notes before the first sync
 		if (!pref("obsidian.structure")) ZB.vaultLayout.detect(vaultSettings()).catch(e => Zotero.logError(e));
 	}

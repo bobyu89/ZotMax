@@ -41,6 +41,8 @@
 	const TITLE = "ZotMax：檢索日誌";
 	const LOG_FOLDER = "檢索日誌";
 	const NOTE_SUFFIX = " 檢索日誌";
+	// The data format; a file with a higher number is from a later ZotMax and is left alone
+	const LOG_VERSION = 1;
 	const DATA_START = "%% zotmax-search-log-data";
 	const DATA_RE = /^%% zotmax-search-log-data[ \t]*\r?\n([^\r\n]*)\r?\n%%[ \t]*$/m;
 	const KINDS = ["search", "dedupe"];
@@ -645,7 +647,7 @@
 			parts.push(core.foldBlock(`去重紀錄（${dedupes.length} 次）`, ["| 日期 | 規則 | 筆數 | 組數 | 這次標記 | 之前已標記 | 備註 |", "|---|---|---:|---:|---:|---:|---|", ...rows].join("\n")));
 		}
 		parts.push(core.foldBlock("PRISMA-S 草稿（只填檢索日誌知道的事，其他標「待填」）", prismaS(active, meta).body));
-		parts.push(encodeData({ v: 1, scope: meta.scope || "", entries: all }));
+		parts.push(encodeData({ v: LOG_VERSION, scope: meta.scope || "", entries: all }));
 		return parts.join("\n\n");
 	}
 
@@ -892,42 +894,88 @@
 		return target;
 	}
 
-	async function readJSON(file) {
-		try {
-			if (!file || !(await IOUtils.exists(file))) return [];
-			let data = JSON.parse(await IOUtils.readUTF8(file));
-			return Array.isArray(data && data.entries) ? data.entries : [];
-		}
-		catch (e) {
-			Zotero.logError(e);
-			return [];
-		}
+	/** Why a log file can't be used, in words for the notice (the parser's own message only goes to the debug log). */
+	function logError(sc, file, kind) {
+		return new Error({
+			newer: `「${sc.name}」的檢索日誌是較新版的 ZotMax 寫的，請先更新這台電腦的 ZotMax。這次沒有寫入，檔案沒有動。`,
+			locked: `「${sc.name}」的檢索日誌檔案現在讀不到，可能有別的程式正在用。這次沒有寫入，檔案沒有動，請稍後再試：${file}`,
+			broken: `「${sc.name}」的檢索日誌檔案壞了，也找不到備份。這次沒有寫入，檔案沒有動。把這個檔案移到別的地方留著，就能重新開始記：${file}`,
+		}[kind]);
 	}
 
 	/**
-	 * A collection's log: { scope, entries (tombstones included), file, note: { path, rel, existing, … } | null, settings }.
-	 * The JSON and the vault note's data copy are merged by entry id.
+	 * One copy of the log on disk: { state: "none" | "ok" | "broken", entries }. An unreadable copy is never an empty
+	 * one. Throws for a file another program holds and for one a newer ZotMax wrote: neither may be replaced.
+	 */
+	async function readJSON(file, sc) {
+		if (!file || !(await IOUtils.exists(file))) return { state: "none", entries: [] };
+		let raw;
+		try {
+			raw = await IOUtils.readUTF8(file);
+		}
+		catch (e) {
+			Zotero.logError(e);
+			// Gecko rejects bytes that aren't UTF-8: that is a broken file, not a locked one
+			if (!/UTF-?8/i.test(String(e && e.message))) throw logError(sc, file, "locked");
+			return { state: "broken", entries: [] };
+		}
+		let data = null;
+		try {
+			data = JSON.parse(raw);
+		}
+		catch (e) {
+			Zotero.debug(`ZotMax search log: ${file}: ${e.message}`);
+		}
+		if (data && Number(data.v) > LOG_VERSION) throw logError(sc, file, "newer");
+		let fine = data && data.v === LOG_VERSION && data.scope === sc.key && Array.isArray(data.entries)
+			&& data.entries.every(e => e && typeof e.id === "string" && e.id.trim());
+		return fine ? { state: "ok", entries: data.entries } : { state: "broken", blank: /^[\s\0]*$/.test(raw), entries: [] };
+	}
+
+	/**
+	 * A collection's log: { scope, entries (tombstones included), file, damaged, note: { path, rel, existing, … } | null,
+	 * settings }. The JSON and the vault note's data copy are merged by entry id. A broken or missing JSON is made up
+	 * from the note's copy and the .bak of the last write (damaged: true for a broken one). Reading changes nothing on
+	 * disk: only mutate() puts a broken file aside.
 	 */
 	async function read(collection) {
 		let sc = scopeOf(collection);
 		let dir = dataDir();
 		let file = dir ? PathUtils.join(dir, scopeFileName(sc.key)) : null;
-		let json = await readJSON(file);
+		let json = await readJSON(file, sc);
 		let settings = await readSettings();
 		let note = null;
-		let fromNote = [];
+		let copy = null;
 		if (settings && settings.vaultPath) {
 			try {
 				note = await noteTarget(settings, sc);
 				let data = note.existing ? decodeData(note.existing) : null;
-				if (data && (!data.scope || data.scope === sc.key)) fromNote = data.entries;
+				if (data && (!data.scope || data.scope === sc.key)) copy = data;
 			}
 			catch (e) {
 				Zotero.logError(e);
 				note = null;
 			}
 		}
-		return { scope: sc, entries: mergeEntries(json, fromNote), file, note, settings };
+		// Written on another computer with a later ZotMax: writing it back here would drop what this one doesn't know
+		if (copy && copy.v > LOG_VERSION) throw logError(sc, note.path, "newer");
+		let entries = json.entries;
+		if (json.state !== "ok" && file) {
+			let bak = await readJSON(file + ".bak", sc);
+			// A blank file (a write cut off by a power cut) has nothing in it to protect: the log starts again
+			if (json.state === "broken" && !json.blank && bak.state !== "ok" && !copy) throw logError(sc, file, "broken");
+			entries = bak.entries;
+		}
+		return { scope: sc, entries: mergeEntries(entries, copy ? copy.entries : []), file, damaged: json.state === "broken", note, settings };
+	}
+
+	/** A broken log file out of the way, kept next to the new one: <name>.damaged-YYYYMMDD.json. Returns its path. */
+	async function putAside(file) {
+		let stem = `${file.replace(/\.json$/, "")}.damaged-${localDate(runtime.now()).replace(/-/g, "")}`;
+		let to = `${stem}.json`;
+		for (let i = 2; await IOUtils.exists(to); i++) to = `${stem}-${i}.json`;
+		await IOUtils.move(file, to, { noOverwrite: true });
+		return to;
 	}
 
 	let vaultWarned = false;
@@ -939,7 +987,8 @@
 		let dir = dataDir();
 		if (!dir) throw new Error("找不到 Zotero 資料夾，無法儲存檢索日誌");
 		await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
-		await IOUtils.writeUTF8(log.file, JSON.stringify({ v: 1, scope: sc.key, name: sc.name, entries }, null, "\t"));
+		await IOUtils.writeUTF8(log.file, JSON.stringify({ v: LOG_VERSION, scope: sc.key, name: sc.name, entries }, null, "\t"),
+			{ tmpPath: log.file + ".tmp", backupFile: log.file + ".bak" });
 		if (log.note) {
 			try {
 				let meta = { name: sc.name, path: sc.path, scope: sc.key, uri: sc.uri, layout: core.layoutPref(), generatedAt: runtime.now().toISOString() };
@@ -970,8 +1019,16 @@
 		let prev = queues.get(key) || Promise.resolve();
 		let next = prev.catch(() => {}).then(async () => {
 			let log = await read(collection);
+			let restored = activeEntries(log.entries).length;
 			let out = change(log.entries);
-			if (out.entries) await writeNow(log, out.entries);
+			if (out.entries) {
+				let kept = log.damaged ? await putAside(log.file) : "";
+				await writeNow(log, out.entries);
+				if (kept) {
+					notify(restored ? `「${log.scope.name}」的檢索日誌檔案壞了，已從備份還原 ${restored} 筆。壞掉的檔案留在：${kept}`
+						: `「${log.scope.name}」的檢索日誌檔案是空的，已重新開始記。原來的檔案留在：${kept}`);
+				}
+			}
 			return out.result;
 		});
 		queues.set(key, next);
@@ -1324,18 +1381,32 @@
 	/** The form, then the log: resolves the saved entry or null. Never throws. */
 	async function addEntry(win, prefill, opts = {}) {
 		if (!featureOn()) return featureOff();
+		let answer = null;
 		try {
-			let answer = await entryForm(win, prefill, opts);
+			answer = await entryForm(win, prefill, opts);
 			if (!answer || !answer.entry) return null;
 			let e = await append(answer.collection, answer.entry);
 			if (!opts.quiet) notify(`已記到「${scopeOf(answer.collection).name}」的檢索日誌：${e.database}${e.hits !== null ? ` ${e.hits} 筆` : ""}（${STATUS_LABELS[e.status]}）。`);
 			return e;
 		}
 		catch (e) {
-			Zotero.logError(e);
-			notify(`沒有記下：${e.message || e}`);
+			notSaved(e, answer && answer.entry);
 			return null;
 		}
+	}
+
+	/** The form is closed by now: what was typed is handed back through the clipboard. */
+	function notSaved(e, entry) {
+		Zotero.logError(e);
+		let why = `沒有記下：${(e && e.message) || e}`;
+		let copied = false;
+		try {
+			copied = !!(entry && entry.query && copyText(entry.query));
+		}
+		catch (x) {
+			Zotero.logError(x);
+		}
+		notify(copied ? `${why}\n你打的檢索式已經複製，可以先貼到別的地方。` : why);
 	}
 
 	/** 「記入檢索日誌」 after 測試檢索式. opts: { origin: "pubmed-test" | "bot-test", collection }. */
@@ -1565,7 +1636,10 @@
 			b.setAttribute("type", "button");
 			if (name) b.setAttribute("aria-label", name);
 			b.addEventListener("click", () => {
-				Promise.resolve(onClick()).catch(e => Zotero.logError(e));
+				Promise.resolve(onClick()).catch((e) => {
+					Zotero.logError(e);
+					notify(`沒有完成：${e.message || e}`);
+				});
 			});
 			return b;
 		};
@@ -1641,10 +1715,15 @@
 					if (e.kind === "search") {
 						row.append(button("編輯", async () => {
 							let answer = await entryForm(win, e, { collection, fixed: true, edit: true });
-							if (answer && answer.entry) {
+							if (!answer || !answer.entry) return;
+							try {
 								await update(collection, e.id, answer.entry);
-								await render();
 							}
+							catch (x) {
+								notSaved(x, answer.entry);
+								return;
+							}
+							await render();
 						}, false, `編輯：${what}`));
 						let other = e.status === "formal" ? "exploratory" : "formal";
 						row.append(button(other === "formal" ? "升為正式" : "改為探索", async () => {

@@ -224,6 +224,90 @@
 	white-space: nowrap;
 }
 
+/* 證據摘記: 「存證據」 at the end of the row, on the line of the page number, and the form under it */
+.zb-sp-ann-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+}
+
+.zb-sp-ann-row > .zb-sp-ann {
+	flex: 1 1 0;
+	width: auto;
+	min-width: 0;
+	margin-inline-end: 0;
+}
+
+.zb-sp-save {
+	appearance: none;
+	flex: none;
+	margin: 0;
+	padding: 0.125em 0.25em;
+	border: none;
+	border-radius: 4px;
+	background: none;
+	color: var(--zb-text-muted);
+	font: inherit;
+	font-size: 0.92em;
+	line-height: 1.52;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.zb-sp-save:hover,
+.zb-sp-save:focus-visible {
+	color: var(--zb-text);
+	text-decoration: underline;
+	text-underline-offset: 0.15em;
+}
+
+.zb-sp-evidence {
+	flex: 1 0 100%;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	gap: var(--zb-space-1);
+	min-width: 0;
+	margin-block: var(--zb-space-1) var(--zb-space-3);
+}
+
+.zb-sp-evidence > label {
+	font-weight: 600;
+}
+
+.zb-sp-evidence > select,
+.zb-sp-evidence-text {
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	margin: 0 0 var(--zb-space-1);
+	font: inherit;
+}
+
+.zb-sp-evidence-text {
+	appearance: none;
+	padding: var(--zb-space-1) var(--zb-space-2);
+	border: 1px solid var(--fill-tertiary, GrayText);
+	border-radius: 4px;
+	background: var(--material-background, Field);
+	color: var(--zb-text);
+	line-height: 1.5;
+	resize: vertical;
+}
+
+.zb-sp-evidence > .zb-sp-actions {
+	align-items: center;
+}
+
+/* Errors are Ink at 600, in words, like the settings pane's */
+.zb-sp-evidence-error {
+	font-weight: 600;
+}
+
+.zb-sp-evidence-error:empty {
+	display: none;
+}
+
 /* ---------- 狀態 ---------- */
 
 .zb-sp-classified {
@@ -309,7 +393,10 @@
 .zb-sp-summary:focus-visible,
 .zb-sp-more > summary:focus-visible,
 .zb-sp-link:focus-visible,
-.zb-sp-ann:focus-visible {
+.zb-sp-ann:focus-visible,
+.zb-sp-save:focus-visible,
+.zb-sp-evidence > select:focus-visible,
+.zb-sp-evidence-text:focus-visible {
 	outline: 2px solid var(--zb-accent);
 	outline-offset: 1px;
 }

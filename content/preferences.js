@@ -440,6 +440,87 @@
 		});
 	}
 
+	// ---------- the ZotMax plugin for Obsidian (design 1.4.0 §B; content/companion.js) ----------
+
+	// The latest refresh; an older one's answer is dropped
+	let companionGen = 0;
+
+	/**
+	 * 「安裝 Obsidian 外掛」 under the board style: shown for a folder that is an Obsidian vault; the button says 更新
+	 * when the vault has an older copy, and goes away when there is nothing to do. Never throws.
+	 */
+	async function refreshCompanion({ keepStatus = false } = {}) {
+		let gen = ++companionGen;
+		let box = document.getElementById("zb-companion");
+		let bridge = Zotero.ZoteroBridge;
+		if (!box || !bridge || !bridge.companion) return;
+		let status = null;
+		try {
+			status = await bridge.companion.status(bridge.main.vaultSettings());
+		}
+		catch (e) {
+			// Nothing to offer (a folder that can't be read)
+			Zotero.logError(e);
+		}
+		if (gen !== companionGen) return;
+		try {
+			let show = bridge.companion.describe(status);
+			let button = document.getElementById("zb-companion-install");
+			setHidden(box, !status);
+			setHidden(button.parentNode, !show.button);
+			if (show.button) button.setAttribute("label", show.button);
+			document.getElementById("zb-companion-line").textContent = show.line;
+			// After a click its own message says it all
+			setHidden(document.getElementById("zb-companion-line"), keepStatus && !show.button);
+			if (!keepStatus) document.getElementById("zb-companion-status").textContent = "";
+		}
+		catch (e) {
+			// The pane closed while the folder was read
+			Zotero.logError(e);
+		}
+	}
+
+	async function installCompanion() {
+		let line = document.getElementById("zb-companion-status");
+		let button = document.getElementById("zb-companion-install");
+		if (button.getAttribute("disabled") === "true") return;
+		// Disabling and then hiding the button drops the focus: Tab would start again at the top of the settings
+		let focused = document.activeElement === button;
+		button.setAttribute("disabled", "true");
+		let bridge = Zotero.ZoteroBridge;
+		let done = false;
+		let settings = bridge.main.vaultSettings();
+		try {
+			let before = await bridge.companion.install(settings);
+			// null, current, newer: nothing was written; the row says how it is now. Another folder was chosen meanwhile:
+			// the message isn't about that one
+			done = !!before && (before.state === "install" || before.state === "update")
+				&& bridge.main.vaultSettings().vaultPath === settings.vaultPath;
+			line.textContent = done ? bridge.companion.describeDone(before) : "";
+		}
+		catch (e) {
+			Zotero.logError(e);
+			line.textContent = `沒有裝好：${e.message || e}`;
+			done = true;
+		}
+		finally {
+			button.removeAttribute("disabled");
+		}
+		await refreshCompanion({ keepStatus: done });
+		if (focused) (button.parentNode.hasAttribute("hidden") ? line : button).focus();
+	}
+
+	// Back from Obsidian, which made .obsidian or updated the plugin meanwhile. An install's own message stays
+	const companionFocus = () => refreshCompanion({ keepStatus: !!document.getElementById("zb-companion-status")?.textContent });
+
+	function setupCompanion() {
+		let button = document.getElementById("zb-companion-install");
+		if (!button || button.zbWired) return;
+		button.zbWired = true;
+		button.addEventListener("command", installCompanion);
+		window.addEventListener("focus", companionFocus);
+	}
+
 	/** False when ZotMax was set to another language than Zotero, whose Fluent would mix the two (languages.js). */
 	function speaksZotero() {
 		let L = languageAPI();
@@ -1668,6 +1749,8 @@
 			updateNotesApp();
 			setupMultiComputer();
 			refreshMultiComputer();
+			setupCompanion();
+			refreshCompanion();
 			renderUsage();
 			loadSecrets();
 			retractionStatus();
@@ -1683,6 +1766,7 @@
 					...[NOTES_APP_PREF, VAULT_PATH_PREF].map(p => Zotero.Prefs.registerObserver(p, () => {
 						updateNotesApp();
 						scheduleMultiComputer();
+						refreshCompanion();
 					}, true)),
 					...USAGE_PREFS.map(p => Zotero.Prefs.registerObserver(p, renderUsage, true)),
 					...SEARCH_PREFS.map(p => Zotero.Prefs.registerObserver(p, renderSearchSources, true)),
@@ -1702,6 +1786,7 @@
 					observers = null;
 					teardownNav();
 					teardownMultiComputer();
+					window.removeEventListener("focus", companionFocus);
 				}, { once: true });
 			}
 			// A section asked for before the pane loaded (opens once the pane is on screen)
@@ -1742,6 +1827,10 @@
 		},
 
 		renderUsage,
+
+		/** 安裝 Obsidian 外掛 */
+		refreshCompanion,
+		installCompanion,
 
 		/** 在兩台電腦用同一個筆記資料夾 (design 1.1.0 §4.2): each resolves to what the sub-area shows afterwards. */
 		refreshMultiComputer,

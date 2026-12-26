@@ -2,7 +2,8 @@
 // registers, its five parts for an item with an AI note, highlights, status, screening, appraisal and
 // 自動分類 sub-collections, the empty states, live gating, the catalog commands run on [this item],
 // an attachment shown as its parent, remembered open parts, refreshes on Notifier events, the links
-// read from the literature note, and a shutdown that leaves nothing registered.
+// read from the literature note, and a shutdown that leaves nothing registered. 證據摘記: switched off the panel is
+// 1.3.1's to the byte; on, 「存證據」 writes the student's sentence to a real file and opens it again to change it.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -11,6 +12,7 @@ const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
 const { JSDOM } = require("jsdom");
+const records = require("../content/records.js");
 
 const ROOT = path.join(__dirname, "..");
 const ROOT_URI = "file://" + ROOT + "/";
@@ -179,7 +181,7 @@ function makeEnv({ prefs, fetch }) {
 		getChildren: async p => (await fsp.readdir(p)).map(name => path.join(p, name)),
 		stat: async (p) => {
 			let st = await fsp.stat(p);
-			return { type: st.isDirectory() ? "directory" : "regular", size: st.size };
+			return { type: st.isDirectory() ? "directory" : "regular", size: st.size, lastModified: st.mtimeMs };
 		},
 		move: async (from, to) => fsp.rename(from, to),
 	};
@@ -799,4 +801,228 @@ test("指導教授會議: the AI note's ⚠️ sentences with 想問老師 in �
 	render();
 	assert.equal(body.querySelector("[data-zb-quote-flags]"), null, "switched off: no block");
 	assert.deepEqual(env.errors, []);
+});
+
+// ---------- 證據摘記 ----------
+
+test("證據摘記 off: the panel's HTML is 1.3.1's to the byte", async () => {
+	// fixtures/panel-1.3.1.html: this function run on ZotMax 1.3.1
+	let env = await setup({ [P + "features.version"]: 1 });
+	env.ZB.features.applyIdentity("complete");
+	env.Zotero.Prefs.set(P + "feature.evidenceNotes", false);
+	let { item } = richPaper(env);
+	let { doc, body } = dom();
+	env.section.onRender({ doc, body, item, setSectionSummary: () => {} });
+	assert.equal(body.innerHTML + "\n", fs.readFileSync(path.join(__dirname, "fixtures", "panel-1.3.1.html"), "utf8"));
+	assert.deepEqual(env.errors, []);
+});
+
+/** A panel of richPaper with 證據摘記 on and a real notes folder (vault: false for none). */
+async function evidencePanel({ vault = true } = {}) {
+	let folder = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-panel-"));
+	let env = await setup(Object.assign({ [P + "feature.evidenceNotes"]: true }, vault ? { [P + "obsidian.vaultPath"]: folder } : {}));
+	let paper = richPaper(env);
+	let { doc, body } = dom();
+	let refresh = () => {};
+	env.section.onInit({ doc, body, item: paper.item, paneID: env.section.paneID, refresh: () => refresh() });
+	let render = (item = paper.item) => env.section.onRender({ doc, body, item, setSectionSummary: () => {} });
+	refresh = async () => render();
+	render();
+	let row = ann => body.querySelector(`[data-zb-evidence="library/${ann.key}"]`);
+	return {
+		env, folder, doc, body, render, row, ...paper,
+		save: ann => row(ann).querySelector(".zb-sp-save"),
+		form: ann => row(ann).querySelector(".zb-sp-evidence"),
+		button: (ann, text) => [...row(ann).querySelectorAll(".zb-sp-evidence button")].find(b => b.textContent === text),
+		notes: () => { try { return fs.readdirSync(path.join(folder, "ZotMax", "Records")).map(f => path.join(folder, "ZotMax", "Records", f)); } catch (e) { return []; } },
+	};
+}
+
+function write(area, text) {
+	area.focus();
+	area.value = text;
+	area.dispatchEvent(new area.ownerDocument.defaultView.Event("input", { bubbles: true }));
+}
+
+function key(target, name, over = {}) {
+	let ev = new target.ownerDocument.defaultView.KeyboardEvent("keydown", Object.assign({ key: name, bubbles: true, cancelable: true }, over));
+	target.dispatchEvent(ev);
+	return ev;
+}
+
+test("存證據: a highlight becomes a note with the student's sentence, the quote and the way back; opened again it is changed in place", async () => {
+	let p = await evidencePanel();
+	let { doc, red } = p;
+	let save = p.save(red);
+	assert.equal(save.textContent, "存證據");
+	assert.equal(save.getAttribute("aria-label"), "存成證據摘記：Single site only");
+	assert.equal(p.row(red).querySelector(".zb-sp-ann").textContent, "Single site onlyp. 7", "the highlight itself is as before");
+	save.click();
+	let area = p.form(red).querySelector("textarea");
+	assert.equal(doc.activeElement, area);
+	assert.equal(doc.querySelector(`label[for="${area.id}"]`).textContent, "這段能支持什麼？有什麼限制？");
+	assert.equal(p.form(red).querySelector("select"), null, "one project: nothing to choose (自動分類 is none)");
+	assert.equal(p.save(red).getAttribute("aria-expanded"), "true");
+
+	// Nothing written yet: said in the form
+	p.button(red, "儲存").click();
+	await until(() => p.form(red).querySelector("[role=alert]").textContent, "the message");
+	assert.equal(p.form(red).querySelector("[role=alert]").textContent, "先寫一句自己的話，再按「儲存」。");
+	assert.deepEqual(p.notes(), []);
+
+	area = p.form(red).querySelector("textarea");
+	write(area, "只有一家醫院，不能推到社區");
+	key(area, "Enter", { ctrlKey: true });
+	await until(() => !p.form(red), "saved");
+	assert.equal(p.save(red).textContent, "✓ 已存");
+	assert.equal(p.save(red).getAttribute("aria-label"), "已存成證據摘記，可以修改：Single site only");
+	assert.equal(doc.activeElement, p.save(red));
+	assert.equal(p.notes().length, 1);
+	let [file] = p.notes();
+	let r = records.parse(fs.readFileSync(file, "utf8"));
+	assert.deepEqual([r.type, r.project, r.name, r.text, r.quote, r.page, r.source, r.paper, r.annotation, r.uri], ["evidence", "library/collections/COL9", "碩論",
+		"只有一家醫院，不能推到社區", "Single site only", "7", `library/${p.item.key}`, "Chen（2024）", red.key,
+		`zotero://open-pdf/library/items/${p.pdf.key}?page=7&annotation=${red.key}`]);
+
+	// The student adds to the note in another app; the panel, drawn anew, knows it and changes the sentence only
+	fs.appendFileSync(file, "\n自己加的一段。\n");
+	p.render();
+	await until(() => p.save(red).textContent === "✓ 已存", "known after a redraw");
+	p.save(red).click();
+	assert.equal(p.form(red).querySelector("textarea").value, "只有一家醫院，不能推到社區");
+	assert.ok(p.button(red, "打開筆記"));
+	write(p.form(red).querySelector("textarea"), "只有一家醫院");
+	p.button(red, "儲存").click();
+	await until(() => !p.form(red), "changed");
+	assert.deepEqual(p.notes(), [file], "the same note");
+	let text = fs.readFileSync(file, "utf8");
+	assert.equal(records.parse(text).text, "只有一家醫院");
+	assert.match(text, /自己加的一段。\n$/);
+
+	// Deleted by hand meanwhile: said, and the next 「儲存」 makes a new note
+	p.save(red).click();
+	fs.unlinkSync(file);
+	p.button(red, "儲存").click();
+	await until(() => p.form(red).querySelector("[role=alert]").textContent, "gone");
+	assert.match(p.form(red).querySelector("[role=alert]").textContent, /^還沒存：找不到這則證據摘記的檔案/);
+	p.button(red, "儲存").click();
+	await until(() => !p.form(red), "saved anew");
+	assert.equal(p.notes().length, 1);
+	assert.deepEqual(p.env.errors, []);
+});
+
+test("存證據: a note edited in Obsidian meanwhile is shown as it is now, never overwritten unseen; its own project there stays", async () => {
+	let p = await evidencePanel();
+	let { red } = p;
+	p.save(red).click();
+	write(p.form(red).querySelector("textarea"), "第一版");
+	p.button(red, "儲存").click();
+	await until(() => !p.form(red), "saved");
+	let [file] = p.notes();
+	let edit = (from, to) => fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(from, to));
+	// Edited there, and filed under a project made there; the panel isn't drawn again
+	edit("\n第一版\n", "\n在 Obsidian 改的第二版\n");
+	edit(/zm_project: .*/, 'zm_project: "local-abcd"');
+	edit(/zm_name: .*/, 'zm_name: "期末報告"');
+	p.save(red).click();
+	await until(() => p.form(red).querySelector("textarea").value === "在 Obsidian 改的第二版", "the sentence of the note");
+	assert.equal(p.form(red).querySelector("textarea").selectionStart, "在 Obsidian 改的第二版".length, "the caret at its end");
+	let select = p.form(red).querySelector("select");
+	assert.deepEqual([select.selectedOptions[0].textContent, select.value], ["期末報告", "local-abcd"]);
+	// Edited again while the form is open: said, then the student decides
+	edit("\n在 Obsidian 改的第二版\n", "\n第三版\n");
+	write(p.form(red).querySelector("textarea"), "這裡寫的");
+	p.button(red, "儲存").click();
+	await until(() => p.form(red).querySelector("[role=alert]").textContent, "the message");
+	assert.match(p.form(red).querySelector("[role=alert]").textContent, /^還沒存：這段已經有一則證據摘記，現在寫的是「第三版」。/);
+	assert.equal(p.form(red).querySelector("textarea").value, "這裡寫的");
+	assert.equal(records.parse(fs.readFileSync(file, "utf8")).text, "第三版");
+	p.button(red, "儲存").click();
+	await until(() => !p.form(red), "replaced");
+	let r = records.parse(fs.readFileSync(file, "utf8"));
+	assert.deepEqual([r.text, r.project, r.name, p.notes().length], ["這裡寫的", "local-abcd", "期末報告", 1]);
+	assert.deepEqual(p.env.errors, []);
+});
+
+test("存證據: an image has no quote and starts from the student's comment; a paper in two projects asks which one; one in none says what to do", async () => {
+	let p = await evidencePanel();
+	let { env, image, item } = p;
+	env.addCollection(10, "跌倒", 9);
+	env.addCollection(11, "計畫案");
+	item.collections = [5, 3, 9, 10, 11];
+	p.save(image).click();
+	assert.equal(p.form(image).querySelector("textarea").value, "Figure 2: forest plot", "the comment is the student's own words");
+	let select = p.form(image).querySelector("select");
+	assert.deepEqual([...select.options].map(o => o.textContent), ["碩論/跌倒", "計畫案"], "not 碩論, which holds 跌倒, nor 自動分類");
+	assert.equal(select.value, "library/collections/COL10", "the deepest first");
+	// The collection open in the main window comes first
+	p.button(image, "取消").click();
+	env.Zotero.getActiveZoteroPane = () => ({ getSelectedCollections: () => [env.Zotero.Collections.get(11)] });
+	p.save(image).click();
+	select = p.form(image).querySelector("select");
+	assert.equal(select.value, "library/collections/COL11");
+	select.value = "library/collections/COL10";
+	select.dispatchEvent(new (p.doc.defaultView.Event)("change"));
+	p.button(image, "儲存").click();
+	await until(() => !p.form(image), "saved");
+	let r = records.parse(fs.readFileSync(p.notes()[0], "utf8"));
+	assert.deepEqual([r.project, r.quote, r.text], ["library/collections/COL10", "", "Figure 2: forest plot"]);
+
+	item.collections = [5];
+	p.save(p.red).click();
+	write(p.form(p.red).querySelector("textarea"), "單一醫院");
+	p.button(p.red, "儲存").click();
+	await until(() => p.form(p.red).querySelector("[role=alert]").textContent, "no project");
+	assert.match(p.form(p.red).querySelector("[role=alert]").textContent, /^這篇文獻還沒放進研究專案/);
+	// Put into one now: the same form saves
+	item.collections = [5, 9];
+	p.button(p.red, "儲存").click();
+	await until(() => !p.form(p.red), "saved after all");
+	assert.equal(p.notes().length, 2);
+	assert.deepEqual(env.errors, []);
+});
+
+test("存證據: what is being typed survives the panel being drawn again; Esc and 取消 put it away; no notes folder and 「否」 keep the form", async () => {
+	let p = await evidencePanel();
+	let { doc, red, yellow } = p;
+	p.save(red).click();
+	let area = p.form(red).querySelector("textarea");
+	write(area, "單一醫");
+	area.setSelectionRange(1, 1);
+	p.render();
+	assert.equal(p.form(red).querySelector("textarea"), area, "not replaced under the student's hands");
+	assert.equal(doc.activeElement, area);
+	// The focus somewhere else: drawn again, the text is still there. Another paper and back, too
+	area.blur();
+	p.render();
+	assert.equal(p.form(red).querySelector("textarea").value, "單一醫");
+	let other = new p.env.MockItem("journalArticle", { title: "Other" });
+	p.render(other);
+	assert.equal(p.body.querySelector(".zb-sp-evidence"), null);
+	p.render();
+	area = p.form(red).querySelector("textarea");
+	assert.equal(area.value, "單一醫");
+	// Keys of an input method are not ours
+	area.focus();
+	assert.equal(key(area, "Escape", { isComposing: true }).defaultPrevented, false);
+	assert.ok(p.form(red));
+	assert.equal(key(area, "Escape").defaultPrevented, true);
+	assert.equal(p.form(red), null);
+	assert.equal(doc.activeElement, p.save(red));
+	p.save(yellow[0]).click();
+	p.button(yellow[0], "取消").click();
+	assert.equal(p.form(yellow[0]), null);
+	assert.deepEqual(p.notes(), []);
+
+	// Zotero only: asks for a place once; 「否」 leaves the text where it is
+	let z = await evidencePanel({ vault: false });
+	let asked = 0;
+	z.env.ZB.main.notesPlace = async () => { asked++; return null; };
+	z.save(z.red).click();
+	write(z.form(z.red).querySelector("textarea"), "單一醫院");
+	z.button(z.red, "儲存").click();
+	await until(() => asked === 1 && !z.form(z.red).hasAttribute("aria-busy"), "asked");
+	assert.equal(z.form(z.red).querySelector("textarea").value, "單一醫院");
+	assert.equal(z.form(z.red).querySelector("[role=alert]").textContent, "");
+	assert.deepEqual([...p.env.errors, ...z.env.errors], []);
 });

@@ -100,7 +100,7 @@
 		identityWillOff: ["zotero-bridge-setup-identity-will-off", "會關掉：{ $list }（筆記和資料都保留，之後可以再打開）"],
 		identityDefault: ["zotero-bridge-identity-default-tag", "預設"],
 		identity_graduate: ["zotero-bridge-identity-graduate", "🎓 研究生論文"],
-		identity_graduate_desc: ["zotero-bridge-identity-graduate-desc", "寫碩博士論文：研究主題精靈、PICO、檢索與引文追蹤、每日新文獻、篩選與 PRISMA、AI 筆記與評讀、GRADE、草稿健檢和進度報告都打開；AI 寫的文獻探討草稿、自動分類、群島地圖等選用功能先關著。"],
+		identity_graduate_desc: ["zotero-bridge-identity-graduate-desc", "寫碩博士論文：研究主題精靈、PICO、檢索與引文追蹤、每日新文獻、篩選與 PRISMA、AI 筆記與評讀、證據摘記、GRADE、草稿健檢和進度報告都打開；AI 寫的文獻探討草稿、自動分類、群島地圖等選用功能先關著。"],
 		identity_clinical: ["zotero-bridge-identity-clinical", "🩺 臨床 EBP 報告"],
 		identity_clinical_desc: ["zotero-bridge-identity-clinical-desc", "寫實證讀書報告、案例分析或臨床 EBP 報告：PICO 問題卡、醫學文獻快速搜尋（6S）、檢索日誌、篩選、評讀表與評讀陪練、AI 筆記、PICO 表和中文 APA；每日機器人、寫作工具和選用功能先關著。"],
 		identity_complete: ["zotero-bridge-identity-complete", "⚙️ 完整"],
@@ -176,7 +176,8 @@
 		aiOpenAI: ["zotero-bridge-setup-ai-openai", "OpenAI"],
 		aiOpenRouter: ["zotero-bridge-setup-ai-openrouter", "OpenRouter（有免費模型）"],
 		aiManual: ["zotero-bridge-setup-ai-manual", "不用 key：網頁版 AI（複製貼上）"],
-		aiKeyWhereOpenRouter: ["zotero-bridge-setup-ai-key-where-openrouter", "到 openrouter.ai 用 Google 帳號註冊，在 Keys 建立，sk-or- 開頭。免費模型不用錢、不用綁信用卡：沒有儲值時每天約 50 次，累計儲值滿 US$10 後約 1000 次。"],
+		aiKeyWhereOpenRouter: ["zotero-bridge-setup-ai-key-where-openrouter", "按下面的按鈕打開 openrouter.ai，用 Google 帳號登入，按 Create Key，名稱填 ZotMax，把 sk-or- 開頭的 key 複製過來貼在上面。用免費模型不用錢、不用綁信用卡：沒有儲值時每天約 50 次，累計儲值滿 US$10 後約 1000 次。"],
+		aiOpenRouterKeys: ["zotero-bridge-setup-ai-openrouter-keys", "打開 OpenRouter 的 key 頁面"],
 		aiKeyBadOpenRouter: ["zotero-bridge-setup-ai-key-bad-openrouter", "這不像 OpenRouter 的 API key（應該是 sk-or- 開頭）。請整段複製再貼一次。"],
 		aiManualHint: ["zotero-bridge-setup-ai-manual-hint", "不用填 key。之後在文獻上按右鍵 → ZotMax ▸「AI 筆記（複製貼上，免 API key）…」，把提示詞貼到你在用的 AI 網站，再把回答貼回來；同步不會呼叫 AI。"],
 		aiManualSaved: ["zotero-bridge-setup-ai-manual-saved", "好了：AI 筆記用複製貼上的方式產生，不需要 key，也不會產生 API 費用。"],
@@ -1285,9 +1286,12 @@
 				let keyLabel = h("label", { class: "zb-su-label", for: "zb-su-ai-key" }, t("aiKey"));
 				let where = h("p", { class: "zb-su-hint", id: "zb-su-ai-where" });
 				let saved = h("p", { class: "zb-su-hint", id: "zb-su-ai-saved" });
+				let keysPage = h("button", { type: "button", id: "zb-su-openrouter-keys" }, t("aiOpenRouterKeys"));
+				listen(keysPage, "click", () => deps.launch("https://openrouter.ai/keys"));
 				let chosen = () => ORDER.find(p => radios[p].checked) || "anthropic";
 				let refresh = () => {
 					let p = chosen();
+					keysPage.hidden = p !== "openrouter";
 					let manual = p === "manual";
 					keyLabel.hidden = manual;
 					keyInput.hidden = manual;
@@ -1312,7 +1316,7 @@
 						h("legend", {}, t("aiProvider")),
 						h("div", { class: "zb-su-row", role: "radiogroup", "aria-label": t("aiProvider") },
 							...ORDER.map(p => h("label", { class: "zb-su-radio", for: `zb-su-provider-${p}` }, radios[p], t(LABELS[p])))),
-						keyLabel, keyInput, where, saved));
+						keyLabel, keyInput, where, keysPage, saved));
 				refresh();
 				return {
 					el,

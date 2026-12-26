@@ -117,8 +117,6 @@
 	"從你的評讀、評讀陪練、雙人評讀、PRISMA 和 GRADE 紀錄用規則整理出來的，不是 AI。要問什麼、要不要問，由你決定：勾選的才會放進「本次想討論的問題」，文字可以改。": "Put together by rules, not AI, from your records: appraisals, appraisal coach, dual appraisal, PRISMA and GRADE. What to ask, and whether to ask it, is up to you: only the ones you tick go into “Questions to discuss this time”, and you can edit the wording.",
 	"為什麼列出來：{0} · {1}": "Why it's listed: {0} · {1}",
 	"另有 {0} 條沒有列出（每類最多幾條）。": "{0} more not listed (there is a limit for each kind).",
-	"【決定】是要請老師拍板的事：下次產生報告時，還沒打勾的會自動帶過來，打勾的可以記進決策紀錄。": "[Decision] marks something you want your advisor to settle: the next report carries over the ones not ticked yet, and the ticked ones can go into the decision log.",
-	"每行一個問題，會列在報告中。開頭加【決定】或【卡關】可以標記；上次標【決定】還沒打勾的已經帶過來了，不需要可以刪掉。": "One question per line; they are listed in the report. Start a line with [Decision] or [Stuck] to tag it. Last time's [Decision] questions that aren't ticked yet are already here; delete any you don't need.",
 	"每行一個問題，會列在報告中。": "One question per line; they are listed in the report.",
 	"例如：研究對象的納入條件要不要排除失智症病人？": "e.g. Should the inclusion criteria exclude patients with dementia?",
 	"上次已決定的事：要記進決策紀錄嗎？": "Decided last time: add to the decision log?",
@@ -156,5 +154,7 @@
 	"/^>\\s*⚠️\\s*輸出(?:達到長度上限|未完成).*$/gm": "/^>\\s*⚠️\\s*(?:Output (?:reached the length limit|not finished)|輸出(?:達到長度上限|未完成)).*$/gm",
 	"/^\\s*本期摘要[:：]?\\s*$/": "/^\\s*(?:Period summary|本期摘要)[:：]?\\s*$/i",
 	"/reference|範本|樣板|template/i": "/reference|範本|樣板|template/i",
-	"/[；;]/": "/[；;]/"
+	"/[；;]/": "/[；;]/",
+	"【決定】是要請老師拍板的事，【卡關】是卡住、想請老師幫忙的事。下次產生報告時，還沒打勾的會自動帶過來；打勾的【決定】可以記進決策紀錄。": "[Decision] marks something you want your advisor to settle; [Stuck] marks where you need help. The next report carries over the ones not ticked yet, and ticked [Decision] ones can go into the decision log.",
+	"每行一個問題，會列在報告中。開頭加【決定】或【卡關】可以標記。上次有標記、還沒打勾的已經帶過來；解決了就把那一行刪掉。": "One question per line; they are listed in the report. Start a line with [Decision] or [Stuck] to tag it. Tagged ones you hadn't ticked last time are already here; if one is solved, delete its line."
 }

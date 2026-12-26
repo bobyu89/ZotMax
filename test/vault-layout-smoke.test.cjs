@@ -592,6 +592,15 @@ test("an item moved to another collection in Zotero: its note, full text and lin
 	assert.equal(read(vault, "我的想法.md"),
 		"看 [[Zotero/10 文獻/EBP 報告/lee2024|Lee]] 的 [[Zotero/10 文獻/EBP 報告/lee2024#Methods]]\n| [[Zotero/10 文獻/EBP 報告/lee2024 · 全文\\|全文]] |\n");
 
+	// Another citekey: the file is renamed, and links to it follow (the evidence notes' 「文獻筆記」 too)
+	let renamed = item.fields.citationKey;
+	item.fields.citationKey = "lee2025";
+	await ZB.main.run([item], { targets: ["obsidian"], ai: "reuse" });
+	assert.ok(exists(newDir, "lee2025.md"));
+	assert.match(read(vault, "我的想法.md"), /^看 \[\[Zotero\/10 文獻\/EBP 報告\/lee2025\|Lee\]\] 的 \[\[Zotero\/10 文獻\/EBP 報告\/lee2025#Methods\]\]$/m);
+	item.fields.citationKey = renamed;
+	await ZB.main.run([item], { targets: ["obsidian"], ai: "reuse" });
+
 	// Also in a second collection now: it stays where it is
 	item.fields.collectionIDs = [9, 8];
 	await ZB.main.run([item], { targets: ["obsidian"], ai: "reuse" });

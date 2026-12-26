@@ -8,6 +8,8 @@
 - **It prepares what you show your advisor:** progress reports, a decision log and defense questions.
 - **It gets the citations right:** PICO table, bibliography file, Pandoc, and Chinese APA if you cite papers written in Chinese.
 
+Before you start, you can write down what you are ready to say as **claims**, with evidence notes behind them.
+
 The literature comparison and the literature review draft do call AI. What you get is a **first draft**: check every sentence against the papers.
 
 ## Where the commands are
@@ -43,8 +45,11 @@ The switches are in Settings → ZotMax → Features → “Advanced: each switc
 | Chinese APA | ✅ | ✅ | ✅ | Only matters for papers written in Chinese |
 | Topic pages and dashboard | ✅ | — | ✅ | The literature review outline by island is on the topic page (see [Project page, home page and topic pages](project-page.md)) |
 
+Claims have no switch of their own: you write them in the optional [Obsidian plugin](evidence-notes.md#install-the-obsidian-plugin).
+
 **Without Obsidian**
 
+- Claims need Obsidian. Everything else works as usual.
 - Progress reports, the decision log, the defense prep, draft checks, gap argument cards and the PICO table are Markdown files, so a plain folder works too. If you have no notes folder at all, ZotMax asks where to put them the first time.
 - Without a folder, the literature comparison is saved as a standalone note in Zotero (and as a Notion page if you like).
 - The literature review draft can go to Notion.
@@ -61,12 +66,14 @@ Mei's project page has reached “6 Writing”.
 
 ## Tips
 
+- A claim marked “To check” cites a paper that was retracted or an evidence note that can't be found. Look at the project page before you hand in your work.
 - The outline, the gap cards and the draft check only ask. The argument and the claims are yours.
 - The decision log is only ever added to. Write down why you changed an inclusion criterion: you will need it at your defense.
 - An AI draft is a first draft, not an assignment. Follow the AI rules of your university, course or journal.
 
 ## At a glance
 
+- **Claims** (optional, needs the Obsidian plugin, no AI): one sentence you can stand behind, with evidence notes that support it, contradict it, are indirect or are not comparable. They are listed on the project page under “6 Writing”. See [Evidence notes and claims](evidence-notes.md#write-a-claim).
 - **Draft synthesis check** (on by default for 🎓 and ⚙️, no AI): looks for paragraphs that each cover one paper, several citations without comparison, and wording stronger than the evidence. It asks one question per item and never changes your draft. See [below](#draft-synthesis-check).
 - **Gap argument cards** (on by default for 🎓 and ⚙️, no AI): a card for a research gap on your topic page. First you make sure you haven't missed any studies, then you write why the gap matters. See [below](#gap-argument-cards).
 - **Progress report** (on by default for 🎓 and ⚙️): what you read between two meetings, how the PRISMA counts changed, how many words you wrote, and your next goals. It uses data from Zotero and your vault and **needs no AI**; an AI summary is optional. → ZotMax button or Quick Commands → **Generate Progress Report (for Advisor)**
@@ -220,7 +227,7 @@ ZotMax button or Quick Commands → **Generate Progress Report (for Advisor)** c
 - **Systematic review progress**: for each review project, the counts from identification to screening, full-text assessment and inclusion, with the change since the last report, e.g. “included 6 (+2)”. If there is a search health check, the same line gives its number of reminders and your reason for stopping the search, or says you haven't written one. The numbers come from the last PRISMA you generated, so generate it again first if you need the latest.
 - **Writing progress**: drafts in `40 Writing/Literature review/` changed in the period, and the change in the number of words you wrote yourself (outside the automatic blocks). With draft checks, one more line gives how many drafts were checked and how many items are left to review.
 - **New-paper tracking**: papers imported from the daily PubMed list and those you ticked as looked at. With a topic search bot, also how many you imported from it and how many are still waiting.
-- **Questions and goals for next time**: last time's goals become a checklist, “Review of last time's goals”. This time's questions are a numbered list; a question that starts with [Decision] gets a tick box, shown as ☐/☑ in the plain text and in Notion.
+- **Questions and goals for next time**: last time's goals become a checklist, “Review of last time's goals”. This time's questions are a numbered list; a question that starts with [Decision] or [Stuck] gets a tick box, shown as ☐/☑ in the plain text and in Notion.
 
 **Generating it again on the same day** rewrites only the automatic block. Your ticks, and the questions and goals you edited, are kept.
 
@@ -248,7 +255,7 @@ They come from these places, in this order:
 - **At most 6, none ticked.** Each kind gives 2–3 at most, and ZotMax tells you how many are left out. Only what you tick goes into “Questions to discuss this time”, and you can edit the wording first. Each has a “Why it's listed” line and a link to the note it comes from. If you fold the list, it stays folded next time.
 - The questions are about how a paper is written and how to judge it, e.g. “Smith 2022, item 3 “…”: how should I judge what the paper says? (My answer: Unclear)”.
 - **“Unclear” is often the right answer**: the paper really doesn't say. So an item is combined into one question only when it is “Unclear” in 2 or more papers (you can set 2–10). “Unclear” answers from an AI first pass that you haven't verified don't count.
-- **[Decision] / [Stuck]**: give a question a tag in the list, or type it at the start of the line. [Decision] is something your advisor has to settle. It gets a tick box in the report, which you tick in your notes after the meeting. Next time, the ones without a tick carry over as questions. The ticked ones appear under “Decided last time: add to the decision log?”: tick them there, add the reason, who raised it and a category, and they go into the decision log. The entry has the date of the last report, and each question is recorded only once.
+- **[Decision] / [Stuck]**: give a question a tag in the list, or type it at the start of the line. [Decision] is something your advisor has to settle; [Stuck] is something you need help with. Both get a tick box in the report. Tick it in your notes when it is settled. Next time, the ones without a tick carry over as questions; if one is solved but you forgot to tick it, delete its line in the window. In reports made with 1.3.1 or earlier, [Stuck] has no tick box, so those lines don't carry over. The ticked [Decision] ones appear under “Decided last time: add to the decision log?”: tick them there, add the reason, who raised it and a category, and they go into the decision log. The entry has the date of the last report, and each question is recorded only once.
 - **Check these yourself first**: quotable sentences in AI notes marked “⚠️ Not found in the full text” or “⚠️ No full text to check against” are your own to-do. The window lists which papers have how many, folded, and they **don't go into the report**.
   - “Add to Next Goals” adds a line such as “Check the 2 unverified sentences in the AI note on “…” against the paper”.
   - If you are still unsure after checking, tick “Ask my advisor” next to that sentence in the ZotMax panel, under “⚠️ Sentences not verified yet”. A sentence that a later check finds in the full text is no longer listed.

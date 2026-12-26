@@ -1,0 +1,11 @@
+{
+	"在 Obsidian 裡也能存證據摘記、寫主張。選用的，不裝也能用 ZotMax。": "Save evidence notes and write claims in Obsidian too. Optional: ZotMax works without it.",
+	"安裝 Obsidian 外掛": "Install the Obsidian plugin",
+	"更新 Obsidian 外掛（{0} → {1}）": "Update the Obsidian plugin ({0} → {1})",
+	"這個 vault 裡的 Obsidian 外掛（{0}）比這台電腦的 ZotMax（{1}）新。請先更新這台的 ZotMax：工具 → 附加元件。": "The Obsidian plugin in this vault ({0}) is newer than ZotMax on this computer ({1}). Update ZotMax here first: Tools → Plugins.",
+	"Obsidian 外掛已是最新版（{0}）": "The Obsidian plugin is up to date ({0})",
+	"已更新成 {0}。關掉 Obsidian 再打開，就會用新版。": "Updated to {0}. Close and reopen Obsidian to use the new version.",
+	"已放進 Obsidian。關掉 Obsidian 再打開，到 設定 → 第三方外掛程式 打開「ZotMax」（那一頁有「離開受限模式」按鈕的話，先按它）。": "The plugin is now in your vault. Close and reopen Obsidian, then turn on “ZotMax” in Settings → Community plugins (if that page has an “Exit Restricted mode” button, press it first).",
+	"ZotMax 裡沒有 Obsidian 外掛的檔案，請重新安裝 ZotMax。": "This copy of ZotMax has no files for the Obsidian plugin. Reinstall ZotMax.",
+	"想在 Obsidian 裡存證據摘記、寫主張，先用 Obsidian 打開這個資料夾一次，再回到這裡安裝外掛。選用的，不裝也能用 ZotMax。": "To save evidence notes and write claims in Obsidian, open this folder in Obsidian once, then come back here to install the plugin. Optional: ZotMax works without it."
+}

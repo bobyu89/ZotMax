@@ -6,7 +6,7 @@
 
 **[⬇️ 下載最新版](https://github.com/bobyu89/ZotMax/releases/latest)** · **[🧭 安裝精靈](https://bobyu89.github.io/ZotMax/)** · [📖 使用說明](docs/guide/README.md) · [📖 English guide](docs/guide/en/README.md) · [醫學文獻快速搜尋](https://bobyu89.github.io/ZotMax/search.html) · [文獻評讀表](https://bobyu89.github.io/ZotMax/appraisal.html)
 
-需要 Zotero 10 或 11。**Obsidian 不是必要的**：筆記可以放在 Obsidian、電腦裡的一般資料夾、Notion，或先只存在 Zotero。快速搜尋和評讀表是網頁，不用安裝，手機也能用。
+需要 Zotero 10 或 11。**Obsidian 不是必要的**：筆記可以放在 Obsidian、電腦裡的一般資料夾、Notion，或先只存在 Zotero。快速搜尋、評讀表和[課堂練習](https://bobyu89.github.io/ZotMax/classroom.html)是網頁，不用安裝，手機也能用；課堂練習讀兩篇虛構的研究，寫下可以說到哪裡，老師也可以[帶到課堂上用](docs/guide/classroom.md)。
 
 ## English
 
@@ -16,7 +16,7 @@ ZotMax also works fully in English: windows, settings, notes, folders, tags and 
 2. Zotero → Tools → Plugins → gear icon → **Install Plugin From File…**
 3. The setup wizard opens. If it isn't in English, click **English** in its top right corner, or change it later in Settings → ZotMax → Features → **Language**.
 
-Menus follow Zotero's own language. New here? Read **[Getting started](docs/guide/en/setup.md)**, then look things up in the **[user guide in English](docs/guide/en/README.md)**: one page for each research stage, plus [FAQ, privacy and costs](docs/guide/en/faq.md). The website (install wizard, quick search, appraisal form) is in Chinese only.
+Menus follow Zotero's own language. New here? Read **[Getting started](docs/guide/en/setup.md)**, then look things up in the **[user guide in English](docs/guide/en/README.md)**: one page for each research stage, plus [FAQ, privacy and costs](docs/guide/en/faq.md). To keep what you read, save a highlight as an [evidence note](docs/guide/en/evidence-notes.md) in your own words; an optional plugin lets you do the same in Obsidian. The website (install wizard, quick search, appraisal form) is in Chinese only, except the [practice exercise](https://bobyu89.github.io/ZotMax/classroom.html?lang=en): two invented studies, and how much you can claim from them.
 
 ## 它是什麼
 
@@ -48,7 +48,7 @@ Menus follow Zotero's own language. New here? Read **[Getting started](docs/guid
 | **2 檢索** | 把詞帶到 24 個醫學資料庫；檢索日誌與 PRISMA-S；用基準文獻做檢索驗證；引文追蹤 | [2-search](docs/guide/2-search.md) |
 | **3 每日新文獻** | 主題搜尋機器人依你的 PICO 排序新文獻，你勾選的才匯入；中文文獻補強 | [3-inbox](docs/guide/3-inbox.md) |
 | **4 篩選** | 篩選標籤、找重複、PRISMA 2020 流程圖與證據表、撤稿提醒 | [4-screen](docs/guide/4-screen.md) |
-| **5 閱讀與評讀** | 每篇一頁 10 秒看完的筆記、AI 研讀筆記（初稿）、CASP／JBI 評讀表、評讀陪練、GRADE | [5-read](docs/guide/5-read.md) |
+| **5 閱讀與評讀** | 每篇一頁 10 秒看完的筆記、AI 研讀筆記（初稿）、CASP／JBI 評讀表、評讀陪練、GRADE、證據摘記 | [5-read](docs/guide/5-read.md) |
 | **6 寫作** | 依島文獻探討大綱、缺口論證卡、草稿綜整健檢、進度報告與指導教授會議、PICO 表、中文 APA 7 與 Word 引用樣式 | [6-write](docs/guide/6-write.md) |
 
 **在哪裡**：文獻清單上方工具列的 **ZotMax** 按鈕（「新增筆記」右邊）、條目或分類右鍵 → **ZotMax ▸**、快速指令（`Ctrl+Shift+P`，macOS `⇧⌘P`），以及右側的 ZotMax 面板。詳見[開始使用](docs/guide/setup.md)。
@@ -56,7 +56,7 @@ Menus follow Zotero's own language. New here? Read **[Getting started](docs/guid
 ## 研究專案頁
 
 在左側選你的研究分類，按 ZotMax 按鈕 → **研究專案頁…**：六個階段各走到哪裡（還沒開始、進行中、完成）、「你現在在：4 篩選」、每一階段的下一步（按了直接執行），以及已經做好的東西（PICO 問題卡、檢索日誌、PRISMA、評讀總表、GRADE、進度報告…）。
-它只讀 Zotero 和你的筆記，不連網、不呼叫 AI，沒有 Obsidian 也能用；有筆記資料夾時，每個分類的主題頁最上面也有同一份六階段進度。[研究專案頁怎麼用](docs/guide/project-page.md)。
+你也可以在這裡寫下自己的下一步，做完按「做完了」。它不連網、不呼叫 AI，沒有 Obsidian 也能用；有筆記資料夾時，每個分類的主題頁最上面也有同一份六階段進度。[研究專案頁怎麼用](docs/guide/project-page.md)。
 
 <p align="center"><img src="docs/images/home.png" width="680" alt="00 首頁：「從這裡開始」三張卡片（繼續閱讀、待核對的評讀、最近 14 天加入），下面是四張總覽數字卡（文獻篇數、已讀完成率、AI 筆記、評讀已核對）、主題卡和快速入口按鈕"></p>
 
@@ -70,6 +70,8 @@ Menus follow Zotero's own language. New here? Read **[Getting started](docs/guid
 | 先不用 | Zotero 子筆記（右側 ZotMax 面板看得到） | 第一次用到時問你一次 |
 
 之後裝了 Obsidian，把同一個資料夾當 vault 開啟，什麼都不用搬。[筆記放哪裡](docs/guide/setup.md#筆記放哪裡)。
+
+把一段劃線寫成一句自己的話，存成[證據摘記](docs/guide/evidence-notes.md)，寫作時點回 PDF 那一頁。用 Obsidian 的人可以再裝選用的 ZotMax 外掛，在 Obsidian 裡存證據摘記、寫主張。
 
 兩台電腦？用你自己的 GitHub 私人儲存庫同步筆記資料夾：[用 GitHub 同步筆記](docs/guide/sync-github.md)。
 

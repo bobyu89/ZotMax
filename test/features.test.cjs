@@ -1,5 +1,5 @@
 // Feature switches and identities (content/features.js): the catalog, the three identities, the one-time
-// migration (steps 1–12 writing exactly what 0.43.0 wrote, steps 13 and 14 keeping every switch's effective
+// migration (steps 1–12 writing exactly what 0.43.0 wrote, steps 13 to 15 keeping every switch's effective
 // value), menu gating, and that prefs.js, both FTL files, the command catalog and the settings markup agree
 // with the catalog. The 0.44.0 preset aliases are gone.
 const test = require("node:test");
@@ -80,7 +80,7 @@ const TABLE = {
 	sync: ["read", null, 1, 1, 1], status: ["read", "sync", 1, 1, 1], annotationImages: ["read", "sync", 1, 1, 1],
 	fullTextMarkdown: ["read", "sync", 1, 1, 1], aiNotes: ["read", null, 1, 1, 1], aiBatch: ["read", "aiNotes", 1, 1, 1],
 	aiHighlights: ["read", "aiNotes", 0, 0, 1], appraisalForm: ["read", null, 1, 1, 1], appraisalCoach: ["read", null, 1, 1, 1],
-	grade: ["read", null, 1, 0, 1], statsExplainer: ["read", null, 0, 0, 1],
+	evidenceNotes: ["read", null, 1, 0, 1], grade: ["read", null, 1, 0, 1], statsExplainer: ["read", null, 0, 0, 1],
 	draftCheck: ["write", null, 1, 0, 1], progressReport: ["write", null, 1, 0, 1], advisorMeeting: ["write", "progressReport", 1, 0, 1],
 	synthesis: ["write", null, 1, 0, 1], gapCards: ["write", null, 1, 0, 1], reviewDraft: ["write", null, 0, 0, 1],
 	bibliography: ["write", null, 1, 1, 1], apaZh: ["write", null, 1, 1, 1], dashboard: ["write", null, 1, 0, 1],
@@ -88,9 +88,9 @@ const TABLE = {
 	projectPage: ["base", null, 1, 1, 1], toolbarButton: ["base", null, 1, 1, 1],
 };
 
-test("catalog: 38 switches by stage, the identity table exactly, folded hosts, optional ones; the two removed ones gone", () => {
+test("catalog: 39 switches by stage, the identity table exactly, folded hosts, optional ones; the two removed ones gone", () => {
 	let ids = F.FEATURES.map(f => f.id);
-	assert.equal(ids.length, 38);
+	assert.equal(ids.length, 39);
 	assert.deepEqual(ids, Object.keys(TABLE), "catalog order = the stage table");
 	assert.equal(new Set(ids).size, ids.length);
 	assert.equal(new Set(F.FEATURES.map(f => f.pref)).size, ids.length, "one pref per feature");
@@ -118,16 +118,16 @@ test("catalog: 38 switches by stage, the identity table exactly, folded hosts, o
 			assert.equal(F.hostOf(f.id), null);
 		}
 	}
-	assert.equal(F.FEATURES.filter(f => f.folded).length, 13, "13 folded: 24 rows in the 進階 list");
+	assert.equal(F.FEATURES.filter(f => f.folded).length, 13, "13 folded: 26 rows in the 進階 list");
 	assert.deepEqual(F.foldedUnder("sync").map(f => f.id), ["status", "annotationImages", "fullTextMarkdown"]);
 	assert.deepEqual(F.foldedUnder("dashboard").map(f => f.id), ["planetMap", "weeklyQuests", "concepts"]);
 	assert.deepEqual(F.foldedUnder("pico"), []);
 	assert.throws(() => F.foldedUnder("nope"), /Unknown feature/);
 	assert.deepEqual(F.FEATURES.filter(f => f.optional).map(f => f.id).sort(),
 		["aiHighlights", "autoClassify", "classifyAI", "planetMap", "reviewDraft", "statsExplainer", "weeklyQuests"]);
-	assert.equal(F.FEATURES.filter(f => f.identities.graduate).length, 30);
+	assert.equal(F.FEATURES.filter(f => f.identities.graduate).length, 31);
 	assert.equal(F.FEATURES.filter(f => f.identities.clinical).length, 18);
-	assert.equal(F.FEATURES.filter(f => f.identities.complete).length, 38);
+	assert.equal(F.FEATURES.filter(f => f.identities.complete).length, 39);
 	// 研究專案頁 (1.0.0): on in every identity, 介面, needs nothing, not optional or folded, since step 14
 	let pp = F.get("projectPage");
 	assert.deepEqual([pp.group, pp.pref, pp.folded, pp.optional, pp.since, pp.requires], ["base", "feature.projectPage", null, false, 14, []]);
@@ -135,6 +135,10 @@ test("catalog: 38 switches by stage, the identity table exactly, folded hosts, o
 	assert.equal(pp.usesNetwork, undefined);
 	assert.equal(pp.label, "研究專案頁");
 	assert.equal(F.get("dashboard").label, "主題頁與研究儀表板");
+	// 證據摘記與下一步 (1.4.0): 🎓 and ⚙️, stage 5, stands alone, no AI, no network, since step 15
+	let en = F.get("evidenceNotes");
+	assert.deepEqual([en.label, en.group, en.pref, en.folded, en.optional, en.since, en.requires, en.usesAI, en.usesNetwork],
+		["證據摘記與下一步", "read", "feature.evidenceNotes", null, false, 15, [], undefined, undefined]);
 	assert.ok(!F.FEATURES.some(f => f.requires.includes("projectPage")), "nothing requires it");
 	// requires: unchanged, plus the two new switches
 	assert.deepEqual(F.get("planetMap").requires, ["dashboard"]);
@@ -253,7 +257,7 @@ test("identities: the stored identity (validated), values, diff, apply with undo
 	// 🩺 from 🎓: catalog order
 	let toClinical = F.identityDiff("clinical");
 	assert.deepEqual(toClinical.on, []);
-	assert.deepEqual(toClinical.off, ["topicWizard", "searchValidation", "citationChase", "topicBot", "grade", "draftCheck", "progressReport",
+	assert.deepEqual(toClinical.off, ["topicWizard", "searchValidation", "citationChase", "topicBot", "evidenceNotes", "grade", "draftCheck", "progressReport",
 		"advisorMeeting", "synthesis", "gapCards", "dashboard", "concepts"]);
 	assert.deepEqual(F.identityDiff("complete").on, ["pubmedWatch", "autoClassify", "classifyAI", "aiHighlights", "statsExplainer", "reviewDraft", "planetMap", "weeklyQuests"]);
 	assert.deepEqual(F.identityDiff("complete").off, []);
@@ -327,9 +331,10 @@ test("the 0.44.0 preset aliases are gone: no PRESETS, applyPreset, presetOf or c
 
 // ---------- migration ----------
 
-// What steps 13 and 14 may write; everything else a run writes, steps 1–12 wrote
+// What steps 13 to 15 may write; everything else a run writes, steps 1–12 wrote
 const STEP14_KEYS = ["feature.projectPage", "notes.app"];
-const STEP13_KEYS = new Set([...F.PINS_V13.map(p => p[0]), "feature.weeklyQuests", "planet.outline", F.IDENTITY_PREF, F.NOTICE_PREF, ...STEP14_KEYS]);
+const STEP15_KEYS = ["feature.evidenceNotes"];
+const STEP13_KEYS = new Set([...F.PINS_V13.map(p => p[0]), "feature.weeklyQuests", "planet.outline", F.IDENTITY_PREF, F.NOTICE_PREF, ...STEP14_KEYS, ...STEP15_KEYS]);
 
 /**
  * The new module's run left the prefs 0.43.0's run left, apart from step 13's own keys. With Gecko-like
@@ -355,8 +360,9 @@ function effectiveBefore(s) {
 	OLD.setStore(s);
 	let out = Object.fromEntries(OLD.FEATURES.map(f => [f.id, OLD.isEnabled(f.id)]));
 	let planet = s.get("dashboard.planet") !== false && out.dashboard;
-	// 研究專案頁 is new in 1.0.0 and on by default for everyone (prefs.js): what the profile shows before step 14
-	return Object.assign(out, { planetMap: planet, weeklyQuests: planet, projectPage: true });
+	// 研究專案頁 is new in 1.0.0 and on by default for everyone (prefs.js): what the profile shows before step 14.
+	// 證據摘記與下一步 is new in 1.4.0 and off for whoever is upgrading (step 15)
+	return Object.assign(out, { planetMap: planet, weeklyQuests: planet, projectPage: true, evidenceNotes: false });
 }
 
 function effectiveAfter(s) {
@@ -376,9 +382,9 @@ function rng(seed) {
 	};
 }
 
-test("migration: MIGRATION_VERSION 14, one entry per step; the frozen 0.43.0 table and the computed pins", () => {
-	assert.equal(F.MIGRATION_VERSION, 14);
-	assert.deepEqual(F.MIGRATIONS.map(m => m.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+test("migration: MIGRATION_VERSION 15, one entry per step; the frozen 0.43.0 table and the computed pins", () => {
+	assert.equal(F.MIGRATION_VERSION, 15);
+	assert.deepEqual(F.MIGRATIONS.map(m => m.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
 	// Steps 1–13 are 0.44.0's, untouched
 	assert.equal(OLD44.MIGRATION_VERSION, 13);
 	assert.deepEqual(F.V12_SWITCHES, OLD44.V12_SWITCHES);
@@ -399,18 +405,20 @@ test("migrate: a fresh profile gets nothing written (the markers only), stays �
 	for (let s of [store(), zstore(NEW_DEFAULTS), zstore(NEW_DEFAULTS, {}, { clearOnDefault: true })]) {
 		F.setStore(s);
 		let r = F.migrate();
-		assert.deepEqual(r.steps, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+		assert.deepEqual(r.steps, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
 		assert.equal(r.fresh, true);
 		assert.equal(r.projectPage, false, "step 14 writes nothing on a fresh profile");
 		assert.equal(r.notesApp, false);
+		assert.equal(r.evidenceNotes, false, "nor does step 15");
 		assert.equal(r.identity, "graduate");
 		assert.deepEqual(r.pinned, []);
 		assert.deepEqual(r.evidence, []);
 		assert.equal(r.preset, "guided");
 		assert.ok(s.writes.every(k => k === F.MIGRATION_PREF), `only the marker: ${s.writes}`);
-		assert.equal(s.get(F.MIGRATION_PREF), 14);
+		assert.equal(s.get(F.MIGRATION_PREF), 15);
 		assert.equal(F.identity(), "graduate");
 		assert.equal(F.isEnabled("projectPage"), true, "on through the prefs.js default");
+		assert.equal(F.isEnabled("evidenceNotes"), true, "a new student has it");
 		assert.equal(s.get(F.NOTICE_PREF) || "", "");
 		assert.ok(F.matchesIdentity("graduate"));
 		assert.equal(F.migrate(), null, "runs once");
@@ -422,11 +430,11 @@ test("migrate: 0.43.0's 研究生引導 at defaults gets exactly the 8 pins with
 	let before = effectiveBefore(zstore(OLD_DEFAULTS, s.user));
 	F.setStore(s);
 	let r = F.migrate();
-	assert.deepEqual(r.steps, [13, 14]);
+	assert.deepEqual(r.steps, [13, 14, 15]);
 	assert.equal(r.fresh, false);
 	assert.deepEqual(r.pinned.sort(), F.PINS_V13.map(p => p[0]).sort());
 	assert.deepEqual(Object.keys(s.user).sort(), ["dashboard.planet", "feature.appraisalCoach", "feature.autoClassify", "feature.citationChase",
-		"feature.progressReport", "feature.projectPage", "feature.synthesis", "feature.topicBot", "feature.weeklyQuests", F.IDENTITY_PREF, F.NOTICE_PREF,
+		"feature.evidenceNotes", "feature.progressReport", "feature.projectPage", "feature.synthesis", "feature.topicBot", "feature.weeklyQuests", F.IDENTITY_PREF, F.NOTICE_PREF,
 		"features.version", "llm.batchAPI", "notes.app", "obsidian.vaultPath"]);
 	for (let [pref, value] of F.PINS_V13) assert.equal(s.user[pref], value, pref);
 	assert.equal(s.user["feature.weeklyQuests"], true, "the quests showed whenever the planet did");
@@ -445,6 +453,19 @@ test("migrate: 0.43.0's 研究生引導 at defaults gets exactly the 8 pins with
 	assert.equal(s.get(F.NOTICE_PREF), "pending");
 });
 
+test("migrate step 13: a switch that came later doesn't count when the closest identity is chosen", () => {
+	// As near to 🩺 as to ⚙️ on the switches of that time (a tie goes to 🩺); 證據摘記與下一步, still at its default, must not tip it
+	let values = F.identityValues("clinical");
+	let differs = F.FEATURES.filter(f => !(f.since > 13) && !values[f.id]);
+	let half = differs.filter(f => !F.identityValues("graduate")[f.id]).concat(differs.filter(f => F.identityValues("graduate")[f.id])).slice(0, Math.floor(differs.length / 2));
+	for (let f of half) values[f.id] = true;
+	values.evidenceNotes = true;
+	let s = zstore(NEW_DEFAULTS, Object.assign({ "features.version": 12, "obsidian.vaultPath": "/vault" }, Object.fromEntries(F.FEATURES.filter(f => !(f.since > 13)).map(f => [f.pref, values[f.id]]))));
+	F.setStore(s);
+	assert.notEqual(F.closestIdentity(values), "clinical");
+	assert.equal(F.migrate().identity, "clinical");
+});
+
 test("migrate: 進階 maps to ⚙️ with nothing turned off; the user's own planet off keeps the outline and the quests off; own values win", () => {
 	// 0.43.0's 進階: every switch written at its advanced value by step 1
 	let advanced = Object.assign({ "features.version": 12, "obsidian.vaultPath": "/vault" }, Object.fromEntries(F.V12_SWITCHES.map(sw => [sw.pref, true])));
@@ -454,7 +475,7 @@ test("migrate: 進階 maps to ⚙️ with nothing turned off; the user's own pla
 	let r = F.migrate();
 	assert.equal(r.identity, "complete");
 	assert.deepEqual(r.pinned, ["dashboard.planet"], "the switches had own values already");
-	assert.ok(F.matchesIdentity("complete"));
+	assert.deepEqual(F.identityDiff("complete"), { on: ["evidenceNotes"], off: [] }, "all but the switch that came later");
 	sameEffective(before, effectiveAfter(s), "進階");
 
 	// The planet turned off by the user: no outline, no quests, as before
@@ -524,7 +545,7 @@ test("migrate: a profile from before the switches (version 0, a vault) gets 0.43
 	assert.equal(r.fresh, false);
 	assert.equal(r.identity, "complete");
 	// Steps 1–12 wrote what 0.43.0 wrote (including the two removed switches), step 13 only its own keys
-	for (let [k, v] of Object.entries(old.user)) assert.equal(s.user[k], k === F.MIGRATION_PREF ? 14 : v, k);
+	for (let [k, v] of Object.entries(old.user)) assert.equal(s.user[k], k === F.MIGRATION_PREF ? 15 : v, k);
 	assert.equal(s.user["feature.conceptsAI"], true, "a replayed step 1 may write it: harmless");
 	sameEffective(effectiveBefore(old), effectiveAfter(s), "pre-switch");
 	assert.equal(s.user[F.NOTICE_PREF], "pending");
@@ -543,7 +564,7 @@ test("migrate: a 0.30 profile (version 7) replays steps 8–12 exactly as 0.43.0
 		F.setStore(s);
 		let r = F.migrate();
 		assert.deepEqual(goldenResult.steps, [8, 9, 10, 11, 12]);
-		assert.deepEqual(r.steps, [8, 9, 10, 11, 12, 13, 14]);
+		assert.deepEqual(r.steps, [8, 9, 10, 11, 12, 13, 14, 15]);
 		assert.equal(r.newSwitches, goldenResult.newSwitches);
 		sameAsGolden(s, old, "steps 8–12");
 		// And step 13 keeps the effective values
@@ -592,11 +613,11 @@ test("migrate: random profiles at every version: steps 1–12 match 0.43.0 exact
 			sameAsGolden(s, old, label, clearOnDefault);
 			if (goldenResult) {
 				assert.deepEqual(r.evidence, goldenResult.evidence, label);
-				assert.deepEqual(r.steps, [...goldenResult.steps, 13, 14], label);
+				assert.deepEqual(r.steps, [...goldenResult.steps, 13, 14, 15], label);
 			}
 			else {
 				assert.equal(version, 12, "0.43.0 had nothing left to do");
-				assert.deepEqual(r.steps, [13, 14]);
+				assert.deepEqual(r.steps, [13, 14, 15]);
 			}
 			if (r.fresh) {
 				assert.equal(version, 0);
@@ -612,10 +633,10 @@ test("migrate: random profiles at every version: steps 1–12 match 0.43.0 exact
 	assert.ok(checked > 400, `existing profiles checked: ${checked}`);
 });
 
-test("migrate: the result keeps 0.43.0's fields (preset, evidence, steps, added, newSwitches), fresh, identity, pinned, and adds projectPage, notesApp", () => {
+test("migrate: the result keeps 0.43.0's fields (preset, evidence, steps, added, newSwitches), fresh, identity, pinned, and adds projectPage, notesApp, evidenceNotes", () => {
 	let s = store({ "features.version": 11 });
 	let r = F.migrate();
-	assert.deepEqual(r.steps, [12, 13, 14]);
+	assert.deepEqual(r.steps, [12, 13, 14, 15]);
 	assert.deepEqual(r.added, ["topicWizard"]);
 	assert.equal(r.newSwitches, false);
 	assert.equal(r.fresh, false);
@@ -624,7 +645,8 @@ test("migrate: the result keeps 0.43.0's fields (preset, evidence, steps, added,
 	assert.ok(Array.isArray(r.pinned));
 	assert.equal(r.projectPage, true);
 	assert.equal(r.notesApp, false, "no vault");
-	assert.equal(s.data[F.MIGRATION_PREF], 14);
+	assert.equal(r.evidenceNotes, true);
+	assert.equal(s.data[F.MIGRATION_PREF], 15);
 	assert.equal(F.migrate(), null);
 	// Step 1 ran: its preset is reported
 	store({ "obsidian.vaultPath": "/vault" });
@@ -642,7 +664,7 @@ function profile044(user, { clearOnDefault = false } = {}) {
 }
 
 // 0.44.0's prefs.js switch defaults: 1.0.0's without the new prefs
-const OLD44_DEFAULTS = Object.fromEntries(Object.entries(NEW_DEFAULTS).filter(([k]) => !["feature.projectPage", "notes.app", "project.last"].includes(k)));
+const OLD44_DEFAULTS = Object.fromEntries(Object.entries(NEW_DEFAULTS).filter(([k]) => !["feature.projectPage", "notes.app", "project.last", "feature.evidenceNotes", "evidenceNotes.steps"].includes(k)));
 
 test("migrate step 14: a 0.44.0 profile gets exactly feature.projectPage (and notes.app with a vault); every effective value, the identity and the notice unchanged", () => {
 	let cases = [
@@ -660,12 +682,12 @@ test("migrate step 14: a 0.44.0 profile gets exactly feature.projectPage (and no
 			assert.equal(at13[F.MIGRATION_PREF], 13, tag);
 			let s = zstore(NEW_DEFAULTS, at13, { clearOnDefault });
 			F.setStore(s);
-			let before = effectiveAfter(s);
+			let before = Object.assign(effectiveAfter(s), { evidenceNotes: false });
 			let identity = F.identity();
 			let notice = s.get(F.NOTICE_PREF);
 			let r = F.migrate();
-			assert.deepEqual(r.steps, [14], tag);
-			assert.deepEqual(s.writes.filter(k => k !== F.MIGRATION_PREF).sort(), want, `${tag}: writes`);
+			assert.deepEqual(r.steps, [14, 15], tag);
+			assert.deepEqual(s.writes.filter(k => k !== F.MIGRATION_PREF).sort(), [...want, ...STEP15_KEYS].sort(), `${tag}: writes`);
 			assert.equal(r.projectPage, true, tag);
 			assert.equal(r.notesApp, want.includes("notes.app"), tag);
 			if (!clearOnDefault) {
@@ -705,7 +727,7 @@ test("migrate step 14: the profile's own values win (研究專案頁 off, a plai
 	assert.equal(s.data["notes.app"], "obsidian");
 });
 
-test("migrate: a version-12 profile runs 13 then 14 in one startup; step 13 ends exactly where 0.44.0 does (identity, notice, pins)", () => {
+test("migrate: a version-12 profile runs 13 to 15 in one startup; step 13 ends exactly where 0.44.0 does (identity, notice, pins)", () => {
 	let rand = rng(1414);
 	let prefsPool = [...F.V12_SWITCHES.map(sw => sw.pref), "dashboard.planet"];
 	let evidencePool = [{}, { "obsidian.vaultPath": "/vault" }, { "notion.database": "https://notion.so/x" }];
@@ -725,20 +747,47 @@ test("migrate: a version-12 profile runs 13 then 14 in one startup; step 13 ends
 			let s = zstore(NEW_DEFAULTS, user, { clearOnDefault });
 			F.setStore(s);
 			let r = F.migrate();
-			assert.deepEqual(r.steps, [13, 14], label);
+			assert.deepEqual(r.steps, [13, 14, 15], label);
 			assert.equal(r.identity, goldenResult.identity, `${label}: identity`);
 			assert.deepEqual(r.pinned, goldenResult.pinned, `${label}: pins`);
-			// Everything 0.44.0 wrote, the same; besides, step 14's keys only
+			// Everything 0.44.0 wrote, the same; besides, the keys of steps 14 and 15 only
 			for (let k of new Set([...Object.keys(old.user), ...Object.keys(s.user)])) {
 				if (k === F.MIGRATION_PREF) continue;
 				if (k in old.user) assert.equal(s.user[k], old.user[k], `${label}: ${k}`);
-				else assert.ok(STEP14_KEYS.includes(k), `${label}: ${k} written, not by 0.44.0`);
+				else assert.ok([...STEP14_KEYS, ...STEP15_KEYS].includes(k), `${label}: ${k} written, not by 0.44.0`);
 			}
-			// Effective values: 0.44.0's, plus the new switch on
+			// Effective values: 0.44.0's, plus 研究專案頁 on and 證據摘記與下一步 off
 			OLD44.setStore(old);
-			let was = Object.assign(Object.fromEntries(OLD44.FEATURES.map(f => [f.id, OLD44.isEnabled(f.id)])), { projectPage: true });
+			let was = Object.assign(Object.fromEntries(OLD44.FEATURES.map(f => [f.id, OLD44.isEnabled(f.id)])), { projectPage: true, evidenceNotes: false });
 			sameEffective(was, effectiveAfter(s), label);
 		}
+	}
+});
+
+// ---------- step 15 (1.4.0) ----------
+
+test("migrate step 15: a 1.3.1 profile gets 證據摘記與下一步 switched off and nothing else; its own value wins; a new profile has it", () => {
+	let user = { "features.version": 14, "obsidian.vaultPath": "/vault", "notes.app": "obsidian", "feature.projectPage": true, [F.IDENTITY_PREF]: "graduate" };
+	for (let clearOnDefault of [false, true]) {
+		let s = zstore(NEW_DEFAULTS, user, { clearOnDefault });
+		F.setStore(s);
+		let r = F.migrate();
+		assert.deepEqual(r.steps, [15]);
+		assert.equal(r.evidenceNotes, true);
+		assert.deepEqual(s.writes, ["feature.evidenceNotes", F.MIGRATION_PREF]);
+		assert.equal(F.isEnabled("evidenceNotes"), false, "no change on upgrade");
+		assert.equal(F.identity(), "graduate");
+		assert.equal(s.get(F.NOTICE_PREF) || "", "", "and no notice about it");
+		F.setEnabled("evidenceNotes", true);
+		assert.equal(F.isEnabled("evidenceNotes"), true);
+		assert.equal(F.migrate(), null);
+	}
+	for (let own of [true, false]) {
+		let s = zstore(NEW_DEFAULTS, Object.assign({ "feature.evidenceNotes": own }, user));
+		F.setStore(s);
+		assert.equal(F.migrate().evidenceNotes, false);
+		assert.deepEqual(s.writes, [F.MIGRATION_PREF]);
+		assert.equal(F.isEnabled("evidenceNotes"), own);
 	}
 });
 

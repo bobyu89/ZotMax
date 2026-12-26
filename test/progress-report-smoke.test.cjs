@@ -658,7 +658,7 @@ test("指導教授會議: unticked candidates in the dialog → a ticked, edited
 		let answer = pr.askOptions(win, init);
 		let questions = [...doc.querySelectorAll("textarea")][0];
 		assert.match(questions.value, /^【決定】第 3 題的流失要怎麼判讀？（\[\[Zotero\/Smith 2022/);
-		assert.match(questions.closest("label").textContent, /上次標【決定】還沒打勾的已經帶過來了/);
+		assert.match(questions.closest("label").textContent, /上次有標記、還沒打勾的已經帶過來；解決了就把那一行刪掉。/);
 		let decided = $("[data-zb-decided]");
 		assert.match(decided.textContent, /上次已決定的事：要記進決策紀錄嗎？/);
 		assert.match(decided.textContent, /勾選的會加到 寫作\/決策紀錄\.md（只增不改），日期是上次報告的日期。/);

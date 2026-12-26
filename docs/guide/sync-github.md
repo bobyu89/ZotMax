@@ -44,7 +44,7 @@
 **還要知道**
 
 - 筆記資料夾如果已經放在 OneDrive、Dropbox、iCloud 這類雲端資料夾裡，用 Git 之後請不要再讓雲端同步它（兩種同步一起跑容易產生衝突檔）。要搬資料夾，先關掉 Zotero 和 Obsidian，搬好後在 ZotMax 設定改資料夾位置。
-- 整個過程 ZotMax 只在你的電腦裡寫兩個小檔案：`.gitignore` 和 `.zotmax/auto-writer.json`。
+- 為了用 GitHub 同步，ZotMax 只多寫兩個小檔案：`.gitignore` 和 `.zotmax/auto-writer.json`。
 
 ## 1 第一台電腦：把筆記資料夾放上 GitHub
 
@@ -71,7 +71,7 @@
 | `.DS_Store`、`Thumbs.db`、`desktop.ini`、`*.tmp` | 系統和暫存檔 |
 | `*.pdf` | PDF 留在 Zotero（用 Zotero 的檔案同步）；GitHub 不收超過 100 MB 的檔案 |
 
-最後兩行 `!.zotmax/`、`!.zotero-bridge-citekeys.json` 的意思是「這兩個**一定要**上傳」：前者記錄哪台電腦負責自動更新，後者是 ZotMax 產生的 citation key。Obsidian 的其他設定（外掛、外觀、CSS 片段）會上傳，所以第二台電腦一打開就有同樣的外掛和看板樣式。
+最後兩行 `!.zotmax/`、`!.zotero-bridge-citekeys.json` 的意思是「這兩個**一定要**上傳」：前者記錄哪台電腦負責自動更新，後者是 ZotMax 產生的 citation key。[證據摘記](evidence-notes.md)所在的 `ZotMax/` 資料夾（名字前面沒有點）也會一起上傳。Obsidian 的其他設定（外掛、外觀、CSS 片段）會上傳，所以第二台電腦一打開就有同樣的外掛和看板樣式。
 
 - 資料夾裡本來就有 `.gitignore` 時，按鈕叫 **補齊 .gitignore**，只補上缺的幾行：「已在 .gitignore 補上 n 行，你原本寫的都保留。」已經齊全時按鈕不出現。
 - 寫入失敗時會寫「寫入 .gitignore 失敗：…」，多半是資料夾沒有寫入權限或被別的程式鎖住。
@@ -122,7 +122,7 @@
 
 **安裝外掛**
 
-1. Obsidian → **Settings** → **Community plugins**。第一次用要先按 **Turn on community plugins**（關掉 Restricted mode）。
+1. Obsidian → **Settings** → **Community plugins**。第一次用要先按 **Exit Restricted mode**（中文介面是「離開受限模式」）。
 2. 按 **Browse**，搜尋「Git」，選作者是 Vinzent 的 **Git**（就是 Obsidian Git），按 **Install**，再按 **Enable**。
 3. Obsidian 本身的介面是中文時，選單位置一樣，名稱是對應的中文；外掛的設定只有英文。
 
@@ -274,6 +274,8 @@
 |---|---|
 | ZotMax 產生的部分：文獻筆記裡 `%% zotero-bridge:start %%` 到 `%% zotero-bridge:end %%` 之間、研究儀表板、首頁、主題頁 | 留哪一邊都可以（選 **Keep theirs** 最省事）。之後在負責自動更新的電腦按一次 **同步**，或研究專案頁的「更新首頁與主題頁」（快速指令 → 更新研究儀表板），ZotMax 會重新產生正確的內容 |
 | 你自己寫的：「✍️ 我的筆記」、區塊外的文字、你自己的筆記檔 | 用 **Keep both**，再自己把兩段整理成一段 |
+| `ZotMax/Records/` 裡的證據摘記、主張和下一步 | 是你寫的，兩邊都看過，留對的那一句；檔案最上面 `zm_` 開頭的屬性只留一組 |
+| `ZotMax/projects.json` | 留哪一邊都可以，ZotMax 會重寫 |
 | `.zotmax/auto-writer.json` | 留哪一邊都可以；或乾脆不管它，在要負責的電腦按 **改由這台電腦負責**，ZotMax 會把它重寫好 |
 
 **預防**：開工前先讓 Obsidian Git 下載（打開 Obsidian、等 Pull on startup 做完），再開始寫；收工時執行 **Git: Commit-and-sync**。不要在兩台電腦同時改同一篇筆記。

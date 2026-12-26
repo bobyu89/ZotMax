@@ -10,7 +10,9 @@
  *              the links to the synced notes; the whole AI note folded underneath. Without an AI note:
  *              what it is and how to make one (or where to turn it on).
  *   我的劃線   the user's highlights grouped by colour meaning (core.annotationGroups), the first three of
- *              each; a click opens the PDF at that annotation.
+ *              each; a click opens the PDF at that annotation. With 證據摘記與下一步 on, 「存證據」 at the end of
+ *              each row opens a small form under it that saves the highlight as an evidence note
+ *              (evidence-notes.js); a row already saved says 「✓ 已存」.
  *   狀態       reading status, screening and 文獻評讀表 (their modules' rows), the 自動分類 sub-collections
  *              the item is in, and when it was last synced; for a Chinese item whose data needs a look
  *              (中文文獻補強), one line with a button that opens its review window.
@@ -25,7 +27,8 @@
  * Live: the panel renders again when the item, its notes, annotations, tags or collections change
  * (one Notifier observer), when a feature switch or a setting it shows changes (pref observers), and
  * after a ZotMax command or sync finishes (main.run). A refresh waits while the user is typing in a
- * field of the panel (the 文獻評讀表). Its stylesheet (sidepanel.css) is added to every main window,
+ * field of the panel (the 文獻評讀表, an evidence note); what is typed in an evidence note is kept until it
+ * is saved or cancelled, whatever draws the panel again. Its stylesheet (sidepanel.css) is added to every main window,
  * where the reader's side pane lives too. shutdown() unregisters the section, the observers and the
  * stylesheets.
  */
@@ -104,6 +107,14 @@
 		// 中文文獻補強 (zh-meta.js), in 狀態
 		zhMeta: ["zotero-bridge-pane-zh-meta", "中文資料：{ $count } 個地方要檢查"],
 		zhMetaReview: ["zotero-bridge-pane-zh-meta-review", "檢查並修正…"],
+		// 證據摘記 (evidence-notes.js), in 我的劃線. The third text is the .aria-label of the message
+		evidenceSave: ["zotero-bridge-pane-evidence-save", "存證據", "存成證據摘記：{ $text }"],
+		evidenceSaved: ["zotero-bridge-pane-evidence-saved", "✓ 已存", "已存成證據摘記，可以修改：{ $text }"],
+		evidenceQuestion: ["zotero-bridge-pane-evidence-question", "這段能支持什麼？有什麼限制？"],
+		evidenceProject: ["zotero-bridge-pane-evidence-project", "存到哪個研究專案"],
+		evidenceStore: ["zotero-bridge-pane-evidence-store", "儲存"],
+		evidenceCancel: ["zotero-bridge-pane-evidence-cancel", "取消"],
+		evidenceOpen: ["zotero-bridge-pane-evidence-open", "打開筆記"],
 	};
 
 	let pluginID = null;
@@ -117,6 +128,15 @@
 	let renders = new WeakMap();
 	// Groups opened with 「全部顯示」: "itemID:colour"
 	let expanded = new Set();
+	// 證據摘記 being written: "library/ANNKEY" → { text, project, record?, busy, error }. An open form is an entry here
+	let drafts = new Map();
+	// The evidence notes there are, "library/ANNKEY" → record, as last read (see readSaved)
+	let saved = new Map();
+	// Counts the notes saved here: a reading that began before one doesn't know it
+	let savedCount = 0;
+	// The row of an annotation (<li>) → { ctx, att, ann }
+	let rows = new WeakMap();
+	let formCount = 0;
 	let notifierID = null;
 	let prefObservers = [];
 	let refreshTimer = null;
@@ -180,8 +200,9 @@
 
 	/** An element showing one of STRINGS: its zh-TW text now, Fluent's translation once attached. */
 	function t(doc, tag, name, args, attrs = {}) {
-		let [id, text] = STRINGS[name];
+		let [id, text, label] = STRINGS[name];
 		let el = h(doc, tag, attrs, fill(text, args));
+		if (label) el.setAttribute("aria-label", fill(label, args));
 		ZB().languages.mark(el, id, args);
 		return el;
 	}
@@ -287,10 +308,16 @@
 	function render(props) {
 		let { doc, body, item } = props;
 		let setSummary = typeof props.setSectionSummary === "function" ? props.setSectionSummary : () => {};
+		let target = targetItem(item);
+		lastProps.set(body, props);
+		// Zotero draws the section again on its own as well: not under the hands of someone writing an evidence note
+		if (writingEvidence(body, target)) {
+			refreshBody(body);
+			return;
+		}
 		let count = (renders.get(body) || 0) + 1;
 		renders.set(body, count);
-		lastProps.set(body, props);
-		let target = targetItem(item);
+		let focused = evidenceFocus(body);
 		let entry = bodies.get(body);
 		if (entry) entry.itemID = target ? target.id : null;
 		body.replaceChildren();
@@ -316,6 +343,7 @@
 		renderActions(ctx, panel);
 		renderSearch(ctx, panel);
 		fillLinks(ctx, links, synced);
+		if (focused) focusEvidence(body, focused);
 	}
 
 	function summaryText(ctx, name) {
@@ -451,6 +479,7 @@
 			panel.append(details);
 			return;
 		}
+		let evidence = featureOn("evidenceNotes");
 		for (let g of kp.groups) {
 			let key = `${item.id}:${g.color || "other"}`;
 			let all = expanded.has(key);
@@ -461,8 +490,10 @@
 				swatch, h(doc, "span", { class: "zb-sp-meaning" }, g.meaning),
 				t(doc, "span", "count", { count: g.items.length }, { class: "zb-sp-count" })));
 			let list = h(doc, "ul", { class: "zb-sp-anns" });
-			for (let { att, ann } of all ? g.items : g.items.slice(0, SHOWN_PER_MEANING)) {
-				list.append(h(doc, "li", {}, annotationButton(doc, att, ann)));
+			// A form that is open stays in sight when a new highlight pushes its row out of the first three
+			let shown = all ? g.items : g.items.filter(({ ann }, k) => k < SHOWN_PER_MEANING || (evidence && drafts.has(annotationKey(ctx, ann))));
+			for (let { att, ann } of shown) {
+				list.append(evidence ? evidenceRow(ctx, att, ann) : h(doc, "li", {}, annotationButton(doc, att, ann)));
 			}
 			group.append(list);
 			if (g.items.length > SHOWN_PER_MEANING) {
@@ -480,6 +511,7 @@
 			body.append(group);
 		}
 		panel.append(details);
+		if (evidence) readSaved(ctx);
 	}
 
 	/** One annotation: its words (or what kind it is) and its page; a click opens it in the reader. */
@@ -499,6 +531,250 @@
 		if (ann.pageLabel) b.append(h(doc, "span", { class: "zb-sp-page" }, `p. ${ann.pageLabel}`));
 		listen(b, "click", () => openAnnotation(att.id, ann.key));
 		return b;
+	}
+
+	// ---------- 證據摘記: 「存證據」 on a row of 我的劃線 and the form under it ----------
+
+	function EN() {
+		return ZB().evidenceNotes;
+	}
+
+	function annotationKey(ctx, ann) {
+		return `${ctx.data.libraryPath}/${ann.key}`;
+	}
+
+	/** A highlight with 「存證據」 on the line of its page number, and its form while one is being written. */
+	function evidenceRow(ctx, att, ann) {
+		let { doc } = ctx;
+		let key = annotationKey(ctx, ann);
+		let li = h(doc, "li", { class: "zb-sp-ann-row", "data-zb-evidence": key });
+		rows.set(li, { ctx, att, ann });
+		let core = ZB().core;
+		let words = core.oneLine(ann.text) || core.oneLine(ann.comment) || STRINGS[ann.type === "image" ? "annImage" : ann.type === "ink" ? "annInk" : "annNote"][1];
+		let draft = drafts.get(key);
+		let button = t(doc, "button", saved.has(key) ? "evidenceSaved" : "evidenceSave", { text: core.shorten(words, ZB().languages.wide(20)) }, {
+			class: "zb-sp-save", type: "button", "aria-expanded": draft ? "true" : "false", "data-zb-focus": `evidence:${key}`,
+		});
+		listen(button, "click", () => {
+			if (!drafts.has(key)) {
+				drafts.set(key, newDraft(ctx, key, ann));
+				// The note may have been edited in Obsidian since the panel was drawn
+				readSaved(ctx);
+			}
+			drawRow(key, ctx.body);
+			focusEvidence(ctx.body, { key: `evidence-text:${key}`, end: true });
+		});
+		li.append(annotationButton(doc, att, ann), button);
+		if (draft) li.append(evidenceForm(ctx, key, draft));
+		return li;
+	}
+
+	/** What the form starts with: the saved sentence, else the comment the student wrote on the highlight. */
+	function newDraft(ctx, key, ann) {
+		let record = saved.get(key) || null;
+		let text = record ? record.text : String(ann.comment || "").trim();
+		return { text, start: text, project: record ? record.project : EN().preferredProject(EN().projectsFor(ctx.item)), record, busy: false, error: "" };
+	}
+
+	/** The projects the form offers; draft.project is one of them ("" when there is none). */
+	function formProjects(ctx, draft) {
+		let projects = EN().projectsFor(ctx.item);
+		// A note filed elsewhere (in Obsidian, or before the paper moved) keeps its project unless the student changes it
+		if (draft.record && !projects.some(p => p.key === draft.record.project)) {
+			let c = ZB().project.collectionForKey(draft.record.project);
+			projects.push({ key: draft.record.project, name: c ? ZB().adapter.collectionPath(c) : draft.record.name || draft.record.project });
+		}
+		if (!projects.some(p => p.key === draft.project)) draft.project = EN().preferredProject(projects);
+		return projects;
+	}
+
+	function evidenceForm(ctx, key, draft) {
+		let { doc } = ctx;
+		let id = `zb-sp-evidence-${++formCount}`;
+		let projects = formProjects(ctx, draft);
+		let form = h(doc, "div", { class: "zb-sp-evidence", role: "group", "aria-labelledby": `${id}-label` });
+		let input = h(doc, "textarea", { id, class: "zb-sp-evidence-text", rows: "3", "data-zb-focus": `evidence-text:${key}`, "aria-describedby": `${id}-error` });
+		input.value = draft.text;
+		listen(input, "input", () => {
+			draft.text = input.value;
+		});
+		form.append(t(doc, "label", "evidenceQuestion", null, { id: `${id}-label`, for: id }), input);
+		if (projects.length > 1) {
+			let select = h(doc, "select", { id: `${id}-project`, "data-zb-focus": `evidence-project:${key}` },
+				...projects.map(p => h(doc, "option", { value: p.key }, p.name)));
+			select.value = draft.project;
+			listen(select, "change", () => {
+				draft.project = select.value;
+			});
+			form.append(t(doc, "label", "evidenceProject", null, { for: `${id}-project` }), select);
+		}
+		// Always there, so that a screen reader says a message that comes into it
+		form.append(h(doc, "p", { id: `${id}-error`, class: "zb-sp-evidence-error", role: "alert" }, draft.error || null));
+		let store = t(doc, "button", "evidenceStore", null, { type: "button", "data-zb-focus": `evidence-store:${key}` });
+		let cancel = t(doc, "button", "evidenceCancel", null, { type: "button", "data-zb-focus": `evidence-cancel:${key}` });
+		listen(store, "click", () => storeEvidence(ctx.body, key));
+		listen(cancel, "click", () => closeEvidence(ctx.body, key));
+		let actions = h(doc, "div", { class: "zb-sp-actions" }, store, cancel);
+		if (draft.record && draft.record.rel) {
+			let open = t(doc, "button", "evidenceOpen", null, { class: "zb-sp-link", type: "button", "data-zb-focus": `evidence-open:${key}` });
+			listen(open, "click", () => EN().openNote(null, draft.record));
+			actions.append(open);
+		}
+		form.append(actions);
+		if (draft.busy) {
+			form.setAttribute("aria-busy", "true");
+			input.readOnly = true;
+			store.disabled = true;
+			cancel.disabled = true;
+		}
+		listen(form, "keydown", (ev) => {
+			// While an input method is composing, Esc and Enter are its own keys
+			if (ev.isComposing || draft.busy) return;
+			let send = ev.key === "Enter" && (ev.ctrlKey || ev.metaKey);
+			if (ev.key !== "Escape" && !send) return;
+			ev.preventDefault();
+			ev.stopPropagation();
+			if (send) storeEvidence(ctx.body, key);
+			else closeEvidence(ctx.body, key);
+		});
+		return form;
+	}
+
+	/** 「儲存」. What can go wrong is said in the form, which stays open with the text. */
+	async function storeEvidence(body, key) {
+		let draft = drafts.get(key);
+		let at = findRows(key, body)[0];
+		if (!draft || draft.busy || !at) return;
+		let { ctx, att, ann } = rows.get(at);
+		// Asked again: the paper may have been put into a collection since the form was drawn
+		let project = formProjects(ctx, draft).find(p => p.key === draft.project) || null;
+		draft.busy = true;
+		draft.error = "";
+		drawRow(key, body);
+		let record = null;
+		try {
+			let settings = ZB().main.vaultSettings();
+			record = draft.record
+				? await EN().update(settings, draft.record, { text: draft.text, project })
+				: await EN().save(settings, { data: ctx.data, item: ctx.item, att, ann, text: draft.text, project });
+		}
+		catch (e) {
+			if (!alive()) return;
+			if (!(e instanceof EN().Problem)) log(e);
+			// The file is gone: the next 「儲存」 makes a new one
+			if (e.message === EN().MESSAGES.gone) {
+				draft.record = null;
+				saved.delete(key);
+			}
+			// Written elsewhere meanwhile: the message says what is there, the next 「儲存」 replaces that
+			if (e.record) {
+				if (!draft.record || draft.project === draft.record.project) draft.project = e.record.project;
+				draft.record = e.record;
+				saved.set(key, e.record);
+			}
+			draft.error = e instanceof EN().Problem ? e.message : EN().MESSAGES.notWritten(e.message || e);
+		}
+		if (!alive()) return;
+		draft.busy = false;
+		// No folder chosen: the form as it was
+		if (!record) {
+			drawRow(key, body);
+			focusEvidence(body, { key: `evidence-text:${key}`, end: true });
+			return;
+		}
+		saved.set(key, record);
+		savedCount++;
+		closeEvidence(body, key);
+	}
+
+	function closeEvidence(body, key) {
+		drafts.delete(key);
+		drawRow(key, body);
+		focusEvidence(body, { key: `evidence:${key}` });
+		// A refresh that waited for the form
+		let entry = bodies.get(body);
+		if (entry && entry.waiting) refreshBody(body);
+	}
+
+	/** The rows of an annotation in every panel (the library's and the reader's can show the same paper). */
+	function findRows(key, body) {
+		return [...new Set([body, ...bodies.keys()])].flatMap((b) => {
+			try {
+				return [...b.querySelectorAll("[data-zb-evidence]")].filter(li => li.getAttribute("data-zb-evidence") === key && rows.has(li));
+			}
+			catch (e) {
+				return [];
+			}
+		});
+	}
+
+	function drawRow(key, body) {
+		for (let li of findRows(key, body)) {
+			let { ctx, att, ann } = rows.get(li);
+			let focused = evidenceFocus(li);
+			li.replaceWith(evidenceRow(ctx, att, ann));
+			if (focused) focusEvidence(ctx.body, focused);
+		}
+	}
+
+	/** Which highlights have a note, read once the panel is drawn: the panel never waits for the disk. */
+	async function readSaved(ctx) {
+		let current = () => alive() && renders.get(ctx.body) === ctx.count;
+		try {
+			let now, count;
+			do {
+				count = savedCount;
+				now = await EN().savedAnnotations(ZB().main.vaultSettings());
+				if (!alive()) return;
+			} while (count !== savedCount);
+			let before = saved;
+			saved = now;
+			if (!current()) return;
+			for (let li of ctx.body.querySelectorAll("[data-zb-evidence]")) {
+				let key = li.getAttribute("data-zb-evidence");
+				let draft = drafts.get(key);
+				// Open and nothing typed yet: the sentence as it is in the note now comes in
+				if (draft && now.has(key) && !draft.busy && !draft.error && draft.text === draft.start && (!draft.record || draft.record.text !== now.get(key).text)) {
+					let fresh = newDraft(ctx, key, rows.get(li).ann);
+					if (draft.record && draft.project !== draft.record.project) fresh.project = draft.project;
+					drafts.set(key, fresh);
+					let at = evidenceFocus(ctx.body);
+					drawRow(key, ctx.body);
+					// The caret where it is for any sentence just opened: at its end
+					if (at && at.key === `evidence-text:${key}`) focusEvidence(ctx.body, { key: at.key, end: true });
+				}
+				else if (before.has(key) !== now.has(key)) drawRow(key, ctx.body);
+			}
+		}
+		catch (e) {
+			log(e);
+		}
+	}
+
+	/** The control of an evidence form (or its 「存證據」) that has the keyboard focus, with the caret; null for none. */
+	function evidenceFocus(el) {
+		let a = el.ownerDocument && el.ownerDocument.activeElement;
+		let key = a && el.contains(a) && a.getAttribute ? a.getAttribute("data-zb-focus") : null;
+		if (!key || !key.startsWith("evidence")) return null;
+		return a.localName === "textarea" ? { key, from: a.selectionStart, to: a.selectionEnd, scroll: a.scrollTop } : { key };
+	}
+
+	function focusEvidence(body, { key, from, to, scroll, end }) {
+		let el = [...body.querySelectorAll("[data-zb-focus]")].find(x => x.getAttribute("data-zb-focus") === key);
+		if (!el) return;
+		el.focus();
+		if (end) from = to = el.value.length;
+		if (from === undefined) return;
+		el.setSelectionRange(from, to);
+		if (scroll) el.scrollTop = scroll;
+	}
+
+	/** Someone is in an evidence form of this panel, and it still shows the same paper. */
+	function writingEvidence(body, target) {
+		let a = body.ownerDocument && body.ownerDocument.activeElement;
+		let li = a && body.contains(a) && a.closest && a.closest(".zb-sp-evidence") ? a.closest("[data-zb-evidence]") : null;
+		let row = li && rows.get(li);
+		return !!row && !!target && row.ctx.item.id === target.id && featureOn("evidenceNotes");
 	}
 
 	function openAnnotation(attachmentID, annotationKey) {
@@ -783,7 +1059,7 @@
 	function editing(body) {
 		try {
 			let a = body.ownerDocument.activeElement;
-			return !!a && a !== body && body.contains(a) && /^(input|textarea|select|menulist)$/i.test(a.localName);
+			return !!a && a !== body && body.contains(a) && (/^(input|textarea|select|menulist)$/i.test(a.localName) || !!a.closest(".zb-sp-evidence"));
 		}
 		catch (e) {
 			return false;
@@ -795,14 +1071,16 @@
 		if (editing(body)) {
 			if (entry && !entry.waiting) {
 				entry.waiting = true;
-				body.addEventListener("focusout", function retry() {
+				body.addEventListener("focusout", function retry(ev) {
+					// Out of an evidence note: its own 「儲存」 may just be being pressed, and must still be there when it is
+					let form = ev.target.closest && ev.target.closest(".zb-sp-evidence");
 					setTimeout(() => {
 						if (!alive()) return;
 						if (editing(body)) return;
 						body.removeEventListener("focusout", retry);
 						entry.waiting = false;
 						refreshBody(body);
-					}, 0);
+					}, form ? 400 : 0);
 				});
 			}
 			return;
@@ -1020,6 +1298,8 @@
 		unobserve();
 		bodies.clear();
 		expanded.clear();
+		drafts.clear();
+		saved = new Map();
 		for (let win of [...windows]) removeStylesheet(win);
 	}
 

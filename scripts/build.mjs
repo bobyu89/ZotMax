@@ -1,5 +1,6 @@
 // Packs the plugin into dist/zotero-bridge-<version>.xpi (a zip file) without extra dependencies.
-// packageFiles() is what goes into it: the sources, and the English edition made from them (scripts/english.mjs).
+// packageFiles() is what goes into it: the sources, the English edition made from them
+// (scripts/english.mjs) and the ZotMax plugin for Obsidian (obsidian/).
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { join, relative, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,6 +32,8 @@ export function packageFiles() {
 			.map(f => ({ name: relative(root, f).split("\\").join("/"), data: readFileSync(f) }))
 			.filter(f => !f.name.startsWith(EXCLUDE)),
 		...files.map(f => ({ name: f.name, data: Buffer.from(f.data, "utf8") })),
+		// For 「安裝 Obsidian 外掛」 in the settings (companion.js): copied into a vault only when the user asks
+		...companionFiles().map(f => ({ name: `content/companion/${f.name}`, data: f.data })),
 	];
 }
 
@@ -97,7 +100,52 @@ function zip(entries) {
 	return Buffer.concat([...locals, ...centrals, end]);
 }
 
+/**
+ * The ZotMax plugin for Obsidian: [{ name, data }]. main.js is obsidian/plugin.cjs with the record format the
+ * Zotero add-on uses (content/records.js) in front of it; it has the add-on's version, so ZotMax in Zotero can
+ * tell whether the copy in a vault is older.
+ */
+export function companionFiles() {
+	const read = path => readFileSync(join(root, path), "utf8");
+	const { version } = JSON.parse(read("manifest.json"));
+	const main = "/* ZotMax for Obsidian. Built by scripts/build.mjs from content/records.js and obsidian/plugin.cjs. */\n"
+		+ "const Records = (() => { const module = { exports: {} };\n" + read("content/records.js")
+		+ "\nreturn module.exports; })();\n" + read("obsidian/plugin.cjs");
+	const manifest = Object.assign(JSON.parse(read("obsidian/manifest.json")), { version });
+	return [
+		{ name: "main.js", data: Buffer.from(main, "utf8") },
+		{ name: "manifest.json", data: Buffer.from(JSON.stringify(manifest, null, "\t") + "\n", "utf8") },
+		{ name: "styles.css", data: Buffer.from(read("obsidian/styles.css"), "utf8") },
+	];
+}
+
+/**
+ * The downloads of the website: the plugin alone, and the class folder in both languages (obsidian/starter/<language>
+ * + obsidian/starter/config as .obsidian + the plugin). The practice note comes last: site/classroom.html puts the
+ * student's own in its place.
+ */
+export function siteBundles() {
+	const plugin = companionFiles();
+	const files = dir => walk(join(root, dir)).map(f => ({ name: relative(join(root, dir), f).split("\\").join("/"), data: readFileSync(f) }));
+	const starter = (language) => {
+		const notes = files(`obsidian/starter/${language}`);
+		const last = notes.filter(f => f.name === "01-Practice.md");
+		return zip([
+			...files("obsidian/starter/config").map(f => ({ name: `.obsidian/${f.name}`, data: f.data })),
+			...plugin.map(f => ({ name: `.obsidian/plugins/zotmax/${f.name}`, data: f.data })),
+			...notes.filter(f => f.name !== "01-Practice.md"),
+			...last,
+		]);
+	};
+	return {
+		"ZotMax-Obsidian.zip": zip(plugin.map(f => ({ name: `zotmax/${f.name}`, data: f.data }))),
+		"ZotMax-Class.zip": starter("zh-TW"),
+		"ZotMax-Class-en.zip": starter("en-US"),
+	};
+}
+
 function build() {
+	for (const [name, bytes] of Object.entries(siteBundles())) writeFileSync(join(root, "site", name), bytes);
 	const manifest = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8"));
 	const entries = packageFiles();
 	mkdirSync(join(root, "dist"), { recursive: true });

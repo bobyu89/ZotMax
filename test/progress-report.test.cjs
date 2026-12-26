@@ -249,6 +249,17 @@ function facts() {
 	};
 }
 
+test("本次想討論的問題 keeps up to 100 lines (goals 30), and a checklist line says whether it has a checkbox", () => {
+	let many = Array.from({ length: 120 }, (_, i) => `- [ ] 問題 ${i + 1}`).join("\n");
+	assert.equal(pr.parseQuestions(many).length, 100);
+	assert.equal(pr.parseLines(many).length, 30);
+	assert.deepEqual(pr.parseChecklist("1. [ ] 【卡關】統計怎麼跑\n2. [x] 【決定】收 2015 年以後\n3. 【卡關】舊報告的寫法"), [
+		{ text: "【卡關】統計怎麼跑", done: false, box: true },
+		{ text: "【決定】收 2015 年以後", done: true, box: true },
+		{ text: "【卡關】舊報告的寫法", done: false, box: false },
+	]);
+});
+
 test("the note: managed region rebuilt, the user's text and keys kept; plain text and Notion versions", () => {
 	let sections = pr.buildSections(facts(), {});
 	assert.match(sections, /^## 本期閱讀\n\n讀完 \*\*1\*\* 篇 · 新加入 \*\*1\*\* 篇 · AI 文獻筆記 \*\*0\*\* 篇 · 完成核對的嚴格評讀 \*\*1\*\* 篇/);
@@ -435,7 +446,7 @@ test("【決定】 questions get a checkbox (a same-day tick is kept); untagged 
 	let g = questions => ({ goals: { hasPrevious: false, previous: [], questions, next: [] } });
 	// No tag: exactly the 0.41.0 list
 	assert.equal(pr.buildSections(g(["樣本數怎麼估？", "【卡關】收案太慢"]), only),
-		"## 問題與下次目標\n\n### 上次目標回顧\n\n這是第一份報告。\n\n### 本次想討論的問題\n\n1. 樣本數怎麼估？\n2. 【卡關】收案太慢\n\n### 下次目標\n\n（未填寫）");
+		"## 問題與下次目標\n\n### 上次目標回顧\n\n這是第一份報告。\n\n### 本次想討論的問題\n\n1. 樣本數怎麼估？\n2. [ ] 【卡關】收案太慢\n\n### 下次目標\n\n（未填寫）");
 	let md = pr.buildSections(g(["樣本數怎麼估？", "【決定】只收 2015 年以後的研究？（[[Zotero/Reviews/跌倒|跌倒]]）"]), only);
 	assert.match(md, /### 本次想討論的問題\n\n1\. 樣本數怎麼估？\n2\. \[ \] 【決定】只收 2015 年以後的研究？（\[\[Zotero\/Reviews\/跌倒\|跌倒\]\]）\n/);
 	// The textarea gives the line back without its checkbox; today's ticked state is kept on a rebuild
