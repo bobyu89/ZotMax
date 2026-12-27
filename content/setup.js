@@ -615,6 +615,9 @@
 
 		// ---------- B: the note, and what is set up ----------
 
+		// 「請關掉再打開 Obsidian」 after the first note there: said here, and kept while this window is open
+		let styleLine = "";
+
 		async function ready(mine) {
 			let { item, made } = state;
 			let [where, service, seen] = await Promise.all([FP().place(), connectedAI(), item && made ? FP().preview(item) : null]);
@@ -646,6 +649,8 @@
 				row(openPDF(error), seen.scanned && pickPDF("選別的 PDF…")), error.el,
 				p("hint", "下一篇：把 PDF 拖進 Zotero，點兩下打開，右邊就有 ZotMax。"));
 			}
+			if (seen) styleLine = ZB().main.takeStyleNews() || styleLine;
+			if (seen && styleLine) content.push(p("hint", styleLine));
 			content.push(
 				h("div", { class: "zb-su-rows" },
 					h("div", { class: "zb-su-set" }, h("span", { class: "zb-su-set-name" }, "筆記放在"), h("span", { id: "zb-su-place", class: "zb-su-set-value" }, whereText),
@@ -950,7 +955,7 @@
 				news.el,
 				box,
 				files && where.kind === "folder" && more("obsidian", "想用 Obsidian 看這些筆記",
-					p("hint", !where.stored && "先做第一份筆記，資料夾就會出現。", `在 Obsidian 選「開啟資料夾作為 vault」，選「${where.name}」就好，不用搬檔案。`)),
+					p("hint", !where.stored && "先做第一份筆記，資料夾就會出現。", `在 Obsidian 的「開啟資料夾為儲存庫」按「開啟」，選「${where.name}」就好，不用搬檔案。`)),
 				where.stored && files && (notion || (service && state.back !== "start")) && row(button("no-files", "不存成檔案", () => {
 					setPref("obsidian.vaultPath", "");
 					return place(++turn, "之後不再寫檔案。做好的檔案都還在。");
@@ -1189,7 +1194,7 @@
 		// The second one is for pasting a key: with SIGN_IN_READY its link is not shown
 		VIDEO_URL: "https://bobyu89.github.io/ZotMax/?lang={lang}#video",
 		KEY_STEPS_URL: "https://bobyu89.github.io/ZotMax/start.html?lang={lang}#key",
-		init, shutdown, open, close, needAI, waiting, noteWritten, readerOpened, decide, evidence, readKey,
+		init, shutdown, open, close, needAI, waiting, noteWritten, readerOpened, connectedAI, decide, evidence, readKey,
 		get isOpen() { return isOpen(); },
 	};
 })(this);

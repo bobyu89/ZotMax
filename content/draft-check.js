@@ -89,9 +89,9 @@
 	];
 	// "Level 1" / "Level I" (not "Level II", "Level 10") is a pattern; the rest are plain words
 	const LEVEL_ONE_RE = /\blevel\s*(?:1|I)(?![\dIV])/i;
-	const STRONG_WORDS = ["證實", "證明", "強證據", "強而有力的證據", "顯著有效", "確定有效", "第一級證據", "Level 1", "proven", "strong evidence"];
+	const STRONG_WORDS = ["證實", "證明", "強證據", "強而有力的證據", "顯著有效", "確定有效", "第一級證據", "Level 1", "prove", "proves", "proved", "proven", "strong evidence"];
 
-	const NO_LIBRARY = "沒有 Obsidian vault，無法對照文獻的證據等級和納入清單。";
+	const NO_LIBRARY = "沒有筆記資料夾，無法對照文獻的證據等級和納入清單。";
 	const INFO_LINE = "ZotMax 只看寫法的形狀，不判斷內容對錯，也不改你的草稿。每一項只問一個問題；覺得不適用，就勾「忽略這一項」，下次檢查時會收進「已忽略」。";
 	const LEAD = "ZotMax 只看寫法的形狀：連續幾段各只引用一篇、多篇引用卻沒有比較、用語比證據強、引用不在納入清單。每一項只問一個問題，不改你的草稿，也不判斷內容對錯。不呼叫 AI，也不連網。";
 
@@ -625,7 +625,10 @@
 
 	// 「尚未證實」「無法證明」「not proven」「no strong evidence」 are careful wording, not a claim
 	const NEGATED_HAN_RE = /(?:未|無法|沒有|不能|不足以|難以|並非|非)(?:被|能|曾|經|足以)?[ \t]*$/u;
-	const NEGATED_LATIN_RE = /\b(?:not|no|lack of|without|never|un)[ \t-]*(?:been[ \t]+|yet[ \t]+|be[ \t]+)?$/i;
+	const NEGATED_LATIN_RE = /(?:(?:\b(?:cannot|not|no|lack of|without|never|un)|n['’]t)[ \t-]*(?:[a-z]+ly[ \t]+)?(?:been[ \t]+|yet[ \t]+|be[ \t]+)?|\b(?:neither|none|no)(?:[ \t]+(?!doubt)[a-z]+){1,3}[ \t]+)$/i;
+	// "may prove", "aims to prove", "failed to prove": no result yet; "proved difficult": not about evidence
+	const PROVE_HEDGED_RE = /\b(?:may|might|could|to)[ \t]+(?:[a-z]+ly[ \t]+)?$/i;
+	const PROVE_OTHER_RE = /^[ \t]+(?:to be[ \t]+)?(?:very[ \t]+|more[ \t]+)?(?:difficult|challenging|hard|impossible|useful|helpful|valuable|feasible|popular|costly|unnecessary)\b/i;
 
 	/** The first strong word in a text ("" when none); a negated one (尚未證實, not proven) does not count. */
 	function strongWord(t) {
@@ -636,8 +639,9 @@
 				: /^[a-z ]+$/i.test(w) ? new RegExp(`\\b${escapeRe(w).replace(/ /g, "\\s+")}\\b`, "gi")
 					: new RegExp(escapeRe(w), "g");
 			for (let m of s.matchAll(re)) {
-				let before = s.slice(Math.max(0, m.index - 12), m.index);
+				let before = s.slice(Math.max(0, m.index - 48), m.index);
 				if ((HAN_RE.test(w[0]) ? NEGATED_HAN_RE : NEGATED_LATIN_RE).test(before)) continue;
+				if (/^prove/.test(w) && (PROVE_HEDGED_RE.test(before) || PROVE_OTHER_RE.test(s.slice(m.index + m[0].length)))) continue;
 				hits.push([m.index, -m[0].length, m[0]]);
 				break;
 			}
@@ -801,7 +805,7 @@
 		if (result.library && result.unmatched.length) {
 			let list = result.unmatched.slice(0, MAX_UNMATCHED).map(u => `${u.text}（第 ${u.n} 段）`).join("、");
 			let more = result.unmatched.length > MAX_UNMATCHED ? `等 ${result.unmatched.length} 個` : "";
-			parts.push(`> [!note]- 對不到 Zotero 文獻的引用（${result.unmatched.length}）\n> 對不到 Zotero 文獻的引用：${list}${more}。寫法和 Zotero 的第一作者、年份一樣嗎？還是還沒收進 Zotero？`);
+			parts.push(`> [!note]- 對不到文獻筆記的引用（${result.unmatched.length}）\n> 對不到文獻筆記的引用：${list}${more}。寫法和 Zotero 的第一作者、年份一樣嗎？還沒收進 Zotero，或收了還沒同步，也會列在這裡。`);
 		}
 		parts.push(["> [!note]- 怎麼檢查的",
 			`> 連續 ${result.runLength} 段（可在設定調整）每段只引用一篇、一段引用 3 篇以上卻沒有比較用語、用了「證實」「強證據」「Level 1」但引用的研究證據等級只到 CEBM 3 或沒有核對過的評讀、引用不在納入清單。以作者開頭在 APA 7 是正常寫法，只有出現在連續單篇引用的段落裡才提出來。`,
@@ -864,6 +868,11 @@
 		dialog: null,
 		copy: null,
 		now: () => new Date(),
+		offerOpen(message) {
+			let p = Services.prompt;
+			let flags = p.BUTTON_POS_0 * p.BUTTON_TITLE_IS_STRING + p.BUTTON_POS_1 * p.BUTTON_TITLE_IS_STRING + p.BUTTON_POS_0_DEFAULT;
+			return p.confirmEx(Zotero.getMainWindow(), TITLE, message, flags, "打開結果", "關閉", null, null, {}) === 0;
+		},
 	};
 
 	function ZB() {
@@ -1051,8 +1060,9 @@
 	/**
 	 * Check a draft or pasted text and store the note: { result, relPath, markdown, open, ignored }. choice: { source:
 	 * "vault" | "paste", draft (a draftFiles() entry), text, review ({ title, collectionKey } | null), runLength }.
+	 * opts.offerOpen: ask whether to open the note (the form) instead of only saying where it is.
 	 */
-	async function run(choice) {
+	async function run(choice, opts = {}) {
 		let settings = await readSettings();
 		let vault = !!(settings && settings.vaultPath);
 		let draft = choice.source === "vault" ? choice.draft : null;
@@ -1101,11 +1111,13 @@
 		}
 		let summary = `草稿健檢：${result.paragraphs.length} 段、${result.citations} 個引用，待看 ${split.open.length} 項（已忽略 ${split.ignored.length} 項）。`;
 		if (relPath) {
-			notify(`${summary}\n已存到 ${relPath}`);
+			// From the form: the result, with a button that opens it
+			if (!opts.offerOpen) notify(`${summary}\n已存到 ${relPath}`);
+			else if (runtime.offerOpen(`${summary}\n已存到 ${relPath}`)) ZB().main.openNote(settings, relPath);
 		}
 		else {
 			copyText(markdown);
-			notify(`${summary}\n沒有設定 Obsidian vault：健檢結果已複製成 Markdown。`);
+			notify(`${summary}\n沒有筆記資料夾：健檢結果已複製成 Markdown。`);
 		}
 		return { result, relPath, markdown, open: split.open.length, ignored: split.ignored.length };
 	}
@@ -1143,6 +1155,10 @@
 		return { vault, drafts, reviews, runLength: clampRun(pref("draftCheck.runLength")), folder };
 	}
 
+	function noDrafts(info) {
+		return info.vault ? `「${info.folder}」裡還沒有草稿。` : "還沒有筆記資料夾，可以先貼上文字檢查。";
+	}
+
 	function saveRunLength(v) {
 		try {
 			Zotero.Prefs.set(PREF + "draftCheck.runLength", String(clampRun(v)), true);
@@ -1165,7 +1181,8 @@
 			let hint = t => el("div", "opacity: 0.75; font-size: 0.92em; margin: 1px 0 3px 22px;", t);
 			let radio = (value, label) => {
 				let row = el("label", "display: flex; gap: 6px; align-items: baseline; margin-top: 10px; font-weight: 600;");
-				let r = el("input");
+				// Zotero's main window takes the look of radio buttons away: chosen or not would look the same
+				let r = el("input", "appearance: auto; flex: none; width: 13px; height: 13px; margin: 0; align-self: center;");
 				r.setAttribute("type", "radio");
 				r.setAttribute("name", `${id}-source`);
 				r.setAttribute("value", value);
@@ -1173,7 +1190,7 @@
 				return [row, r];
 			};
 			// 1. A draft in the vault
-			let [vaultRow, vaultRadio] = radio("vault", "vault 裡的草稿");
+			let [vaultRow, vaultRadio] = radio("vault", "筆記資料夾裡的草稿");
 			let select = el("select", "font: inherit; max-width: calc(100% - 22px); margin-left: 22px;");
 			select.setAttribute("aria-label", "要檢查的草稿");
 			for (let [i, f] of info.drafts.entries()) {
@@ -1185,7 +1202,7 @@
 			if (!info.drafts.length) {
 				vaultRadio.disabled = true;
 				select.disabled = true;
-				dialog.append(hint(`沒有設定 Obsidian vault，或 ${info.folder} 裡還沒有草稿。`));
+				dialog.append(hint(noDrafts(info)));
 			}
 			// 2. Pasted text
 			let [pasteRow, pasteRadio] = radio("paste", "貼上文字（例如從 Word 複製）");
@@ -1294,12 +1311,12 @@
 					choice = { source: "vault", draft: info.drafts[0], review: null };
 				}
 				else {
-					notify(`沒有設定 Obsidian vault，或 ${info.folder} 裡還沒有草稿。`);
+					notify(noDrafts(info));
 					return null;
 				}
 			}
 			if (!choice) return null;
-			return await run(choice);
+			return await run(choice, { offerOpen: true });
 		}
 		catch (e) {
 			Zotero.logError(e);

@@ -31,7 +31,7 @@
 	"筆記放在哪個資料夾": "Choose the folder for your notes",
 	"這個功能的結果": "Result of this feature",
 	"{0}要存成 Markdown 檔，放在電腦裡的一個資料夾。你還沒有設定筆記位置：要用一般資料夾「{1}」嗎？": "{0}: this is saved as Markdown in a folder on your computer, and you haven't chosen a place for your notes yet. Use the plain folder “{1}”?",
-	"之後裝了 Obsidian，把這個資料夾當 vault 開啟就好（設定 → ZotMax → 同步）。": " If you install Obsidian later, just open this folder as a vault (Settings → ZotMax → Sync).",
+	"之後裝了 Obsidian，用「開啟資料夾為儲存庫」打開這個資料夾就好（設定 → ZotMax → 同步）。": " If you install Obsidian later, just open this folder as a vault (Settings → ZotMax → Sync).",
 	"\n\n之後同步時，文獻筆記也會在這裡存一份 Markdown。": "\n\nFrom then on, syncing also saves a Markdown copy of your literature notes here.",
 	"\n\n{0}讀的是資料夾裡的文獻筆記：先同步這個分類（同步但不呼叫 AI）再回來。": "\n\n{0}: this is built from the literature notes in the folder, so sync this collection first (Sync Without AI) and then come back.",
 	"「{0}」不能寫入檔案。": "ZotMax can’t save files in “{0}”.",
@@ -108,5 +108,6 @@
 	"取得屬性資料": "Retrieve Metadata",
 	"這個 PDF 還沒有書目。按右鍵 →「{0}」，再同步一次。": "This PDF has no reference yet. Right-click it, choose {0}, then sync again.",
 	"有 {0} 個 PDF 還沒有書目。選取它們，按右鍵 →「{1}」，再同步一次。": "{0} PDFs have no reference yet. Select them, right-click, choose {1}, then sync again.",
-	"AI 還沒接上，這次先整理書目、摘要和你的劃線。": "No AI is connected, so this note has the details, the abstract and your highlights."
+	"AI 還沒接上，這次先整理書目、摘要和你的劃線。": "No AI is connected, so this note has the details, the abstract and your highlights.",
+	"筆記的顏色和版面裝好了。Obsidian 開著的話，請關掉再打開，一次就好。": "The colours and layout for your notes are installed. If Obsidian is open, close it and open it again, just this once."
 }

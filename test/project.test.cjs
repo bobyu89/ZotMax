@@ -188,6 +188,10 @@ test("5 閱讀與評讀: nothing started → todo; all read, verified and (GRADE
 	assert.deepEqual([todo.state, todo.lines], ["todo", ["3 篇要讀：AI 筆記 0/3、已讀 0/3、評讀已核對 0/3", "還沒有 GRADE"]]);
 	assert.deepEqual(todo.next, { command: "sync", label: "替 3 篇產生 AI 筆記", select: [1, 2, 3] });
 	assert.deepEqual(r({ total: 3, aiMissing: [1, 2, 3] }, offs("aiNotes")).next, { command: "grade", label: "為主要結果指標評 GRADE 證據確定性" }, "AI 筆記 off: no sync step");
+	// No AI connected: nothing to make the notes with, so the papers to read come first; notes made before still count
+	let without = r({ total: 3, aiMissing: [1, 2, 3], read: 1, ai: false, unread: [2, 3] });
+	assert.deepEqual([without.lines[0], without.next], ["3 篇要讀：已讀 1/3、評讀已核對 0/3", { command: null, label: "選出還沒讀的 2 篇", select: [2, 3] }]);
+	assert.equal(r({ total: 3, aiMissing: [3], ai: false, unread: [] }).lines[0], "3 篇要讀：AI 筆記 2/3、已讀 0/3、評讀已核對 0/3");
 	let doing = r({ total: 3, aiMissing: [3], read: 1, status: 2, appraised: 2, verified: 1, unverified: [2], grade: 2 });
 	assert.deepEqual([doing.state, doing.lines], ["doing", ["3 篇要讀：AI 筆記 2/3、已讀 1/3、評讀已核對 1/3", "GRADE：2 個結果指標"]]);
 	assert.deepEqual(r({ total: 3, aiMissing: [], read: 1, appraised: 2, verified: 1, unverified: [2], grade: 2 }).next, { command: null, label: "選出評讀還沒核對的 1 篇", select: [2] });

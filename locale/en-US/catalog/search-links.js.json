@@ -70,7 +70,7 @@
 	"PICO（原文詞彙）：": "PICO (original terms):",
 	"複製檢索式": "Copy Search String",
 	"這篇文獻沒有標題、DOI 或 PMID，無法搜尋。": "This item has no title, DOI or PMID, so it can't be searched for.",
-	"在醫學資料庫搜尋：{0}\n選一個開啟；開啟後會回到這個清單，按取消結束。": "Search medical databases for: {0}\nChoose one to open. You come back to this list afterwards; press Cancel to finish.",
+	"在醫學資料庫搜尋：{0}\n選一個開啟；開啟後會回到這個清單，看完關掉清單就好。": "Search medical databases for: {0}\nChoose one to open. You come back to this list afterwards; close the list when you are done.",
 	"（沒有對應的 MeSH，只用關鍵字）": "(no matching MeSH; keywords only)",
 	"PubMed 檢索式：\n{0}\n\n追蹤名稱（會成為標籤「追蹤/名稱」）：": "PubMed search string:\n{0}\n\nWatch name (becomes the tag “Watch/name”):",
 	"已新增 PubMed 追蹤「{0}」。到 設定 → ZotMax → PubMed 新文獻追蹤 可以測試或調整；ZotMax 按鈕或快速指令 → 檢查新文獻（PubMed 追蹤）立即匯入。": "PubMed watch “{0}” added. Test or adjust it in Settings → ZotMax → PubMed watch. To import right away, use the ZotMax button or Quick Commands → Check for New Papers (PubMed Watch).",
@@ -78,7 +78,7 @@
 	"MeSH 建議：\n{0}": "MeSH suggestions:\n{0}",
 	"MeSH 查詢失敗（{0}），改用原本的關鍵字。": "The MeSH lookup failed ({0}); your own keywords are used instead.",
 	"中文關鍵字：中文資料庫排在前面；英文資料庫建議改用英文關鍵字。": "Chinese keywords: Chinese databases are listed first. For English databases, English keywords work better.",
-	"選一個開啟；開啟後會回到這個清單，按取消結束。": "Choose one to open. You come back to this list afterwards; press Cancel to finish.",
+	"選一個開啟；開啟後會回到這個清單，看完關掉清單就好。": "Choose one to open. You come back to this list afterwards; close the list when you are done.",
 	"📝 記一筆檢索日誌：{0}（剛開啟）": "📝 Log this search: {0} (just opened)",
 	"/[㐀-鿿豈-﫿]/": "/[㐀-鿿豈-﫿]/",
 	"/[\\s,，、;；]+/": "/[\\s,，、;；]+/",
@@ -87,5 +87,6 @@
 	"/[`\"“”「」『』()（）[\\]【】{}]/g": "/[`\"“”「」『』()（）[\\]【】{}]/g",
 	"/\\s*(?:[、，,;；／/|]|\\s(?:and|or|vs\\.?|versus)\\s)\\s*/i": "/\\s*(?:[、，,;；／/|]|\\s(?:and|or|vs\\.?|versus)\\s)\\s*/i",
 	"/^(?:n\\/?a|null|none|未報告|不適用|無)$/i": "/^(?:n\\/?a|null|none|nil|無|沒有|不適用|未報告|未提及|文中未報告|not reported|not applicable|not stated)$/i",
-	"/\\s*(?:[,;，；、]|\\bAND\\b)\\s*/": "/\\s*(?:[,;，；、]|\\bAND\\b)\\s*/"
+	"/\\s*(?:[,;，；、]|\\bAND\\b)\\s*/": "/\\s*(?:[,;，；、]|\\bAND\\b)\\s*/",
+	"/[,，、;；]/": "/[,，、;；]/"
 }

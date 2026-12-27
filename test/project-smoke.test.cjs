@@ -105,7 +105,7 @@ function makeEnv({ prefs = {}, realIO = false } = {}) {
 		return c;
 	}
 
-	let prefStore = Object.assign({ [P + "obsidian.structure"]: "flat" }, prefs);
+	let prefStore = Object.assign({ [P + "obsidian.structure"]: "flat", [P + "llm.provider"]: "manual" }, prefs);
 	let observers = new Map();
 	let dom = new JSDOM(MAIN_WINDOW);
 	let win = dom.window;
@@ -597,10 +597,20 @@ test("next steps: 「選出待篩的 2 篇」 selects exactly those papers in th
 	click(root.querySelector('[data-zb-step="write"]'));
 	await tick();
 	assert.deepEqual(calls.shift(), ["progressReport.run"]);
-	// 替 n 篇產生 AI 筆記: select them, then 同步 on exactly them
+	// No AI connected: the papers not read yet are selected instead (AI 筆記 would only stop at the missing key)
 	p1.notes = [];
+	env.prefStore[P + "llm.provider"] = "anthropic";
 	await view.refresh();
 	let readStep = root.querySelector('[data-zb-step="read"]');
+	assert.equal(readStep.textContent, "選出還沒讀的 1 篇");
+	click(readStep);
+	await waitFor(() => env.selected.length === 2, "the unread paper selected");
+	assert.deepEqual(JSON.parse(JSON.stringify(env.selected.pop().ids)), [p1.id]);
+	assert.deepEqual(calls, []);
+	// 替 n 篇產生 AI 筆記: select them, then 同步 on exactly them
+	env.prefStore[P + "llm.provider"] = "manual";
+	await view.refresh();
+	readStep = root.querySelector('[data-zb-step="read"]');
 	assert.equal(readStep.textContent, "替 1 篇產生 AI 筆記");
 	click(readStep);
 	await waitFor(() => calls.length, "sync ran");

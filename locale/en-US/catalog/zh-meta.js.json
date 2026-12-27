@@ -60,7 +60,7 @@
 	"中英文期刊名擠在一起": "Chinese and English journal names run together",
 	"中文 APA 寫中文期刊名。{0}": "Chinese APA uses the Chinese journal name.{0}",
 	"英文文獻的語言寫成中文": "English item with its language set to Chinese",
-	"華藝等資料庫常把英文文章也標成中文。語言是中文時，Word 的「APA 7 中英混排」樣式會用中文格式（「、」「等」）；英文文章請改成 en。": "Airiti (華藝) and similar databases often mark English articles as Chinese too. When the language is Chinese, the Word style “APA 7, Chinese and English mixed” uses the Chinese format (「、」, 「等」). Change English articles to en.",
+	"華藝等資料庫常把英文文章也標成中文。語言是中文時，Word 的「APA 7 中英混排」樣式會用中文格式（「、」「等」）；英文文章請改成 en。": "Airiti (華藝) and similar databases often mark English articles as Chinese too. When the language is Chinese, the Word style “APA 7 中英混排” uses the Chinese format (「、」, 「等」). Change English articles to en.",
 	"篇名外面有 [ ]（PubMed 標示英譯篇名的方式）": "the title is in [ ] (how PubMed marks a translated title)",
 	"期刊是《{0}》": "the journal is {0}",
 	"語言欄是中文，{0}，這多半是中文文章：PubMed 只收英譯篇名和拼音作者名。語言不要改成 en。": "The Language field says Chinese, {0}, so this is most likely a Chinese article: PubMed only has a translated English title and romanized author names. Don't change the language to en. ",

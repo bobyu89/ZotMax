@@ -19,6 +19,8 @@ pref("extensions.zotero-bridge.notion.groupSections", true);
 pref("extensions.zotero-bridge.obsidian.structure", "");
 // The 看板 CSS snippet (content/obsidian-style.js) was installed once; a snippet the user turned off stays off
 pref("extensions.zotero-bridge.obsidian.styleInstalled", false);
+// true from the installation until the student has read that Obsidian needs a restart (main.js takeStyleNews)
+pref("extensions.zotero-bridge.obsidian.styleNews", false);
 // Rebuild <folder>/研究儀表板.md after each manual sync (content/dashboard.js)
 pref("extensions.zotero-bridge.dashboard.autoUpdate", true);
 // With the dashboard: <folder>/首頁.md and one page per Zotero collection in <folder>/主題/ (content/topics.js)

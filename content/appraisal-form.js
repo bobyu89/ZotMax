@@ -682,6 +682,8 @@
 	function makeSelect(doc, options, current, onChange) {
 		if (typeof doc.createXULElement === "function") {
 			let list = doc.createXULElement("menulist");
+			// As wide as the pane allows, not as its longest entry
+			list.setAttribute("style", "flex: 0 1 auto; min-width: 0; max-width: 100%; margin-inline: 0;");
 			for (let o of options) list.appendItem(o.label, o.value);
 			list.addEventListener("command", () => onChange(list.value));
 			// The value is set once the list is in the document
@@ -739,7 +741,8 @@
 		// A fresh render reads the stored form again, unless there are unsaved edits
 		let kept = paneState.get(item.id);
 		if (kept && !kept.dirty) kept.record = null;
-		let wrap = el(doc, "div", null, "margin: 2px 0 6px;");
+		// contain: the pane decides the width; its longest tool name would push the whole panel past the edge
+		let wrap = el(doc, "div", null, "margin: 2px 0 6px; contain: inline-size;");
 		wrap.setAttribute("data-zb-appraisal", "");
 		body.append(wrap);
 		let draw = () => {
@@ -937,7 +940,7 @@
 		overall.append(overallNote);
 		panel.append(overall);
 		if (r.dual) {
-			let ob = el(doc, "div", null, "display: flex; align-items: center; gap: 6px; margin: 2px 0 4px;");
+			let ob = el(doc, "div", null, "display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 4px;");
 			ob.append(el(doc, "span", "評讀者 B 整體評價："));
 			ob.append(makeSelect(doc, verdicts, r.overallB, v => change(() => {
 				r.overallB = v;

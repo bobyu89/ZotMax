@@ -68,6 +68,7 @@
 	// Weights per PICO element; a search-string block without a label counts as 2
 	const WEIGHTS = { P: 2, I: 3, C: 1, O: 2 };
 	const EXCLUDE_PENALTY = 40;
+	const OLD_QUERY_LINE = "這個檢索式把 C（對照）也當成條件，常常找不到文獻。打開「主題搜尋機器人：建立或修改」，按儲存就會換成不含 C 的。";
 	const TIERS = [[60, "⭐⭐⭐", "高"], [35, "⭐⭐", "中"], [0, "⭐", "低"]];
 	// Matched in this order. 臨床指引 is first (the top of the 6S pyramid) with the same points as 系統性回顧, so the best
 	// score and every other paper's score stay as they were; its words count only in the title (an RCT's abstract that
@@ -943,18 +944,43 @@
 		}
 	}
 
-	/** The PICO card's search string, English blocks and question type for a collection, if it has a card. */
+	/**
+	 * The PICO card's search string and question type for a collection, if it has a card. The string has the comparison (C)
+	 * only when 「PICO 檢索式包含對照組」 asks for it, as everywhere else; blocks keep C, for ranking. withC: the string
+	 * with C, which bots were given up to 1.5.0 ("" when it is the same).
+	 */
 	function cardInfo(collection) {
 		try {
 			let pico = ZB().pico;
 			let card = pico && pico.cardFor(collection);
-			let q = card ? pico.cardQuery(card) : null;
-			return q ? { query: q.en || "", blocks: q.blocks || [], zh: chineseQuery(q.blocks), type: card.type || "" } : null;
+			let full = card ? pico.cardQuery(card) : null;
+			if (!full) return null;
+			let q = pico.searchQuery(card) || { en: "", blocks: [] };
+			return { query: q.en || "", withC: full.en !== q.en ? full.en : "", blocks: full.blocks || [], zh: chineseQuery(q.blocks), type: card.type || "" };
 		}
 		catch (e) {
 			Zotero.logError(e);
 			return null;
 		}
+	}
+
+	/** How many parts AND joins in a string, not looking inside quotes and parentheses. */
+	function andParts(query) {
+		let bare = String(query || "").replace(/"[^"]*"/g, "x");
+		for (let was = ""; was !== bare;) {
+			was = bare;
+			bare = bare.replace(/\([^()]*\)/g, "x");
+		}
+		return bare.split(/\sAND\s/).filter(p => p.trim()).length;
+	}
+
+	/**
+	 * Is the bot's string still one with C that ZotMax filled in up to 1.5.0? The new one finds more. The words on the
+	 * card may have changed since, so the parts are counted: P, I, C and O, one more than ZotMax fills in now.
+	 */
+	function hasOldQuery(bot, card) {
+		return !!(bot && card && card.query && card.withC && bot.query.trim() && bot.query.trim() === bot.generated.trim()
+			&& andParts(bot.query) >= andParts(card.withC));
 	}
 
 	/** The PICO card's question type for a collection ("" without a card), whether or not it has terms yet. */
@@ -1049,8 +1075,13 @@
 			let head = el("div", "font-size: 1.15em; font-weight: 600;", `主題搜尋機器人：${init.name}`);
 			let intro = el("div", "opacity: 0.8; margin: 4px 0 8px;", "機器人定期查 PubMed 和「引用核心文獻的新研究」，依你的主題排序並寫出理由，列成勾選清單（筆記資料夾裡的一則筆記）；你勾選的才會匯入 Zotero。不用 AI。");
 			let qLabel = el("div", "font-weight: 600; margin-top: 8px;", "PubMed 檢索式");
-			let qHint = el("div", "opacity: 0.75; font-size: 0.92em; margin: 2px 0 4px;", init.cardQuery
+			let qHint = el("div", "opacity: 0.75; font-size: 0.92em; margin: 2px 0 4px;", init.oldQuery
+				? `這裡換成了不含 C（對照）的檢索式，因為加上 C 常常找不到文獻。按儲存才會換。想保留原來的，就貼回這一串：${init.oldQuery}`
+				: init.cardQuery
 				? "已從這個分類的 PICO 問題卡帶入；請到 MeSH Database 確認主題詞再調整。"
+				// The user's own string, or a card without English words
+				: init.hasCard
+				? (init.query ? "" : "PICO 問題卡還沒有英文詞，PubMed 要用英文找：先在問題卡補上英文，或直接在這裡貼上檢索式。")
 				: "這個分類還沒有 PICO 問題卡：可以貼上你的檢索式，或先建立問題卡（排序也會用到 P、I、C、O）。");
 			let query = el("textarea", "width: 100%; box-sizing: border-box; font: inherit; resize: vertical;");
 			query.setAttribute("rows", "3");
@@ -1251,15 +1282,19 @@
 		let card = cardInfo(collection);
 		let choices = coreChoices(collection, bot);
 		// What ZotMax put in the box: the card's query now, and the one this bot was saved with untouched
-		let generated = [card ? card.query : "", bot ? bot.generated : ""].filter(Boolean);
+		let old = hasOldQuery(bot, card);
+		let generated = [card ? card.query : "", bot && !old ? bot.generated : ""].filter(Boolean);
 		let win = Zotero.getMainWindow();
 		let answer = await askSetup(win, {
 			name: collection.name,
 			exists: !!bot,
 			// 已過期 at the last run: 「把過期的 n 篇放回待看」
 			expired: bot ? bot.stats.expired : 0,
-			query: bot ? bot.query : (card ? card.query : ""),
-			cardQuery: !bot && !!(card && card.query),
+			// A string that is still ZotMax's own with C: the one without C, saved only when the user saves
+			query: bot && !old ? bot.query : (card ? card.query : ""),
+			oldQuery: old ? bot.query : "",
+			cardQuery: !!(card && card.query) && (!bot || bot.query === card.query),
+			hasCard: !!card,
 			exclude: bot ? bot.exclude : [],
 			choices,
 			sources: bot ? bot.sources : { pubmed: true, citations: true },
@@ -1287,9 +1322,11 @@
 			return run(collection, { manual: true, refreshOnly: true });
 		}
 		let byKey = new Map(choices.map(c => [c.key, c]));
-		let old = new Map((bot ? bot.core : []).map(c => [c.key, c]));
+		let oldCore = new Map((bot ? bot.core : []).map(c => [c.key, c]));
 		let saved = saveBot(collection, Object.assign({}, bot || { createdAt: runtime.now().toISOString() }, {
 			query: answer.query,
+			// Another string starts like a new bot, bot.days back: what the old one missed is found too (never a paper listed before)
+			lastPubmed: bot && String(answer.query || "").trim() === bot.query.trim() ? bot.lastPubmed : "",
 			// Kept only while the query is still ZotMax's own, so a later card edit does not make it look like the user's
 			generated: generated.find(g => g.trim() === String(answer.query || "").trim()) || "",
 			exclude: Array.isArray(answer.exclude) ? answer.exclude : parseExclude(answer.exclude),
@@ -1297,7 +1334,7 @@
 			// An answer without it (an older test hook) keeps what the bot had
 			aiNotes: typeof answer.aiNotes === "boolean" ? answer.aiNotes : !!(bot && bot.aiNotes),
 			core: answer.core.map(k => byKey.get(k)).filter(Boolean)
-				.map(c => ({ key: c.key, label: c.label, doi: c.doi, pmid: c.pmid, openalex: (old.get(c.key) || {}).openalex || "" })),
+				.map(c => ({ key: c.key, label: c.label, doi: c.doi, pmid: c.pmid, openalex: (oldCore.get(c.key) || {}).openalex || "" })),
 		}));
 		if (!saved.query && !saved.core.length) {
 			notify("機器人已儲存，但沒有檢索式也沒有核心文獻，不會找到任何東西。");
@@ -1514,6 +1551,7 @@
 				merged = mergeCandidates(pubmed.records, cites.citing).filter(c => !seen.has(c.key) && !index.find(c));
 			}
 			let card = cardInfo(collection);
+			let old = bot.sources.pubmed && !refreshOnly && hasOldQuery(bot, card);
 			let profile = profileFrom({ cardBlocks: card && card.blocks, query: bot.query });
 			let guideline = pref("topicBot.guidelineTier") !== false;
 			for (let c of merged) c.rank = scoreCandidate(c, profile, { now, exclude: bot.exclude, guideline });
@@ -1539,7 +1577,8 @@
 				}
 			}
 			let result = {
-				at: now.toISOString(), candidates: merged, errors,
+				at: now.toISOString(), candidates: merged,
+				errors: old ? [...errors, OLD_QUERY_LINE] : errors,
 				counts: { pubmed: merged.filter(c => c.sources.has("pubmed")).length, citations: merged.filter(c => c.sources.has("citations") && !c.sources.has("pubmed")).length },
 				chinese,
 				islands: islands.length >= 2,
@@ -1574,6 +1613,7 @@
 					pw.addDescription(`已寫入 Obsidian：${rel}`);
 				}
 				if (errors.length) pw.addDescription(`⚠️ ${errors.slice(0, 2).join("；")}`);
+				if (old) pw.addDescription(OLD_QUERY_LINE);
 				pw.startCloseTimer(10000);
 			}
 			else if (stats.fresh) {

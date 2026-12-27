@@ -199,14 +199,14 @@
    "zh": {
     "title": "檢查我的草稿",
     "do": "在 Word 選起這一段，按 Ctrl+C（Mac 按 ⌘C）。回到 Zotero，按 ZotMax 按鈕，選「**檢查我的草稿（草稿綜整健檢）…**」。在「貼上文字」的格子貼上，按「**開始檢查**」。",
-    "see": "右下角的小視窗說「待看」幾項，還有檔案存在哪裡。",
+    "see": "跳出的視窗說「待看」幾項，還有檔案存在哪裡。",
     "aside": "它只看寫法，不判斷內容對不對。不用 AI，草稿也不會被改。",
     "alt": "上圖：選單裡的「檢查我的草稿（草稿綜整健檢）…」。下圖：貼上文字的格子和「開始檢查」。"
    },
    "en": {
     "title": "Check my draft",
     "do": "In Word, select the paragraph and press Ctrl+C (⌘C on a Mac). Back in Zotero, click the ZotMax button and choose **Check my draft…**. Paste into the box under **Pasted text** and press **Start Check**.",
-    "see": "A small message says how many places are **to review** and where the file is.",
+    "see": "A window says how many places are **to review** and where the file is.",
     "aside": "It looks at the shape of your writing, not at whether the content is right. It uses no AI and doesn’t change your draft.",
     "alt": "First: Check my draft… in the menu. Second: the box for pasted text, and Start Check."
    },
@@ -219,16 +219,16 @@
    "kind": "drawing",
    "zh": {
     "title": "回答問題，改句子",
-    "do": "打開「文件」裡的「ZotMax 筆記」，依序打開 Zotero、40 寫作、草稿健檢，點兩下最新的檔案。看它問什麼，回到 Word 改那一句。",
-    "see": "改好以後再檢查一次，小視窗說「待看 0 項」。",
-    "aside": "例子把「研究證實，AI 提示能提升…」改成「看得到 AI 提示時，學生平均多完成 4 項評估」。改字時留著括號裡的引用。電腦問用什麼程式打開，選記事本（Mac 選文字編輯）。檔案裡的符號是正常的。",
+    "do": "在那個視窗按「**打開結果**」。看它問什麼，回到 Word 改那一句。",
+    "see": "改好以後再檢查一次，視窗說「待看 0 項」。",
+    "aside": "例子把「研究證實，AI 提示能提升…」改成「看得到 AI 提示時，學生平均多完成 4 項評估」。改字時留著括號裡的引用。電腦問用什麼程式打開，選記事本（Mac 選文字編輯）。檔案裡的符號是正常的。檔案在「文件」的「ZotMax 筆記」裡，之後也能再打開。",
     "alt": "檢查結果的示意圖。寫著第 1 段用了「證實」，問這個用語和證據強度相不相符。"
    },
    "en": {
     "title": "Answer the question, change the sentence",
-    "do": "In your Documents folder open **ZotMax notes**, then Zotero, 40 Writing, Draft checks, and double-click the newest file. Read the question, then change the sentence in Word.",
-    "see": "Check once more, and the message says **0 to review**.",
-    "aside": "Our example “AI hints are proven to improve…” became “With AI hints in sight, students completed 4 more items on average”. Keep the citation in brackets when you edit. If your computer asks which program to use, choose Notepad (TextEdit on a Mac). The extra symbols in the file are normal.",
+    "do": "In that window, press **Open the result**. Read the question, then change the sentence in Word.",
+    "see": "Check once more, and the window says **0 to review**.",
+    "aside": "Our example “AI hints are proven to improve…” became “With AI hints in sight, students completed 4 more items on average”. Keep the citation in brackets when you edit. If your computer asks which program to use, choose Notepad (TextEdit on a Mac). The extra symbols in the file are normal. The file stays in **ZotMax notes** in your Documents folder, so you can open it again.",
     "alt": "A drawing of the result. It says paragraph 1 uses “proven” and asks whether that matches the strength of the evidence."
    },
    "pictures": [

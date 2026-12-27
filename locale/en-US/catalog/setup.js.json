@@ -121,7 +121,7 @@
 	"已經接上": "Connected",
 	"還沒接上": "Not connected",
 	"想用 Obsidian 看這些筆記": "Read these notes in Obsidian",
-	"在 Obsidian 選「開啟資料夾作為 vault」，選「{0}」就好，不用搬檔案。": "In Obsidian, choose \"Open folder as vault\" and pick \"{0}\". You don't need to move anything.",
+	"在 Obsidian 的「開啟資料夾為儲存庫」按「開啟」，選「{0}」就好，不用搬檔案。": "In Obsidian, press \"Open\" next to \"Open folder as vault\" and pick \"{0}\". You don't need to move anything.",
 	"之後不再寫檔案。做好的檔案都還在。": "No more files are written. The files you have stay where they are.",
 	"好": "OK",
 	"已經存了一組，不用再貼": "One is saved already; no need to paste it again",

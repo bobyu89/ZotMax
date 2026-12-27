@@ -114,5 +114,7 @@
 	"要回查：引用的文獻已撤稿，或引用的證據摘記找不到了。打開主張，看看還能不能這樣寫。": "To check: a paper it cites has been retracted, or an evidence note it cites can't be found. Open the claim and see whether it still holds.",
 	"回到 PDF": "Back to the PDF",
 	"在 Zotero 開啟": "Open in Zotero",
-	"在 Zotero 找不到這段原文，可能已經刪掉了。": "This passage can't be found in Zotero; it may have been deleted."
+	"在 Zotero 找不到這段原文，可能已經刪掉了。": "This passage can't be found in Zotero; it may have been deleted.",
+	"{0} 篇要讀：已讀 {1}/{2}、評讀已核對 {3}/{4}": "{0} {0:paper|papers} to read: {1}/{2} read, {3}/{4} appraisals verified",
+	"選出還沒讀的 {0} 篇": "Select the {0} unread {0:paper|papers}"
 }
