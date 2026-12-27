@@ -84,7 +84,7 @@ npm run build    # 產生 dist/zotero-bridge-<version>.xpi 和 site/ 的三個 .
 | `content/defense-questions.js` | 口試問題庫：依專案狀態出題的規則與出處、口試準備筆記（回答的標題只加不改；純函式） |
 | `content/draft-check.js` | 草稿綜整健檢：段落、Pandoc 與 APA 引文、第一作者＋年份對照、五項檢查、健檢筆記與「忽略這一項」（純函式）、對話框 |
 | `content/gap-cards.js` | 缺口論證卡：可以論證的缺口、PubMed 檢索式、卡片的事實區塊與你的回答、狀態、主題頁的缺口行（純函式）、對話框、PubMed 筆數、儀表板更新時離線重算 |
-| `site/` | GitHub Pages：首頁（安裝三步）、給老師的一頁（`teach.html`）、課堂練習（`classroom.html`、`lesson.js`，中英文同一頁）、快速搜尋、評讀表；`ZotMax-Obsidian.zip`、`ZotMax-Class.zip`、`ZotMax-Class-en.zip` 由 `npm run build` 產生，要進版控（部署時把 `dist/` 的 .xpi 複製成 `site/ZotMax.xpi`，把 `content/appraisal-tools.js` 和 `content/query-check.js` 複製進去，複本不進版控） |
+| `site/` | GitHub Pages：首頁（安裝三步）、一步一步做（`start.html`，每一步的圖在 `img/start/`）、給老師的一頁（`teach.html`）、課堂練習（`classroom.html`、`lesson.js`，中英文同一頁）、快速搜尋、評讀表；`ZotMax-Obsidian.zip`、`ZotMax-Class.zip`、`ZotMax-Class-en.zip` 由 `npm run build` 產生，要進版控（部署時把 `dist/` 的 .xpi 複製成 `site/ZotMax.xpi`，把 `content/appraisal-tools.js` 和 `content/query-check.js` 複製進去，複本不進版控） |
 | `research-brain/` | Claude Code／Codex CLI 研究大腦設定檔 |
 | `test/` | `*.test.cjs`（`npm test`）、`e2e/`（真實 Zotero）、`live/check-links.mjs`（外部連線檢查，不在 `npm test` 內） |
 

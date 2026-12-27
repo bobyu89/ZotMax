@@ -8,7 +8,7 @@ On this page: [Install](#install) · [Your first note](#your-first-note) · [Lan
 
 ## Install
 
-The steps, and help if you get stuck, are on the [website](https://bobyu89.github.io/ZotMax/?lang=en#install). The [75-second video](https://bobyu89.github.io/ZotMax/?lang=en#video) goes from the installation to the first note. You need Zotero 10 or 11. Zotero then updates ZotMax by itself.
+The steps, and help if you get stuck, are on the [website](https://bobyu89.github.io/ZotMax/?lang=en#install). The [75-second video](https://bobyu89.github.io/ZotMax/?lang=en#video) goes from the installation to the first note. For a picture of every step, or a slower video to follow, see [Step by step](https://bobyu89.github.io/ZotMax/start.html?lang=en#install). You need Zotero 10 or 11. Zotero then updates ZotMax by itself.
 
 Installing with a class? See the [page for teachers](https://bobyu89.github.io/ZotMax/teach.html?lang=en).
 
@@ -136,7 +136,7 @@ Where to connect it: **Connect AI…** in the window “Get started with ZotMax�
 <!-- Only the next paragraph changes with the program. When SIGN_IN_READY in content/setup.js becomes true, replace it with:
 **The free way: OpenRouter.** Press **Connect OpenRouter (free)**. Your browser opens. Sign in, press **Authorize**, and you come back to ZotMax. There is no key to copy and no credit card, and you get about 50 requests a day. If your browser doesn't come back, open “Didn't work?” and follow it.
 -->
-**The free way: OpenRouter.** Press **Connect OpenRouter (free)**. Your browser opens the keys page of OpenRouter. Sign in (a Google account works), create a key and copy it. Go back to ZotMax, paste it and press **Connect**. No credit card; about 50 requests a day.
+**The free way: OpenRouter.** Press **Connect OpenRouter (free)**. Your browser opens the keys page of OpenRouter. Sign in (a Google account works), create a key and copy it. Go back to ZotMax, paste it and press **Connect**. No credit card; about 50 requests a day. **[How to get a key, with a picture for every step and a video](https://bobyu89.github.io/ZotMax/start.html?lang=en#key)**.
 
 **No new account: the AI website you already use.** Press **Use the ChatGPT, Claude or Gemini website**, copy the prompt over, then paste the answer back. This works for AI literature notes only. See [AI websites](#ai-websites-no-api-key).
 

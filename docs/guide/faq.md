@@ -18,7 +18,7 @@
 
 **裝了 Obsidian 外掛卻找不到？** 先關掉 Obsidian 再打開，到 設定 → 第三方外掛程式：有「離開受限模式」就先按，再打開清單裡的「ZotMax」。清單裡沒有它，多半是 Obsidian 開的不是 ZotMax 設定的那個資料夾。
 
-**沒有 API key 可以用嗎？** 可以。劃線、按「同步」，筆記就會有你的劃線；閱讀狀態、評讀表、篩選與 PRISMA、儀表板、搜尋連結也都不需要 AI。想要 AI 寫初稿，按 **接上 AI…**：OpenRouter 有免費模型（不用信用卡，沒儲值時每天約 50 次），或用 ChatGPT、Claude、Gemini 的網頁複製貼上。見[接上 AI](setup.md#接上-ai)。
+**沒有 API key 可以用嗎？** 可以。劃線、按「同步」，筆記就會有你的劃線；閱讀狀態、評讀表、篩選與 PRISMA、儀表板、搜尋連結也都不需要 AI。想要 AI 寫初稿，按 **接上 AI…**：OpenRouter 有免費模型（不用信用卡，沒儲值時每天約 50 次），或用 ChatGPT、Claude、Gemini 的網頁複製貼上。見[接上 AI](setup.md#接上-ai)；申請 key 的[每一步都有圖](https://bobyu89.github.io/ZotMax/start.html?lang=zh#key)。
 
 **我有 ChatGPT Plus／Claude Pro，可以直接用嗎？** 訂閱不能當 API key，但可以用[網頁版 AI](setup.md#網頁版-ai免-api-key)：把提示詞貼到 ChatGPT／Claude 網頁，再把回答貼回來，AI 文獻筆記一樣完整。
 

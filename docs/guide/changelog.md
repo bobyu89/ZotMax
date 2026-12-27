@@ -13,6 +13,7 @@
 - **[接上 AI](setup.md#接上-ai)** 是一個畫面：免費的 OpenRouter、用 ChatGPT／Claude／Gemini 的網頁，或貼上已經有的 key。
 - **設定 → 功能**只剩一套標準設定和開關，不用再選身分。改亂了，按「回到標準設定…」，按之前會先說要改哪些，按了還能復原。
 - **網站**：首頁是三個步驟，中英文都有，下載的檔名是 `ZotMax.xpi`。[75 秒影片](https://bobyu89.github.io/ZotMax/?lang=zh#video)從安裝做到第一份筆記。多了[給老師的一頁](https://bobyu89.github.io/ZotMax/teach.html?lang=zh)，課堂上帶全班安裝用，可以印。
+- **[一步一步做](https://bobyu89.github.io/ZotMax/start.html?lang=zh)**：安裝、第一份筆記、[到 OpenRouter 申請 API key](https://bobyu89.github.io/ZotMax/start.html?lang=zh#key)，每一步都有圖，另有兩支跟著做的影片。卡住時照 ZotMax 顯示的那句話找解法。「接上 AI」的畫面也有連結。
 - **升級時**：你的開關、選單、以前選的身分、筆記位置、key 和 Notion 都不動，也不會跳出視窗。看得到的改變有七個：
   1. **沒有接上 AI 時按「同步」**，會寫出有你的劃線的筆記；以前是出現錯誤。
   2. **沒有接上 AI 時按需要 AI 的指令**，會打開「接上 AI」；以前只叫你去設定頁。

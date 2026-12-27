@@ -519,6 +519,23 @@ test("the film: the first window has its button, and it opens the film in the wi
 	}
 });
 
+test("connect AI: a link to the page that shows how to get a key, in the window's language; not when signing in needs no key", async () => {
+	for (const [language, words, lang] of [["zh-TW", "申請 key，一步一步看", "zh"], ["en-US", "Get a key, step by step", "en"]]) {
+		let env = await setup(language === "en-US" ? { root: await builtRoot(), locale: "en-US", prefs: { [LANGUAGE]: "en-US" } } : {});
+		let w = await openStart(env);
+		await w.view.go("ai");
+		assert.equal(w.$("key-steps").textContent, words);
+		w.click("key-steps");
+		await tick(20);
+		assert.deepEqual(env.launched, [`https://bobyu89.github.io/ZotMax/start.html?lang=${lang}#key`]);
+		assert.ok(w.$("key"), "the box for the key is still there");
+		env.ZB.setup.SIGN_IN_READY = true;
+		await w.view.go("ai");
+		assert.equal(w.$("key-steps"), null);
+		assert.deepEqual(env.errors, []);
+	}
+});
+
 // ---------- A and B: from a paper to its note ----------
 
 test("a PDF becomes the first note: two presses, each step shown, then the PDF opens and the window is gone", async () => {
@@ -1118,6 +1135,36 @@ test("a key of Claude or OpenAI is kept beside the others; OpenRouter unreachabl
 	assert.deepEqual(env.errors, []);
 });
 
+test("OpenRouter unreachable: the key is kept, but the window doesn't say it is connected; a draft without a connection says so in plain words", async () => {
+	for (const [language, saved_, unknown, offline, connected] of [
+		["zh-TW", "key 存好了", /還不知道這組 key 能不能用/, /初稿沒有寫成：連不上 AI 公司。看電腦有沒有連上網路/, "✓ 接好了"],
+		["en-US", "Key saved", /this key hasn't been checked yet/, /can't be reached\. Check that this computer is online/, "✓ Connected"],
+	]) {
+		let env = await setup(language === "en-US" ? { root: await builtRoot(), locale: "en-US", prefs: { [LANGUAGE]: "en-US" } } : {});
+		let router = fakeRouter(env, null);
+		fakeSync(env, "AI 筆記：NetworkError when attempting to fetch resource.");
+		let w = await openStart(env, { screen: "ai", item: env.paper });
+		w.type("key", ROUTER_KEY);
+		w.click("key-save");
+		await w.until("connected");
+		assert.deepEqual(stored(env, "openrouterKey"), [ROUTER_KEY]);
+		assert.equal(w.heading(), saved_, "no tick, no 接好了");
+		assert.match(w.text(), unknown);
+		w.click("draft");
+		await waitFor(() => offline.test(w.$("draft-error").textContent), "in plain words");
+		assert.doesNotMatch(w.$("draft-error").textContent, /NetworkError/);
+		await waitFor(() => !w.view.busy(), "the end");
+		// Back online: asked again, and connected
+		router.data = { free_model_daily_requests: { used: 2, limit: 50, remaining: 48 } };
+		await w.view.go("ai");
+		w.type("key", ROUTER_KEY);
+		w.click("key-save");
+		await waitFor(() => w.heading() === connected, "connected");
+		assert.doesNotMatch(w.text(), unknown);
+		assert.deepEqual(env.errors, []);
+	}
+});
+
 test("signing in (SIGN_IN_READY true): the browser comes back, the key is kept, the window says how many requests are left", async () => {
 	let env = await setup();
 	env.ZB.setup.SIGN_IN_READY = true;
@@ -1428,7 +1475,6 @@ test("language: every screen in English without Chinese", async () => {
 	let env = await setup({ root: await builtRoot(), locale: "en-US", prefs: { [LANGUAGE]: "en-US", [FIRST]: "waiting" }, logins: [saved("anthropicKey", CLAUDE_KEY)] });
 	let place = env.ZB.firstPaper.place;
 	env.ZB.firstPaper.place = async () => Object.assign(await place(), { name: "ZotMax notes", label: "Documents/ZotMax notes" });
-	env.ZB.setup.AI_VIDEO_URL = "https://example.org/video";
 	let api = fakeNotion(() => [SHARED_PAGE].map(p => Object.assign({}, p, { properties: OTHER_PAGE.properties })));
 	let w = await openStart(env);
 	let look = async (name) => {

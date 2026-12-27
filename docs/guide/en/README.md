@@ -11,7 +11,7 @@
 - [Getting started](setup.md): your first note, language, where notes go (your Documents folder, Obsidian or Notion), connecting AI, AI websites without an API key, the standard settings and the feature switches, and where everything is
 - [Project page, home page and topic pages](project-page.md): how far each stage is and what to do next, the overview pages in your notes folder, the folder structure, planets and islands, the synonym list and concept notes
 
-Teachers: use the [page for teachers](https://bobyu89.github.io/ZotMax/teach.html?lang=en) to install ZotMax with a class, and the [practice exercise](classroom.md) for a lesson.
+For pictures of the installation, or of getting an API key, see [Step by step](https://bobyu89.github.io/ZotMax/start.html?lang=en). Teachers: use the [page for teachers](https://bobyu89.github.io/ZotMax/teach.html?lang=en) to install ZotMax with a class, and the [practice exercise](classroom.md) for a lesson.
 
 ## The six stages of a study
 
