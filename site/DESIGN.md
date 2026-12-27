@@ -1,18 +1,39 @@
 # ZotMax 網站視覺系統
 
-適用 `site/` 的六頁：`index.html`（首頁，三步安裝，中英文）、`start.html`（一步一步做：每一步一張圖，中英文）、`teach.html`（給老師，一張 A4，中英文）、`classroom.html`（課堂練習，中英文）、`search.html`（醫學文獻快速搜尋）、`appraisal.html`（文獻評讀表）。產品定位與語氣見根目錄 `PRODUCT.md`。共用樣式在 `site/zb.css`；首頁、逐步頁和老師頁的版面在 `home.css`、行為在 `home.js`；其他頁的 `<style>` 只放版面與該頁專屬元件。
+適用 `site/` 的六頁：`index.html`（首頁，三步安裝，中英文）、`start.html`（一步一步做：每一步一張圖，中英文）、`teach.html`（給老師，一張 A4，中英文）、`classroom.html`（課堂練習，中英文）、`search.html`（醫學文獻快速搜尋）、`appraisal.html`（文獻評讀表）。產品定位與語氣見根目錄 `PRODUCT.md`。首頁用獨立的 `landing.css`、`landing.js`。逐步頁和老師頁繼續用 `home.css`。三頁共用 `home.js` 選擇語言及作業系統。其他頁的共用樣式在 `zb.css`。
+
+## 在首頁加一堂新手教學
+
+1. 圖文頁或影片放進 `site/`，或準備好公開的 HTTPS 連結。確認學生能開啟。
+2. 打開 `site/tutorials.js`，在陣列最後一筆之後加逗號，貼入一筆教材。只提供中文時可省略整行 `en`。以下用現有的課堂練習示範。
+
+   ```js
+   {
+     zh: { title: '讀完兩篇研究，寫下你的判斷', kind: '線上練習', href: 'classroom.html?lang=zh' },
+     en: { title: 'Compare two studies', kind: 'Exercise', href: 'classroom.html?lang=en' }
+   }
+   ```
+
+3. 打開 `?lang=zh#video` 和 `?lang=en#video` 確認順序與連結。編號自動產生。外站教材要點擊後才會開啟。
+4. 合併到 `main` 後，現有 Pages 工作流程會更新網站。前三堂基本教學直接放在 `index.html`，停用 JavaScript 時也可用。
+
+## 首頁視覺及互動
+
+依 MotionSites Nously（`nously-brain`）改作。深色背景、金色小標、白色主標、紫色主按鈕只用在首頁。主按鈕在電腦前往三步安裝，在手機前往課堂練習。示範影片由訪客按下播放，文字稿在影片下方。
+
+`brain.js` 用 Canvas 繪製粒子。`img/insights.bin` 是從設計的腦部模型轉成的一萬筆頂點，每筆 8 bytes。每筆依序存放三個 16 位元小端序座標、粒子大小及色號。動畫可暫停，離開畫面時停止繪製，系統要求減少動態效果時預設靜止。未啟用 JavaScript 或讀取失敗時顯示 `img/insights.webp`。字型、動畫與示範影片都在站內。
 
 ## 世界：交班單與印章
 
 使用者是台灣的護理研究生，也是臨床護理師。網站借用病房最熟悉的兩樣東西：
 
-- **交班單**：把工作交給下一班時，寫清楚「交出去的」和「自己留著的」。首頁開頭就是一張：一份 ZotMax 筆記，上半「ZotMax 整理的」是印刷字（書目、摘要、劃線），虛線以下「你寫的」是手寫字。印刷字是工具做的事，手寫字是學生自己的想法；不要反過來用。
+- **交班單**：把工作交給下一班時，寫清楚「交出去的」和「自己留著的」。首頁第二段就是一張：一份 ZotMax 筆記，上半「ZotMax 整理的」是印刷字（書目、摘要、劃線），虛線以下「你寫的」是手寫字。印刷字是工具做的事，手寫字是學生自己的想法；不要反過來用。
 - **印章**：確認與判定才蓋章，只出現在「你做了決定」的地方：
   - 評讀表：選定整體判定時，在判定按鈕旁蓋「納入／排除／需更多資訊」
 
 工具頁（搜尋、評讀、課堂練習）是 Operate 模式：這個世界只提供字體、色彩、密度和印章，不改變版面、導覽或控制元件；控制元件一律是標準的按鈕、輸入框、下拉選單、核取方塊。
 
-光線情境：白天在教室、圖書館用筆電（淺色）；大夜班休息時在護理站用手機（深色）。兩種主題都跟著 `prefers-color-scheme`，也可用 `<html data-theme="light|dark">` 強制。
+光線情境：白天在教室、圖書館用筆電（淺色）；大夜班休息時在護理站用手機（深色）。除首頁固定深色，其他頁的兩種主題都跟著 `prefers-color-scheme`，也可用 `<html data-theme="light|dark">` 強制。
 
 ## 色彩（`zb.css` 的 `:root`）
 
@@ -38,11 +59,11 @@
 ## 字體
 
 - `--font-hand`：**LXGW WenKai TC**（霞鶩文楷 TC，台灣字形），備援 Kaiti TC／標楷體。只用在：中文的標題、步驟的數字、「你寫的」那一句（中英文）、印章。像學長姐手寫的提點。英文標題用 `--font-ui`。
-  - 首頁、逐步頁和老師頁自帶字型 `fonts/hand.woff2`（34 KB，授權 `fonts/OFL.txt`），只含 `fonts/hand.txt` 列出的字，不連外部網站。改了標題，先把新的字加進 `hand.txt`，再執行 `pyftsubset LXGWWenKaiTC-Bold.ttf --text-file=site/fonts/hand.txt --flavor=woff2 --output-file=site/fonts/hand.woff2`（fonttools＋brotli）。字型檔用 google/fonts 的 `ofl/lxgwwenkaitc/LXGWWenKaiTC-Bold.ttf`。少了字，`test/site-home.test.cjs` 會說是哪一個。
+  - 首頁、逐步頁和老師頁自帶字型 `fonts/hand.woff2`（34 KB，授權 `fonts/OFL.txt`），只含 `fonts/hand.txt` 列出的字，不連外部網站。修改手寫內容時，先把新的字加進 `hand.txt`，再執行 `pyftsubset LXGWWenKaiTC-Bold.ttf --text-file=site/fonts/hand.txt --flavor=woff2 --output-file=site/fonts/hand.woff2`（fonttools＋brotli）。字型檔用 google/fonts 的 `ofl/lxgwwenkaitc/LXGWWenKaiTC-Bold.ttf`。少了字，`test/site-home.test.cjs` 會說是哪一個。
   - 工具頁從 Google Fonts 載入。
 - `--font-ui`：系統字（-apple-system、Segoe UI…），中文依序 PingFang TC → Microsoft JhengHei → Noto Sans TC（網路字型，只在沒有前兩者的系統下載）。所有標籤、按鈕、內文、資料。
 - `--font-mono`：系統等寬字，只用在檢索式、程式碼、κ 值。
-- 字級（工具頁固定 rem 階）：12 / 13 / 14 / 15 / 16（內文）/ 19（卡片標題）/ 24 / 30（工具頁 h1）。首頁大標 `clamp(33px, 9vw, 52px)`。中文內文行高 1.7。
+- 字級（工具頁固定 rem 階）：12 / 13 / 14 / 15 / 16（內文）/ 19（卡片標題）/ 24 / 30（工具頁 h1）。首頁大標使用系統無襯線字型。中文內文行高 1.7。
 - 全站 `font-variant-numeric: tabular-nums`。
 
 ## 元件與狀態
@@ -64,7 +85,7 @@
 ## 版面
 
 - 內容最寬 1120px，左右 16px（`--gutter`），360px 寬無橫向捲動。
-- 首頁：一句話和一張筆記 → `#video` 75 秒影片 → `#install` 三步開始 → 卡住了？ → 裝好以後想用再接（AI、Obsidian、Notion）／不用安裝的網頁。安裝只寫在這裡，README、說明和外掛都連過來；`#install` 不能改名。
+- 首頁：一句話和一張筆記 → `#video` 75 秒影片 → `#install` 三步開始 → 免安裝研究工具、選用擴充 → 常見問題。安裝只寫在這裡，README、說明和外掛都連過來；`#install` 不能改名。
 - 逐步頁（`start.html`）：安裝（10 步）→ 第一份筆記（9 步）→ 申請 API key，接上 AI（18 步）→ 卡住了？→ 不用 key 的方法 → 保管好你的 key。錨點 `#install`、`#note`、`#key` 不能改名（外掛、說明和老師頁都連過來）；每一步也有錨點（`#key-7`，英文是 `#key-7-en`）。
   - `.parts`：四個連結的細長列，捲動時留在上面，隨時按得到「卡住了？」。
   - 一步 `.walk > li`：左邊寫、右邊圖（900px 以下圖在下面）。順序固定：數字和標題 → 要做的一件事 `.do` → 打勾的一行 `.see`，寫做完會看到什麼 → 小字的補充。標題用 `--font-ui`，因為常是按鈕的名字；數字用手寫字。
@@ -113,4 +134,4 @@
 
 ## 不做的事
 
-不用 kicker／eyebrow 小標、不用漸層字、不用側邊色條、不用 emoji 當圖示（測試鎖定的導覽文字除外）、不放使用者見證或使用數字、不放 API 金鑰、不寫模型名稱。首頁、逐步頁和老師頁不載入任何外部資源；工具頁只有 Google Fonts。
+除首頁外不用英文小標，不用漸層字、不用側邊色條、不用 emoji 當圖示（測試鎖定的導覽文字除外）、不放使用者見證或使用數字、不放 API 金鑰、不寫模型名稱。首頁、逐步頁和老師頁不載入任何外部資源；工具頁只有 Google Fonts。

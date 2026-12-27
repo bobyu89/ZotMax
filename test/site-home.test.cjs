@@ -170,7 +170,7 @@ test("every local link, picture and #place exists; nothing is loaded from anothe
 		for (const img of doc.querySelectorAll("img")) assert.ok(img.alt && img.getAttribute("width") && img.getAttribute("height"), img.src);
 		assert.equal(doc.querySelectorAll("iframe").length, 0);
 	}
-	for (const css of ["home.css", "zb.css"]) for (const m of read(css).matchAll(/url\(["']?([^"')]+)/g))
+	for (const css of ["home.css", "zb.css", "landing.css"]) for (const m of read(css).matchAll(/url\(["']?([^"')]+)/g))
 		if (/^https?:/.test(m[1]) || !fs.existsSync(path.join(SITE, m[1]))) bad.push(`${css}: ${m[1]}`);
 	assert.deepEqual(bad, []);
 });
@@ -325,8 +325,9 @@ test("the handwriting font has every character that is set in it", () => {
 	const missing = new Set();
 	for (const page of PAGES) {
 		const doc = still(page);
-		// English headings use the ordinary font (home.css), and so do the steps of start.html
-		for (const el of doc.querySelectorAll(".zh main h1, .zh main h2, .zh main h3:not(.walk h3), .hand"))
+		// The landing page uses handwriting only for the student's question.
+		const handwritten = page === "index.html" ? ".hand" : ".zh main h1, .zh main h2, .zh main h3:not(.walk h3), .hand";
+		for (const el of doc.querySelectorAll(handwritten))
 			for (const c of el.textContent.replace(/\s/g, "")) if (!have.has(c)) missing.add(c);
 	}
 	for (const c of "0123456789") if (!have.has(c)) missing.add(c);
