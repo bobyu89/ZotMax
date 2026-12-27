@@ -1,0 +1,1281 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-en="Step by step: install, first note, API key | ZotMax">一步一步做：安裝、第一份筆記、申請 API key｜ZotMax</title>
+<meta name="description" content="每一步都有圖：安裝 Zotero 和 ZotMax、做第一份筆記、到 OpenRouter 申請 API key 再接上 AI。Every step with a picture: install Zotero and ZotMax, make your first note, get an API key and connect AI.">
+<meta name="theme-color" content="#16233F">
+<link rel="alternate" hreflang="zh-Hant" href="https://bobyu89.github.io/ZotMax/start.html?lang=zh">
+<link rel="alternate" hreflang="en" href="https://bobyu89.github.io/ZotMax/start.html?lang=en">
+<link rel="preload" href="fonts/hand.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="zb.css">
+<link rel="stylesheet" href="home.css">
+<style>
+/* 四個連結一直留在上面：邊做邊看的人，隨時找得到「卡住了？」 */
+html { scroll-padding-top: 60px; }
+.parts { background: var(--surface); border-bottom: 1px solid var(--line-strong); }
+.parts > div { max-width: 1120px; margin: 0 auto; padding: 0 var(--gutter); display: flex; flex-wrap: wrap; gap: 0 clamp(14px, 4vw, 32px); }
+.parts a { min-height: 44px; display: inline-flex; align-items: center; font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.parts a:hover { text-decoration: underline; }
+@media (min-height: 480px) { .parts { position: sticky; top: 0; z-index: 10; } }
+
+.start { padding-top: 32px; padding-bottom: 48px; }
+.start h1 { margin: 0; font-size: clamp(33px, 8vw, 46px); line-height: 1.22; }
+.start .lede { font-size: 18px; margin-top: 10px; max-width: 34em; }
+.part { padding-top: 56px; display: grid; gap: 20px; }
+.part > .aside, .part > .note { margin: 0; }
+.about { display: grid; gap: 8px; max-width: 42em; }
+.film { padding-bottom: 0; gap: 10px; max-width: 760px; }
+
+/* 一步：左邊寫，右邊圖。步驟的標題常是按鈕的名字，所以用一般字，不用手寫字 */
+.walk { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-l); }
+.walk > li { padding: 24px 16px 28px; display: grid; gap: 18px 40px; }
+.walk > li + li { border-top: 1px solid var(--line); }
+.say { display: grid; gap: 10px; align-content: start; }
+main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.walk .n { font-family: var(--font-hand); font-size: 34px; line-height: 1; min-width: .6em; white-space: nowrap; color: var(--pen); }
+.say p { text-wrap: pretty; }
+.do { font-size: 17px; }
+.see { position: relative; padding-left: 26px; }
+.see::before { content: ""; position: absolute; left: 6px; top: .38em; width: 6px; height: 12px; border: solid var(--yes); border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.walk .aside, .walk .act { margin-top: 0; }
+.maybe { justify-self: start; background: var(--unclear-soft); color: var(--unclear); border-radius: var(--r-s); padding: 2px 10px; font-size: 14px; font-weight: 600; }
+.walk figure { margin: 0; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.walk img { width: 100%; max-width: 480px; height: auto; border: 1px solid var(--line-strong); border-radius: var(--r-s); display: block; }
+.walk figcaption { font-size: 13px; color: var(--ink-2); max-width: 480px; }
+@media (min-width: 640px) { .walk > li { padding: 28px 28px 32px; } }
+@media (min-width: 900px) {
+  .walk > li { grid-template-columns: minmax(0, 1fr) minmax(0, 480px); padding: 32px 36px; }
+  .walk .say { grid-row: 1 / span 2; }
+  .walk figure { grid-column: 2; }
+}
+
+.after { display: grid; gap: 12px; }
+.after .note { margin: 0; justify-self: start; max-width: 60em; }
+.after figure { margin: 0; }
+.after img { width: 100%; max-width: 480px; height: auto; border: 1px solid var(--line-strong); border-radius: var(--r-s); display: block; }
+.start .part > h3 { margin-top: 8px; }
+.start .qa { max-width: 860px; margin-top: -8px; }
+.start .qa summary > span { min-width: 0; }
+.plain { margin: 0; padding-left: 1.5em; display: grid; gap: 8px; max-width: 46em; }
+.start .part > .note { justify-self: start; max-width: 60em; font-size: 15px; }
+
+/* 印在 A4：影片不印，一步不拆成兩頁 */
+@media print {
+  @page { size: A4; margin: 13mm 14mm; }
+  :root:root:root { --paper: #fff; --surface: #fff; --panel: #eee; --ink: #000; --ink-2: #333; --line: #999; --line-strong: #666; --pen: #000; --yes: #000; --unclear: #000; --unclear-soft: #eee; color-scheme: light; }
+  body { font-size: 10.5pt; line-height: 1.5; background: #fff; }
+  .mast-in, main.start { padding: 0; max-width: none; }
+  .mast .brand::after { content: "bobyu89.github.io/ZotMax/start.html"; font-weight: 400; font-size: 10pt; }
+  .parts, .film, .walk .act { display: none; }
+  .start h1 { font-size: 22pt; } .start .lede { font-size: 12pt; }
+  .part { padding-top: 16pt; gap: 8pt; }
+  .part + .part { break-before: page; padding-top: 0; }
+  #stuck ~ .part, #stuck-en ~ .part { break-before: auto; padding-top: 14pt; }
+  .start h2, .start .part > h3 { break-after: avoid; }
+  .walk { border: 0; border-top: 1px solid var(--line-strong); border-radius: 0; }
+  .walk > li { grid-template-columns: minmax(0, 1fr) 70mm; gap: 6pt 14pt; padding: 8pt 0; break-inside: avoid; }
+  .walk .say { gap: 4pt; grid-row: 1 / span 2; }
+  .after { break-inside: avoid; } .after img { max-width: 70mm; }
+  .walk figure { grid-column: 2; gap: 3pt; }
+  .walk img { max-height: 62mm; width: auto; max-width: 100%; }
+  main .walk h3 { font-size: 12.5pt; } .walk .n { font-size: 18pt; }
+  .do { font-size: 11pt; } .walk .aside, .walk figcaption { font-size: 9pt; }
+  .qa details, .plain li { break-inside: avoid; }
+  .qa summary { min-height: 0; padding: 5pt 0 2pt; } .qa details p { padding-bottom: 5pt; }
+  a { color: #000; }
+  html:not(.js) .en { break-before: page; border: 0; }
+}
+</style>
+<!-- 語言先決定，不會閃一下。沒有 JavaScript 時，兩種語言一前一後都看得到。 -->
+<script src="home.js"></script>
+</head>
+<body>
+
+<!-- ==================== 中文 ==================== -->
+<div class="zh" id="zh" lang="zh-Hant">
+<a class="skip" href="#install">跳到安裝</a>
+<header class="mast">
+  <div class="mast-in">
+    <a class="brand" href="./?lang=zh"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg>ZotMax</a>
+    <nav aria-label="網站">
+      <span class="here" aria-current="page">一步一步做</span>
+      <a href="teach.html?lang=zh">給老師</a>
+      <a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/README.md">使用說明</a>
+    </nav>
+    <a class="lang" href="?lang=en#en" hreflang="en" lang="en">English</a>
+  </div>
+</header>
+<nav class="parts" aria-label="這一頁">
+  <div>
+    <a href="#install">安裝</a>
+    <a href="#note">第一份筆記</a>
+    <a href="#key">申請 key</a>
+    <a href="#stuck">卡住了？</a>
+  </div>
+</nav>
+
+<main class="start">
+  <h1>一步一步做</h1>
+  <p class="lede">每一步都有圖。做完一步，看到打勾那一行寫的，再做下一步。</p>
+
+  <section class="part" id="install" aria-labelledby="h-install">
+    <div class="sec-head">
+      <h2 id="h-install">安裝</h2>
+      <p>Zotero 是免費的程式，幫你收好論文。ZotMax 是裝在 Zotero 裡的外掛，把論文做成筆記。大約 5 分鐘，要一台可以裝程式的電腦。</p>
+      <p class="phone note warn">安裝要在電腦上做。可以用手機看這一頁，在電腦上操作。</p>
+    </div>
+    <div class="video film">
+      <h3 id="h-film-install">影片：從安裝到第一份筆記</h3>
+      <video controls preload="none" width="1280" height="720" poster="video/install-zh.webp" aria-labelledby="h-film-install"><source src="video/install-zh.mp4" type="video/mp4"></video>
+      <details class="more"><summary>影片文字稿</summary><div class="body" id="transcript-install-zh">
+        <p>安裝 ZotMax，做出第一份筆記。可以隨時按暫停，跟著做。</p>
+        <p>第一步，用電腦打開 ZotMax 網站，按「開始安裝」。第二步，按「下載 Zotero」。按鈕不是你的電腦，就按「其他電腦」。第三步，打開剛下載的檔案，安裝 Zotero。Windows 按 Next，再按 Next，按 Install，最後按 Finish。Mac 把 Zotero 拖到「應用程式」資料夾。</p>
+        <p>第四步，打開 Zotero。看到「我的文獻庫」，就對了。第五步，回到網站，按「下載 ZotMax」。這個檔案先不要打開。第六步，在 Zotero 上方按「工具」，再按「附加元件」。第七步，按右上方的齒輪。第八步，選 Install Plugin From File。第九步，打開「下載」資料夾，按一下 ZotMax.xpi，再按「開啟」。第十步，看到這個視窗，就裝好了。</p>
+        <p>接下來做第一份筆記。第一步，按「選一篇 PDF」。第二步，找到你的論文，按一下，再按「開啟」。第三步，等一下，什麼都不用按。第四步，第一份筆記做好了。記住它放在哪裡。第五步，按「打開 PDF」。第六步，選一句重要的話。從第一個字按住滑鼠，拖到最後一個字，放開。第七步，按黃色。第八步，按「同步」。角落跳出「完成 1 筆」。第九步，按「開啟筆記檔」。你劃的那一句在裡面，還有摘要和書目。</p>
+        <p>下一篇也一樣：劃線，按「同步」。想接 AI，看下一支影片。</p>
+      </div></details>
+    </div>
+    <ol class="walk">
+      <li id="install-1">
+        <div class="say">
+          <h3><span class="n">1</span> 打開 ZotMax 網站</h3>
+          <p class="do">用電腦打開 <a href="./?lang=zh">bobyu89.github.io/ZotMax</a>，按「<b>開始安裝</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>畫面往下跑到「三步開始」。</p>
+          <p class="aside">已經用電腦在看這個網站，就直接做<a href="#install-2">第 2 步</a>。手機和平板不能裝 Zotero 和 ZotMax。</p>
+        </div>
+        <figure>
+          <img src="img/start/install-1-site-zh.webp" width="480" height="436" alt="ZotMax 網站最上面，框起來的是「開始安裝」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="install-2">
+        <div class="say">
+          <h3><span class="n">2</span> 下載 Zotero</h3>
+          <p class="do">按「<b>下載 Zotero</b>」。按鈕會自己換成 Windows 或 Mac；不是你的電腦，就按旁邊的「<b>其他電腦</b>」。</p>
+          <p class="act"><a class="btn big" data-zotero href="https://www.zotero.org/download/client/dl?channel=release&amp;platform=win-x64">下載 Zotero（<span data-os>Windows</span>）</a> <a href="https://www.zotero.org/download/">其他電腦</a></p>
+          <p class="see"><span class="vh">做完會這樣：</span>瀏覽器開始下載一個安裝檔。</p>
+          <p class="aside">電腦裡已經有 Zotero 10 或 11，就跳到<a href="#install-5">第 5 步</a>。</p>
+        </div>
+        <figure>
+          <img src="img/start/install-2-zotero-zh.webp" width="480" height="199" alt="網站的第 1 步，框起來的是「下載 Zotero（Windows）」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="install-3">
+        <div class="say">
+          <h3><span class="n">3</span> 安裝 Zotero</h3>
+          <p class="do">打開剛下載的檔案。Windows：按 <b lang="en">Next</b>、<b lang="en">Next</b>、<b lang="en">Install</b>，最後按 <b lang="en">Finish</b>。Mac：把 Zotero 拖到「<b>應用程式</b>」資料夾。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>Windows 會出現 Finish 按鈕；Mac 的「應用程式」裡會有 Zotero。</p>
+          <p class="aside">找不到檔案，就打開電腦的「下載」資料夾（Mac：「下載項目」）。Windows 問要不要允許這個程式變更電腦，按「是」。以前裝過舊的 Zotero，<b lang="en">Install</b> 可能會寫 <b lang="en">Upgrade</b>，一樣按下去。</p>
+        </div>
+        <figure>
+          <img src="img/start/install-3-win-zh.webp" width="480" height="332" alt="示意圖：Windows 依序按 Next、Next、Install、Finish。" loading="lazy">
+          <figcaption><b>Windows</b>：示意圖。</figcaption>
+        </figure>
+        <figure>
+          <img src="img/start/install-3-mac-zh.webp" width="480" height="345" alt="示意圖：Mac 把 Zotero 拖到應用程式。" loading="lazy">
+          <figcaption><b>Mac</b>：示意圖。</figcaption>
+        </figure>
+      </li>
+      <li id="install-4">
+        <div class="say">
+          <h3><span class="n">4</span> 打開 Zotero</h3>
+          <p class="do">從開始功能表（Mac：應用程式）打開 Zotero。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>左上角有「我的文獻庫」。第一次打開是空的，這樣是對的。</p>
+          <p class="aside">Mac 問要不要打開從網路下載的 App，按「打開」。Zotero 不是中文，看下面的<a href="#stuck">卡住了？</a>。</p>
+        </div>
+        <figure>
+          <img src="img/start/install-4-open-zh.webp" width="480" height="290" alt="剛打開的 Zotero，框起來的是「我的文獻庫」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="install-5">
+        <div class="say">
+          <h3><span class="n">5</span> 下載 ZotMax</h3>
+          <p class="do">回到網站，按「<b>下載 ZotMax</b>」。先不要打開這個檔案。</p>
+          <p class="act"><a class="btn big" href="ZotMax.xpi" download="ZotMax.xpi">下載 ZotMax</a></p>
+          <p class="see"><span class="vh">做完會這樣：</span>「下載」資料夾裡多了一個 ZotMax.xpi。</p>
+          <p class="aside">瀏覽器問要不要保留，選「保留」。Firefox 說不能安裝：在按鈕上按右鍵 →「另存連結」。</p>
+        </div>
+        <figure>
+          <img src="img/start/install-5-zotmax-zh.webp" width="480" height="199" alt="網站的第 2 步，框起來的是「下載 ZotMax」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="install-6">
+        <div class="say">
+          <h3><span class="n">6</span> 打開「附加元件」</h3>
+          <p class="do">在 Zotero 上方按「<b>工具</b>」，再按「<b>附加元件</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>出現一個新視窗，上面寫 Manage Your Plugins。</p>
+          <p class="aside">Mac 的「工具」在螢幕最上面那一排。</p>
+        </div>
+        <figure>
+          <img src="img/start/install-6-menu-zh.webp" width="480" height="240" alt="Zotero 的「工具」選單，框起來的是「工具」和「附加元件」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="install-7">
+        <div class="say">
+          <h3><span class="n">7</span> 按齒輪</h3>
+          <p class="do">按這個視窗右上方的齒輪。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>齒輪下面打開一個選單。</p>
+        </div>
+        <figure>
+          <img src="img/start/install-7-gear-zh.webp" width="480" height="200" alt="附加元件視窗，上面是整個視窗，下面把右上方的齒輪放大。" loading="lazy">
+        </figure>
+      </li>
+      <li id="install-8">
+        <div class="say">
+          <h3><span class="n">8</span> 選 Install Plugin From File…</h3>
+          <p class="do">在選單裡按 <b lang="en">Install Plugin From File…</b>（從檔案安裝）。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>出現選檔案的視窗。</p>
+          <p class="aside">Zotero 中文版的這個選單也是英文，這樣是對的。</p>
+        </div>
+        <figure>
+          <img src="img/start/install-8-file-zh.webp" width="480" height="324" alt="齒輪的選單，框起來的是 Install Plugin From File…。" loading="lazy">
+        </figure>
+      </li>
+      <li id="install-9">
+        <div class="say">
+          <h3><span class="n">9</span> 選 ZotMax.xpi</h3>
+          <p class="do">打開「<b>下載</b>」資料夾，按一下 <b lang="en">ZotMax.xpi</b>，再按「<b>開啟</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>選檔案的視窗關掉，ZotMax 開始安裝。</p>
+          <p class="aside">這個視窗在你的電腦上長得不一樣，要找的東西一樣。Mac 的資料夾叫「下載項目」，按鈕叫「打開」。</p>
+        </div>
+        <figure>
+          <img src="img/start/install-9-xpi-zh.webp" width="480" height="248" alt="選檔案的視窗，框起來的是「下載」、ZotMax.xpi 和「開啟」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="install-10">
+        <div class="say">
+          <h3><span class="n">10</span> 看到這個視窗，就裝好了</h3>
+          <p class="do">先停在這裡，看看標題。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>視窗寫著「選一篇論文，做成第一份筆記」。不用帳號，也不用 AI。</p>
+          <p class="aside">視窗是英文的：按右上角的「中文」。視窗沒有出現：先關掉「附加元件」視窗，它可能擋在前面。還是沒有，就按文獻清單上方的 ZotMax 按鈕 <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg> →「開始使用 ZotMax…」。</p>
+        </div>
+        <figure>
+          <img src="img/start/install-10-done-zh.webp" width="480" height="292" alt="ZotMax 的開始視窗，框起來的是標題。" loading="lazy">
+        </figure>
+      </li>
+    </ol>
+  </section>
+
+  <section class="part" id="note" aria-labelledby="h-note">
+    <div class="sec-head">
+      <h2 id="h-note">第一份筆記</h2>
+      <p>大約 5 分鐘。準備一篇論文的 PDF。不用帳號，也不用 AI。</p>
+    </div>
+    <ol class="walk">
+      <li id="note-1">
+        <div class="say">
+          <h3><span class="n">1</span> 按「選一篇 PDF…」</h3>
+          <p class="do">在開始視窗按「<b>選一篇 PDF…</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>出現選檔案的視窗。</p>
+          <p class="aside">手邊沒有論文：按下面的「手邊沒有？用練習論文」，再看<a href="#note-3">第 3 步</a>。Zotero 裡本來就有論文，視窗會寫「用這一篇」：按「做成筆記」，再看<a href="#note-3">第 3 步</a>。</p>
+        </div>
+        <figure>
+          <img src="img/start/note-1-choose-zh.webp" width="480" height="292" alt="開始視窗，框起來的是「選一篇 PDF…」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="note-2">
+        <div class="say">
+          <h3><span class="n">2</span> 選一篇論文</h3>
+          <p class="do">找到你的論文 PDF，按一下，再按「<b>開啟</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>選檔案的視窗關掉，ZotMax 開始工作。</p>
+          <p class="aside">選文字可以反白的 PDF。用影印機掃描的不行。</p>
+        </div>
+        <figure>
+          <img src="img/start/note-2-pdf-zh.webp" width="480" height="248" alt="選檔案的視窗，框起來的是「下載」、一份 PDF 和「開啟」。" loading="lazy">
+          <figcaption>在你的電腦上，這個視窗長得不一樣，要找的東西一樣。</figcaption>
+        </figure>
+      </li>
+      <li id="note-3">
+        <div class="say">
+          <h3><span class="n">3</span> 等一下</h3>
+          <p class="do">什麼都不用按。ZotMax 把論文放進 Zotero、查書目，再寫筆記。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>三行字一行一行完成。查書目最多 30 秒。</p>
+          <p class="aside">Mac 問能不能使用「文件」：按「允許」，筆記才存得進去。</p>
+        </div>
+        <figure>
+          <img src="img/start/note-3-wait-zh.webp" width="480" height="302" alt="開始視窗，框起來的是三行進度：放進 Zotero、查書目、寫筆記。" loading="lazy">
+        </figure>
+      </li>
+      <li id="note-4">
+        <div class="say">
+          <h3><span class="n">4</span> 第一份筆記做好了</h3>
+          <p class="do">往下看「<b>筆記放在</b>」這一行，記住筆記在哪裡。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>上面寫「第一份筆記做好了」。筆記在「文件」的「ZotMax 筆記」資料夾。</p>
+          <p class="aside">不用自己去資料夾裡找。最快的方法是按「開啟筆記檔」，在<a href="#note-9">第 9 步</a>。</p>
+        </div>
+        <figure>
+          <img src="img/start/note-4-ready-zh.webp" width="480" height="152" alt="開始視窗，框起來的是「第一份筆記做好了」和「筆記放在 文件／ZotMax 筆記」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="note-5">
+        <div class="say">
+          <h3><span class="n">5</span> 打開論文</h3>
+          <p class="do">按「<b>打開 PDF</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>論文在 Zotero 裡打開，右邊有 ZotMax 面板。</p>
+        </div>
+        <figure>
+          <img src="img/start/note-5-open-zh.webp" width="480" height="125" alt="開始視窗，框起來的是「打開 PDF」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="note-6">
+        <div class="say">
+          <h3><span class="n">6</span> 選一句話</h3>
+          <p class="do">找一句你覺得重要的話。從第一個字按住滑鼠，拖到最後一個字，放開。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>句子變成藍底，旁邊跳出一排顏色。</p>
+          <p class="aside">選不起來，這份 PDF 可能是掃描的。換一篇再試。</p>
+        </div>
+        <figure>
+          <img src="img/start/note-6-select-zh.webp" width="480" height="160" alt="論文裡的一句話被選起來，下面有一排顏色。" loading="lazy">
+        </figure>
+      </li>
+      <li id="note-7">
+        <div class="say">
+          <h3><span class="n">7</span> 按黃色</h3>
+          <p class="do">按最左邊的黃色。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>這句話變成黃底。</p>
+        </div>
+        <figure>
+          <img src="img/start/note-7-yellow-zh.webp" width="480" height="191" alt="上面框起來的是黃色，下面是劃好線的句子。" loading="lazy">
+        </figure>
+      </li>
+      <li id="note-8">
+        <div class="say">
+          <h3><span class="n">8</span> 按「同步」</h3>
+          <p class="do">在右邊的 ZotMax 面板按「<b>同步</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>角落跳出「完成 1 筆」。</p>
+          <p class="aside">看不到面板：在 Zotero 最右邊那排小圖示按 ZotMax <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg>。</p>
+        </div>
+        <figure>
+          <img src="img/start/note-8-sync-zh.webp" width="480" height="442" alt="上面框起來的是面板的「同步」，下面是角落的訊息「完成 1 筆」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="note-9">
+        <div class="say">
+          <h3><span class="n">9</span> 看你的筆記</h3>
+          <p class="do">按面板裡的「<b>開啟筆記檔</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>筆記裡有書目、摘要，還有你剛才劃的那一句。</p>
+          <p class="aside">圖是用 Obsidian 打開的。它是另一個免費的筆記程式，不裝也可以。用記事本打開，會多出很多符號和英文，這樣是對的，你劃的那一句在裡面。電腦問要用什麼程式，選「記事本」（Mac：「文字編輯」）。</p>
+        </div>
+        <figure>
+          <img src="img/start/note-9-file-zh.webp" width="480" height="384" alt="上面框起來的是面板的「開啟筆記檔」，下面是在 Obsidian 裡打開的筆記，框起來的是剛才劃的那一句。" loading="lazy">
+        </figure>
+        <figure>
+          <img src="img/start/note-9-notepad-zh.webp" width="480" height="453" alt="示意圖：同一份筆記用記事本打開，前面有很多符號，你劃的那一句在中間，「我的筆記」在最下面。" loading="lazy">
+          <figcaption>示意圖。同一份筆記，用記事本打開。</figcaption>
+        </figure>
+      </li>
+    </ol>
+    <p class="finish">下一篇：把 PDF 拖進 Zotero，點兩下打開。右邊就有 ZotMax，劃線以後按「同步」。接上 AI 以後，按「同步」也會把論文送給 AI 公司。</p>
+  </section>
+
+  <section class="part" id="key" aria-labelledby="h-key">
+    <div class="sec-head">
+      <h2 id="h-key">申請 API key，接上 AI</h2>
+      <p>大約 10 分鐘。這一段可以不做，沒有 AI，ZotMax 也能用。不想申請？看<a href="#without-key">不用 key 的方法</a>。</p>
+    </div>
+    <div class="about">
+      <p>API key 是一長串字，像一把鑰匙：ZotMax 拿著它，才能用你的帳號請 AI 讀論文。</p>
+      <p>OpenRouter 是一個網站，一個帳號可以用很多家的 AI。免費模型一天大約 50 次，不用付錢。</p>
+    </div>
+    <div class="video film">
+      <h3 id="h-film-key">影片：申請 key，接上 AI</h3>
+      <video controls preload="none" width="1280" height="720" poster="video/key-zh.webp" aria-labelledby="h-film-key"><source src="video/key-zh.mp4" type="video/mp4"></video>
+      <details class="more"><summary>影片文字稿</summary><div class="body" id="transcript-key-zh">
+        <p>想讓 AI 先讀一遍論文，要申請一組 API key。它像一把鑰匙，讓 ZotMax 用你的帳號請 AI 讀論文。</p>
+        <p>第一步，在 ZotMax 面板按「接上 AI」。第二步，按「連接 OpenRouter」。這個視窗先不要關。</p>
+        <p>接下來在 OpenRouter 的網站做。這是示意圖，照字找就好。第三步，登入，用 Google 最快。第四步，看過條款，打勾，按 Continue。第五步，選 Individual，意思是個人。第六步，問到付款，不要填。按 I’ll do this later。</p>
+        <p>第七步，到 openrouter.ai/keys，按 New key。第八步，在 Name 填 ZotMax。第九步，期限選 1 year，花費上限填 1，就是 1 美元。第十步，按 Create。第十一步，按複製。整組 key 只會出現這一次，先不要關這一頁。</p>
+        <p>第十二步，回到 Zotero，在框裡按一下，按 Ctrl 加 V 貼上。第十三步，按「接上」，等幾秒。第十四步，看到「接好了」。論文會送給 AI 公司，不要放病人資料。按「幫剛才那篇寫初稿」。第十五步，等初稿寫好，有時要幾分鐘。寫好了，按「打開 PDF」。</p>
+        <p>第十六步，在「主要發現」挑一句，到論文裡找同一件事。數字一樣，這句可以留。第十七步，按「完整 AI 筆記」，看作者結論。示範的初稿說，學生更會照顧病人。論文卻寫，沒有看學生照顧真正的病人。這句說太多了，以論文為準。第十八步，按「開啟筆記檔」，在「我的筆記」寫一句自己的話。</p>
+        <p>以後按「同步」，也會把論文送給 AI 公司。不想送的那一篇，按「同步，不呼叫 AI」。最後，key 像密碼：不要借人，也不要出現在截圖或群組裡。卡住了，看網頁的「卡住了」。</p>
+      </div></details>
+    </div>
+    <p class="note info">第 3 到第 11 步在 OpenRouter 的網站上做。圖是我們畫的示意圖，真的畫面可能不一樣，照字找就好。</p>
+    <ol class="walk">
+      <li id="key-1">
+        <div class="say">
+          <h3><span class="n">1</span> 打開「接上 AI」</h3>
+          <p class="do">回到 Zotero，在右邊的 ZotMax 面板按「<b>接上 AI…</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>打開一個視窗，寫著「接上 AI（可以不接）」。</p>
+          <p class="aside">看不到面板：先在 Zotero 點兩下打開那篇 PDF，再按最右邊那排小圖示裡的 ZotMax <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg>。</p>
+        </div>
+        <figure>
+          <img src="img/start/key-1-panel-zh.webp" width="480" height="232" alt="ZotMax 面板，框起來的是「接上 AI…」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="key-2">
+        <div class="say">
+          <h3><span class="n">2</span> 按「連接 OpenRouter（免費）」</h3>
+          <p class="do">按「<b>連接 OpenRouter（免費）</b>」。這個視窗先不要關。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>瀏覽器打開 OpenRouter 的網站。</p>
+          <p class="aside">瀏覽器沒有打開：自己打開瀏覽器，在網址列輸入 <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a>。</p>
+        </div>
+        <figure>
+          <img src="img/start/key-2-connect-zh.webp" width="480" height="318" alt="接上 AI 的視窗，框起來的是「連接 OpenRouter（免費）」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="key-3">
+        <div class="say">
+          <h3><span class="n">3</span> 登入</h3>
+          <p class="do">選 <b lang="en">Google</b>、<b lang="en">GitHub</b> 或 <b lang="en">Email</b>，選一個你平常在用的。用 Google 最快。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>登入完成，網頁換到下一頁。</p>
+          <p class="aside">沒聽過 GitHub，就選 Google 或 Email。第一次用 Email：找 <b lang="en">Sign up</b>（註冊），自己設一組密碼，再去信箱收信，照信裡的說明確認。以前登入過，可能直接跳到<a href="#key-7">第 7 步</a>。</p>
+        </div>
+        <figure>
+          <img src="img/start/key-3-signin-zh.webp" width="480" height="368" alt="示意圖：登入頁有 Google、GitHub、Email 三種選擇。" loading="lazy">
+          <figcaption>示意圖。按鈕的字可能不一樣。</figcaption>
+        </figure>
+      </li>
+      <li id="key-4">
+        <div class="say">
+          <h3><span class="n">4</span> 同意條款</h3>
+          <p class="maybe">這一頁可能不會出現，字也可能不一樣。</p>
+          <p class="do">看過條款，在方框打勾，按 <b lang="en">Continue</b>。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>換到下一頁。</p>
+          <p class="aside">Continue 按不下去，先看方框有沒有打勾。</p>
+        </div>
+        <figure>
+          <img src="img/start/key-4-terms-zh.webp" width="480" height="316" alt="示意圖：一個打勾的方框和 Continue 按鈕。" loading="lazy">
+          <figcaption>示意圖。</figcaption>
+        </figure>
+      </li>
+      <li id="key-5">
+        <div class="say">
+          <h3><span class="n">5</span> 選 Individual</h3>
+          <p class="maybe">這一頁可能不會出現，字也可能不一樣。</p>
+          <p class="do">問你怎麼使用 OpenRouter，選 <b lang="en">Individual</b>（個人）。問你從哪裡知道它，選哪個都可以。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>換到下一頁。</p>
+        </div>
+        <figure>
+          <img src="img/start/key-5-individual-zh.webp" width="480" height="301" alt="示意圖：Individual 和 Organization 兩個選擇，框起來的是 Individual。" loading="lazy">
+          <figcaption>示意圖。</figcaption>
+        </figure>
+      </li>
+      <li id="key-6">
+        <div class="say">
+          <h3><span class="n">6</span> 跳過付款</h3>
+          <p class="maybe">這一頁可能不會出現，字也可能不一樣。</p>
+          <p class="do">問到信用卡或帳單地址，不要填。按 <b lang="en">I’ll do this later</b>（以後再說）或 <b lang="en">Skip</b>。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>換到下一頁，或是註冊完成。免費模型不用付錢。</p>
+          <p class="aside">找不到跳過的按鈕：不用填，直接在網址列輸入 <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a>。</p>
+        </div>
+        <figure>
+          <img src="img/start/key-6-payment-zh.webp" width="480" height="355" alt="示意圖：付款頁，框起來的是 I’ll do this later。" loading="lazy">
+          <figcaption>示意圖。</figcaption>
+        </figure>
+      </li>
+      <li id="key-7">
+        <div class="say">
+          <h3><span class="n">7</span> 按 New key</h3>
+          <p class="do">到 <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a> 這一頁，按 <b lang="en">New key</b>。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>跳出一張小表格。</p>
+          <p class="aside">按鈕可能叫 New key 或 Create key。畫面不是這一頁，就在網址列輸入 <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a>。註冊時它可能已經幫你建了一組，不用管它，自己建新的。</p>
+        </div>
+        <figure>
+          <img src="img/start/key-7-keys-zh.webp" width="480" height="317" alt="示意圖：API Keys 頁，框起來的是 New key。" loading="lazy">
+          <figcaption>示意圖。按鈕的字可能不一樣。</figcaption>
+        </figure>
+      </li>
+      <li id="key-8">
+        <div class="say">
+          <h3><span class="n">8</span> 取名字</h3>
+          <p class="do">在 <b lang="en">Name</b> 填 <b lang="en">ZotMax</b>。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>Name 那一格寫著 ZotMax。</p>
+          <p class="aside">名字只是給你自己看的。以後看到它，就知道這組 key 是 ZotMax 在用。</p>
+        </div>
+        <figure>
+          <img src="img/start/key-8-name-zh.webp" width="480" height="445" alt="示意圖：建立 key 的表格，框起來的是 Name，填了 ZotMax。" loading="lazy">
+          <figcaption>示意圖。按鈕的字可能不一樣。</figcaption>
+        </figure>
+      </li>
+      <li id="key-9">
+        <div class="say">
+          <h3><span class="n">9</span> 選期限和上限</h3>
+          <p class="do"><b lang="en">Expiration</b>（期限）選 <b lang="en">1 year</b>。<b lang="en">Credit limit</b>（花費上限）填 <b lang="en">1</b>，就是 1 美元。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>兩格都填好了。</p>
+          <p class="aside">1 美元是這組 key 最多能花的錢，不是付款，不會跟你收錢。沒有這兩格，就跳過。其他格子留白。一年後 key 會過期，到時再建一組。</p>
+        </div>
+        <figure>
+          <img src="img/start/key-9-limit-zh.webp" width="480" height="445" alt="示意圖：建立 key 的表格，框起來的是 Expiration 和 Credit limit。" loading="lazy">
+          <figcaption>示意圖。按鈕的字可能不一樣。</figcaption>
+        </figure>
+      </li>
+      <li id="key-10">
+        <div class="say">
+          <h3><span class="n">10</span> 按 Create</h3>
+          <p class="do">按 <b lang="en">Create</b>。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>出現一長串字，開頭是 sk-or-v1-。這就是你的 key。</p>
+          <p class="aside">它可能先寄一組驗證碼到你的信箱。去收信，把號碼填進來。</p>
+        </div>
+        <figure>
+          <img src="img/start/key-10-create-zh.webp" width="480" height="445" alt="示意圖：建立 key 的表格，框起來的是 Create。" loading="lazy">
+          <figcaption>示意圖。按鈕的字可能不一樣。</figcaption>
+        </figure>
+      </li>
+      <li id="key-11">
+        <div class="say">
+          <h3><span class="n">11</span> 複製 key</h3>
+          <p class="do">按 key 旁邊的複製按鈕。還沒貼到 ZotMax 以前，不要關這一頁。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>按鈕可能變成打勾，或寫 <b lang="en">Copied</b>。沒有變化也沒關係，下一步貼上就知道。</p>
+          <p class="aside">整組 key 只會出現這一次。不小心關掉了，就回到<a href="#key-7">第 7 步</a>，再建一組新的。</p>
+        </div>
+        <figure>
+          <img src="img/start/key-11-copy-zh.webp" width="480" height="256" alt="示意圖：一組 key sk-or-v1-••••，框起來的是複製按鈕。" loading="lazy">
+          <figcaption>示意圖。按鈕的字可能不一樣。</figcaption>
+        </figure>
+      </li>
+      <li id="key-12">
+        <div class="say">
+          <h3><span class="n">12</span> 貼到 ZotMax</h3>
+          <p class="do">回到 Zotero。在「<b>把 key 貼在這裡</b>」下面的框按一下，再按 Ctrl+V（Mac：⌘V）。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>框裡出現一排圓點。圓點是為了不讓別人看到。</p>
+          <p class="aside">找不到 Zotero：按螢幕下面工作列（Mac：Dock）的 Zotero 圖示。視窗不見了：再按一次面板的「接上 AI…」。</p>
+        </div>
+        <figure>
+          <img src="img/start/key-12-paste-zh.webp" width="480" height="99" alt="ZotMax 的貼上框，裡面是一排圓點。" loading="lazy">
+        </figure>
+      </li>
+      <li id="key-13">
+        <div class="say">
+          <h3><span class="n">13</span> 按「接上」</h3>
+          <p class="do">按右邊的「<b>接上</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>下面寫「問 OpenRouter 這組 key 能不能用…」，等幾秒。</p>
+          <p class="aside">出現別的字，就看下面的<a href="#stuck">卡住了？</a>。</p>
+        </div>
+        <figure>
+          <img src="img/start/key-13-press-zh.webp" width="480" height="228" alt="上面框起來的是「接上」，下面是正在詢問 OpenRouter 的畫面。" loading="lazy">
+        </figure>
+      </li>
+      <li id="key-14">
+        <div class="say">
+          <h3><span class="n">14</span> 接好了，寫第一份初稿</h3>
+          <p class="do">看到「<b>接好了</b>」，按「<b>幫剛才那篇寫初稿</b>」。按下去，論文內容就會送給 AI 公司。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>上面寫今天還能用幾次免費模型。按下後會寫「寫初稿中」。</p>
+          <p class="note warn">免費模型可能留下論文，或拿去訓練。不要送病人資料，也不要送還不能公開的稿子。</p>
+          <p class="aside">出現「隱私設定擋掉了免費模型」：按「打開 OpenRouter 的隱私設定」，打開給免費模型的那個開關，再回來按「幫剛才那篇寫初稿」。不想打開，就用網頁（看<a href="#without-key">不用 key 的方法</a>）。</p>
+          <p class="aside">標題寫「key 存好了」：還沒有問到 OpenRouter。先看電腦有沒有連上網路。</p>
+          <p class="aside">沒有「幫剛才那篇寫初稿」：按「完成」，打開 PDF，在面板按「產生 AI 筆記」。</p>
+        </div>
+        <figure>
+          <img src="img/start/key-14-connected-zh.webp" width="480" height="326" alt="接好了的畫面，框起來的是「幫剛才那篇寫初稿」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="key-15">
+        <div class="say">
+          <h3><span class="n">15</span> 等初稿寫好</h3>
+          <p class="do">免費模型有時要等幾分鐘。寫好以後，按「<b>打開 PDF</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>上面寫「AI 初稿寫好了」。論文打開，初稿在右邊的面板。</p>
+          <p class="aside">寫著「初稿沒有寫成」，就到下面的<a href="#stuck">卡住了？</a>找後面那一句。</p>
+        </div>
+        <figure>
+          <img src="img/start/key-15-drafted-zh.webp" width="480" height="224" alt="AI 初稿寫好了的畫面，框起來的是「打開 PDF」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="key-16">
+        <div class="say">
+          <h3><span class="n">16</span> 挑一句，回原文找</h3>
+          <p class="do">在面板的「<b>主要發現</b>」挑一句，到論文裡找同一件事。數字要一樣。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>找得到，數字也對，這句可以留。</p>
+        </div>
+        <figure>
+          <img src="img/start/key-16-check-zh.webp" width="480" height="288" alt="上面是示範的 AI 初稿，下面是論文，兩邊都寫 18 項和 14 項。" loading="lazy">
+          <figcaption>示範內容，不是真的 AI 寫的。</figcaption>
+        </figure>
+      </li>
+      <li id="key-17">
+        <div class="say">
+          <h3><span class="n">17</span> 看結論有沒有說太多</h3>
+          <p class="do">在面板按「<b>完整 AI 筆記</b>」，看「<b>作者結論</b>」那一句，再看論文的「<b>限制</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>你說得出初稿有沒有說太多。圖裡的例子：初稿說學生「更會照顧病人」，論文卻寫「沒有看學生照顧真正病人的情形」。初稿說太多了，以論文為準。</p>
+          <p class="aside">你的論文寫的會不一樣。問自己：初稿說的這件事，研究真的量過嗎？</p>
+        </div>
+        <figure>
+          <img src="img/start/key-17-differs-zh.webp" width="480" height="308" alt="最上面框起來的是「完整 AI 筆記」。中間是示範的 AI 初稿，說學生更會照顧病人；下面是論文，說沒有看真正的病人。" loading="lazy">
+          <figcaption>示範內容，不是真的 AI 寫的。</figcaption>
+        </figure>
+      </li>
+      <li id="key-18">
+        <div class="say">
+          <h3><span class="n">18</span> 寫下你自己的判斷</h3>
+          <p class="do">按「<b>開啟筆記檔</b>」，在「<b>我的筆記</b>」下面寫一句你自己的話，然後存檔。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>你寫的那一句在「我的筆記」下面。以後再同步，也不會蓋掉它。</p>
+          <p class="aside">用記事本：捲到最下面的「我的筆記」，寫完按 Ctrl+S（Mac：⌘S）存檔。用 Obsidian：它會自己存檔。</p>
+        </div>
+        <figure>
+          <img src="img/start/key-18-mine-zh.webp" width="480" height="165" alt="上面框起來的是「開啟筆記檔」，下面是筆記檔裡的「我的筆記」，寫了一句自己的話。" loading="lazy">
+          <figcaption>圖是用 Obsidian 打開的樣子。</figcaption>
+        </figure>
+      </li>
+    </ol>
+    <div class="after">
+      <h3>以後按「同步」，論文也會送出去</h3>
+      <p class="note warn"><span>還沒有 AI 初稿的那一篇，按「<b>同步</b>」就會把論文送給 AI 公司，請它寫初稿。不想送的那一篇，按面板「<b>動作</b>」裡的「<b>同步，不呼叫 AI</b>」。</span></p>
+        <figure>
+          <img src="img/start/key-sync-zh.webp" width="480" height="102" alt="ZotMax 面板的「動作」，框起來的是「同步，不呼叫 AI」。" loading="lazy">
+        </figure>
+    </div>
+  </section>
+
+  <section class="part" id="stuck" aria-labelledby="h-stuck">
+    <div class="sec-head">
+      <h2 id="h-stuck">卡住了？</h2>
+      <p>找跟你螢幕上一樣的那句話。</p>
+    </div>
+    <h3>安裝的時候</h3>
+    <div class="qa">
+      <details><summary><span>ZotMax.xpi 點兩下打不開</span></summary><p>它要從 Zotero 裡面裝，照<a href="#install-6">第 6 步</a>做。</p></details>
+      <details><summary><span>瀏覽器問要不要保留</span></summary><p>選「保留」。</p></details>
+      <details><summary><span>Firefox 說不能安裝</span></summary><p>在按鈕上按右鍵 →「另存連結」，再做<a href="#install-6">第 6 步</a>。</p></details>
+      <details><summary><span>Zotero 說版本不相容</span></summary><p>按「說明」→「檢查更新」，要 10 或 11。</p></details>
+      <details><summary><span>裝好了，視窗沒有出現</span></summary><p>先關掉「附加元件」視窗，它可能擋在前面。還是沒有，就按文獻清單上方的 ZotMax 按鈕 <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg> →「開始使用 ZotMax…」。</p></details>
+      <details><summary><span>Zotero 或 ZotMax 不是中文</span></summary><p>Zotero：按上方的 <b lang="en">Edit → Settings</b>（Mac：左上角 <b lang="en">Zotero → Settings</b>），在第一頁 <b lang="en">General</b> 找 <b lang="en">Language</b>，選「正體中文 (繁體)」，再重開 Zotero。ZotMax：按開始視窗右上角的「中文」。</p></details>
+      <details><summary><span>學校電腦不能裝程式</span></summary><p>先做<a href="classroom.html?lang=zh">課堂練習</a>，打開網頁就能做。</p></details>
+    </div>
+    <h3>貼上 key 的時候</h3>
+    <div class="qa">
+      <details><summary><span>「還沒有貼上 key。」</span></summary><p>在框裡按一下，再按 Ctrl+V（Mac：⌘V）。</p></details>
+      <details><summary><span>「這不是 API key。key 是 sk- 開頭的一長串字。回到網頁，按複製，再貼一次。」</span></summary><p>你可能貼到別的東西，例如 key 的名字。回到網頁，按 key 旁邊的複製按鈕。</p></details>
+      <details><summary><span>「這組 key 沒有複製完整。回到網頁，整段複製，再貼一次。」</span></summary><p>不要自己反白，按複製按鈕。網頁已經關掉，就再建一組新的。</p></details>
+      <details><summary><span>「OpenRouter 不接受這組 key：它可能過期了，或被刪掉了。到 OpenRouter 建立一組新的，再貼上。」</span></summary><p>回到<a href="#key-7">第 7 步</a>，再建一組。</p></details>
+      <details><summary><span>「key 沒有存成：…」</span></summary><p>關掉 Zotero 再打開，再貼一次。還是不行，把這行字抄給老師看，不要連 key 一起拍。</p></details>
+      <details><summary><span>「沒有問到 OpenRouter，還不知道這組 key 能不能用。先看電腦有沒有連上網路。」</span></summary><p>key 已經存好了，不用再貼一次。連上網路以後，按「幫剛才那篇寫初稿」就知道。學校網路可能擋掉了，換一個網路試試。</p></details>
+    </div>
+    <h3>寫初稿的時候</h3>
+    <div class="qa">
+      <details><summary><span>「你的 OpenRouter 隱私設定擋掉了免費模型。打開 openrouter.ai/settings/privacy，允許免費模型用你的輸入來訓練，再試一次。」</span></summary><p>打開 <a href="https://openrouter.ai/settings/privacy" target="_blank" rel="noopener">openrouter.ai/settings/privacy</a>，打開給免費模型的那個開關，再按一次「幫剛才那篇寫初稿」。打開以後，送出的內容可能被留下或拿去訓練：不要放病人資料，也不要放還不能公開的稿子。不想打開，就用 AI 網頁（看<a href="#without-key">不用 key 的方法</a>）。</p></details>
+      <details><summary><span>「連不上 AI 公司。看電腦有沒有連上網路，再按一次。」</span></summary><p>打開任何一個網站，看電腦有沒有連上網路，再按一次「幫剛才那篇寫初稿」。學校網路可能擋掉了，可以用手機開熱點試試。</p></details>
+      <details><summary><span>「OpenRouter 今天的免費額度用完了…」</span></summary><p>一天大約 50 次。台灣早上 8 點重新計算，過了 8 點再試。急的話，用 AI 網頁（看<a href="#without-key">不用 key 的方法</a>）。</p></details>
+      <details><summary><span>「OpenRouter 的免費模型現在太多人在用（429）…」</span></summary><p>過幾分鐘再按一次「幫剛才那篇寫初稿」。</p></details>
+      <details><summary><span>「OpenRouter 帳戶餘額不足（402）…」</span></summary><p>到 設定 → ZotMax → AI，把模型改回免費的 openrouter/free。不用儲值。Zotero 的設定在上方的「編輯」→「設定」（Mac：左上角「Zotero」→「設定」）。</p></details>
+      <details><summary><span>「OpenRouter 的連接失效了。到 設定 → ZotMax → AI 按「接上 AI…」，重新連接就好，筆記都還在。」</span></summary><p>key 過期或被刪掉了。照<a href="#key-7">第 7 步</a>建一組新的，再貼上。Zotero 的設定在上方的「編輯」→「設定」（Mac：左上角「Zotero」→「設定」）。</p></details>
+      <details><summary><span>「OpenRouter 沒有回傳內容…」</span></summary><p>再按一次「幫剛才那篇寫初稿」。</p></details>
+    </div>
+  </section>
+
+  <section class="part" id="without-key" aria-labelledby="h-without">
+    <div class="sec-head">
+      <h2 id="h-without">不用 key 的方法</h2>
+      <p>用你平常的 ChatGPT、Claude 或 Gemini 網頁，不用另外註冊。只能做 AI 文獻筆記。</p>
+    </div>
+    <ol class="plain">
+      <li>在「<b>接上 AI</b>」的視窗按「<b>用 ChatGPT、Claude 或 Gemini 的網頁</b>」。</li>
+      <li>按「<b>複製提示詞（含全文）</b>」。</li>
+      <li>打開你的 AI 網頁，貼上，送出。</li>
+      <li>等它寫完，按回答下面的「<b>複製</b>」。</li>
+      <li>貼回 ZotMax 的視窗，按「<b>儲存 AI 筆記並同步</b>」。</li>
+    </ol>
+    <p class="note warn">論文一樣會送給那家 AI 公司。不要放病人資料，也不要放還不能公開的稿子。</p>
+  </section>
+
+  <section class="part" id="keep-safe" aria-labelledby="h-safe">
+    <div class="sec-head"><h2 id="h-safe">保管好你的 key</h2></div>
+    <ul class="plain">
+      <li>key 像密碼，一個人用一組，不要借人，也不要全班共用。</li>
+      <li>不要出現在截圖、群組、簡報、作業或 GitHub。</li>
+      <li>投影或分享螢幕時，不要按框裡的眼睛圖示，也不要打開 OpenRouter 的 key 那一頁。</li>
+      <li>外流了，就到 <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a> 把它刪掉，再建一組新的。</li>
+      <li>公用電腦或學校電腦：下課前到 設定 → ZotMax → AI，把 <b lang="en">OpenRouter API key</b> 那一格清空，再到瀏覽器登出 OpenRouter。Zotero 的設定在上方的「<b>編輯</b>」→「<b>設定</b>」（Mac：左上角「<b>Zotero</b>」→「<b>設定</b>」）。</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="foot">
+  <p><a href="./?lang=zh">回首頁</a> · <a href="https://github.com/bobyu89/ZotMax/issues/new?template=bug.yml">回報問題</a>（公開的，請不要寫病人資料，也不要貼 key）</p>
+</footer>
+</div>
+
+<!-- ==================== English ==================== -->
+<div class="en" id="en" lang="en">
+<a class="skip" href="#install-en">Skip to the installation</a>
+<header class="mast">
+  <div class="mast-in">
+    <a class="brand" href="./?lang=en"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg>ZotMax</a>
+    <nav aria-label="Website">
+      <span class="here" aria-current="page">Step by step</span>
+      <a href="teach.html?lang=en">For teachers</a>
+      <a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/README.md">User guide</a>
+    </nav>
+    <a class="lang" href="?lang=zh#zh" hreflang="zh-Hant" lang="zh-Hant">中文</a>
+  </div>
+</header>
+<nav class="parts" aria-label="On this page">
+  <div>
+    <a href="#install-en">Install</a>
+    <a href="#note-en">First note</a>
+    <a href="#key-en">Get a key</a>
+    <a href="#stuck-en">Stuck?</a>
+  </div>
+</nav>
+
+<main class="start">
+  <h1>Step by step</h1>
+  <p class="lede">Every step has a picture. Do one step, compare with the line that has the check mark, then do the next.</p>
+
+  <section class="part" id="install-en" aria-labelledby="h-install-en">
+    <div class="sec-head">
+      <h2 id="h-install-en">Install</h2>
+      <p>Zotero is a free program that keeps your papers. ZotMax is a plugin, an add-on for Zotero, that turns a paper into a note. About 5 minutes. You need a computer on which you may install programs.</p>
+      <p class="phone note warn">You need a computer for this. You can read this page on your phone and do the steps on the computer.</p>
+    </div>
+    <div class="video film">
+      <h3 id="h-film-install-en">Video: from the installation to your first note</h3>
+      <video controls preload="none" width="1280" height="720" poster="video/install-en.webp" aria-labelledby="h-film-install-en"><source src="video/install-en.mp4" type="video/mp4"></video>
+      <details class="more"><summary>Transcript</summary><div class="body" id="transcript-install-en">
+        <p>Install ZotMax and make your first note. Pause whenever you like, and follow along.</p>
+        <p>Step one: on a computer, open the ZotMax website, and press Install ZotMax. Step two: press Download Zotero. If it is not for your computer, press Other computers. Step three: open the file you just downloaded, and install Zotero. On Windows, press Next, Next again, then Install, and then Finish. On a Mac, drag Zotero onto the Applications folder.</p>
+        <p>Step four: open Zotero. You should see My Library. Step five: go back to the website and press Download ZotMax. Don’t open the file yet. Step six: at the top of Zotero, press Tools, then Plugins. Step seven: press the gear at the top right. Step eight: choose Install Plugin From File. Step nine: go to your Downloads folder, click ZotMax.xpi, then press Open. Step ten: when you see this window, ZotMax is installed.</p>
+        <p>Now make your first note. Step one: press Choose a PDF. Step two: find your paper and click it, then press Open. Step three: wait a moment. Press nothing. Step four: your first note is ready. Remember where it is. Step five: press Open the PDF. Step six: find a sentence that matters to you. Hold the mouse button, drag from the first word to the last, and let go. Step seven: press yellow. Step eight: press Sync. A message says Done: 1 item. Step nine: press Open the note file. The sentence you highlighted is there, and so are the abstract and the reference.</p>
+        <p>Next paper, the same: highlight, then Sync. To connect AI, watch the next film.</p>
+      </div></details>
+    </div>
+    <ol class="walk">
+      <li id="install-1-en">
+        <div class="say">
+          <h3><span class="n">1</span> Open the ZotMax website</h3>
+          <p class="do">On a computer, open <a href="./?lang=en">bobyu89.github.io/ZotMax</a> and press <b>Install ZotMax</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The page moves down to <b>Three steps</b>.</p>
+          <p class="aside">Already on this website, on your computer? Go to <a href="#install-2-en">step 2</a>. Zotero and ZotMax don’t work on a phone or tablet.</p>
+        </div>
+        <figure>
+          <img src="img/start/install-1-site-en.webp" width="480" height="409" alt="The top of the ZotMax website, with Install ZotMax framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="install-2-en">
+        <div class="say">
+          <h3><span class="n">2</span> Download Zotero</h3>
+          <p class="do">Press <b>Download Zotero</b>. The button offers the file for your computer, Windows or Mac. If it is not for your computer, press <b>Other computers</b> next to it.</p>
+          <p class="act"><a class="btn big" data-zotero href="https://www.zotero.org/download/client/dl?channel=release&amp;platform=win-x64">Download Zotero (<span data-os>Windows</span>)</a> <a href="https://www.zotero.org/download/">Other computers</a></p>
+          <p class="see"><span class="vh">Afterwards: </span>Your browser starts to download an installer.</p>
+          <p class="aside">If you already have Zotero 10 or 11, go to <a href="#install-5-en">step 5</a>.</p>
+        </div>
+        <figure>
+          <img src="img/start/install-2-zotero-en.webp" width="480" height="252" alt="Step 1 on the website, with Download Zotero (Windows) framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="install-3-en">
+        <div class="say">
+          <h3><span class="n">3</span> Install Zotero</h3>
+          <p class="do">Open the file you just downloaded. Windows: press <b>Next</b>, <b>Next</b>, <b>Install</b>, then <b>Finish</b>. Mac: drag Zotero onto the Applications folder.</p>
+          <p class="see"><span class="vh">Afterwards: </span>On Windows you see a <b>Finish</b> button. On a Mac, Zotero is now in Applications.</p>
+          <p class="aside">Can’t find the file? Look in your Downloads folder. If Windows asks whether this app may make changes, press <b>Yes</b>. If you had an older Zotero, the button may say <b>Upgrade</b> instead of <b>Install</b>.</p>
+        </div>
+        <figure>
+          <img src="img/start/install-3-win-en.webp" width="480" height="332" alt="Drawing: on Windows press Next, Next, Install, Finish." loading="lazy">
+          <figcaption><b>Windows</b>. Drawing.</figcaption>
+        </figure>
+        <figure>
+          <img src="img/start/install-3-mac-en.webp" width="480" height="320" alt="Drawing: on a Mac drag Zotero onto Applications." loading="lazy">
+          <figcaption><b>Mac</b>. Drawing.</figcaption>
+        </figure>
+      </li>
+      <li id="install-4-en">
+        <div class="say">
+          <h3><span class="n">4</span> Open Zotero</h3>
+          <p class="do">Open Zotero from the Start menu (Mac: from Applications).</p>
+          <p class="see"><span class="vh">Afterwards: </span>You see <b>My Library</b> at the top left. It is empty the first time, as it should be.</p>
+          <p class="aside">If your Mac asks about an app downloaded from the internet, press <b>Open</b>. If Zotero is not in English, look under <a href="#stuck-en">Stuck?</a> below.</p>
+        </div>
+        <figure>
+          <img src="img/start/install-4-open-en.webp" width="480" height="290" alt="Zotero just opened, with My Library framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="install-5-en">
+        <div class="say">
+          <h3><span class="n">5</span> Download ZotMax</h3>
+          <p class="do">Go back to the website and press <b>Download ZotMax</b>. Don’t open the file yet.</p>
+          <p class="act"><a class="btn big" href="ZotMax.xpi" download="ZotMax.xpi">Download ZotMax</a></p>
+          <p class="see"><span class="vh">Afterwards: </span>ZotMax.xpi is now in your Downloads folder.</p>
+          <p class="aside">If the browser asks whether to keep it, choose <b>Keep</b>. If Firefox says it can’t be installed, right-click the button → <b>Save Link As</b>.</p>
+        </div>
+        <figure>
+          <img src="img/start/install-5-zotmax-en.webp" width="480" height="252" alt="Step 2 on the website, with Download ZotMax framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="install-6-en">
+        <div class="say">
+          <h3><span class="n">6</span> Open Plugins</h3>
+          <p class="do">At the top of Zotero, press <b>Tools</b>, then <b>Plugins</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>A new window opens. It says <b>Manage Your Plugins</b>.</p>
+          <p class="aside">On a Mac, Tools is in the bar at the very top of the screen.</p>
+        </div>
+        <figure>
+          <img src="img/start/install-6-menu-en.webp" width="480" height="240" alt="The Tools menu in Zotero, with Tools and Plugins framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="install-7-en">
+        <div class="say">
+          <h3><span class="n">7</span> Press the gear</h3>
+          <p class="do">Press the gear at the top right of that window.</p>
+          <p class="see"><span class="vh">Afterwards: </span>A menu opens below the gear.</p>
+        </div>
+        <figure>
+          <img src="img/start/install-7-gear-en.webp" width="480" height="200" alt="The plugins window: the whole window above, and the gear at its top right enlarged below." loading="lazy">
+        </figure>
+      </li>
+      <li id="install-8-en">
+        <div class="say">
+          <h3><span class="n">8</span> Choose Install Plugin From File…</h3>
+          <p class="do">In the menu, press <b>Install Plugin From File…</b></p>
+          <p class="see"><span class="vh">Afterwards: </span>A window for choosing a file opens.</p>
+        </div>
+        <figure>
+          <img src="img/start/install-8-file-en.webp" width="480" height="313" alt="The gear menu, with Install Plugin From File… framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="install-9-en">
+        <div class="say">
+          <h3><span class="n">9</span> Choose ZotMax.xpi</h3>
+          <p class="do">Go to your Downloads folder, click <b>ZotMax.xpi</b>, then press <b>Open</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The window closes and ZotMax is installed.</p>
+          <p class="aside">This window looks different on your computer, but you look for the same things.</p>
+        </div>
+        <figure>
+          <img src="img/start/install-9-xpi-en.webp" width="480" height="278" alt="The window for choosing a file, with Downloads, ZotMax.xpi and Open framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="install-10-en">
+        <div class="say">
+          <h3><span class="n">10</span> This window means it is installed</h3>
+          <p class="do">Stop here and read the heading.</p>
+          <p class="see"><span class="vh">Afterwards: </span>It says <b>Choose a paper and make your first note</b>. You need no account and no AI.</p>
+          <p class="aside">Is the window in Chinese? Press <b>English</b> at its top right. No window? Close the Plugins window first; it may be in front. Still nothing? Click the ZotMax button <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg> above the item list → <b>Get started with ZotMax…</b></p>
+        </div>
+        <figure>
+          <img src="img/start/install-10-done-en.webp" width="480" height="313" alt="ZotMax’s start window, with its heading framed." loading="lazy">
+        </figure>
+      </li>
+    </ol>
+  </section>
+
+  <section class="part" id="note-en" aria-labelledby="h-note-en">
+    <div class="sec-head">
+      <h2 id="h-note-en">Your first note</h2>
+      <p>About 5 minutes. Have the PDF of one paper ready. You need no account and no AI.</p>
+    </div>
+    <ol class="walk">
+      <li id="note-1-en">
+        <div class="say">
+          <h3><span class="n">1</span> Press Choose a PDF…</h3>
+          <p class="do">In the start window, press <b>Choose a PDF…</b></p>
+          <p class="see"><span class="vh">Afterwards: </span>A window for choosing a file opens.</p>
+          <p class="aside">No paper at hand? Press <b>No PDF at hand? Use the practice paper</b>, then go to <a href="#note-3-en">step 3</a>. If you already had papers in Zotero, the window says <b>Use this paper</b>: press <b>Make the note</b>, then go to <a href="#note-3-en">step 3</a>.</p>
+        </div>
+        <figure>
+          <img src="img/start/note-1-choose-en.webp" width="480" height="313" alt="The start window, with Choose a PDF… framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="note-2-en">
+        <div class="say">
+          <h3><span class="n">2</span> Choose a paper</h3>
+          <p class="do">Find the PDF of your paper, click it, then press <b>Open</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The window closes and ZotMax starts to work.</p>
+          <p class="aside">Choose a PDF whose text you can select. A scanned copy doesn’t work.</p>
+        </div>
+        <figure>
+          <img src="img/start/note-2-pdf-en.webp" width="480" height="278" alt="The window for choosing a file, with Downloads, a PDF and Open framed." loading="lazy">
+          <figcaption>This window looks different on your computer, but you look for the same things.</figcaption>
+        </figure>
+      </li>
+      <li id="note-3-en">
+        <div class="say">
+          <h3><span class="n">3</span> Wait a moment</h3>
+          <p class="do">Press nothing. ZotMax adds the paper to Zotero, looks up the reference and writes the note.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The three lines finish one by one. Looking up the reference takes up to 30 seconds.</p>
+          <p class="aside">If your Mac asks about access to Documents, choose <b>Allow</b>. Otherwise the note can’t be saved there.</p>
+        </div>
+        <figure>
+          <img src="img/start/note-3-wait-en.webp" width="480" height="313" alt="The start window, with the three lines of progress framed: Added to Zotero, Looking up the reference, Writing the note." loading="lazy">
+        </figure>
+      </li>
+      <li id="note-4-en">
+        <div class="say">
+          <h3><span class="n">4</span> Your first note is ready</h3>
+          <p class="do">Find the line <b>Notes go to</b>, and remember where the note is.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The heading says <b>Your first note is ready</b>. The note is in Documents, in the folder <b>ZotMax notes</b>.</p>
+          <p class="aside">You don’t have to look for it in the folder. The quickest way is <b>Open the note file</b>, in <a href="#note-9-en">step 9</a>.</p>
+        </div>
+        <figure>
+          <img src="img/start/note-4-ready-en.webp" width="480" height="152" alt="The start window, with Your first note is ready and Notes go to Documents/ZotMax notes framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="note-5-en">
+        <div class="say">
+          <h3><span class="n">5</span> Open the paper</h3>
+          <p class="do">Press <b>Open the PDF</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The paper opens in Zotero, with the ZotMax panel on the right.</p>
+        </div>
+        <figure>
+          <img src="img/start/note-5-open-en.webp" width="480" height="136" alt="The start window, with Open the PDF framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="note-6-en">
+        <div class="say">
+          <h3><span class="n">6</span> Select a sentence</h3>
+          <p class="do">Find a sentence that matters to you. Hold the mouse button on its first word, drag to the last word, let go.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The sentence turns blue and a row of colours appears.</p>
+          <p class="aside">If you can’t select it, the PDF may be a scan. Try another paper.</p>
+        </div>
+        <figure>
+          <img src="img/start/note-6-select-en.webp" width="480" height="132" alt="A selected sentence in the paper, with the row of colours below it." loading="lazy">
+        </figure>
+      </li>
+      <li id="note-7-en">
+        <div class="say">
+          <h3><span class="n">7</span> Press yellow</h3>
+          <p class="do">Press yellow, the first colour.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The sentence is now highlighted in yellow.</p>
+        </div>
+        <figure>
+          <img src="img/start/note-7-yellow-en.webp" width="480" height="164" alt="Above, yellow is framed. Below, the highlighted sentence." loading="lazy">
+        </figure>
+      </li>
+      <li id="note-8-en">
+        <div class="say">
+          <h3><span class="n">8</span> Press Sync</h3>
+          <p class="do">In the ZotMax panel on the right, press <b>Sync</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>A message in the corner says <b>Done: 1 item</b>.</p>
+          <p class="aside">No panel? Click ZotMax <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg> in the row of small icons at the far right of Zotero.</p>
+        </div>
+        <figure>
+          <img src="img/start/note-8-sync-en.webp" width="480" height="384" alt="Above, Sync is framed in the panel. Below, the message in the corner: Done: 1 item." loading="lazy">
+        </figure>
+      </li>
+      <li id="note-9-en">
+        <div class="say">
+          <h3><span class="n">9</span> See your note</h3>
+          <p class="do">Press <b>Open the note file</b> in the panel.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The note has the reference, the abstract, and the sentence you just highlighted.</p>
+          <p class="aside">The picture shows the note in Obsidian, a separate free note program. You don’t need it. In Notepad you see many extra symbols. That is normal, and your sentence is there. If your computer asks which program to use, choose Notepad (Mac: TextEdit).</p>
+        </div>
+        <figure>
+          <img src="img/start/note-9-file-en.webp" width="480" height="261" alt="Above, Open the note file is framed in the panel. Below, the note opened in Obsidian, with the highlighted sentence framed." loading="lazy">
+        </figure>
+        <figure>
+          <img src="img/start/note-9-notepad-en.webp" width="480" height="453" alt="Drawing: the same note in Notepad. There are many symbols, your highlighted sentence is in the middle, and My notes is at the very end." loading="lazy">
+          <figcaption>Drawing. The same note in Notepad.</figcaption>
+        </figure>
+      </li>
+    </ol>
+    <p class="finish">Next paper: drag its PDF into Zotero and double-click it. ZotMax is on the right. Highlight, then press Sync. Once AI is connected, Sync also sends the paper to the AI company.</p>
+  </section>
+
+  <section class="part" id="key-en" aria-labelledby="h-key-en">
+    <div class="sec-head">
+      <h2 id="h-key-en">Get an API key and connect AI</h2>
+      <p>About 10 minutes. You can skip this part: ZotMax works without AI. Don’t want one? See <a href="#without-key-en">Without a key</a>.</p>
+    </div>
+    <div class="about">
+      <p>An API key is a long text that works like a door key: with it, ZotMax can use your account to ask an AI to read a paper.</p>
+      <p>OpenRouter is a website where one account gives you many companies’ AI. Free models allow about 50 requests a day and cost nothing.</p>
+    </div>
+    <div class="video film">
+      <h3 id="h-film-key-en">Video: get a key and connect AI</h3>
+      <video controls preload="none" width="1280" height="720" poster="video/key-en.webp" aria-labelledby="h-film-key-en"><source src="video/key-en.mp4" type="video/mp4"></video>
+      <details class="more"><summary>Transcript</summary><div class="body" id="transcript-key-en">
+        <p>To let AI read a paper first, you need an API key. It works like a door key: with it, ZotMax can use your account to ask an AI.</p>
+        <p>Step one: in the ZotMax panel, press Connect AI. Step two: press Connect OpenRouter. Leave this window open.</p>
+        <p>The next steps are on OpenRouter’s website. These are drawings: look for the words. Step three: sign in. Google is quickest. Step four: read the terms, tick the box, and press Continue. Step five: choose Individual. Step six: if it asks for payment, leave it empty. Press I’ll do this later.</p>
+        <p>Step seven: go to openrouter.ai/keys, and press New key. Step eight: in Name, type ZotMax. Step nine: for Expiration, choose 1 year. For Credit limit, type 1. That is one US dollar. Step ten: press Create. Step eleven: press the copy button. You see the whole key only once, so keep this page open.</p>
+        <p>Step twelve: go back to Zotero and click the box, then press Ctrl+V to paste. Step thirteen: press Connect, and wait a few seconds. Step fourteen: it says Connected. The paper goes to an AI company, so no patient data. Press Draft the note for that paper. Step fifteen: wait for the draft. It can take a few minutes. When it is ready, press Open the PDF.</p>
+        <p>Step sixteen: pick a sentence under Main findings, and find the same thing in the paper. The numbers match, so it can stay. Step seventeen: press Full AI note, and read Authors’ conclusions. The example draft says students get better at caring for patients. The paper says it did not look at real patients. The draft says too much: trust the paper. Step eighteen: press Open the note file, and write a sentence of your own under My notes.</p>
+        <p>From now on, Sync also sends a paper to the AI company. For one you don’t want to send, press Sync without AI. Last: a key is like a password. Don’t lend it, and keep it out of screenshots and chat groups. Stuck? See the list on the web page.</p>
+      </div></details>
+    </div>
+    <p class="note info">Steps 3 to 11 happen on OpenRouter’s website. The pictures are our own drawings and the real pages may look different. Look for the words.</p>
+    <ol class="walk">
+      <li id="key-1-en">
+        <div class="say">
+          <h3><span class="n">1</span> Open Connect AI</h3>
+          <p class="do">Go back to Zotero. In the ZotMax panel on the right, press <b>Connect AI…</b></p>
+          <p class="see"><span class="vh">Afterwards: </span>A window opens. It says <b>Connect AI (optional)</b>.</p>
+          <p class="aside">No panel? Double-click the paper’s PDF in Zotero to open it, then click ZotMax <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg> in the row of small icons at the far right.</p>
+        </div>
+        <figure>
+          <img src="img/start/key-1-panel-en.webp" width="480" height="254" alt="The ZotMax panel, with Connect AI… framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="key-2-en">
+        <div class="say">
+          <h3><span class="n">2</span> Press Connect OpenRouter (free)</h3>
+          <p class="do">Press <b>Connect OpenRouter (free)</b>. Leave this window open.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Your browser opens the OpenRouter website.</p>
+          <p class="aside">If no browser opens, open it yourself and type <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a> in the address bar.</p>
+        </div>
+        <figure>
+          <img src="img/start/key-2-connect-en.webp" width="480" height="360" alt="The Connect AI window, with Connect OpenRouter (free) framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="key-3-en">
+        <div class="say">
+          <h3><span class="n">3</span> Sign in</h3>
+          <p class="do">Choose <b>Google</b>, <b>GitHub</b> or <b>Email</b>, whichever you already use. Google is quickest.</p>
+          <p class="see"><span class="vh">Afterwards: </span>You are signed in and the page changes.</p>
+          <p class="aside">Don’t know GitHub? Choose Google or Email. First time with email: look for <b>Sign up</b>, make a password, then open the message in your inbox and confirm your address. If you have signed in before, the page may already be the one in <a href="#key-7-en">step 7</a>.</p>
+        </div>
+        <figure>
+          <img src="img/start/key-3-signin-en.webp" width="480" height="368" alt="Drawing: a sign-in page with Google, GitHub and Email." loading="lazy">
+          <figcaption>Drawing. The words on the page may differ.</figcaption>
+        </figure>
+      </li>
+      <li id="key-4-en">
+        <div class="say">
+          <h3><span class="n">4</span> Accept the terms</h3>
+          <p class="maybe">You may not see this page, and its words may differ.</p>
+          <p class="do">Read the terms, tick the box and press <b>Continue</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The next page opens.</p>
+          <p class="aside">If Continue doesn’t work, check that the box is ticked.</p>
+        </div>
+        <figure>
+          <img src="img/start/key-4-terms-en.webp" width="480" height="316" alt="Drawing: a ticked box and a Continue button." loading="lazy">
+          <figcaption>Drawing.</figcaption>
+        </figure>
+      </li>
+      <li id="key-5-en">
+        <div class="say">
+          <h3><span class="n">5</span> Choose Individual</h3>
+          <p class="maybe">You may not see this page, and its words may differ.</p>
+          <p class="do">If it asks how you will use OpenRouter, choose <b>Individual</b>. If it asks where you heard of it, any answer will do.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The next page opens.</p>
+        </div>
+        <figure>
+          <img src="img/start/key-5-individual-en.webp" width="480" height="301" alt="Drawing: two choices, Individual and Organization, with Individual framed." loading="lazy">
+          <figcaption>Drawing.</figcaption>
+        </figure>
+      </li>
+      <li id="key-6-en">
+        <div class="say">
+          <h3><span class="n">6</span> Skip payment</h3>
+          <p class="maybe">You may not see this page, and its words may differ.</p>
+          <p class="do">If it asks for a card or a billing address, leave it empty. Press <b>I’ll do this later</b>, or <b>Skip</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The next page opens, or you are registered. Free models cost nothing.</p>
+          <p class="aside">No way to skip? Fill in nothing and type <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a> in the address bar.</p>
+        </div>
+        <figure>
+          <img src="img/start/key-6-payment-en.webp" width="480" height="355" alt="Drawing: a payment page with I’ll do this later framed." loading="lazy">
+          <figcaption>Drawing.</figcaption>
+        </figure>
+      </li>
+      <li id="key-7-en">
+        <div class="say">
+          <h3><span class="n">7</span> Press New key</h3>
+          <p class="do">On the page <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a>, press <b>New key</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>A small form appears.</p>
+          <p class="aside">The button may say <b>New key</b> or <b>Create key</b>. If you are on another page, type <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a> in the address bar. If a key was already made when you signed up, leave it and make your own.</p>
+        </div>
+        <figure>
+          <img src="img/start/key-7-keys-en.webp" width="480" height="317" alt="Drawing: the API Keys page with New key framed." loading="lazy">
+          <figcaption>Drawing. The words on the page may differ.</figcaption>
+        </figure>
+      </li>
+      <li id="key-8-en">
+        <div class="say">
+          <h3><span class="n">8</span> Give it a name</h3>
+          <p class="do">In <b>Name</b>, type <b>ZotMax</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The box <b>Name</b> says <b>ZotMax</b>.</p>
+          <p class="aside">Only you see this name. Later it tells you that ZotMax uses this key.</p>
+        </div>
+        <figure>
+          <img src="img/start/key-8-name-en.webp" width="480" height="445" alt="Drawing: the form for a new key, with Name framed and ZotMax typed in." loading="lazy">
+          <figcaption>Drawing. The words on the page may differ.</figcaption>
+        </figure>
+      </li>
+      <li id="key-9-en">
+        <div class="say">
+          <h3><span class="n">9</span> Set Expiration and Credit limit</h3>
+          <p class="do">Under <b>Expiration</b>, choose <b>1 year</b>. In <b>Credit limit</b>, type <b>1</b> (US dollar).</p>
+          <p class="see"><span class="vh">Afterwards: </span>Both boxes are filled in.</p>
+          <p class="aside">One dollar is the most this key may spend. It is not a payment, and nobody charges you. If these boxes aren’t there, skip them. Leave any other box empty. After a year the key expires; just make a new one.</p>
+        </div>
+        <figure>
+          <img src="img/start/key-9-limit-en.webp" width="480" height="445" alt="Drawing: the form for a new key, with Expiration and Credit limit framed." loading="lazy">
+          <figcaption>Drawing. The words on the page may differ.</figcaption>
+        </figure>
+      </li>
+      <li id="key-10-en">
+        <div class="say">
+          <h3><span class="n">10</span> Press Create</h3>
+          <p class="do">Press <b>Create</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>A long text appears that starts with sk-or-v1-. This is your key.</p>
+          <p class="aside">It may first email you a code. Open the email and type the code in.</p>
+        </div>
+        <figure>
+          <img src="img/start/key-10-create-en.webp" width="480" height="445" alt="Drawing: the form for a new key, with Create framed." loading="lazy">
+          <figcaption>Drawing. The words on the page may differ.</figcaption>
+        </figure>
+      </li>
+      <li id="key-11-en">
+        <div class="say">
+          <h3><span class="n">11</span> Copy the key</h3>
+          <p class="do">Press the copy button next to the key. Don’t close this page until you have pasted the key into ZotMax.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The button may show a check mark or say <b>Copied</b>. If nothing changes, that is fine: the next step shows whether it worked.</p>
+          <p class="aside">You see the whole key only this once. Closed the page too early? Go back to <a href="#key-7-en">step 7</a> and make a new one.</p>
+        </div>
+        <figure>
+          <img src="img/start/key-11-copy-en.webp" width="480" height="256" alt="Drawing: a key, sk-or-v1-••••, with the copy button framed." loading="lazy">
+          <figcaption>Drawing. The words on the page may differ.</figcaption>
+        </figure>
+      </li>
+      <li id="key-12-en">
+        <div class="say">
+          <h3><span class="n">12</span> Paste it into ZotMax</h3>
+          <p class="do">Go back to Zotero. Click the box under <b>Paste your key here</b>, then press Ctrl+V (Mac: ⌘V).</p>
+          <p class="see"><span class="vh">Afterwards: </span>A row of dots appears. The dots hide the key from others.</p>
+          <p class="aside">Can’t find Zotero? Click its icon in the taskbar (Mac: the Dock) at the bottom of the screen. Is the window gone? Press <b>Connect AI…</b> in the panel again.</p>
+        </div>
+        <figure>
+          <img src="img/start/key-12-paste-en.webp" width="480" height="99" alt="The paste box in ZotMax, filled with a row of dots." loading="lazy">
+        </figure>
+      </li>
+      <li id="key-13-en">
+        <div class="say">
+          <h3><span class="n">13</span> Press Connect</h3>
+          <p class="do">Press <b>Connect</b>, to the right of the box.</p>
+          <p class="see"><span class="vh">Afterwards: </span>It says <b>Asking OpenRouter whether this key works…</b> Wait a few seconds.</p>
+          <p class="aside">If you see other words, look under <a href="#stuck-en">Stuck?</a> below.</p>
+        </div>
+        <figure>
+          <img src="img/start/key-13-press-en.webp" width="480" height="228" alt="Above, Connect is framed. Below, ZotMax is asking OpenRouter." loading="lazy">
+        </figure>
+      </li>
+      <li id="key-14-en">
+        <div class="say">
+          <h3><span class="n">14</span> Connected: ask for a first draft</h3>
+          <p class="do">When you see <b>Connected</b>, press <b>Draft the note for that paper</b>. This sends the paper to the AI company.</p>
+          <p class="see"><span class="vh">Afterwards: </span>It shows how many free requests are left today. After you press, it says <b>Writing the draft</b>.</p>
+          <p class="note warn">Free models may keep the paper or train on it. No patient data, and no manuscript you can’t share.</p>
+          <p class="aside">If it says your privacy settings block every free model: press <b>Open OpenRouter’s privacy settings</b>, turn on the switch for free models, come back and press <b>Draft the note for that paper</b>. If you would rather not, use an AI website (see <a href="#without-key-en">Without a key</a>).</p>
+          <p class="aside">If the heading says <b>Key saved</b>, OpenRouter hasn’t answered yet. First check that the computer is online.</p>
+          <p class="aside">No button <b>Draft the note for that paper</b>? Press <b>Done</b>, open the PDF, and press <b>Generate AI note</b> in the panel.</p>
+        </div>
+        <figure>
+          <img src="img/start/key-14-connected-en.webp" width="480" height="326" alt="The Connected screen, with Draft the note for that paper framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="key-15-en">
+        <div class="say">
+          <h3><span class="n">15</span> Wait for the draft</h3>
+          <p class="do">Free models sometimes take a few minutes. When it is done, press <b>Open the PDF</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>It says <b>The AI draft is ready</b>. The paper opens, and the draft is in the panel on the right.</p>
+          <p class="aside">If it says <b>The draft wasn’t written</b>, look under <a href="#stuck-en">Stuck?</a> below for the words that follow.</p>
+        </div>
+        <figure>
+          <img src="img/start/key-15-drafted-en.webp" width="480" height="224" alt="The screen The AI draft is ready, with Open the PDF framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="key-16-en">
+        <div class="say">
+          <h3><span class="n">16</span> Pick one sentence and find it in the paper</h3>
+          <p class="do">Pick a sentence under <b>Main findings</b> in the panel and look for the same thing in the paper. The numbers must match.</p>
+          <p class="see"><span class="vh">Afterwards: </span>You found it and the numbers match: this sentence can stay.</p>
+        </div>
+        <figure>
+          <img src="img/start/key-16-check-en.webp" width="480" height="284" alt="Above, the example AI draft. Below, the paper. Both say 18 and 14." loading="lazy">
+          <figcaption>Example text, not written by a real AI.</figcaption>
+        </figure>
+      </li>
+      <li id="key-17-en">
+        <div class="say">
+          <h3><span class="n">17</span> See whether the conclusion says too much</h3>
+          <p class="do">Press <b>Full AI note</b> in the panel and read the sentence under <b>Authors’ conclusions</b>. Then read the paper’s limitations.</p>
+          <p class="see"><span class="vh">Afterwards: </span>You can say whether the draft says too much. The example in the picture: the draft says students get “better at caring for patients”. The paper says it did not look at how they care for real patients. The draft says too much: trust the paper.</p>
+          <p class="aside">Your own paper says something else. Ask yourself: did the study really measure what the draft says?</p>
+        </div>
+        <figure>
+          <img src="img/start/key-17-differs-en.webp" width="480" height="278" alt="At the top, Full AI note is framed. In the middle, the example AI draft says students are better at caring for patients. Below, the paper says it did not look at real patients." loading="lazy">
+          <figcaption>Example text, not written by a real AI.</figcaption>
+        </figure>
+      </li>
+      <li id="key-18-en">
+        <div class="say">
+          <h3><span class="n">18</span> Write your own judgement</h3>
+          <p class="do">Press <b>Open the note file</b>, write one sentence of your own under <b>My notes</b>, and save.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Your sentence is under <b>My notes</b>. Syncing again won’t overwrite it.</p>
+          <p class="aside">In Notepad: go to <b>My notes</b> at the very end, write, then press <b>Ctrl+S</b> (Mac: ⌘S) to save. Obsidian saves by itself.</p>
+        </div>
+        <figure>
+          <img src="img/start/key-18-mine-en.webp" width="480" height="147" alt="Above, Open the note file is framed. Below, the note file, with a sentence typed under My notes." loading="lazy">
+          <figcaption>The picture shows the note in Obsidian.</figcaption>
+        </figure>
+      </li>
+    </ol>
+    <div class="after">
+      <h3>From now on, Sync also sends the paper</h3>
+      <p class="note warn"><span>If a paper has no AI draft yet, Sync sends it to the AI company to get one. For a paper you don’t want to send, press <b>Sync without AI</b>, under <b>Actions</b> in the panel.</span></p>
+        <figure>
+          <img src="img/start/key-sync-en.webp" width="480" height="96" alt="Actions in the ZotMax panel, with Sync without AI framed." loading="lazy">
+        </figure>
+    </div>
+  </section>
+
+  <section class="part" id="stuck-en" aria-labelledby="h-stuck-en">
+    <div class="sec-head">
+      <h2 id="h-stuck-en">Stuck?</h2>
+      <p>Look for the words you see on your screen.</p>
+    </div>
+    <h3>While you install</h3>
+    <div class="qa">
+      <details><summary><span>Nothing opens when I double-click ZotMax.xpi</span></summary><p>Install it from inside Zotero, as in <a href="#install-6-en">step 6</a>.</p></details>
+      <details><summary><span>The browser asks whether to keep it</span></summary><p>Choose <b>Keep</b>.</p></details>
+      <details><summary><span>Firefox says it can’t be installed</span></summary><p>Right-click the button → <b>Save Link As</b>, then do <a href="#install-6-en">step 6</a>.</p></details>
+      <details><summary><span>Zotero says it isn’t compatible</span></summary><p>Choose <b>Help</b> → <b>Check for Updates</b>. You need version 10 or 11.</p></details>
+      <details><summary><span>It is installed but no window appears</span></summary><p>Close the Plugins window first; it may be in front. Still nothing? Click the ZotMax button <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg> above the item list → <b>Get started with ZotMax…</b></p></details>
+      <details><summary><span>Zotero or ZotMax is not in English</span></summary><p>Zotero: open the <b>Edit</b> menu, the second one, and click the last line, <b>Settings</b> (Mac: the Zotero menu → Settings). On the first page, <b>General</b>, find <b>Language</b>, choose <b>English</b> and restart Zotero. ZotMax: press <b>English</b> at the top right of its start window.</p></details>
+      <details><summary><span>I can’t install programs on this computer</span></summary><p>Do the <a href="classroom.html?lang=en">practice exercise</a> in your browser.</p></details>
+    </div>
+    <h3>When you paste the key</h3>
+    <div class="qa">
+      <details><summary><span>“Nothing pasted yet. Paste the key here first.”</span></summary><p>Click in the box, then press Ctrl+V (Mac: ⌘V).</p></details>
+      <details><summary><span>“This isn’t an API key. A key is a long text that starts with sk-. Go back to the web page, press Copy, and paste again.”</span></summary><p>You may have pasted something else, such as the key’s name. Go back and press the copy button next to the key.</p></details>
+      <details><summary><span>“This key is incomplete. Go back to the web page, copy all of it, and paste again.”</span></summary><p>Don’t select it by hand; press the copy button. If the page is closed, make a new key.</p></details>
+      <details><summary><span>“OpenRouter doesn’t accept this key: it may have expired or been deleted. Create a new one at OpenRouter and paste it here.”</span></summary><p>Go back to <a href="#key-7-en">step 7</a> and make a new one.</p></details>
+      <details><summary><span>“The key wasn’t saved: …”</span></summary><p>Close Zotero, open it again and paste once more. If that fails, show this message to your teacher, without the key.</p></details>
+      <details><summary><span>“OpenRouter didn’t answer, so this key hasn’t been checked yet. First check that this computer is online.”</span></summary><p>The key is saved, so you don’t have to paste it again. Once you are online, press <b>Draft the note for that paper</b> to find out. A school network may block it; try another network.</p></details>
+    </div>
+    <h3>When you ask for a draft</h3>
+    <div class="qa">
+      <details><summary><span>“Your OpenRouter privacy settings block every free model. Open openrouter.ai/settings/privacy, allow free models to train on your input, then try again.”</span></summary><p>Open <a href="https://openrouter.ai/settings/privacy" target="_blank" rel="noopener">openrouter.ai/settings/privacy</a>, turn on the switch for free models, then press <b>Draft the note for that paper</b> again. After that, what you send may be kept or used for training: no patient data, and no manuscript you can’t share. If you would rather not, use an AI website (see <a href="#without-key-en">Without a key</a>).</p></details>
+      <details><summary><span>“The AI company can’t be reached. Check that this computer is online, then press again.”</span></summary><p>Open any website to see whether the computer is online, then press <b>Draft the note for that paper</b> again. A school network may block it; try your phone’s hotspot.</p></details>
+      <details><summary><span>“Today’s free OpenRouter quota is used up…”</span></summary><p>You get about 50 requests a day. The count starts again at 08:00 Taiwan time (00:00 UTC). Try again after that. In a hurry? Use an AI website (see <a href="#without-key-en">Without a key</a>).</p></details>
+      <details><summary><span>“OpenRouter’s free models are too busy right now (429)…”</span></summary><p>Wait a few minutes, then press <b>Draft the note for that paper</b> again.</p></details>
+      <details><summary><span>“Not enough OpenRouter credit (402)…”</span></summary><p>Go to <b>Settings → ZotMax → AI</b> and change the model back to the free openrouter/free. You don’t need to buy credit. Zotero’s settings are under Edit → Settings (Mac: Zotero → Settings).</p></details>
+      <details><summary><span>“Your OpenRouter connection has expired. Go to Settings → ZotMax → AI, press Connect AI… and connect again. Your notes are safe.”</span></summary><p>The key has expired or was deleted. Make a new one as in <a href="#key-7-en">step 7</a> and paste it. Zotero’s settings are under Edit → Settings (Mac: Zotero → Settings).</p></details>
+      <details><summary><span>“OpenRouter returned no content…”</span></summary><p>Press <b>Draft the note for that paper</b> again.</p></details>
+    </div>
+  </section>
+
+  <section class="part" id="without-key-en" aria-labelledby="h-without-en">
+    <div class="sec-head">
+      <h2 id="h-without-en">Without a key</h2>
+      <p>Use the ChatGPT, Claude or Gemini website you already have. No new account. This works for AI literature notes only.</p>
+    </div>
+    <ol class="plain">
+      <li>In the Connect AI window, press <b>Use the ChatGPT, Claude or Gemini website</b>.</li>
+      <li>Press <b>Copy the Prompt (with Full Text)</b>.</li>
+      <li>Open your AI website, paste and send.</li>
+      <li>When it has finished, press <b>Copy</b> below the answer.</li>
+      <li>Paste it back into the ZotMax window and press <b>Save AI Note and Sync</b>.</li>
+    </ol>
+    <p class="note warn">The paper is still sent to that AI company. No patient data, and no manuscript you can’t share.</p>
+  </section>
+
+  <section class="part" id="keep-safe-en" aria-labelledby="h-safe-en">
+    <div class="sec-head"><h2 id="h-safe-en">Keep the key safe</h2></div>
+    <ul class="plain">
+      <li>A key is like a password. One key per person: don’t lend it, and don’t share one with the class.</li>
+      <li>Keep it out of screenshots, chat groups, slides, homework and GitHub.</li>
+      <li>While you share your screen, don’t press the eye icon in the box, and don’t open OpenRouter’s page for a new key.</li>
+      <li>If it leaks, delete it at <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a> and make a new one.</li>
+      <li>On a shared or school computer: before you leave, go to <b>Settings → ZotMax → AI</b>, empty the box <b>OpenRouter API key</b>, and sign out of OpenRouter in the browser. Zotero’s settings are under Edit → Settings (Mac: Zotero → Settings).</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="foot">
+  <p><a href="./?lang=en">Home page</a> · <a href="https://github.com/bobyu89/ZotMax/issues/new?template=bug.yml">Report a problem</a> (public, so no patient data and no key, please)</p>
+</footer>
+</div>
+
+<script>zotmaxPage();</script>
+</body>
+</html>

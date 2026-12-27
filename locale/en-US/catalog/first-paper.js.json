@@ -1,0 +1,17 @@
+{
+	"文件／{0}": "Documents/{0}",
+	"家目錄／{0}": "Home folder/{0}",
+	"Obsidian「{0}」裡的「{1}」資料夾": "the “{1}” folder in your Obsidian vault “{0}”",
+	"Obsidian「{0}」": "your Obsidian vault “{0}”",
+	"選一篇 PDF": "Choose a PDF",
+	"讀不到這個檔案。它可能搬走了，或還在雲端沒有下載到這台電腦。": "This file can’t be read. It may have been moved, or it is still in the cloud and not on this computer.",
+	"這個檔案不是 PDF，可能是下載到網頁。請重新下載，或選別的檔案。": "This file is not a PDF. You may have saved a web page instead. Download it again, or choose another file.",
+	"（練習用，虛構）AI 提示對護理系學生評估模擬病人的影響：隨機分組研究": "(Practice only, fictional) AI hints and nursing students’ assessment of a simulated patient: a randomized study",
+	"60 位護理系學生隨機分成兩組，評估同一個模擬病人。看得到 AI 提示的一組，20 項評估平均完成 18 項；沒有提示的一組完成 14 項（相差 4 項，95% 信賴區間 3 到 5）。研究當天就結束。": "Sixty nursing students were randomly assigned to two groups and assessed the same simulated patient. The group that could see AI hints completed 18 of 20 assessment items on average; the group without hints completed 14 (difference 4 items, 95% CI 3 to 5). The study ended the same day.",
+	"ZotMax 練習期刊（虛構）": "ZotMax Practice Journal (fictional)",
+	"虛構作者甲": "Ada Example",
+	"虛構作者乙": "Ben Sample",
+	"ZotMax 練習": "ZotMax practice",
+	"ZotMax 練習論文.pdf": "ZotMax practice paper.pdf",
+	"「{0}」目前關閉。到 設定 → ZotMax → 功能 打開它。": "“{0}” is off. Turn it on in Settings → ZotMax → Features."
+}

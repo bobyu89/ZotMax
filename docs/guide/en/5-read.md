@@ -6,30 +6,30 @@
 
 ## Where the commands are
 
-| Command | 🎓 Thesis (graduate student) | 🩺 Clinical EBP report | ⚙️ Complete | Right-click → ZotMax ▸ |
-|---|---|---|---|---|
-| Sync (generate AI note if missing) | 5 Reading and appraisal | 5 Reading and appraisal | 5 Reading and appraisal | Items, collections |
-| AI notes ▸: AI note by copy and paste (no API key)…, Regenerate AI Note and Sync, Sync Without AI (reuse existing AI note) | 5 › AI notes ▸ | 5 › AI notes ▸ | 5 Reading and appraisal | Items, collections |
-| Appraisal ▸: Appraisal coach: compare with AI, Export appraisal summary, GRADE certainty of evidence… | 5 › Appraisal ▸ | 5 › Appraisal ▸ (no GRADE) | 5 Reading and appraisal | Items (coach), collections (summary, GRADE) |
-| Sync to Obsidian Only, Sync to Notion Only, Sync Reading Status, Reorganise Obsidian folders… | More… | More… | 5 Reading and appraisal | Items, collections |
-| Explain the Selected Statistics | — | — | 5 Reading and appraisal | “ZotMax: Explain the statistics” in the popup when you select text in a PDF |
+| Command | Toolbar, ZotMax button | Right-click → ZotMax ▸ |
+|---|---|---|
+| Sync (generate AI note if missing) | 5 Reading and appraisal | Items, collections |
+| AI notes ▸: AI note by copy and paste (no API key)…, Regenerate AI Note and Sync, Sync Without AI (reuse existing AI note) | 5 › AI notes ▸ | Items, collections |
+| Appraisal ▸: Appraisal coach: compare with AI, Export appraisal summary, GRADE certainty of evidence… | 5 › Appraisal ▸ | Items (coach), collections (summary, GRADE) |
+| Sync to Obsidian Only, Sync to Notion Only, Sync Reading Status, Reorganise Obsidian folders… | More… | Items, collections |
+| Explain the Selected Statistics | — | “ZotMax: Explain the statistics” in the popup when you select text in a PDF |
 
-The appraisal form is in the ZotMax panel on the right, under “Status”. The button that saves an evidence note is in the same panel, next to each highlight under “My highlights”. “—” means that the feature is off by default for this identity; once you turn on its switch, the command appears under “More…”. Quick Commands (`Ctrl+Shift+P`, macOS `⇧⌘P`) finds every command, whatever your identity.
+The appraisal form is in the ZotMax panel on the right, under “Status”. The button that saves an evidence note is in the same panel, next to each highlight under “My highlights”. “—” means that the feature is off in the standard settings; once you turn on its switch, the command appears under “More…”. Quick Commands (`Ctrl+Shift+P`, macOS `⇧⌘P`) finds every command.
 
 ## Switches
 
-| Switch | 🎓 | 🩺 | ⚙️ | Notes |
-|---|:-:|:-:|:-:|---|
-| Sync to Obsidian / Notion | ✅ | ✅ | ✅ | The core of ZotMax |
-| ↳ Reading status, Image annotations, Full-text notes | ✅ | ✅ | ✅ | |
-| AI literature notes | ✅ | ✅ | ✅ | AI · paid (or use an AI website, without an API key) |
-| ↳ Batch API | ✅ | ✅ | ✅ | Claude only |
-| ↳ AI key sentences | — | — | ✅ | Optional |
-| Appraisal form | ✅ | ✅ | ✅ | No AI |
-| Appraisal coach | ✅ | ✅ | ✅ | AI · paid; needs “Appraisal form” and “AI literature notes” on |
-| Evidence notes and next step | ✅ | — | ✅ | No network, no AI. If you upgraded from an older version, turn it on yourself |
-| GRADE certainty of evidence | ✅ | — | ✅ | No network, no AI |
-| Understand the statistics | — | — | ✅ | Optional · AI · paid |
+| Switch | Standard | Notes |
+|---|:-:|---|
+| Sync to Obsidian / Notion | ✅ | The core of ZotMax |
+| ↳ Reading status, Image annotations, Full-text notes | ✅ | |
+| AI literature notes | ✅ | AI · paid (or use an AI website, without an API key) |
+| ↳ Batch API | ✅ | Claude only |
+| ↳ AI key sentences | — | Optional |
+| Appraisal form | ✅ | No AI |
+| Appraisal coach | ✅ | AI · paid; needs “Appraisal form” and “AI literature notes” on |
+| Evidence notes and next step | ✅ | No network, no AI. If you upgraded from an older version, turn it on yourself |
+| GRADE certainty of evidence | ✅ | No network, no AI |
+| Understand the statistics | — | Optional · AI · paid |
 
 **Without Obsidian**:
 - **Plain folder**: syncing writes the same literature notes as in a vault, as Markdown files, and the button in the panel is **Open the note file**. The cards (callouts) and `[[links]]` show as plain text there. The CSS snippet for the board and the `.base` table are not written.
@@ -240,7 +240,7 @@ ZotMax calls an AI only when the feature is on and an API key is set. (AI litera
 - **AI literature note**: during a sync, if the paper has no AI note yet, the AI reads the bibliographic details, abstract, full text, and your highlights and notes, and writes a study note in a fixed format: one-sentence summary, background and aims, design and methods (sample, validity and reliability of the measures, statistics), main results, the authors' conclusions, limitations, critical appraisal (item by item with the JBI or CASP checklist for that design, and an overall appraisal), evidence level, ideas for your own research, key concepts as `[[ ]]`, and quotable sentences. The note is saved as a child note in Zotero, so later syncs use no more tokens, and you can edit it there. → **Regenerate AI Note and Sync** under “AI notes ▸” in “5 Reading and appraisal” of the toolbar menu. “Key points” in the ZotMax panel shows the summary and main findings.
 - **Study data**: the AI also returns study design, sample size, setting, PICO, measures, evidence level (Oxford CEBM 2011 and JBI), appraisal result and country. They go into Notion columns and the Obsidian frontmatter, so you can filter for “study design = RCT and sample size > 100”.
 - **Quotation check**: every quotable sentence is compared with the full text, abstract and highlights: ✅ if found, ⚠️ if not.
-- **AI key sentences** (optional; on by default only for ⚙️ Complete; under AI literature notes in “Features”): in the same call, the AI picks 3–6 key sentences. Those found in the full text are marked with 🤖 and an underline in the full-text note, apart from your own coloured highlights. For reference only.
+- **AI key sentences** (optional; off by default; under AI literature notes in “Features”): in the same call, the AI picks 3–6 key sentences. Those found in the full text are marked with 🤖 and an underline in the full-text note, apart from your own coloured highlights. For reference only.
 
 ### What is in an AI note
 
@@ -330,7 +330,7 @@ For mixed methods use MMAT, and for clinical guidelines AGREE II (neither is bui
 
 ## Appraisal coach
 
-Do it yourself first, then look at the AI's answers. The “Appraisal coach” switch is on by default for all three identities. It needs “Appraisal form” and “AI literature notes” on, and an API key.
+Do it yourself first, then look at the AI's answers. The “Appraisal coach” switch is on by default. It needs “Appraisal form” and “AI literature notes” on, and an API key.
 
 1. Answer every item in the appraisal form yourself. For an item filled in by the AI first pass, click your answer to confirm it, or tick “I have verified this”. Until you finish, “Compare with AI” is greyed out; hold the pointer over it to see which items are missing.
 2. Click “Compare with AI” (in the appraisal form, in its line under “Status” in the panel, under “Actions”, or Quick Commands → **Appraisal coach: compare with AI**). You see the estimated cost first, and nothing is sent until you confirm. Your form is saved before that.
@@ -342,7 +342,7 @@ Your answer changes only when you click “Use the AI's Answer”. Each comparis
 
 ## GRADE certainty of evidence
 
-GRADE doesn't rate a single paper. It rates how certain **the whole body of evidence for one outcome** is (Guyatt et al., 2008). Use the appraisal form for the quality of each paper (CASP or JBI; you can also use RoB 2 for randomised trials and ROBINS-I for non-randomised studies). GRADE then looks at all the studies of the same outcome together. It uses no network and no AI. The switch “GRADE certainty of evidence” is on by default for 🎓 Thesis (graduate student) and ⚙️ Complete, and off for 🩺 Clinical EBP report.
+GRADE doesn't rate a single paper. It rates how certain **the whole body of evidence for one outcome** is (Guyatt et al., 2008). Use the appraisal form for the quality of each paper (CASP or JBI; you can also use RoB 2 for randomised trials and ROBINS-I for non-randomised studies). GRADE then looks at all the studies of the same outcome together. It uses no network and no AI. The switch “GRADE certainty of evidence” is on in the standard settings.
 
 **Open it**: select a collection (review project) on the left → right-click or Quick Commands → **GRADE certainty of evidence (current collection)…**. Once screening has started in the collection, only studies included at full text are listed.
 
@@ -375,7 +375,7 @@ The rating is shown as you work, for example “⊕⊕◯◯ Low (starts at “H
 
 ## Statistics explainer
 
-When you don't understand an OR, 95% CI, p value, HR, ITT, effect size or I² in a paper, select the passage in the PDF and click **ZotMax: Explain the statistics** in the popup (or Quick Commands → **Explain the Selected Statistics**). The switch is “Understand the statistics”: optional, and on by default only for ⚙️ Complete. “Statistics explained” in the ZotMax panel on the right has four parts:
+When you don't understand an OR, 95% CI, p value, HR, ITT, effect size or I² in a paper, select the passage in the PDF and click **ZotMax: Explain the statistics** in the popup (or Quick Commands → **Explain the Selected Statistics**). The switch is “Understand the statistics”: optional, and off by default. “Statistics explained” in the ZotMax panel on the right has four parts:
 
 - **What it is**: each statistic or term in the passage and what its value means here.
 - **What this passage says**: the whole passage again in plain words.

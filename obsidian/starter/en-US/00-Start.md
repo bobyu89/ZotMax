@@ -10,7 +10,7 @@ Obsidian saves as you type. Close it and open it again: if your words are still 
 
 > [!tip]- When you start your own research
 > - **Save evidence notes and write claims**: go to Settings → Community plugins and select “Exit Restricted mode”. A ZotMax icon then appears at the bottom of the icon bar on the left.
-> - **Read your own PDFs**: install Zotero and ZotMax on your computer. [Getting started](https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/setup.md) shows you how.
+> - **Read your own PDFs**: install Zotero and ZotMax on your computer. [Three steps on the website](https://bobyu89.github.io/ZotMax/?lang=en#install) show you how.
 > - **Back up**: make a copy of the whole folder.
 
 Don’t keep patient data or API keys here.

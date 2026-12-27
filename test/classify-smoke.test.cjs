@@ -342,7 +342,7 @@ test("menus follow the switches; 復原上次分類 shows only while there is a 
 	// Reached anyway: the usual message, nothing opened or written
 	let before = env.descriptions.length;
 	assert.equal(await env.ZB.classify.run([env.papers.aiPaper]), null);
-	assert.match(env.descriptions[before], /「文獻自動分類」目前關閉。要使用的話：設定 → ZotMax → 功能 → 進階：逐項開關，把它打開（或選 ⚙️ 完整）。/);
+	assert.match(env.descriptions[before], /「文獻自動分類」目前關閉。要使用的話：設定 → ZotMax → 功能，把它打開。/);
 	assert.equal(env.dialogs.length, 0);
 	// A run to undo: the entry shows even with the switch off, so a run can always be taken back
 	env.prefStore[P + "classify.lastRun"] = JSON.stringify({ at: "2026-10-08T00:00:00Z", libraries: [{ libraryID: 1, created: [], added: [] }] });
@@ -526,7 +526,7 @@ test("AI topics skipped with a message — switch off, no key, 跳過 — and ne
 	env = await setup({ prefs: Object.assign({ [P + "feature.classifyAI"]: true }, topics) });
 	run = env.ZB.classify.run([env.papers.rct]);
 	root = await openedDialog(env);
-	assert.ok([...root.querySelectorAll(".zb-cl-notes li")].some(li => /還沒有設定 AI 的 API key/.test(li.textContent)));
+	assert.ok([...root.querySelectorAll(".zb-cl-notes li")].some(li => /還沒接上 AI，這次沒有主題建議/.test(li.textContent)));
 	root.querySelector(".zb-cl-cancel").click();
 	await run;
 	assert.deepEqual(env.requests, []);

@@ -107,7 +107,7 @@
 	"尚未評等（還沒勾選研究）": "Not rated yet (no studies ticked)",
 	"ZotMax：群島地圖": "ZotMax: Planet map",
 	"請先在左側選一個有子分類的 Zotero 分類（星球），或它的一個子分類（島）。": "Select a Zotero collection with sub-collections (a planet) on the left first, or one of its sub-collections (an island).",
-	"群島地圖已關閉：到 設定 → ZotMax → 功能 → 進階：逐項開關 →「主題頁與研究儀表板」底下打開「群島地圖」。": "The planet map is off. To turn it on, go to Settings → ZotMax → Features → Advanced: each switch, and turn on “Planet map” under “Topic pages and dashboard”.",
+	"群島地圖已關閉：到 設定 → ZotMax → 功能 →「主題頁與研究儀表板」底下打開「群島地圖」。": "The planet map is off. To turn it on, go to Settings → ZotMax → Features, and turn on “Planet map” under “Topic pages and dashboard”.",
 	"「{0}」還不是星球：至少要有兩個有文獻筆記的子分類。": "“{0}” isn't a planet yet: it needs at least two sub-collections with literature notes.",
 	"讀完": "Finish reading",
 	"/^多數/": "/^Mostly /",

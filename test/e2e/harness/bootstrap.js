@@ -294,6 +294,19 @@ function fmValue(fm, key) {
 const AUTO_WRITER_MARKER = ".zotmax/auto-writer.json";
 const FOREIGN_WRITER = { deviceId: "e2eOtherPC01", name: "E2E 研究室桌機", claimedAt: "2026-09-01T12:00:00.000Z" };
 
+/** The open start windows (content/setup.js). */
+function setupWindows() {
+	return openWindows(uri => uri === zb().setup.DIALOG_URL);
+}
+
+/** The start window once it shows a screen ("start", "ready", "ai", "place", …). */
+async function startWindow(screen, timeoutMs = 15000) {
+	return waitFor(() => {
+		let w = setupWindows()[0];
+		return w && w.document.querySelector(`#zb-setup [data-zb-screen="${screen}"]`) && w;
+	}, `screen ${screen} of the start window`, timeoutMs);
+}
+
 /** The vault's auto-writer marker as JSON, null when there is none. */
 async function readAutoWriterMarker(vault) {
 	let path = PathUtils.join(vault, ...AUTO_WRITER_MARKER.split("/"));
@@ -310,6 +323,9 @@ async function openToolbarMenu(button) {
 	let win = button.ownerDocument.defaultView;
 	let popup = button.querySelector("menupopup");
 	check(popup, "the toolbar button has no menupopup");
+	// Another window of ours may be in front: no menu opens in a window behind it
+	win.focus();
+	await waitFor(() => Services.focus.activeWindow === win, "the main window to be in front", 10000);
 	popup.openPopup(button, "after_start", 0, 0, false, false);
 	try {
 		await waitFor(() => popup.state === "open", "the ZotMax toolbar menu to open", 10000);
@@ -426,13 +442,15 @@ const TESTS = [
 				commands: ["get", "execute", "fromWindow", "fromContext", "isVisible", "availability", "paletteEntries", "search", "normalize", "openSettings"],
 				menus: ["register", "buildEntries", "toolsEntries"],
 				palette: ["open", "close", "render", "localize", "localizeStrings", "waitForDialog", "attach", "detach", "shutdown", "shortcutLabel"],
-				setup: ["init", "shutdown", "open", "close", "render", "decide", "evidence", "checkVault", "checkNotion", "checkKey", "findItem"],
+				setup: ["init", "shutdown", "open", "close", "needAI", "waiting", "noteWritten", "readerOpened", "decide", "evidence", "readKey"],
+				firstPaper: ["init", "candidate", "paperOf", "pickPDF", "place", "preparePlace", "make", "lookUpAgain", "preview", "openPDF", "current", "shutdown"],
+				openrouterConnect: ["createConnector", "geckoListen", "inspectKey", "text"],
 				toolbar: ["init", "add", "remove", "shutdown", "update"],
 				project: ["model", "markdownBlock", "plainText", "gather", "blockFor", "collectionForPath", "open", "close", "shutdown"],
-				sidepanel: ["init", "register", "render", "refreshAll", "addStylesheet", "removeStylesheet", "shutdown", "targetItem"],
+				sidepanel: ["init", "register", "render", "refreshAll", "reveal", "addStylesheet", "removeStylesheet", "shutdown", "targetItem"],
 				statsExplainer: ["init", "register", "shutdown", "explain", "explainCurrentSelection", "simplify", "saveToNote", "paneView", "renderPane", "onSelectionPopup", "methodsExcerpt", "checkExplanation", "appendStatsNote"],
-				main: ["init", "shutdown", "run", "readSettings", "renderPane", "noteLinks", "saveQuietly", "renameNotionColumns", "notionClient", "prepareFullText", "batchStatus", "listNotionPages", "createNotionDatabase", "createNotionDatabaseFromSettings",
-					"refreshNotes", "notesPlace", "openNote", "defaultNotesFolder"],
+				main: ["init", "shutdown", "run", "readSettings", "renderPane", "noteLinks", "saveQuietly", "renameNotionColumns", "notionClient", "notionTargets", "handOver", "prepareFullText", "batchStatus", "listNotionPages", "createNotionDatabase", "createNotionDatabaseFromSettings",
+					"refreshNotes", "notesPlace", "openNote", "defaultNotesFolder", "useNotesFolder", "noReferenceLine"],
 			};
 			let missing = [];
 			for (let [mod, fns] of Object.entries(MODULES)) {
@@ -1443,13 +1461,14 @@ const TESTS = [
 			check(part("keyPoints") && part("keyPoints").textContent.includes("E2E stubbed summary sentence."), "重點 does not show the take-away");
 			check(part("actions"), "no 動作 part");
 			d.commands = [...part("actions").querySelectorAll("button[data-zb-command]")].map(b => String(b.dataset.zbCommand));
-			check(d.commands.includes("sync-no-ai") && d.commands.includes("palette"), `動作 commands ${JSON.stringify(d.commands)}`);
+			// The stubbed key is gone again: without AI 「同步」 is the one sync
+			check(d.commands.includes("sync") && !d.commands.includes("sync-no-ai") && d.commands.includes("palette"), `動作 commands ${JSON.stringify(d.commands)}`);
 			// The red highlight of the sync test, under 我的劃線
 			d.highlights = String(part("highlights") && part("highlights").dataset.zbCount);
 			eq(d.highlights, "1", "highlights counted in 我的劃線");
 			// The literature note the earlier sync wrote: its link, once read
 			await waitFor(() => section.querySelector("[data-zb-link=obsidian]"), "在 Obsidian 開啟筆記 in 重點", 20000);
-			// A button runs its catalog command on this item: 同步，不呼叫 AI (Obsidian only, no Notion configured)
+			// A button runs its catalog command on this item: 同步 (Obsidian only: no Notion configured, no key)
 			// 1.1.0: last_synced is a local date and a note whose content is unchanged is not rewritten, so the note is
 			// made stale first (an old date and a stray line in the managed block): the sync must rewrite it
 			let found = await findNote(ctx.noteDir, ctx.english.key);
@@ -1458,7 +1477,7 @@ const TESTS = [
 			check(stale.includes("E2E stale line 0815") && fmValue(frontmatter(stale), "last_synced") === "2000-01-01",
 				`could not make the English note stale (last_synced ${JSON.stringify(fmValue(frontmatter(found.text), "last_synced"))})`);
 			await IOUtils.writeUTF8(found.path, stale);
-			part("actions").querySelector("button[data-zb-command=sync-no-ai]").click();
+			part("actions").querySelector("button[data-zb-command=sync]").click();
 			// Runs are queued: an empty run resolves after it
 			await delay(200);
 			await zb().main.run([], {});
@@ -2312,7 +2331,7 @@ const TESTS = [
 		},
 	},
 	{
-		name: "設定精靈 opens from its command, points Obsidian at a vault, syncs one item (試一次, no AI), 完成 sets setup.done and closes it",
+		name: "the start window stays closed in a profile in use; from the menu it shows what is set up, another folder, and a note from another paper",
 		needs: ["create items with PDF attachments in the real library"],
 		timeout: 120000,
 		async fn(d) {
@@ -2320,119 +2339,59 @@ const TESTS = [
 			let S = ZBm.setup;
 			let C = ZBm.commands;
 			let win = mainWindow();
-			let before = {
-				vaultPath: Zotero.Prefs.get(ZB_PREF + "obsidian.vaultPath", true),
-				done: Zotero.Prefs.get(ZB_PREF + "setup.done", true),
-				features: ZBm.features.snapshot(),
-			};
-			// test/e2e/run.sh sets setup.done in user.js, so the wizard did not open by itself over the tests
-			d.doneAtStart = before.done;
-			eq(before.done, true, "extensions.zotero-bridge.setup.done at the start (user.js)");
-			check(!S.isOpen, "the setup wizard opened by itself during the e2e run");
+			let before = { vaultPath: Zotero.Prefs.get(ZB_PREF + "obsidian.vaultPath", true), app: Zotero.Prefs.get(ZB_PREF + "notes.app", true), features: JSON.stringify(ZBm.features.snapshot()) };
+			// test/e2e/run.sh: a profile of 1.4.0 with some AI usage and no setup.done. The window saw that by itself
+			eq(Zotero.Prefs.get(ZB_PREF + "setup.done", true), true, "setup.done, set silently at the start");
+			eq(Zotero.Prefs.get(ZB_PREF + "setup.firstNote", true), "", "setup.firstNote of a profile in use");
+			eq(setupWindows().length, 0, "start windows that opened by themselves");
 			let vault = PathUtils.join(workDir, "vault-setup");
 			await IOUtils.makeDirectory(PathUtils.join(vault, ".obsidian"), { createAncestors: true, ignoreExisting: true });
-			let setupWindows = () => {
-				let out = [];
-				let all = Services.wm.getEnumerator(null);
-				while (all.hasMoreElements()) {
-					let w = all.getNext();
-					try {
-						if (w.document.documentURI === S.DIALOG_URL && !w.closed) out.push(w);
-					}
-					catch (e) {}
-				}
-				return out;
-			};
-			let dialog = null;
+			let pickFolder = ZBm.main.runtime.pickFolder;
 			try {
-				Zotero.Prefs.set(ZB_PREF + "setup.done", false, true);
 				await win.ZoteroPane.selectItem(ctx.english.id);
-				// The command, as 快速指令 and the toolbar menu run it
-				let cmd = C.get("setup-wizard");
-				check(cmd && !cmd.features.length, "the catalog has no ungated setup-wizard command");
-				C.execute(cmd, C.fromWindow(win, "palette"));
-				dialog = await waitFor(() => setupWindows()[0], `the setup wizard window (${S.DIALOG_URL})`, 30000);
-				let doc = dialog.document;
-				let root = await waitFor(() => doc.querySelector("#zb-setup .zb-su-step") && doc.getElementById(S.DIALOG_ROOT), "the wizard's first step", 15000);
-				d.rootDisplay = dialog.getComputedStyle(root).display;
-				eq(d.rootDisplay, "flex", "display of #zb-setup (is setup.css loaded?)");
-				d.title = String(doc.title);
-				check(/ZotMax/.test(d.title), `wizard title ${d.title}`);
-				check(!/\{ ?\$/.test(root.textContent), "a Fluent placeholder shows in the wizard");
-				let step = () => {
-					let el = doc.querySelector(".zb-su-step");
-					return el && el.getAttribute("data-zb-step");
-				};
-				let $ = id => doc.getElementById(id);
-				let advance = async (buttonID, to) => {
-					$(buttonID).click();
-					await waitFor(() => step() === to, `the wizard step ${to} (after #${buttonID}; status: ${$("zb-su-status") && $("zb-su-status").textContent})`, 30000);
-				};
-				d.steps = [step()];
-				eq(step(), "identity", "first step");
-				// The Chinese ZotMax in an English Zotero: Fluent shows the wizard in Zotero's language, as before 1.3.0.
-				// Changing the language restarts the add-on: ENGLISH_TESTS
-				eq(root.getAttribute("lang"), "en-US", "the wizard's language");
-				eq($("zb-su-next").textContent, "Start using ZotMax", "the main button in English");
-				check(!/[\u4e00-\u9fff]/.test(root.textContent.replace("中文", "")), `Chinese in the English wizard: ${root.textContent.slice(0, 300)}`);
-				// Keep the profile's identity and switches: 略過 writes nothing (開始使用 would jump to 完成,
-				// the second button would apply the identity's switches)
-				await advance("zb-su-skip", "notes");
-				d.steps.push(step());
-				$("zb-su-notes-obsidian").click();
-				let vaultInput = $("zb-su-vault");
-				let obsidianBox = doc.querySelector('[data-zb-box="obsidian"]');
-				d.afterObsidian = { checked: !!$("zb-su-notes-obsidian").checked, boxHidden: obsidianBox ? !!obsidianBox.hidden : "none", input: !!vaultInput };
-				check(vaultInput && obsidianBox && !obsidianBox.hidden, `the Obsidian fields did not show after choosing Obsidian (${JSON.stringify(d.afterObsidian)})`);
-				// The step already checked the profile's vault path when it rendered; forget that result
-				// (a check of an older value is never applied once the field changes)
-				$("zb-su-vault-check").removeAttribute("data-zb-state");
-				vaultInput.value = vault;
-				vaultInput.dispatchEvent(new dialog.Event("change", { bubbles: true }));
-				d.vaultCheck = await waitFor(() => $("zb-su-vault-check").getAttribute("data-zb-state"), "the vault check", 10000);
-				eq(d.vaultCheck, "vault", "vault check of a folder with .obsidian (real IOUtils)");
-				await advance("zb-su-next", "ai");
-				d.steps.push(step());
-				eq(Zotero.Prefs.get(ZB_PREF + "obsidian.vaultPath", true), vault, "obsidian.vaultPath after 下一步");
-				// AI: skipped (nothing stored, nothing spent)
-				await advance("zb-su-skip", "try");
-				d.steps.push(step());
-				let itemLine = await waitFor(() => $("zb-su-try-item").textContent, "the item to try", 10000);
-				d.item = itemLine;
-				check(itemLine.includes("Exercise and falls"), `the wizard picked ${JSON.stringify(itemLine)}, not the selected e2e item`);
-				await waitFor(() => !$("zb-su-try-run").disabled, "「同步這一篇」 to be enabled", 10000);
-				$("zb-su-try-run").click();
-				d.result = await waitFor(() => $("zb-su-try-result").getAttribute("data-zb-result"), "the 試一次 sync to finish", 90000);
-				d.resultText = $("zb-su-try-result").textContent;
-				eq(d.result, "ok", `試一次 result (${d.resultText})`);
-				let note = await findNoteDeep(PathUtils.join(vault, "Zotero"), ctx.english.key);
-				check(note, `no literature note for the e2e item in ${PathUtils.join(vault, "Zotero")}`);
-				d.note = PathUtils.filename(note.path);
-				check(d.resultText.includes(d.note.replace(/\.md$/, "")), `the result line does not name the note: ${d.resultText}`);
-				check($("zb-su-try-open-obsidian"), "no 「在 Obsidian 開啟」 button after the sync");
-				await advance("zb-su-next", "done");
-				d.steps.push(step());
-				d.summary = [...doc.querySelectorAll("#zb-su-summary li")].map(li => li.textContent);
-				eq(Zotero.Prefs.get(ZB_PREF + "setup.done", true), false, "setup.done before 完成");
-				$("zb-su-next").click();
-				await waitFor(() => dialog.closed, "the wizard window to close after 完成", 10000);
-				eq(Zotero.Prefs.get(ZB_PREF + "setup.done", true), true, "setup.done after 完成");
-				check(!S.isOpen, "ZB.setup.isOpen after 完成");
-				eq(setupWindows().length, 0, "setup wizard windows after 完成");
+				let menu = await openToolbarMenu(win.document.getElementById("zotero-bridge-tb-button"));
+				eq(menu.entries.indexOf("setup-wizard"), menu.entries.length - 2, "place of 開始使用 ZotMax… in the toolbar menu: before 設定…");
+				C.execute(C.get("setup-wizard"), C.fromWindow(win, "palette"));
+				let w = await startWindow("ready");
+				let $ = id => w.document.getElementById(`zb-su-${id}`);
+				d.title = $("heading").textContent;
+				d.rows = [$("place").textContent, $("ai").textContent];
+				check($("place").textContent && !$("note"), `the screen of what is set up: ${JSON.stringify(d.rows)}`);
+				eq(w.getComputedStyle(w.document.getElementById("zb-setup")).display, "flex", "display of #zb-setup (is setup.css loaded?)");
+				// ZotMax's language, whatever Zotero's is
+				eq(w.document.getElementById("zb-setup").getAttribute("lang"), "zh-TW", "the window's language");
+				$("change-place").click();
+				await startWindow("place");
+				ZBm.main.runtime.pickFolder = async () => vault;
+				$("folder").click();
+				await waitFor(() => Zotero.Prefs.get(ZB_PREF + "obsidian.vaultPath", true) === vault && $("place") && $("place").textContent.includes("vault-setup"), "the new folder on screen D", 10000);
+				eq(Zotero.Prefs.get(ZB_PREF + "notes.app", true), "obsidian", "notes.app for a folder with .obsidian");
+				$("ok").click();
+				await startWindow("ready");
+				$("another").click();
+				await startWindow("start");
+				d.offered = $("paper").textContent;
+				check(d.offered.includes("Exercise and falls"), `the window offers ${JSON.stringify(d.offered)}, not the selected item`);
+				$("make").click();
+				await startWindow("ready", 60000);
+				await waitFor(() => $("note"), "the preview of the note", 10000);
+				d.preview = $("note").textContent;
+				check(d.preview.includes("Exercise and falls"), `preview: ${d.preview}`);
+				check(await findNoteDeep(PathUtils.join(vault, "Zotero"), ctx.english.key), "no literature note in the new folder");
+				$("done").click();
+				await waitFor(() => w.closed && !S.isOpen, "the window to close after 完成", 10000);
+				eq(JSON.stringify(ZBm.features.snapshot()), before.features, "the feature switches after using the window");
 			}
 			finally {
-				if (dialog && !dialog.closed) dialog.close();
-				if (before.vaultPath) setPref("obsidian.vaultPath", before.vaultPath);
-				else Zotero.Prefs.clear(ZB_PREF + "obsidian.vaultPath", true);
-				setPref("setup.done", true);
-				Zotero.Prefs.clear(ZB_PREF + "setup.language", true);
-				ZBm.features.restore(before.features);
+				ZBm.main.runtime.pickFolder = pickFolder;
+				S.close();
+				for (let [key, value] of [["obsidian.vaultPath", before.vaultPath], ["notes.app", before.app]]) setPref(key, value);
 			}
 		},
 	},
 	{
-		name: "設定精靈 creates the Notion database: lists the shared pages, creates one under the picked page, fills and saves the link, tests (fetch stubbed to a fake Notion, no network)",
-		needs: ["設定精靈 opens from its command, points Obsidian at a vault, syncs one item (試一次, no AI), 完成 sets setup.done and closes it"],
+		name: "the start window makes the Notion database: a pasted token reads the pages, one press creates it and keeps the link (fetch stubbed to a fake Notion, no network)",
+		needs: ["the start window stays closed in a profile in use; from the menu it shows what is set up, another folder, and a note from another paper"],
 		timeout: 120000,
 		async fn(d) {
 			let ZBm = zb();
@@ -2479,43 +2438,32 @@ const TESTS = [
 				if (path === "data_sources/ds-e2e" && init.method === "PATCH") return json(200, {});
 				return json(404, { object: "error", code: "object_not_found", message: `Could not find ${path}` });
 			};
-			let dialog = null;
 			try {
 				await ZBm.secrets.clear("notionToken");
 				Zotero.Prefs.clear(ZB_PREF + "notion.database", true);
 				Object.defineProperty(pluginGlobal, "fetch", { value: stub, writable: true, configurable: true });
 				check(pluginGlobal.fetch === stub, "could not replace fetch in the plugin scope");
-				let view = null;
-				dialog = await S.open(mainWindow(), { onOpen: (w, v) => { view = v; } });
-				check(dialog && view, "the setup wizard did not open");
-				await view.ready();
-				await view.go("notes");
-				let doc = dialog.document;
-				let $ = id => doc.getElementById(id);
-				$("zb-su-notes-notion").click();
-				await waitFor(() => !doc.querySelector('[data-zb-box="notion"]').hidden, "the Notion fields", 10000);
-				d.offerWithoutToken = !$("zb-su-notion-create").hidden;
-				eq(d.offerWithoutToken, false, "「讓 ZotMax 幫你建立」 shown without a token");
-				let token = $("zb-su-notion-token");
+				await S.open(mainWindow(), { screen: "place" });
+				let w = await startWindow("place");
+				let $ = id => w.document.getElementById(`zb-su-${id}`);
+				$("notion-open").click();
+				let token = await waitFor(() => $("notion-token"), "the box for the token", 10000);
+				check($("notion-create").hidden, "the button that creates shows without a page");
+				eq(calls.length, 0, "Notion requests before a token");
 				token.value = TOKEN;
-				token.dispatchEvent(new dialog.Event("input", { bubbles: true }));
-				check(!$("zb-su-notion-create").hidden, "「讓 ZotMax 幫你建立」 did not appear after typing a token");
-				d.offerDisplay = dialog.getComputedStyle($("zb-su-notion-create")).display;
-				check(d.offerDisplay !== "none", "the create panel is not displayed (setup.css)");
-				eq(calls.length, 0, "Notion requests before a click");
-				$("zb-su-notion-find").click();
-				await waitFor(() => doc.querySelectorAll('input[name="zb-su-notion-page"]').length, `the page list (${$("zb-su-notion-create-status").textContent})`, 30000);
-				d.pages = [...doc.querySelectorAll(".zb-su-page")].map(l => l.textContent);
+				token.dispatchEvent(new w.Event("input", { bubbles: true }));
+				await waitFor(() => !$("notion-create").hidden, `the page list (${$("notion-status").textContent})`, 30000);
+				d.pages = [...$("notion-pages").querySelectorAll("label")].map(l => l.textContent.trim());
 				eq(JSON.stringify(d.pages), JSON.stringify(["E2E 碩論"]), "pages offered");
-				eq(await ZBm.secrets.get("notionToken"), TOKEN, "token in the login manager after 找可以放資料庫的頁面");
+				check($("notion-pages").querySelector("input").checked, "the only page isn't picked already");
+				eq(await ZBm.secrets.get("notionToken"), TOKEN, "token in the login manager");
 				check(!Services.prefs.getBranch(ZB_PREF).getChildList("").some(k => String(Zotero.Prefs.get(ZB_PREF + k, true)).includes(TOKEN)), "the token is in a pref");
-				eq(created, null, "a database created before 在這個頁面建立資料庫");
-				$("zb-su-notion-page-0").click();
-				$("zb-su-notion-create-run").click();
-				d.result = await waitFor(() => /✅|❌|連線失敗|Connection failed/.test($("zb-su-notion-result").textContent) && $("zb-su-notion-result").textContent,
-					`the automatic 測試連線 (create status: ${$("zb-su-notion-create-status").textContent})`, 60000);
-				// In the wizard's language, as the rest of the window
-				check(doc.getElementById(S.DIALOG_ROOT).getAttribute("lang") === "en-US" ? /^✅ Default: connected, /.test(d.result) : /^✅ 預設：連線成功/.test(d.result), `測試連線 after creating: ${d.result}`);
+				eq(created, null, "a database created before the press");
+				$("notion-create").click();
+				d.result = await waitFor(() => $("place-status") && $("place-status").textContent, "the line after creating", 60000);
+				check(/^✓ .*E2E 碩論/.test(d.result), `after creating: ${d.result}`);
+				d.state = $("notion-state").textContent;
+				eq(d.state, "已經接上", "the Notion row");
 				let creates = calls.filter(c => c.method === "POST" && c.path === "databases");
 				eq(creates.length, 1, "POST /v1/databases requests");
 				let body = creates[0].body;
@@ -2529,23 +2477,18 @@ const TESTS = [
 				eq(JSON.stringify(body.initial_data_source.properties["閱讀狀態"]), JSON.stringify(N.PROPERTY_SCHEMA.Status), "the 閱讀狀態 definition");
 				d.pref = Zotero.Prefs.get(ZB_PREF + "notion.database", true);
 				eq(d.pref, DB_URL, "extensions.zotero-bridge.notion.database");
-				eq($("zb-su-notion-database").value, DB_URL, "the database field");
-				check($("zb-su-notion-create").hidden, "the create panel is still shown after success");
-				d.created = $("zb-su-notion-created").textContent;
-				check(d.created.includes("E2E 碩論"), `the created line: ${d.created}`);
 				d.requests = calls.map(c => `${c.method} ${c.path}`);
 				check(!calls.some(c => c.method === "PATCH"), `the new database lacked columns: ${d.requests.join(", ")}`);
 			}
 			finally {
 				Object.defineProperty(pluginGlobal, "fetch", { value: realFetch, writable: true, configurable: true });
-				if (dialog && !dialog.closed) dialog.close();
+				S.close();
 				if (before.database) setPref("notion.database", before.database);
 				else Zotero.Prefs.clear(ZB_PREF + "notion.database", true);
 				if (before.token) await ZBm.secrets.set("notionToken", before.token);
 				else await ZBm.secrets.clear("notionToken");
 				if (before.propertyIds !== undefined) setPref("notion.propertyIds", before.propertyIds);
 				else Zotero.Prefs.clear(ZB_PREF + "notion.propertyIds", true);
-				setPref("setup.done", true);
 			}
 		},
 		// Without an OS key store, secrets.js logs the encryption failure before falling back (documented)
@@ -2697,23 +2640,20 @@ const TESTS = [
 				let F = zb().features;
 				let switches = c.querySelectorAll("#zb-features input[type=checkbox]");
 				eq(switches.length, F.FEATURES.length, "feature switches in #zb-features");
-				let graduateRadio = c.querySelector("#zb-identity-graduate");
-				check(graduateRadio && graduateRadio.checked, "a fresh profile should show 🎓 研究生論文 as the current identity");
-				let identityLine = () => (c.querySelector(".zb-identity-current") || {}).textContent || "";
-				// 自動分類 is off in 🎓 (選用): its section is hidden until its switch, under the closed 進階, turns on
-				let advanced = c.querySelector("#zb-features-advanced");
-				check(advanced && !advanced.open, "進階：逐項開關 should start closed in 🎓 研究生論文");
-				advanced.open = true;
+				// Standard settings: nothing to go back to, nobody's earlier choice to mention
+				let standard = c.querySelector("#zb-features .zb-standard-apply");
+				check(standard && standard.hidden, "「回到標準設定…」 should be hidden on the standard settings");
+				check(c.querySelector("#zb-features .zb-standard-kept").hidden, "a line about an earlier choice on the standard settings");
+				check(!c.querySelector("#zb-features [type=radio]"), "the identity cards are back");
+				// 自動分類 is off (選用): its section is hidden until its switch turns on
 				let classifyBox = c.querySelector('groupbox[data-zb-feature="autoClassify"]');
-				check(classifyBox && classifyBox.hasAttribute("hidden"), "自動分類 is off in 🎓: its settings section should be hidden");
+				check(classifyBox && classifyBox.hasAttribute("hidden"), "自動分類 is off: its settings section should be hidden");
 				let classifySwitch = c.querySelector("#zb-feature-autoClassify");
 				check(classifySwitch, "no switch #zb-feature-autoClassify");
 				classifySwitch.click();
 				await waitFor(() => F.rawValue("autoClassify") === true && !classifyBox.hasAttribute("hidden"),
 					"turning 自動分類 on in the pane to show its section", 5000);
-				// The identity stays; the status line now says how the switches differ from it
-				check(graduateRadio.checked, "after changing one switch the identity is still 🎓 研究生論文");
-				await waitFor(() => /1/.test(identityLine()), `the identity line to count the extra switch (${identityLine()})`, 5000);
+				await waitFor(() => !standard.hidden, "「回到標準設定…」 to show after a change", 5000);
 				classifySwitch.click();
 				await waitFor(() => F.rawValue("autoClassify") === false && classifyBox.hasAttribute("hidden"),
 					"turning 自動分類 off again to hide its section", 5000);
@@ -3152,11 +3092,11 @@ const TESTS = [
 			let count = () => Zotero.MenuManager._menuManager.options.filter(o => o.pluginID === PLUGIN_ID).length;
 			let menus = count();
 			eq(menus, 3, "menu registrations before the cycle (item, collection, Tools)");
-			// An open 快速指令 window goes with the plugin, and so does an open 設定精靈
+			// An open 快速指令 window goes with the plugin, and so does an open start window
 			let palette = await before.palette.open(mainWindow());
 			check(palette, "the palette did not open before the cycle");
-			let wizard = await before.setup.open(mainWindow());
-			check(wizard, "the setup wizard did not open before the cycle");
+			let start = await before.setup.open(mainWindow());
+			check(start, "the start window did not open before the cycle");
 			// And an open 研究專案頁 window (no collection: the picker)
 			let project = await before.project.open(null, mainWindow());
 			check(project, "the 研究專案頁 window did not open before the cycle");
@@ -3170,7 +3110,7 @@ const TESTS = [
 			check(!mainWindow().document.getElementById("zotero-bridge-toolbar-css"), "toolbar stylesheet still in the main window after shutdown");
 			check(!mainWindow().document.getElementById("zotero-bridge-sidepanel-css"), "ZotMax panel stylesheet still in the main window after shutdown");
 			await waitFor(() => palette.closed, "the 快速指令 window to close at shutdown", 10000);
-			await waitFor(() => wizard.closed, "the 設定精靈 window to close at shutdown", 10000);
+			await waitFor(() => start.closed, "the start window to close at shutdown", 10000);
 			await waitFor(() => project.closed, "the 研究專案頁 window to close at shutdown", 10000);
 			eq(Zotero.Prefs.get(ZB_PREF + "setup.done", true), true, "setup.done after the cycle");
 			// The shortcut went with it: Ctrl/Cmd+Shift+P opens nothing
@@ -3237,6 +3177,17 @@ async function filesUnder(dir) {
 	return out;
 }
 
+/** The names and lines in a notes folder that hold Chinese they shouldn't. */
+async function chineseInFiles(dir) {
+	let files = await filesUnder(dir);
+	let problems = files.map(p => p.slice(dir.length + 1)).filter(f => HAN_RE.test(f));
+	for (let path of files.filter(f => /\.(md|base|css|canvas)$/.test(f))) {
+		let line = (await IOUtils.readUTF8(path)).split("\n").find(l => HAN_RE.test(l) && !HAN_ALLOWED.test(l));
+		if (line) problems.push(`${PathUtils.filename(path)}: ${line.slice(0, 160)}`);
+	}
+	return problems;
+}
+
 function openWindows(test) {
 	let out = [];
 	let all = Services.wm.getEnumerator(null);
@@ -3252,45 +3203,105 @@ function openWindows(test) {
 
 const ENGLISH_TESTS = [
 	{
-		name: "a new profile in an English Zotero starts the English ZotMax, and its setup wizard opens in English",
+		name: "a new profile in an English Zotero starts the English ZotMax, and the start window opens by itself; 中文 and back stay on the screen",
 		timeout: 90000,
 		async fn(d) {
 			let ZB = await waitFor(() => zb(), "Zotero.ZoteroBridge", 60000);
 			d.locale = Zotero.locale;
 			eq(ZB.languages.language, "en-US", "ZotMax's language");
+			eq(Zotero.Prefs.get(ZB_PREF + "features.version", true), ZB.features.MIGRATION_VERSION, "features.version after the first start");
 			eq(Zotero.Prefs.get(ZB_PREF + "language", true), "en-US", "the language is written down at the first start");
-			let win = await waitFor(() => openWindows(uri => uri === ZB.setup.DIALOG_URL)[0], "the setup wizard to open by itself", 30000);
-			check(/content\/en\/setup\.xhtml$/.test(win.document.documentURI), `the wizard is ${win.document.documentURI}`);
-			let ready = w => waitFor(() => w.document.querySelector("#zb-setup .zb-su-step"), "the wizard to render", 10000);
-			await ready(win);
-			await delay(500);
-			let root = win.document.documentElement;
-			d.text = root.textContent.replace(/\s+/g, " ").trim().slice(0, 300);
-			eq(chineseIn(root).join(" | "), "", "Chinese in the wizard");
-			// 中文 in the wizard: ZotMax starts again and the wizard is back on the same step; then English again
-			win.document.getElementById("zb-su-skip").click();
-			let step = w => w.document.querySelector(".zb-su-step").getAttribute("data-zb-step");
-			await waitFor(() => step(win) === "notes", "the notes step", 10000);
+			let win = await startWindow("start", 30000);
+			check(/content\/en\/setup\.xhtml$/.test(win.document.documentURI), `the window is ${win.document.documentURI}`);
+			d.text = win.document.documentElement.textContent.replace(/\s+/g, " ").trim().slice(0, 300);
+			eq(chineseIn(win.document.documentElement).join(" | "), "", "Chinese in the window");
+			// Opening it writes nothing but that the first note is still to come
+			eq(Zotero.Prefs.get(ZB_PREF + "obsidian.vaultPath", true), "", "the notes place before the first note");
+			check(!(await IOUtils.exists(ZB.main.defaultNotesFolder())), "a notes folder before the first note");
+			let menu = await openToolbarMenu(mainWindow().document.getElementById("zotero-bridge-tb-button"));
+			eq(menu.entries[0], "setup-wizard", "first entry of the toolbar menu while the first note is to come");
 			d.buttons = [];
 			for (let id of ["zh-TW", "en-US"]) {
 				let before = zb();
 				win.document.getElementById(`zb-su-language-${id}`).click();
 				await waitFor(() => zb() && zb() !== before && zb().languages && zb().languages.language === id, `ZotMax to start in ${id}`, 30000);
-				win = await waitFor(() => openWindows(uri => uri === zb().setup.DIALOG_URL)[0], `the wizard to open again in ${id}`, 30000);
-				await ready(win);
-				await waitFor(() => step(win) === "notes", "the wizard to be on the same step", 10000);
-				eq(win.document.getElementById("zb-setup").getAttribute("lang"), id, "the wizard's language");
-				d.buttons.push(win.document.getElementById("zb-su-next").textContent);
+				win = await startWindow("start", 30000);
+				eq(win.document.getElementById("zb-setup").getAttribute("lang"), id, "the window's language");
+				d.buttons.push(win.document.getElementById("zb-su-pick").textContent);
 			}
-			eq(chineseIn(win.document.documentElement).join(" | "), "", "Chinese in the wizard's notes step");
-			zb().setup.close();
-			await waitFor(() => win.closed, "the wizard to close", 10000);
-			setPref("setup.done", true);
 			let errs = pluginErrors(startupMessages());
 			check(!errs.length, errs.slice(0, 3).map(m => `${m.text} (${m.source})`).join(" | "));
 		},
 		// Each start registers the locale files, which logs these with any plugin (the baseline run)
 		allowUnattributed: Array.from({ length: 12 }, () => "uncaught exception: undefined"),
+	},
+	{
+		name: "the practice paper becomes the first note with one press; Open the PDF shows the ZotMax panel, and a highlight reaches the note with Sync",
+		needs: ["a new profile in an English Zotero starts the English ZotMax, and the start window opens by itself; 中文 and back stay on the screen"],
+		timeout: 90000,
+		async fn(d) {
+			let ZB = zb();
+			let main = mainWindow();
+			let win = await startWindow("start");
+			let $ = id => win.document.getElementById(`zb-su-${id}`);
+			$("practice").click();
+			await startWindow("ready", 60000);
+			await waitFor(() => $("note"), "the preview of the note", 10000);
+			d.ready = win.document.getElementById("zb-setup").textContent.replace(/\s+/g, " ").trim();
+			eq(chineseIn(win.document.documentElement).join(" | "), "", "Chinese in the window");
+			let folder = Zotero.Prefs.get(ZB_PREF + "obsidian.vaultPath", true);
+			d.folder = folder;
+			eq(folder, ZB.main.defaultNotesFolder(), "the notes place after the first note");
+			eq(PathUtils.filename(folder), "ZotMax notes", "the notes folder");
+			eq(Zotero.Prefs.get(ZB_PREF + "notes.app", true), "folder", "notes.app");
+			eq(Zotero.Prefs.get(ZB_PREF + "setup.firstNote", true), "5", "setup.firstNote after a note");
+			let items = (await Zotero.Items.getAll(Zotero.Libraries.userLibraryID, true)).filter(i => i.isRegularItem() && !i.deleted);
+			eq(items.length, 1, "papers in the library");
+			let paper = items[0];
+			let note = await findNoteDeep(folder, paper.key);
+			check(note, "no literature note in the notes folder");
+			eq((await chineseInFiles(folder)).join(" | "), "", "Chinese in the files ZotMax wrote");
+
+			check(main.ZoteroContextPane.collapsed, "the reader's side pane is open in a new profile: nothing to test");
+			$("open-pdf").click();
+			await waitFor(() => win.closed, "the start window to make room for the PDF", 30000);
+			eq(Zotero.Prefs.get(ZB_PREF + "setup.done", true), true, "setup.done after the window closed");
+			let pdf = Zotero.Items.get(paper.getAttachments()[0]);
+			let details = await waitFor(() => main.Zotero_Tabs.selectedType === "reader" && !main.ZoteroContextPane.collapsed
+				&& main.document.getElementById(`${main.Zotero_Tabs.selectedID}-context`), "the PDF with its side pane open", 30000);
+			let part = await waitFor(() => details.querySelector("[data-zb-sub=highlights]"), "the ZotMax panel", 20000);
+			check(part.open, "我的劃線 is closed");
+			eq(Zotero.Prefs.get(ZB_PREF + "setup.firstNote", true), "4", "setup.firstNote after the first of the readers that open with the panel in view");
+			await waitFor(() => {
+				let [box, view] = [part.getBoundingClientRect(), details.getBoundingClientRect()];
+				return box.height > 0 && box.top < view.bottom && box.bottom > view.top;
+			}, "the panel to be on screen", 10000);
+			let highlight = new Zotero.Item("annotation");
+			Object.assign(highlight, { libraryID: pdf.libraryID, parentID: pdf.id });
+			highlight.annotationType = "highlight";
+			highlight.annotationText = "Nobody dropped out of this e2e study.";
+			highlight.annotationColor = "#ffd400";
+			highlight.annotationPageLabel = "1";
+			highlight.annotationSortIndex = "00000|000100|00100";
+			highlight.annotationPosition = JSON.stringify({ pageIndex: 0, rects: [[72, 700, 200, 712]] });
+			await highlight.saveTx();
+			// Without AI there is one 「Sync」
+			let buttons = () => [...details.querySelectorAll("[data-zb-command^=sync]")].filter(b => b.getClientRects().length);
+			await waitFor(() => buttons().length, "Sync in the panel", 10000);
+			d.buttons = buttons().map(b => b.textContent.trim());
+			eq(JSON.stringify(d.buttons), JSON.stringify(["Sync"]), "sync buttons without AI");
+			buttons()[0].click();
+			let line = await waitFor(async () => (await IOUtils.readUTF8(note.path)).split("\n").find(l => l.includes("Nobody dropped out of this e2e study.")), "the highlight in the note", 30000);
+			d.line = line;
+			let text = await IOUtils.readUTF8(note.path);
+			check(/page=1\b/.test(text), `no page with the highlight: ${line}`);
+			main.Zotero_Tabs.close(main.Zotero_Tabs.selectedID);
+			let menu = await openToolbarMenu(main.document.getElementById("zotero-bridge-tb-button"));
+			eq(menu.entries.indexOf("setup-wizard"), menu.entries.length - 2, "place of Get started in the toolbar menu after the first note");
+			await delay(1000);
+			let errs = pluginErrors(messages);
+			check(!errs.length, errs.slice(0, 3).map(m => `${m.text} (${m.source})`).join(" | "));
+		},
 	},
 	{
 		name: "a sync writes English notes into English folders",
@@ -3299,6 +3310,7 @@ const ENGLISH_TESTS = [
 			ctx.vault = PathUtils.join(workDir, "vault-english");
 			await IOUtils.makeDirectory(PathUtils.join(ctx.vault, ".obsidian"), { createAncestors: true, ignoreExisting: true });
 			setPref("obsidian.vaultPath", ctx.vault);
+			setPref("notes.app", "obsidian");
 			let collection = new Zotero.Collection({ name: "Falls" });
 			await collection.saveTx();
 			ctx.english = await createItem("journalArticle", { title: "Exercise and falls in hospital", date: "2024", publicationTitle: "J Adv Nurs", DOI: "10.5555/e2e.en" },
@@ -3312,14 +3324,8 @@ const ENGLISH_TESTS = [
 			d.apa = apa;
 			check(apa && apa.includes("Chen, M. (2024)"), `APA reference in the note: ${apa}`);
 			await ZB.dashboard.update(ZB.main.readSettings());
-			let files = await filesUnder(ctx.vault);
-			d.files = files.map(p => p.slice(ctx.vault.length + 1));
-			let problems = d.files.filter(f => HAN_RE.test(f));
-			for (let path of files.filter(f => /\.(md|base|css|canvas)$/.test(f))) {
-				let line = (await IOUtils.readUTF8(path)).split("\n").find(l => HAN_RE.test(l) && !HAN_ALLOWED.test(l));
-				if (line) problems.push(`${PathUtils.filename(path)}: ${line.slice(0, 160)}`);
-			}
-			eq(problems.join(" | "), "", "Chinese in the files ZotMax wrote");
+			d.files = (await filesUnder(ctx.vault)).map(p => p.slice(ctx.vault.length + 1));
+			eq((await chineseInFiles(ctx.vault)).join(" | "), "", "Chinese in the files ZotMax wrote");
 			ctx.note = note;
 		},
 	},

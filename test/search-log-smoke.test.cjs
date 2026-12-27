@@ -208,7 +208,15 @@ async function setup(opts = {}) {
 }
 
 const wait = async (cond) => {
-	for (let i = 0; i < 300 && !cond(); i++) await new Promise(r => setTimeout(r, 5));
+	// A file being written again can be missing for a moment
+	let met = () => {
+		try { return cond(); }
+		catch (e) {
+			if (e.code !== "ENOENT") throw e;
+			return false;
+		}
+	};
+	for (let i = 0; i < 300 && !met(); i++) await new Promise(r => setTimeout(r, 5));
 	assert.ok(cond(), "timed out");
 };
 

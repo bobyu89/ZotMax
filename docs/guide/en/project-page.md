@@ -6,16 +6,16 @@
 
 On this page: [Project page](#project-page) · [Overview pages in the notes folder](#overview-pages-in-the-notes-folder) · [Research dashboard](#research-dashboard) · [Folder structure](#folder-structure) · [Home page and topic pages](#home-page-and-topic-pages) · [Planets and islands](#planets-and-islands) · [Synonym list and concept notes](#synonym-list-and-concept-notes)
 
-| Switch | What it does | 🎓 | 🩺 | ⚙️ |
-|---|---|:-:|:-:|:-:|
-| Project page (under Interface) | The project page window, and “🧭 Research project: six stages” at the top of each topic page | ✅ | ✅ | ✅ |
-| Evidence notes and next step (under 5 Reading and appraisal) | “My next step” on the project page, and the lists of evidence notes and claims (see [Evidence notes and claims](evidence-notes.md)) | ✅ | — | ✅ |
-| Topic pages and dashboard (under 6 Writing) | Writes the home page, topic pages and research dashboard in your notes folder | ✅ | — | ✅ |
-| ↳ Planet map (optional) | Draws a collection with sub-collections as a planet with islands | — | — | ✅ |
-| ↳ Weekly quests (optional) | Each week, picks a few tasks for the islands that need the most work | — | — | ✅ |
-| ↳ Concept notes | Turns `[[concepts]]` into cards and an index | ✅ | — | ✅ |
+| Switch | What it does | Standard |
+|---|---|:-:|
+| Project page (under Interface) | The project page window, and “🧭 Research project: six stages” at the top of each topic page | ✅ |
+| Evidence notes and next step (under 5 Reading and appraisal) | “My next step” on the project page, and the lists of evidence notes and claims (see [Evidence notes and claims](evidence-notes.md)) | ✅ |
+| Topic pages and dashboard (under 6 Writing) | Writes the home page, topic pages and research dashboard in your notes folder | ✅ |
+| ↳ Planet map (optional) | Draws a collection with sub-collections as a planet with islands | — |
+| ↳ Weekly quests (optional) | Each week, picks a few tasks for the islands that need the most work | — |
+| ↳ Concept notes | Turns `[[concepts]]` into cards and an index | ✅ |
 
-The switches are in Settings → ZotMax → Features → “Advanced: each switch”. If you chose 🩺 and want topic pages, just turn on “Topic pages and dashboard”.
+The switches are in Settings → ZotMax → Features. If you don't see topic pages, turn on “Topic pages and dashboard”.
 
 ## Project page
 
@@ -93,7 +93,7 @@ The project page needs no notes folder: the PICO question card, search log, scre
 
 ## Overview pages in the notes folder
 
-- **Research dashboard**: one page, `01 Research dashboard.md`, with your reading progress, levels of evidence, papers waiting longest or missing data, PRISMA counts of your review projects, AI usage and papers added this week. It reads only your notes, stays offline and costs nothing. → **Update Home and Topic Pages** on the project page, or Quick Commands → **Update Research Dashboard** (for ⚙️ also in the toolbar menu under “6 Writing”). By default it is also updated after a manual sync. See [below](#research-dashboard).
+- **Research dashboard**: one page, `01 Research dashboard.md`, with your reading progress, levels of evidence, papers waiting longest or missing data, PRISMA counts of your review projects, AI usage and papers added this week. It reads only your notes, stays offline and costs nothing. → **Update Home and Topic Pages** on the project page, or Quick Commands → **Update Research Dashboard**. By default it is also updated after a manual sync. See [below](#research-dashboard).
 - **Folder structure**: literature notes follow your Zotero collections, with the full text next to each note, and concepts, appraisal and writing have numbered folders. A plain folder uses the same structure. See [below](#folder-structure).
 - **Home page and topic pages**: created together with the dashboard. `00 Home.md` is the way in to your notes. Each collection's folder starts with its topic page, `00 <collection> Overview.md`: the direction of the evidence, trends and research gaps, with an “Evidence map” canvas next to it. See [below](#home-page-and-topic-pages).
 - **Planets and islands** (optional): a topic with sub-collections drawn as a planet, with the development and gaps of each island and a map for your browser. See [below](#planets-and-islands).
@@ -197,7 +197,7 @@ If you rename or delete a collection, its old topic page isn't deleted. It only 
 
 A research topic is a **planet** and its Zotero sub-collections are **islands**. This shows how far each sub-topic has come and where the gaps are. A collection becomes a planet when two or more of its sub-collections have literature notes. Planets are updated together with the topic pages; ZotMax reads only your vault, stays offline and uses no AI.
 
-There are two **optional** switches, on by default only for ⚙️. They are below “Topic pages and dashboard” in Settings → ZotMax → Features → “Advanced: each switch”, and also in Settings → ZotMax → Sync → Notes folder.
+There are two **optional** switches, off by default. They are below “Topic pages and dashboard” in Settings → ZotMax → Features, and also in Settings → ZotMax → Sync → Notes folder.
 
 - **Planet map**: island cards, “🪐 My planets” on the home page, the planet canvas, the planet map for the browser and the island log. While it is off, nothing goes into the island log. If you turn it on again later, development may seem to jump several levels at once.
 - **Weekly quests** (needs the planet map): “This week's quests” and “☀️ Do this today” on the home page.
@@ -257,7 +257,7 @@ Self-efficacy = Perceived self-efficacy
 
 The evidence gap map, gap argument cards, PICO search terms, topic search bot and auto-classification all use it. You can edit it in Settings → ZotMax → Organise → Synonym list, whether or not concept notes are on. Differences in capitals, spaces and hyphens don't matter.
 
-**Concept notes** are notes in `Zotero/20 Concepts/`, one for each concept in your AI notes. To update them: ZotMax button (for 🎓 under “More…”) or Quick Commands → **Update Concept Notes**.
+**Concept notes** are notes in `Zotero/20 Concepts/`, one for each concept in your AI notes. To update them: ZotMax button → **More…** or Quick Commands → **Update Concept Notes**.
 
 - **Where concepts come from**: only the `[[…]]` links under “Key concepts” in the automatic block of your literature notes. Links you write under “✍️ My notes” don't count. By default measures get cards too, and you can add outcomes. ZotMax reads only your vault, stays offline and uses no AI. If there are no concepts, no files are created.
 - **Names**: a card is named after the most common spelling, or the first name in your synonym list. The other spellings go into the card's `aliases`, so `[[Accidental Falls]]` also leads to “Falls”.

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-en="For teachers | ZotMax">給老師｜ZotMax</title>
+<meta name="description" content="帶一班學生裝好 ZotMax：課前傳什麼、帶什麼、課堂上每一步做到哪裡才往下。可以印成一張 A4。A one-page class plan for teachers, also in English.">
+<meta name="theme-color" content="#16233F">
+<link rel="alternate" hreflang="zh-Hant" href="https://bobyu89.github.io/ZotMax/teach.html?lang=zh">
+<link rel="alternate" hreflang="en" href="https://bobyu89.github.io/ZotMax/teach.html?lang=en">
+<link rel="preload" href="fonts/hand.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="zb.css">
+<link rel="stylesheet" href="home.css">
+<style>
+.teach { padding-top: 32px; padding-bottom: 48px; display: grid; gap: 28px; }
+.teach h1 { margin: 0; font-size: clamp(30px, 6vw, 42px); line-height: 1.25; }
+.teach h2 { font-size: 23px; }
+.rule { font-size: 19px; line-height: 1.6; border-block: 1px solid var(--line-strong); padding: 14px 0; }
+.before { display: grid; gap: 28px 56px; }
+.before section { display: grid; gap: 10px; align-content: start; justify-items: start; }
+.msg { background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-s); padding: 14px 16px; }
+.files { margin: 0; padding-left: 1.2em; }
+.files li { padding: 3px 0; }
+.plan { margin-top: 12px; background: var(--surface); border: 1px solid var(--line-strong); font-size: 16px; }
+.plan th, .plan td { padding: 11px 14px; }
+.plan tbody th { font-size: 16px; }
+.plan tbody th small { font-weight: 400; font-size: 13px; color: var(--ink-2); }
+.goal td, .goal th { background: var(--yes-soft); }
+.goal strong, .tick { color: var(--yes); }
+@media (min-width: 860px) { .before { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } }
+/* 窄螢幕：一列一段，欄名寫在前面 */
+@media screen and (max-width: 700px) {
+  .plan, .plan tbody, .plan tr, .plan th, .plan td { display: block; }
+  .plan thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .plan td { border: 0; padding: 6px 14px; background: none; }
+  .plan td::before { content: attr(data-h); display: block; font-size: 13px; color: var(--ink-2); }
+  .plan tbody th { padding: 8px 14px; white-space: normal; }
+  .plan tbody th br { display: none; }
+  .plan tr { padding-bottom: 10px; }
+  .plan tr.goal { background: var(--yes-soft); }
+}
+/* 印出來剛好一張 A4：黑字白底，按鈕不印 */
+@media print {
+  @page { size: A4; margin: 13mm 14mm; }
+  :root:root:root { --paper: #fff; --surface: #fff; --panel: #eee; --ink: #000; --ink-2: #333; --line: #999; --line-strong: #666; --pen: #000; --yes: #000; --yes-soft: #eee; color-scheme: light; }
+  body { font-size: 10.5pt; line-height: 1.5; background: #fff; }
+  .mast-in, main.teach { padding: 0; max-width: none; }
+  .mast .brand::after { content: "bobyu89.github.io/ZotMax"; font-weight: 400; font-size: 10pt; }
+  .teach { gap: 12pt; padding-top: 8pt; }
+  .teach h1 { font-size: 22pt; } .teach h2 { font-size: 14pt; }
+  .rule { font-size: 12pt; padding: 7pt 0; }
+  .before { grid-template-columns: 1.15fr 1fr; gap: 0 20pt; }
+  .before section { gap: 5pt; }
+  .msg { padding: 7pt 9pt; }
+  .plan, .plan tbody th, .plan thead th { font-size: 10.5pt; }
+  .plan th, .plan td { padding: 6pt 8pt; }
+  .plan thead th, .goal td, .goal th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .btn { display: none; }
+  a { color: #000; }
+  html:not(.js) .en { break-before: page; border: 0; }
+}
+</style>
+<script src="home.js"></script>
+</head>
+<body>
+
+<div class="zh" id="zh" lang="zh-Hant">
+<a class="skip" href="#plan-zh">跳到課堂流程</a>
+<header class="mast">
+  <div class="mast-in">
+    <a class="brand" href="./?lang=zh"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg>ZotMax</a>
+    <nav aria-label="網站">
+      <a href="./?lang=zh#install">安裝</a>
+      <span class="here" aria-current="page">給老師</span>
+      <a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/README.md">使用說明</a>
+    </nav>
+    <a class="lang" href="?lang=en#en" hreflang="en" lang="en">English</a>
+  </div>
+</header>
+
+<main class="teach">
+  <h1>帶一班學生裝好 ZotMax</h1>
+  <p class="rule"><b>只有一條規則：</b>綠色的勾出現之前，誰都不用註冊任何東西。</p>
+
+  <div class="before">
+    <section aria-labelledby="h-send-zh">
+      <h2 id="h-send-zh">上課前兩天傳給學生</h2>
+      <p class="msg" id="msg-zh">上課前請先做兩件事：① 到 bobyu89.github.io/ZotMax 做第 1 步，裝好 Zotero，打開一次。② 帶一篇跟你題目有關的論文 PDF。其他的上課一起做，先不用註冊任何帳號。</p>
+      <button type="button" class="btn" data-copy="msg-zh" data-done="已複製" data-failed="按 Ctrl 或 ⌘ + C 複製" aria-live="polite" hidden>複製這段話</button>
+    </section>
+    <section aria-labelledby="h-usb-zh">
+      <h2 id="h-usb-zh">帶一支 USB</h2>
+      <p>學校網路慢，或有人還沒裝，就用得到。</p>
+      <ul class="files">
+          <li><a href="https://www.zotero.org/download/client/dl?channel=release&amp;platform=win-x64">Zotero（Windows）</a></li>
+          <li><a href="https://www.zotero.org/download/client/dl?channel=release&amp;platform=mac">Zotero（Mac）</a></li>
+          <li><a href="ZotMax.xpi" download="ZotMax.xpi">ZotMax.xpi</a></li>
+          <li><a href="video/intro-zh.mp4" download>75 秒影片</a>、<a href="video/install-zh.mp4" download>安裝影片</a>、<a href="video/key-zh.mp4" download>申請 key 影片</a></li>
+      </ul>
+      <p>沒帶 PDF 的人，ZotMax 裡就有一篇練習論文，不用另外準備。</p>
+    </section>
+  </div>
+
+  <section aria-labelledby="plan-zh">
+    <h2 id="plan-zh">課堂流程</h2>
+    <p class="aside">時間是估計。右邊那一欄做到了，再往下走。</p>
+    <table class="plan">
+      <thead><tr><th scope="col">分鐘</th><th scope="col">老師</th><th scope="col">學生</th><th scope="col">做到這樣才往下</th></tr></thead>
+      <tbody>
+          <tr><th scope="row">上課前</th><td data-h="老師">還沒裝 Zotero 的人用 USB 裝</td><td data-h="學生">安裝</td><td data-h="做到這樣才往下">Zotero 打得開</td></tr>
+          <tr><th scope="row">0–2</th><td data-h="老師">放<a href="./?lang=zh#video">影片</a></td><td data-h="學生">看</td><td data-h="做到這樣才往下">–</td></tr>
+          <tr><th scope="row">2–7</th><td data-h="老師">投影<a href="./?lang=zh#install">第 3 步</a>，做一次</td><td data-h="學生">下載、安裝</td><td data-h="做到這樣才往下">每個人都看到 ZotMax 的視窗</td></tr>
+          <tr class="goal"><th scope="row">7–10</th><td data-h="老師">「選一篇 PDF…」；沒帶的用練習論文</td><td data-h="學生">按一顆按鈕</td><td data-h="做到這樣才往下"><strong><span class="tick" aria-hidden="true">✓</span> 每個螢幕都有綠色的勾</strong></td></tr>
+          <tr><th scope="row">10–15</th><td data-h="老師">走一圈；先做好的人幫隔壁</td><td data-h="學生">打開 PDF，劃一句，按「同步」</td><td data-h="做到這樣才往下">右側「我的劃線」看得到那一句</td></tr>
+          <tr><th scope="row">15–35 <br><small>選做</small></th><td data-h="老師">放「申請 key」影片，再投影<a href="start.html?lang=zh#key">步驟</a>，一起做</td><td data-h="學生">申請 key，貼上，寫一篇初稿</td><td data-h="做到這樣才往下">15 分鐘還沒接上的人，改用<a href="start.html?lang=zh#without-key">網頁版</a></td></tr>
+          <tr><th scope="row">35–40 <br><small>選做</small></th><td data-h="老師">「挑一句，回原文找」</td><td data-h="學生">核對一句</td><td data-h="做到這樣才往下">每個人說得出一句對或不對</td></tr>
+      </tbody>
+    </table>
+    <p class="aside">卡住的人看<a href="start.html?lang=zh">一步一步做</a>，每一步都有圖。時間不夠，申請 key 可以當回家功課。想練習評讀，用<a href="classroom.html?lang=zh">課堂練習</a>，不用安裝，手機也能做（<a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/classroom.md">怎麼帶</a>）。</p>
+  </section>
+</main>
+</div>
+
+<div class="en" id="en" lang="en">
+<a class="skip" href="#plan-en">Skip to the class plan</a>
+<header class="mast">
+  <div class="mast-in">
+    <a class="brand" href="./?lang=en"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg>ZotMax</a>
+    <nav aria-label="Website">
+      <a href="./?lang=en#install">Install</a>
+      <span class="here" aria-current="page">For teachers</span>
+      <a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/README.md">User guide</a>
+    </nav>
+    <a class="lang" href="?lang=zh#zh" hreflang="zh-Hant" lang="zh-Hant">中文</a>
+  </div>
+</header>
+
+<main class="teach">
+  <h1>Set up ZotMax with a class</h1>
+  <p class="rule"><b>There is one rule:</b> nobody signs up for anything before the green check.</p>
+
+  <div class="before">
+    <section aria-labelledby="h-send-en">
+      <h2 id="h-send-en">Send this two days before class</h2>
+      <p class="msg" id="msg-en">Before class, please do two things: ① Go to bobyu89.github.io/ZotMax, do step 1 (install Zotero) and open it once. ② Bring one paper on your topic as a PDF. We do everything else in class. You don’t need any account yet.</p>
+      <button type="button" class="btn" data-copy="msg-en" data-done="Copied" data-failed="Press Ctrl or ⌘ + C to copy" aria-live="polite" hidden>Copy this message</button>
+    </section>
+    <section aria-labelledby="h-usb-en">
+      <h2 id="h-usb-en">Bring a USB stick</h2>
+      <p>For a slow network, or for anyone who hasn’t installed Zotero.</p>
+      <ul class="files">
+          <li><a href="https://www.zotero.org/download/client/dl?channel=release&amp;platform=win-x64">Zotero (Windows)</a></li>
+          <li><a href="https://www.zotero.org/download/client/dl?channel=release&amp;platform=mac">Zotero (Mac)</a></li>
+          <li><a href="ZotMax.xpi" download="ZotMax.xpi">ZotMax.xpi</a></li>
+          <li>Videos: <a href="video/intro-en.mp4" download>75 seconds</a>, <a href="video/install-en.mp4" download>installation</a>, <a href="video/key-en.mp4" download>get a key</a></li>
+      </ul>
+      <p>A practice paper is built into ZotMax for anyone who has no PDF.</p>
+    </section>
+  </div>
+
+  <section aria-labelledby="plan-en">
+    <h2 id="plan-en">Class plan</h2>
+    <p class="aside">The times are estimates. Go on when the last column is true.</p>
+    <table class="plan">
+      <thead><tr><th scope="col">Minutes</th><th scope="col">Teacher</th><th scope="col">Students</th><th scope="col">Go on when</th></tr></thead>
+      <tbody>
+          <tr><th scope="row">Before class</th><td data-h="Teacher">USB stick for anyone without Zotero</td><td data-h="Students">Install</td><td data-h="Go on when">Zotero opens</td></tr>
+          <tr><th scope="row">0–2</th><td data-h="Teacher">Play the <a href="./?lang=en#video">video</a></td><td data-h="Students">Watch</td><td data-h="Go on when">–</td></tr>
+          <tr><th scope="row">2–7</th><td data-h="Teacher">Show <a href="./?lang=en#install">step 3</a> once on the projector</td><td data-h="Students">Download, install</td><td data-h="Go on when">Everyone sees the ZotMax window</td></tr>
+          <tr class="goal"><th scope="row">7–10</th><td data-h="Teacher">“Choose a PDF…”; no PDF: the practice paper</td><td data-h="Students">Press one button</td><td data-h="Go on when"><strong><span class="tick" aria-hidden="true">✓</span> A green check on every screen</strong></td></tr>
+          <tr><th scope="row">10–15</th><td data-h="Teacher">Walk round; those who are done help a neighbour</td><td data-h="Students">Open the PDF, highlight, press Sync</td><td data-h="Go on when">The sentence is under “My highlights”</td></tr>
+          <tr><th scope="row">15–35 <br><small>optional</small></th><td data-h="Teacher">Play the video “Get a key”, then show the <a href="start.html?lang=en#key">steps</a> and do them together</td><td data-h="Students">Get a key, paste it, draft one note</td><td data-h="Go on when">Not connected after 15 minutes: use an <a href="start.html?lang=en#without-key">AI website</a> instead</td></tr>
+          <tr><th scope="row">35–40 <br><small>optional</small></th><td data-h="Teacher">“Pick one sentence, find it in the paper”</td><td data-h="Students">Check one sentence</td><td data-h="Go on when">Everyone can say whether it was right</td></tr>
+      </tbody>
+    </table>
+    <p class="aside">If someone is stuck, use <a href="start.html?lang=en">Step by step</a>: a picture for every step. Short of time? Getting a key can be homework. To practise appraisal, use the <a href="classroom.html?lang=en">practice exercise</a>: nothing to install, and it works on a phone (<a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/classroom.md">how to teach with it</a>).</p>
+  </section>
+</main>
+</div>
+
+<script>zotmaxPage();</script>
+</body>
+</html>

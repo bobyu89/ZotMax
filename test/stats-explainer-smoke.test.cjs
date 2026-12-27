@@ -2,7 +2,7 @@
 // popup (Zotero.Reader.registerEventListener), the AI call with a mocked fetch, the ZotMax panel's
 // 統計解釋 part with its four parts, an invented number stripped with the warning, the history in the
 // child note, 存到筆記 into the literature note's 「統計筆記」, 再解釋得簡單一點, the cost confirmation,
-// the command, the switch (no button, no network), a missing API key, and shutdown.
+// the command, the switch (no button, no network), no AI connected, and shutdown.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -517,19 +517,24 @@ test("OpenAI works the same way", async () => {
 	assert.deepEqual(env.errors, []);
 });
 
-test("no API key: a clear message in the panel with 打開設定, nothing sent", async () => {
-	let env = await setup({ prefs: { [P + "llm.anthropicKey"]: undefined } });
+test("no AI connected: explaining and simplifying open the window to connect it, nothing sent, nothing left in the panel", async () => {
+	let env = await setup();
 	let { ZB } = env;
 	let { item, pdf } = paper(env);
-	assert.equal(await ZB.statsExplainer.explain({ attachmentID: pdf.id, text: SELECTION, pageLabel: "3" }), null);
-	assert.equal(env.fetches.length, 0);
+	await ZB.statsExplainer.explain({ attachmentID: pdf.id, text: SELECTION, pageLabel: "3", pageIndex: 2, rects: [] });
+	assert.equal(env.fetches.length, 1);
+	await ZB.secrets.clear("anthropicKey");
+	let asked = [];
+	ZB.setup.needAI = (win, opts) => { asked.push([!!win, opts.purpose, opts.item === item]); };
+	panel(env, item).part.querySelector("[data-zb-action=stats-simpler]").click();
+	await until(() => asked.length, "the window");
+	assert.equal(await ZB.statsExplainer.explain({ attachmentID: pdf.id, text: SELECTION, pageLabel: "4" }), null);
+	assert.deepEqual(asked, [[true, "other", true], [true, "other", true]]);
+	assert.equal(env.fetches.length, 1, "nothing sent");
 	let { part } = panel(env, item);
-	let err = part.querySelector("[data-zb-error]");
-	assert.equal(err.textContent, "還沒有設定 AI 的 API key，所以沒辦法解釋。到 設定 → AI 填入 Claude 或 OpenAI 的 key。");
-	assert.ok(part.querySelector("[data-zb-action=stats-settings]"));
-	// 知道了 clears it, and the part goes away (nothing else to show)
-	part.querySelector("[data-zb-action=stats-dismiss]").click();
-	assert.equal(panel(env, item).part, null);
+	assert.equal(part.querySelector("[data-zb-pending]"), null);
+	assert.equal(part.querySelector("[data-zb-error]"), null);
+	assert.equal(ZB.statsExplainer.loadRecord(item).entries.length, 1, "the earlier explanation stays");
 	assert.deepEqual(env.errors, []);
 });
 

@@ -8,8 +8,8 @@
  *
  * Clicking it opens 快速指令… first, then 研究專案頁… (project.js; hidden with its switch), then the commands of the
  * command catalog (commands.js) under the six research stages (1 研究問題 … 6 寫作), then 回報問題… and 試用回饋…,
- * 設定精靈… and 設定…. Which commands show
- * top-level, which sit in a small submenu (a bundle) and which go under 「更多…」 depends on the identity
+ * 開始使用 ZotMax… and 設定…. Until a new user has a first note (setup.js waiting()), 開始使用 ZotMax… is the
+ * first entry instead. Which commands show top-level, which sit in a small submenu (a bundle) and which go under 「更多…」 depends on the identity
  * (features.js) and is decided by stages.js; ⚙️ 完整 shows every command flat. The right-click menus
  * (menus.js) and the palette (palette.js) come from the same catalog and still list every command by
  * stage, so an entry reads and acts the same everywhere; here it acts on the main window's current
@@ -206,7 +206,7 @@
 		// The stages go here (update)
 		let sep = xul(doc, "menuseparator");
 		sep.setAttribute("data-zb-group-separator", "settings");
-		// 回報問題… and 試用回饋… (report.js), then 設定精靈… (always there, so it can be found again), then 設定… last
+		// 回報問題… and 試用回饋… (report.js), then 開始使用 ZotMax… (always there, so it can be found again; update() can move it), then 設定… last
 		let helpSep = xul(doc, "menuseparator");
 		helpSep.setAttribute("data-zb-help-separator", "true");
 		popup.append(sep, ...C().HELP.map(entry => menuitem(doc, win, entry)), helpSep, menuitem(doc, win, C().SETUP), menuitem(doc, win, C().SETTINGS));
@@ -225,6 +225,9 @@
 	 */
 	function update(popup, win = popup.ownerDocument.defaultView) {
 		let doc = popup.ownerDocument;
+		let setup = popup.querySelector(`[data-zb-entry="${C().SETUP.id}"]`);
+		if (ZB().setup && ZB().setup.waiting()) popup.prepend(setup);
+		else popup.querySelector(`[data-zb-entry="${C().SETTINGS.id}"]`).before(setup);
 		let start = popup.querySelector("[data-zb-palette-separator]");
 		let end = popup.querySelector('[data-zb-group-separator="settings"]');
 		while (start.nextElementSibling && start.nextElementSibling !== end) start.nextElementSibling.remove();

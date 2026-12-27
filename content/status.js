@@ -298,7 +298,7 @@
 				}
 				return;
 			}
-			plan.notionPage = await client.findPageByZoteroKey(dsId, plan.key);
+			plan.notionPage = await scope.ZB.main.findNotionPage(client, dsId, plan.key);
 			plan.values.notion = notionStatus(plan.notionPage, schema);
 		}
 		catch (e) {

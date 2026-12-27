@@ -395,6 +395,9 @@
 		return null;
 	}
 
+	/** A paper as the notes name it: its authors and year, else its title. */
+	const paperName = data => records.cite(core.authorNames(data), data.year, language()) || records.short(data.title, 60);
+
 	/**
 	 * Save a highlight as an evidence note. what: { data: adapter.paneData(item), item, att, ann, text, project: { key,
 	 * name } }. The quote is the annotation's own text only: a comment is the student's, and an image, an ink drawing or a
@@ -422,7 +425,7 @@
 		}
 		return create(settings, {
 			type: "evidence", project: project.key, name: project.name, text: what.text,
-			source: `${data.libraryPath}/${data.key}`, paper: records.cite(core.authorNames(data), data.year, language()) || records.short(data.title, 60),
+			source: `${data.libraryPath}/${data.key}`, paper: paperName(data),
 			page: ann.pageLabel, uri: core.annotationURI(data, att, ann), annotation: ann.key,
 			quote: ann.type === "highlight" || ann.type === "underline" ? ann.text : "",
 		}, { literature: literature ? literature.relPath : "" });
@@ -452,6 +455,15 @@
 		if (fresh !== now.text) await write(now.file, fresh);
 		shareProjects(settings);
 		return there(fresh);
+	}
+
+	/** The evidence notes of one paper become another's ("library/KEY"), as its literature note does (main.handOver()). */
+	async function moveToPaper(settings, from, to) {
+		let item = itemFor(to);
+		let paper = item ? paperName(ZB().adapter.paneData(item)) : undefined;
+		for (let record of (await readAll(settings)).records.filter(r => r.source === from)) {
+			await write(record.file, records.revise(await IOUtils.readUTF8(record.file), { source: to, paper }, { lang: language() }));
+		}
 	}
 
 	/** 「寫下我的下一步」: a note of its own, or the pref when there is no notes folder. project: { key, name }. */
@@ -531,6 +543,6 @@
 		newID, dayLabel, deepest, preferred, annotationRef, select,
 		// Zotero
 		enabled, language, keyOf, projectsFor, preferredProject, itemFor,
-		readAll, read, savedAnnotations, save, update, addStep, finishStep, rewordStep, openNote, openSource,
+		readAll, read, savedAnnotations, save, update, moveToPaper, addStep, finishStep, rewordStep, openNote, openSource,
 	};
 });

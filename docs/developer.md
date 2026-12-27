@@ -12,7 +12,7 @@ npm run build    # 產生 dist/zotero-bridge-<version>.xpi 和 site/ 的三個 .
 - **產品與設計**：[PRODUCT.md](../PRODUCT.md)（使用者、定位、原則）、[DESIGN.md](../DESIGN.md)（設定頁與網站的視覺規範）。功能開關的目錄在 `content/features.js`，Fluent 字串在 `locale/*/zotero-bridge.ftl`，英文版的對照表在 `locale/en-US/catalog/`（見[英文版](#英文版)），預設值在 `prefs.js`。
 - **發布新版本**：改 `manifest.json` 的 `version` → `npm run build`（`.xpi`、`updates.json` 和 `site/ZotMax-*.zip` 都要提交；`test/release.test.cjs` 會檢查它們和原始碼一致）→ 推送到 `main`，GitHub Actions（`release.yml`）建立 Release，Zotero 自動更新。已發布版本在 `updates.json` 的項目不可更動。
 - **Zotero 11 的文獻庫分頁**：一個視窗可以有好幾個文獻庫分頁，各有自己的工具列，而且比 `onMainWindowLoad` 晚出現。要改文獻庫畫面的東西放在 `bootstrap.js` 的 `onLibraryViewLoad`／`onLibraryViewUnload`；只有第一個分頁保留原本的元素 ID，其他的 ID 後面會加分頁 ID（class 相同），所以找元素用 `libraryView.getElement(id)`，CSS 用 class。Zotero 10 不會呼叫這兩個 hook。
-- **Zotero 出新的大版本**：在新版 beta 上安裝外掛，照[安裝精靈](https://bobyu89.github.io/ZotMax/)第 7 步試跑一篇文獻、一次文獻比較表；沒問題就執行 `npm run compat -- 12.*`（以 Zotero 12 為例；`test/e2e/harness/manifest.json` 和 `e2e.yml` 的版本範圍也要一起改），把 `manifest.json` 與 `updates.json` 推到 `main`，已安裝的使用者檢查更新後就會恢復啟用，不用發新版。有問題就修正後發新版。依 Zotero 規定，相容版本只能宣告到目前已測試的大版本。
+- **Zotero 出新的大版本**：在新版 beta 上安裝外掛，用「開始使用 ZotMax」做一篇筆記、再跑一次文獻比較表；沒問題就執行 `npm run compat -- 12.*`（以 Zotero 12 為例；`test/e2e/harness/manifest.json` 和 `e2e.yml` 的版本範圍也要一起改），把 `manifest.json` 與 `updates.json` 推到 `main`，已安裝的使用者檢查更新後就會恢復啟用，不用發新版。有問題就修正後發新版。依 Zotero 規定，相容版本只能宣告到目前已測試的大版本。
 
 ## 檔案地圖
 
@@ -25,17 +25,18 @@ npm run build    # 產生 dist/zotero-bridge-<version>.xpi 和 site/ 的三個 .
 | `content/commands.js` | 指令目錄（另有不屬於任何階段的 `PROJECT`「研究專案頁…」，在工具列、分類右鍵、快速指令的第一項）：每個指令的階段（六個研究階段）、開關、作用對象、搜尋關鍵字；工具列、右鍵選單、快速指令都由它產生 |
 | `content/menus.js` | 條目與分類右鍵的「ZotMax ▸」子選單、工具選單（設定、快速指令、批次項目） |
 | `content/palette.js`／`palette.xhtml`／`.css` | 快速指令視窗：搜尋、鍵盤操作、不能用的原因、快捷鍵 |
-| `content/setup.js`／`setup.xhtml`／`.css` | 首次設定精靈：第一次安裝時自動開啟一次、第一題選身分、每步確認才存、筆記放哪裡（Obsidian、一般資料夾、Notion、兩個都要、先不用）、試同步一篇、「完成」的筆記設定與研究專案頁；0.43 以前的使用者一次性的「選單改成研究的六個階段」視窗 |
-| `content/stages.js` | 工具列依身分的版面（純函式）：每個階段最上層的指令與小子選單（每階段 ≤ 3、整個選單 ≤ 18）、需要時才出現的項目、復原跟著原指令、「更多…」；`VIA_PROJECT`（更新研究儀表板、開啟群島地圖）在「研究專案頁」開著時不放進 🎓／🩺 的「更多…」，由研究專案頁的按鈕取代（關掉時回到「更多…」） |
+| `content/setup.js`／`setup.xhtml`／`.css` | 「開始使用 ZotMax」視窗：選一篇論文、筆記做好了、接上 AI、筆記放在哪裡；第一次安裝時自動開啟一次。`SIGN_IN_READY` 決定 OpenRouter 用登入還是貼上 key；改成 true 時，`docs/guide/setup.md` 和 `en/setup.md` 各有一段要換（文字在那一段前面的註解裡） |
+| `content/first-paper.js` | 從 PDF 到第一份筆記：決定筆記位置、匯入、查書目（最多 30 秒）、寫筆記；`content/practice/` 是虛構的練習論文 |
+| `content/stages.js` | 工具列選單的版面（純函式；標準的一套，加上 1.5.0 以前選過「臨床 EBP 報告」「完整」的人保留的兩套）：每個階段最上層的指令與小子選單（每階段 ≤ 3、整個選單 ≤ 18）、需要時才出現的項目、復原跟著原指令、「更多…」；`VIA_PROJECT`（更新研究儀表板、開啟群島地圖）在「研究專案頁」開著時不放進「更多…」，由研究專案頁的按鈕取代（關掉時回到「更多…」） |
 | `content/project.js`／`project.xhtml`／`.css` | 研究專案頁：一個分類（含子分類）的六階段模型（純函式 `model`：狀態、你現在在、下一步、做好的東西）、唯讀的資料收集（`gather`，不連網、不呼叫 AI、不寫檔）、視窗（只有「我的下一步」的「儲存」和「做完了」會寫，經由 evidence-notes.js），以及主題頁的「🧭 研究專案：六個階段」區塊（`markdownBlock`／`blockFor`） |
 | `content/records.js` | 證據摘記、主張、下一步、想法的檔案格式：產生、讀取、修改、檔名（純函式；沒有 Zotero 或 Obsidian 的 API）。Zotero 外掛和 Obsidian 外掛用同一份，見[證據摘記的檔案格式](#證據摘記的檔案格式) |
 | `content/evidence-notes.js` | 「證據摘記與下一步」的 Zotero 端：一篇文獻屬於哪些研究專案、把劃線存成證據摘記、讀出一個專案（含子分類）的摘記和主張、下一步的新增、修改、做完；沒有筆記資料夾時，下一步存在偏好設定 `evidenceNotes.steps`。不刪檔案、不連網、不呼叫 AI |
 | `content/companion.js` | 設定頁的「安裝 Obsidian 外掛」：比對 vault 裡的版本、按了才寫入 `.obsidian/plugins/zotmax/` 的三個檔案，不降版、不改 Obsidian 的外掛清單；vault 裡有這個外掛時，把 Zotero 分類寫進 `ZotMax/projects.json` |
 | `obsidian/` | 選用的 Obsidian 外掛：`plugin.cjs`（側欄、指令、兩種語言的文字）、`styles.css`（只用 Obsidian 的變數）、`manifest.json`；`starter/` 是課堂資料夾的筆記（zh-TW、en-US）和 Obsidian 設定 |
 | `content/checklist.js`／`checklist.xhtml`／`.css` | 勾選清單視窗：主題搜尋機器人與引文追蹤的候選，勾選後只改清單筆記裡 `[ ]`／`[x]` 那一個字元（`setTicks`，純函式）、匯入勾選的文獻 |
-| `content/toolbar.js`／`.css` | 工具列的 ZotMax 按鈕：快速指令、研究專案頁、依 stages.js 排出六個階段與「更多…」、依開關與身分即時更新、方向鍵焦點 |
-| `content/features.js` | 功能開關目錄（六個階段、附屬與選用標記）、三種身分（開關值、差異、套用與復原、最接近的身分）、一次性升級遷移（`features.version` 15：既有設定檔的 `feature.evidenceNotes` 寫成關閉；14：寫入 `feature.projectPage`，有 vault 時寫入 `notes.app` = `obsidian`）、依開關隱藏選單 |
-| `content/preferences.xhtml`／`.js`／`.css` | 設定頁（「功能」的身分卡片與進階：逐項開關、依開關收合的區段；「同步」的筆記資料夾：Obsidian vault 或一般資料夾） |
+| `content/toolbar.js`／`.css` | 工具列的 ZotMax 按鈕：快速指令、研究專案頁、依 stages.js 排出六個階段與「更多…」、依開關即時更新、方向鍵焦點 |
+| `content/features.js` | 功能開關目錄（六個階段、附屬與選用標記）、標準設定（內部名稱 `graduate`）與以前的兩種身分（開關值、差異、套用與復原）、一次性升級遷移（`features.version` 15：既有設定檔的 `feature.evidenceNotes` 寫成關閉；14：寫入 `feature.projectPage`，有 vault 時寫入 `notes.app` = `obsidian`）、依開關隱藏選單 |
+| `content/preferences.xhtml`／`.js`／`.css` | 設定頁（「功能」的開關與「回到標準設定…」、依開關收合的區段；「同步」的筆記資料夾：Obsidian vault 或一般資料夾） |
 | `content/zotero-adapter.js` | 讀取條目、註記、全文、APA；存 AI 筆記 |
 | `content/llm.js` | 筆記模板、評讀與結構化資料的提示詞、JSON 解析、服務商表、Claude／OpenAI／OpenRouter API（重試、用量、OpenRouter 免費額度） |
 | `content/manual-ai.js`／`manual-ai.xhtml`／`.css` | 網頁版 AI（複製貼上）：提示詞、整理與檢查貼回的回答（純函式）、視窗、存成 AI 筆記 |
@@ -83,7 +84,7 @@ npm run build    # 產生 dist/zotero-bridge-<version>.xpi 和 site/ 的三個 .
 | `content/defense-questions.js` | 口試問題庫：依專案狀態出題的規則與出處、口試準備筆記（回答的標題只加不改；純函式） |
 | `content/draft-check.js` | 草稿綜整健檢：段落、Pandoc 與 APA 引文、第一作者＋年份對照、五項檢查、健檢筆記與「忽略這一項」（純函式）、對話框 |
 | `content/gap-cards.js` | 缺口論證卡：可以論證的缺口、PubMed 檢索式、卡片的事實區塊與你的回答、狀態、主題頁的缺口行（純函式）、對話框、PubMed 筆數、儀表板更新時離線重算 |
-| `site/` | GitHub Pages：安裝精靈、課堂練習（`classroom.html`、`lesson.js`，中英文同一頁）、快速搜尋、評讀表；`ZotMax-Obsidian.zip`、`ZotMax-Class.zip`、`ZotMax-Class-en.zip` 由 `npm run build` 產生，要進版控（部署時把 `content/appraisal-tools.js` 和 `content/query-check.js` 複製進去，複本不進版控） |
+| `site/` | GitHub Pages：首頁（安裝三步）、一步一步做（`start.html`，每一步的圖在 `img/start/`）、給老師的一頁（`teach.html`）、課堂練習（`classroom.html`、`lesson.js`，中英文同一頁）、快速搜尋、評讀表；`ZotMax-Obsidian.zip`、`ZotMax-Class.zip`、`ZotMax-Class-en.zip` 由 `npm run build` 產生，要進版控（部署時把 `dist/` 的 .xpi 複製成 `site/ZotMax.xpi`，把 `content/appraisal-tools.js` 和 `content/query-check.js` 複製進去，複本不進版控） |
 | `research-brain/` | Claude Code／Codex CLI 研究大腦設定檔 |
 | `test/` | `*.test.cjs`（`npm test`）、`e2e/`（真實 Zotero）、`live/check-links.mjs`（外部連線檢查，不在 `npm test` 內） |
 
@@ -163,11 +164,11 @@ cssclasses: ["zotmax-record"]
 - 中文文獻補強：一筆資料凌亂的中文條目（民國年、全形頁碼、兩位作者擠一格、DOI 在「其他」欄、語言空白）在確認視窗套用後欄位正確、存進資料庫，復原後回到原樣，測完刪除
 - 條目窗格顯示 AI 筆記；設定頁能開啟、值與已存的 token 正確，關閉後新輸入的 key 有存下
 - 工具列按鈕的位置、名稱、圖示、方向鍵；選單依六個階段、小子選單和「更多…」排，依開關顯示；關掉「工具列按鈕」即時隱藏
-- 首次設定精靈從「身分」開始；設定頁「功能」的身分卡片；PICO 兩個視窗的樣式（`export-window.css`）有載入
+- 「開始使用 ZotMax」視窗；設定頁「功能」的「回到標準設定…」；PICO 兩個視窗的樣式（`export-window.css`）有載入
 - 網頁版 AI：視窗從 `chrome://zotero-bridge/` 打開、樣式有載入，「複製提示詞」含這篇的資料，貼回的回答即時檢查後存成 AI 子筆記並同步到 Obsidian
 - 整理 vault：把前面測試寫出的平鋪 vault 搬到 `10 文獻/<分類>`、`00 首頁`、`90 系統`，使用者自己的連結跟著改，之後的同步寫在新位置
 - 停用再啟用外掛：選單、區塊、FTL、工具列按鈕都清掉再註冊回來
-- 英文版：新的設定檔直接是英文、精靈切換語言後停在同一步；同步寫出的檔案、選單、設定頁和快速指令沒有中文；切換語言後同一篇筆記換語言、不重複
+- 英文版：新的設定檔直接是英文、「開始使用 ZotMax」視窗切換語言後停在同一個畫面；同步寫出的檔案、選單、設定頁和快速指令沒有中文；切換語言後同一篇筆記換語言、不重複
 
 Zotero 10.0.6 每註冊一次外掛的語系檔就會在主控台記一筆 `uncaught exception: undefined`（不裝外掛時一樣會發生，由 baseline 驗證），不算外掛的錯誤。Zotero 的背景搜尋索引在測試期間關掉：測試用的掃描版 PDF 索引不了，它幾秒後會在主控台記「Full-text index queues aren't draining」，落在剛好在跑的測試上；外掛不使用這個索引。
 
@@ -183,7 +184,7 @@ Zotero 10.0.6 每註冊一次外掛的語系檔就會在主控台記一筆 `unca
 ## 使用說明怎麼寫
 
 - `README.md` 只有一頁（約 120 行以內）：是什麼、安裝、第一次打開、六個階段、研究專案頁、沒有 Obsidian 也可以、費用與隱私、去哪裡找幫忙。兩個舊的深層連結標題「Word 的中文 APA 引用」「評讀表網頁」留著當指標（Word 引用樣式檔和評讀表網頁連到它們）。
-- 詳細說明在 `docs/guide/`：每個研究階段一頁（`1-question.md` … `6-write.md`），加上 `setup.md`、`project-page.md`、`evidence-notes.md`、`classroom.md`（給老師）、`sync-github.md`、`faq.md`、`changelog.md`。每一頁開頭先講結論，再列指令在三種身分的位置、開關、沒有 Obsidian 時的差異和一個虛構資料的例子。
+- 詳細說明在 `docs/guide/`：每個研究階段一頁（`1-question.md` … `6-write.md`），加上 `setup.md`、`project-page.md`、`evidence-notes.md`、`classroom.md`（給老師）、`sync-github.md`、`faq.md`、`changelog.md`。每一頁開頭先講結論，再列指令的位置、開關、沒有 Obsidian 時的差異和一個虛構資料的例子。
 - 英文說明在 `docs/guide/en/`，檔名和中文版相同。改了中文頁的事實、按鈕或開關，就在同一個 PR 改英文頁。按鈕、設定、標籤和資料夾名稱照英文版介面（`locale/en-US/catalog/*.json`、`zotero-bridge.ftl`），不要自己翻。只和中文文獻有關的內容，英文頁只寫幾句並連到中文頁。英文截圖放 `docs/images/en/`。
 - 圖片放在 `docs/images/`，說明頁用 `../images/x.png`。程式、CSL 檔或網站連到的標題，文字不要改（GitHub 依標題文字產生錨點）。
 - 範例一律用虛構的資料；學術主張照舊用 APA 格式附出處。

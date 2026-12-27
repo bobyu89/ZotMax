@@ -731,7 +731,7 @@ test("開啟群島地圖 with 群島地圖 off says where to turn it on (主題�
 			},
 		};
 		assert.equal(await P.openForCollection({ path: "碩論" }), null);
-		assert.deepEqual(notes, [["ZotMax：群島地圖", "群島地圖已關閉：到 設定 → ZotMax → 功能 → 進階：逐項開關 →「主題頁與研究儀表板」底下打開「群島地圖」。"]]);
+		assert.deepEqual(notes, [["ZotMax：群島地圖", "群島地圖已關閉：到 設定 → ZotMax → 功能 →「主題頁與研究儀表板」底下打開「群島地圖」。"]]);
 		assert.deepEqual(asked, []);
 		assert.equal(updates, 0);
 	}

@@ -14,36 +14,36 @@ The literature comparison and the literature review draft do call AI. What you g
 
 ## Where the commands are
 
-| Command | 🎓 Thesis (graduate student) | 🩺 Clinical EBP report | ⚙️ Complete | Right-click ZotMax ▸ |
-|---|---|---|---|---|
-| Check my draft… | 6 Writing | — | 6 Writing | — |
-| Gap argument cards (current collection)… | 6 Writing | — | 6 Writing | Collection |
-| Generate Progress Report (for Advisor); Decision log: add an entry…; Defense questions: update the prep note | 6 Writing › Progress report and advisor ▸ | — | 6 Writing | — |
-| Export PICO table (selected items or collection)… | More… | 6 Writing | 6 Writing | Items, collection |
-| Install the Chinese APA style for Word | More… | 6 Writing | 6 Writing | — |
-| Create Literature Comparison (AI) | More… | — | 6 Writing | Items, collection |
-| Export Bibliography to Obsidian; Export Bibliography of Selected Collection | More… | More… | 6 Writing | Collection |
-| Draft Literature Review (AI) | — | — | 6 Writing | Items, collection |
-| Update Research Dashboard; Open Island Map (Selected Collection) | Buttons on the project page | — | 6 Writing | Collection (island map) |
-| Build a Planet: Split This Collection into Islands…; Update Concept Notes | More… | — | 6 Writing | Collection (build a planet) |
+| Command | Toolbar, ZotMax button | Right-click ZotMax ▸ |
+|---|---|---|
+| Check my draft… | 6 Writing | — |
+| Gap argument cards (current collection)… | 6 Writing | Collection |
+| Generate Progress Report (for Advisor); Decision log: add an entry…; Defense questions: update the prep note | 6 Writing › Progress report and advisor ▸ | — |
+| Export PICO table (selected items or collection)… | More… | Items, collection |
+| Install the Chinese APA style for Word | More… | — |
+| Create Literature Comparison (AI) | More… | Items, collection |
+| Export Bibliography to Obsidian; Export Bibliography of Selected Collection | More… | Collection |
+| Draft Literature Review (AI) | — | Items, collection |
+| Update Research Dashboard; Open Island Map (Selected Collection) | Buttons on the project page | Collection (island map) |
+| Build a Planet: Split This Collection into Islands…; Update Concept Notes | More… | Collection (build a planet) |
 
-“—” means the feature is off by default for that identity. Turn its switch on and the command appears under “More…”. Quick Commands… (`Ctrl+Shift+P`, macOS `⇧⌘P`) finds every command, whatever your identity.
+“—” means the feature is off in the standard settings. Turn its switch on and the command appears under “More…”. Quick Commands… (`Ctrl+Shift+P`, macOS `⇧⌘P`) finds every command.
 
 ## Switches
 
-The switches are in Settings → ZotMax → Features → “Advanced: each switch”.
+The switches are in Settings → ZotMax → Features.
 
-| Switch | 🎓 | 🩺 | ⚙️ | Notes |
-|---|:-:|:-:|:-:|---|
-| Draft synthesis check | ✅ | — | ✅ | No AI |
-| Progress report | ✅ | — | ✅ | The report itself uses no AI; the “Period summary” is an AI option you tick separately |
-| ↳ Advisor meetings | ✅ | — | ✅ | No AI |
-| Comparison table | ✅ | — | ✅ | AI · paid; runs only when you click, and asks you to confirm the cost first |
-| Gap argument cards | ✅ | — | ✅ | Needs “Topic pages and dashboard”; counting PubMed records goes online |
-| Literature review draft | — | — | ✅ | Optional · AI · paid |
-| Bibliography file | ✅ | ✅ | ✅ | |
-| Chinese APA | ✅ | ✅ | ✅ | Only matters for papers written in Chinese |
-| Topic pages and dashboard | ✅ | — | ✅ | The literature review outline by island is on the topic page (see [Project page, home page and topic pages](project-page.md)) |
+| Switch | Standard | Notes |
+|---|:-:|---|
+| Draft synthesis check | ✅ | No AI |
+| Progress report | ✅ | The report itself uses no AI; the “Period summary” is an AI option you tick separately |
+| ↳ Advisor meetings | ✅ | No AI |
+| Comparison table | ✅ | AI · paid; runs only when you click, and asks you to confirm the cost first |
+| Gap argument cards | ✅ | Needs “Topic pages and dashboard”; counting PubMed records goes online |
+| Literature review draft | — | Optional · AI · paid |
+| Bibliography file | ✅ | |
+| Chinese APA | ✅ | Only matters for papers written in Chinese |
+| Topic pages and dashboard | ✅ | The literature review outline by island is on the topic page (see [Project page, home page and topic pages](project-page.md)) |
 
 Claims have no switch of their own: you write them in the optional [Obsidian plugin](evidence-notes.md#install-the-obsidian-plugin).
 
@@ -74,12 +74,12 @@ Mei's project page has reached “6 Writing”.
 ## At a glance
 
 - **Claims** (optional, needs the Obsidian plugin, no AI): one sentence you can stand behind, with evidence notes that support it, contradict it, are indirect or are not comparable. They are listed on the project page under “6 Writing”. See [Evidence notes and claims](evidence-notes.md#write-a-claim).
-- **Draft synthesis check** (on by default for 🎓 and ⚙️, no AI): looks for paragraphs that each cover one paper, several citations without comparison, and wording stronger than the evidence. It asks one question per item and never changes your draft. See [below](#draft-synthesis-check).
-- **Gap argument cards** (on by default for 🎓 and ⚙️, no AI): a card for a research gap on your topic page. First you make sure you haven't missed any studies, then you write why the gap matters. See [below](#gap-argument-cards).
-- **Progress report** (on by default for 🎓 and ⚙️): what you read between two meetings, how the PRISMA counts changed, how many words you wrote, and your next goals. It uses data from Zotero and your vault and **needs no AI**; an AI summary is optional. → ZotMax button or Quick Commands → **Generate Progress Report (for Advisor)**
-- **Advisor meetings** (on by default for 🎓 and ⚙️, no AI): candidate questions for your advisor in the progress report window, a decision log that is only added to, defense questions, and “Do this today” on the home page (needs weekly quests). See [below](#advisor-meetings).
-- **Literature comparison** (on by default for 🎓 and ⚙️; runs only when you click, after you confirm the cost): choose 2 or more papers, or a whole collection. AI reads the AI notes and makes a comparison table, themes, methodological quality and research gaps, saved to Obsidian, a standalone Zotero note and a Notion page. → **Create Literature Comparison (AI)**
-- **Literature review draft** (optional; on by default only for ⚙️): turns a collection into a first draft of a literature review chapter, from the research question and outline you give. AI can cite only by [S#] labels, which ZotMax replaces with citekeys. You also get a checklist of numbers to verify and a Pandoc command. → **Draft Literature Review (AI)**
+- **Draft synthesis check** (on by default, no AI): looks for paragraphs that each cover one paper, several citations without comparison, and wording stronger than the evidence. It asks one question per item and never changes your draft. See [below](#draft-synthesis-check).
+- **Gap argument cards** (on by default, no AI): a card for a research gap on your topic page. First you make sure you haven't missed any studies, then you write why the gap matters. See [below](#gap-argument-cards).
+- **Progress report** (on by default): what you read between two meetings, how the PRISMA counts changed, how many words you wrote, and your next goals. It uses data from Zotero and your vault and **needs no AI**; an AI summary is optional. → ZotMax button or Quick Commands → **Generate Progress Report (for Advisor)**
+- **Advisor meetings** (on by default, no AI): candidate questions for your advisor in the progress report window, a decision log that is only added to, defense questions, and “Do this today” on the home page (needs weekly quests). See [below](#advisor-meetings).
+- **Literature comparison** (on by default; runs only when you click, after you confirm the cost): choose 2 or more papers, or a whole collection. AI reads the AI notes and makes a comparison table, themes, methodological quality and research gaps, saved to Obsidian, a standalone Zotero note and a Notion page. → **Create Literature Comparison (AI)**
+- **Literature review draft** (optional; off by default): turns a collection into a first draft of a literature review chapter, from the research question and outline you give. AI can cite only by [S#] labels, which ZotMax replaces with citekeys. You also get a checklist of numbers to verify and a Pandoc command. → **Draft Literature Review (AI)**
 - **PICO table**: one table of your selected papers or collection, exported as a note, a CSV and an HTML file that Word opens. See [below](#pico-table).
 - **Chinese APA**: only for papers written in Chinese. See [below](#chinese-apa).
 - **Research brain**: [`research-brain/`](../../../research-brain/README.md) is a set of Claude Code / Codex CLI files for your Obsidian vault. Its slash commands work across papers (`/lit-compare`, `/research-gaps`, `/lit-review-draft`, `/inbox-triage`, `/review-prisma`). The plugin does the fixed steps for each paper; the research brain helps you think across papers.
@@ -116,7 +116,7 @@ ZotMax lists only questions and papers. You write the paragraphs.
 
 ## Gap argument cards
 
-“No one has studied this combination yet” doesn't mean the gap is worth studying. A gap argument card takes one gap and asks you to make sure you haven't missed any studies, then to write why it matters. It uses no AI. It is on by default for 🎓 and ⚙️ (switch “Gap argument cards”; needs “Topic pages and dashboard”). Counting PubMed records connects to NCBI.
+“No one has studied this combination yet” doesn't mean the gap is worth studying. A gap argument card takes one gap and asks you to make sure you haven't missed any studies, then to write why it matters. It uses no AI. It is on by default (switch “Gap argument cards”; needs “Topic pages and dashboard”). Counting PubMed records connects to NCBI.
 
 **Which gaps.** Only the two kinds you can argue for:
 
@@ -166,7 +166,7 @@ ZotMax doesn't judge whether a gap is worth studying.
 
 ## Draft synthesis check
 
-A common problem in literature reviews is going paper by paper: one paragraph each, no synthesis. This check looks only at the shape of the writing and asks one question per item. It **doesn't change your draft, judge whether the content is right, or give a score**. It uses no AI and stays offline. It is on by default for 🎓 and ⚙️ (switch “Draft synthesis check”).
+A common problem in literature reviews is going paper by paper: one paragraph each, no synthesis. This check looks only at the shape of the writing and asks one question per item. It **doesn't change your draft, judge whether the content is right, or give a score**. It uses no AI and stays offline. It is on by default (switch “Draft synthesis check”).
 
 **How to start.** ZotMax button or Quick Commands → **Check my draft…**, then choose a source and click “Start Check”.
 
@@ -239,9 +239,9 @@ ZotMax button or Quick Commands → **Generate Progress Report (for Advisor)** c
 
 Before a meeting, decide what to ask. Afterwards, record what was decided. Before your defense, prepare for the committee's questions. ZotMax sorts your own appraisal, screening and GRADE records by fixed rules, **with no AI and no network**. What to ask and how to answer is up to you.
 
-It is on by default for 🎓 and ⚙️ (switch “Advisor meetings”, below “Progress report”). You can turn each part off in Settings → ZotMax → AI → Advisor meetings.
+It is on by default (switch “Advisor meetings”, below “Progress report”). You can turn each part off in Settings → ZotMax → AI → Advisor meetings.
 
-**Candidate questions for my advisor** (in the progress report window; for 🩺, turn on “Progress report” first)
+**Candidate questions for my advisor** (in the progress report window)
 
 They come from these places, in this order:
 

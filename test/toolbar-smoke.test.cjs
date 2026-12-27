@@ -518,6 +518,31 @@ test("menu, fresh profile (🎓): 快速指令… first, captions 1–6, exactly
 	assert.deepEqual(env.errors, []);
 });
 
+test("開始使用 ZotMax…: next to 設定… for everyone; the first entry only while a new user has no note yet", async () => {
+	let env = await setup();
+	let { ZB } = env;
+	let top = () => [...openMenu(env).popup.children].map(el => el.getAttribute("data-zb-entry") || (el.localName === "menuseparator" ? "—" : "…"));
+	// Someone who had ZotMax before 1.5.0 never gets the pref: the old place
+	assert.equal(ZB.setup.waiting(), false);
+	let before = top();
+	same(before.slice(0, 3), ["palette", "project", "—"]);
+	same(before.slice(-6), ["—", "report-issue", "trial-feedback", "—", "setup-wizard", "settings"]);
+	// A new user: first, and everything else where it was
+	env.prefStore[P + "setup.firstNote"] = "waiting";
+	let waiting = top();
+	assert.equal(waiting[0], "setup-wizard");
+	same(waiting.slice(1), before.filter(id => id !== "setup-wizard"));
+	// It opens the window at the screen that fits
+	let opened = [];
+	ZB.setup.open = (win, opts) => { opened.push([win === env.win, opts.screen]); };
+	openMenu(env).popup.querySelector('[data-zb-entry="setup-wizard"]').dispatchEvent(new env.win.Event("command", { bubbles: true }));
+	same(opened, [[true, "auto"]]);
+	// The first note is there: back to its place, the same menu, without a restart
+	ZB.setup.noteWritten();
+	same(top(), before);
+	assert.deepEqual(env.errors, []);
+});
+
 test("switches: turning on 文獻探討草稿 puts it in 更多… without a restart; hidden entries, one-item and empty bundles, empty stages", async () => {
 	let env = await setup();
 	let F = env.ZB.features;

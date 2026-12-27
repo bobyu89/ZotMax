@@ -6,24 +6,24 @@
 
 ## Where the commands are
 
-| Command | 🎓 Thesis (graduate student) | 🩺 Clinical EBP report | ⚙️ Complete | Right-click, ZotMax ▸ |
-|---|---|---|---|---|
-| Topic search bot: search now, import ticked papers, set up or edit | 3 Daily new papers › New papers inbox ▸ | — | 3 Daily new papers | collection |
-| Check for New Papers (PubMed Watch) | New papers inbox ▸ (once switched on) | — | 3 Daily new papers | — |
-| Check Chinese Item Data (Selected Items or Collection)… | 3 Daily new papers | 3 Daily new papers | 3 Daily new papers | items, collection |
-| Auto-classify Items (Selected Items or Collection)…, Undo Last Classification | — | — | 3 Daily new papers | items, collection |
+| Command | Toolbar, ZotMax button | Right-click, ZotMax ▸ |
+|---|---|---|
+| Topic search bot: search now, import ticked papers, set up or edit | 3 Daily new papers › New papers inbox ▸ | collection |
+| Check for New Papers (PubMed Watch) | New papers inbox ▸ (once switched on) | — |
+| Check Chinese Item Data (Selected Items or Collection)… | 3 Daily new papers | items, collection |
+| Auto-classify Items (Selected Items or Collection)…, Undo Last Classification | — | items, collection |
 
-“—” in an identity's column means that the feature is off by default for that identity. Once you turn it on, it appears under “More…”. Quick Commands (`Ctrl+Shift+P`, macOS `⇧⌘P`) finds every command, whatever your identity. The “3 Daily new papers” card on the project page also has the buttons “Go through the n papers to review” and “Set up a daily PubMed bot”.
+“—” means that the feature is off in the standard settings. Once you turn it on, it appears under “More…”. Quick Commands (`Ctrl+Shift+P`, macOS `⇧⌘P`) finds every command. The “3 Daily new papers” card on the project page also has the buttons “Go through the n papers to review” and “Set up a daily PubMed bot”.
 
 ## Switches
 
-| Switch | 🎓 | 🩺 | ⚙️ | Notes |
-|---|:-:|:-:|:-:|---|
-| Topic search bot | ✅ | — | ✅ | Connects to PubMed and OpenAlex; no AI |
-| ↳ PubMed watch | — | — | ✅ | Watches you have saved keep working; for a new topic, use the bot |
-| Chinese record check | ✅ | ✅ | ✅ | No network, no AI |
-| Auto-classification | — | — | ✅ | Optional |
-| ↳ AI topic classification | — | — | ✅ | Optional · AI · paid |
+| Switch | Standard | Notes |
+|---|:-:|---|
+| Topic search bot | ✅ | Connects to PubMed and OpenAlex; no AI |
+| ↳ PubMed watch | — | Watches you have saved keep working; for a new topic, use the bot |
+| Chinese record check | ✅ | No network, no AI |
+| Auto-classification | — | Optional |
+| ↳ AI topic classification | — | Optional · AI · paid |
 
 **Without Obsidian**: the bot's list of papers to review is a Markdown file in your notes folder. With a plain folder, you tick papers in ZotMax's **Checklist** window (you don't have to edit `- [ ]` yourself). If you have no notes folder at all, ZotMax asks you to choose one when you set up a bot, and the card on the project page says “The bot's list needs a notes folder”. The Chinese record check and auto-classification only change Zotero, so they need no notes folder.
 
@@ -44,13 +44,13 @@ Mei's collection “Falls in older adults” already has a PICO question card:
 
 ## At a glance
 
-- **Topic search bot** (on by default for 🎓 and ⚙️; toolbar, “3 Daily new papers” → “New papers inbox ▸”): turns your topic into your own search bot. Save a search string (taken from the PICO question card by default) and a few core papers. The bot searches PubMed every day and looks for new studies citing the core papers every week. It scores them against your PICO, writes the reasons, and lists them as a checklist in Obsidian. **Only papers you tick are imported**, and no AI is used. If the collection has a GRADE table, new systematic reviews and RCTs that may affect it are marked “🔔” and listed first. → right-click a collection → **ZotMax ▸ Topic Search Bot: Set Up or Edit (Selected Collection)…**
+- **Topic search bot** (on by default; toolbar, “3 Daily new papers” → “New papers inbox ▸”): turns your topic into your own search bot. Save a search string (taken from the PICO question card by default) and a few core papers. The bot searches PubMed every day and looks for new studies citing the core papers every week. It scores them against your PICO, writes the reasons, and lists them as a checklist in Obsidian. **Only papers you tick are imported**, and no AI is used. If the collection has a GRADE table, new systematic reviews and RCTs that may affect it are marked “🔔” and listed first. → right-click a collection → **ZotMax ▸ Topic Search Bot: Set Up or Edit (Selected Collection)…**
 
-- **PubMed watch** (on by default only for ⚙️ Complete; its switch is under the topic search bot): save a PubMed search string (with MeSH if you like). By hand or on a schedule, new papers are imported into a collection with Zotero's own importer, without duplicates, and listed in a daily note in Obsidian. After “Test the Search” you get a “Search string check” (only for search strings you wrote or edited) and “Add to the Search Log”. → ZotMax button, “3 Daily new papers” → “New papers inbox ▸”, or Quick Commands → **Check for New Papers (PubMed Watch)**; settings in Settings → ZotMax → Find literature → PubMed watch
+- **PubMed watch** (off by default; its switch is under the topic search bot): save a PubMed search string (with MeSH if you like). By hand or on a schedule, new papers are imported into a collection with Zotero's own importer, without duplicates, and listed in a daily note in Obsidian. After “Test the Search” you get a “Search string check” (only for search strings you wrote or edited) and “Add to the Search Log”. → ZotMax button, “3 Daily new papers” → “New papers inbox ▸”, or Quick Commands → **Check for New Papers (PubMed Watch)**; settings in Settings → ZotMax → Find literature → PubMed watch
 
 - **Chinese record check**: finds errors in the data of Chinese-language papers imported from Taiwan's databases. If you only cite papers in English, you don't need it. See [Chinese paper clean-up](#chinese-paper-clean-up).
 
-- **Auto-classification**: suggests Zotero sub-collections for your papers (e.g. `Auto-classified/Study design/RCT`) by study design and evidence level, by topics you list, by rules you write and by PICO. Each suggestion shows its source and how confident it is. Nothing is written to Zotero until you tick suggestions and click “Apply”. It only creates sub-collections and adds papers; it never takes papers out or changes your own collections. ZotMax button or Quick Commands → **Undo Last Classification** takes back a whole run. Judging topics needs an AI (switch “AI topic classification”). This feature is optional and on by default only for ⚙️ Complete. → toolbar, “3 Daily new papers” (🎓 and 🩺: under “More…”); right-click items or a collection; Settings → ZotMax → Organise → Auto-classification
+- **Auto-classification**: suggests Zotero sub-collections for your papers (e.g. `Auto-classified/Study design/RCT`) by study design and evidence level, by topics you list, by rules you write and by PICO. Each suggestion shows its source and how confident it is. Nothing is written to Zotero until you tick suggestions and click “Apply”. It only creates sub-collections and adds papers; it never takes papers out or changes your own collections. ZotMax button or Quick Commands → **Undo Last Classification** takes back a whole run. Judging topics needs an AI (switch “AI topic classification”). This feature is optional and off by default. → once it is on: toolbar, under “More…”; right-click items or a collection; Settings → ZotMax → Organise → Auto-classification
 
 ## Topic search bot
 

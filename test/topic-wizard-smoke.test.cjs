@@ -121,6 +121,7 @@ function makeEnv({ prefs, fetch }) {
 		readUTF8: async p => fsp.readFile(p, "utf8"),
 		writeUTF8: async (p, t) => fsp.writeFile(p, t, "utf8"),
 		makeDirectory: async p => fsp.mkdir(p, { recursive: true }),
+		remove: async p => fsp.rm(p, { force: true }),
 		getChildren: async p => (await fsp.readdir(p)).map(name => path.join(p, name)),
 		stat: async (p) => {
 			let st = await fsp.stat(p);
@@ -575,7 +576,7 @@ test("the HTML dialog: steps with aria-current, labelled fields, the copy button
 	assert.ok(boxes.every(b => !b.checked && doc.querySelector(`label[for="${b.id}"]`)), "unticked, each with its label");
 	assert.ok([...dialog.querySelectorAll("select[aria-label]")].some(s => /^「older adults」放在哪個要素$/.test(s.getAttribute("aria-label"))));
 	assert.match(doc.getElementById("zb-tw-status").textContent, /全部預設不勾/);
-	assert.ok(!dialog.textContent.includes("B. 請已設定的 AI 建議") || /沒有設定 AI 服務/.test(dialog.textContent), "網頁版 AI: no provider button");
+	assert.match(dialog.textContent, /還沒接上能直接問的 AI。不接也可以/);
 	[...dialog.querySelectorAll("button")].find(b => b.textContent === "複製提示詞").click();
 	same(copied, [ZB.topicWizard.promptText(TOPIC)]);
 	// Ticking and moving survive a re-render (加入)
@@ -589,6 +590,36 @@ test("the HTML dialog: steps with aria-current, labelled fields, the copy button
 	assert.equal(await done, null);
 	assert.equal(doc.querySelector("dialog"), null, "closed and removed");
 	same(env.net.log, [], "no request at all");
+});
+
+test("no AI connected: 「接上 AI…」 opens the start window and sends nothing; with AI connected since, it becomes the button that asks", async () => {
+	let env = await setup({ [P + "llm.provider"]: "anthropic" });
+	let { ZB, collection } = env;
+	let win = dialogWindow();
+	let asked = [];
+	ZB.setup.needAI = (w, opts) => { asked.push([w === win, opts.purpose]); };
+	let done = ZB.topicWizard.open(collection, win);
+	await flush();
+	let dialog = win.document.querySelector('dialog[data-zb="topic-wizard"]');
+	let press = async (text) => {
+		[...dialog.querySelectorAll("button")].find(b => b.textContent === text).click();
+		await flush();
+		await flush();
+	};
+	win.document.getElementById("zb-tw-topic").value = TOPIC;
+	await press("下一步：關鍵字");
+	await press("接上 AI…");
+	same(asked, [[true, "other"]]);
+	await ZB.secrets.set("anthropicKey", "test-key");
+	await press("接上 AI…");
+	assert.equal(asked.length, 1, "connected now: the window stays closed");
+	let buttons = [...dialog.querySelectorAll("button")].map(b => b.textContent);
+	assert.ok(!buttons.includes("接上 AI…"), buttons.join(" | "));
+	assert.doesNotMatch(dialog.textContent, /還沒接上/);
+	same(env.net.log, [], "asking the AI takes a press of its own");
+	dialog.dispatchEvent(new win.Event("cancel", { cancelable: true }));
+	assert.equal(await done, null);
+	same(env.errors || [], []);
 });
 
 test("MeSH can be checked again: words ticked after a lookup and lookups that failed get the button; only they are asked, earlier answers and picks stay, one throttle", async () => {

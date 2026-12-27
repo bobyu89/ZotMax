@@ -158,6 +158,7 @@ function makeEnv({ prefs, fetch, confirm = () => true, lookup = {} }) {
 		readUTF8: async p => fsp.readFile(p, "utf8"),
 		writeUTF8: async (p, t) => fsp.writeFile(p, t, "utf8"),
 		makeDirectory: async p => fsp.mkdir(p, { recursive: true }),
+		remove: async p => fsp.rm(p, { force: true }),
 		getChildren: async p => (await fsp.readdir(p)).map(name => path.join(p, name)),
 		stat: async (p) => {
 			let st = await fsp.stat(p);

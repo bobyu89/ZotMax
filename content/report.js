@@ -316,7 +316,7 @@
 		}
 		let ai = info.ai || {};
 		lines.push(ai.configured ? `AI：有設定（${PROVIDER_NAMES[ai.provider] || "其他"}）` : "AI：沒有設定");
-		lines.push(`設定精靈：${info.setupDone ? "已完成" : "沒完成"}`);
+		lines.push(`開始視窗：${info.setupDone ? "已完成" : "沒完成"}`);
 		lines.push(`文獻數：${bucket(info.items)}`);
 		let errors = (info.errors || []).slice(-MAX_ERRORS);
 		if (!errors.length) {

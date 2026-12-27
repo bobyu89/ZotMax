@@ -62,7 +62,7 @@ test("OpenRouter: a cut-off answer is marked, an empty one, a refusal and an err
 	await assert.rejects(llm.callChat({ apiKey: "k", provider: "openrouter", system: "s", user: "u", fetch: answer({ choices: [{ message: { refusal: "不行" } }] }) }), /OpenRouter 拒絕處理：不行/);
 	await assert.rejects(llm.callChat({ apiKey: "k", provider: "openrouter", system: "s", user: "u", fetch: answer({ error: { code: 502, message: "upstream failed" } }) }), /OpenRouter API 502: upstream failed/);
 	await assert.rejects(llm.callChat({ apiKey: "bad", provider: "openrouter", system: "s", user: "u", fetch: async () => response(401, { error: { message: "No auth credentials found" } }), retry: { sleep: async () => {} } }),
-		/OpenRouter API 401: No auth credentials found/);
+		/OpenRouter 的連接失效了.*重新連接/);
 	await assert.rejects(llm.generateText({ provider: "openrouter", apiKey: "" }, "s", "u", async () => assert.fail("no request")), /OpenRouter 有免費模型/);
 	await assert.rejects(llm.generateText({ provider: "manual", apiKey: "x" }, "s", "u", async () => assert.fail("no request")), /網頁版 AI（複製貼上）/);
 	// The PDF as a file part ahead of the text
@@ -113,6 +113,11 @@ test("OpenRouter limits: the daily free limit says so plainly, is not retried an
 		fetch: async () => response(402, { error: { code: 402, message: "Insufficient credits" } }) }).catch(e => e);
 	assert.equal(paid.status, 402);
 	assert.match(paid.message, /餘額不足（402）.*openrouter\/free/);
+	let blocked = llm.openRouterError({ status: 404 }, { error: { message: "No endpoints found matching your data policy (Free model training). Configure: https://openrouter.ai/settings/privacy" } }, 0);
+	assert.deepEqual([blocked.status, blocked.code], [404, "privacy"]);
+	assert.match(blocked.message, /隱私設定.*settings\/privacy.*病人資料.*網頁版 AI/);
+	assert.match(llm.openRouterError({ status: 404 }, { error: { message: "No such model" } }, 0).message, /No such model/);
+	assert.match(llm.openRouterError({ status: 401 }, { error: { message: "API key expired" } }, 0).message, /設定 → ZotMax → AI.*重新連接/);
 	// A reset already past: no time to show
 	assert.equal(llm.resetTime(Date.now() - 1), "");
 });

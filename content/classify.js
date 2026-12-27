@@ -1117,7 +1117,7 @@
 			return null;
 		}
 		if (!settings.llm.apiKey) {
-			notes.push("主題：還沒有設定 AI 的 API key（設定 → ZotMax → AI 服務），這次沒有主題建議。");
+			notes.push("主題：還沒接上 AI，這次沒有主題建議。要接上：設定 → ZotMax → AI。");
 			return null;
 		}
 		let entries = [];

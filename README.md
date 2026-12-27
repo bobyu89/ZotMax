@@ -4,19 +4,17 @@
 
 <p align="center"><img src="docs/images/note.png" width="760" alt="一篇文獻筆記：最上面是導覽列（首頁 › 碩論 › 跌倒，跳到劃線、評讀表、AI 筆記…），接著是「重點」看板：研究設計、樣本數、場域、證據等級的數字方塊，一句話、PICO、評讀燈號、主要發現、劃線色塊和下一步；下面只有四個摺疊區塊"></p>
 
-**[⬇️ 下載最新版](https://github.com/bobyu89/ZotMax/releases/latest)** · **[🧭 安裝精靈](https://bobyu89.github.io/ZotMax/)** · [📖 使用說明](docs/guide/README.md) · [📖 English guide](docs/guide/en/README.md) · [醫學文獻快速搜尋](https://bobyu89.github.io/ZotMax/search.html) · [文獻評讀表](https://bobyu89.github.io/ZotMax/appraisal.html)
+**[安裝：三個步驟](https://bobyu89.github.io/ZotMax/?lang=zh#install)** · **[Install in English](https://bobyu89.github.io/ZotMax/?lang=en#install)** · [看 75 秒影片](https://bobyu89.github.io/ZotMax/?lang=zh#video) · [一步一步看圖做](https://bobyu89.github.io/ZotMax/start.html?lang=zh) · [怎麼申請 API key](https://bobyu89.github.io/ZotMax/start.html?lang=zh#key) · [給老師](https://bobyu89.github.io/ZotMax/teach.html?lang=zh) · [📖 使用說明](docs/guide/README.md) · [📖 English guide](docs/guide/en/README.md) · [醫學文獻快速搜尋](https://bobyu89.github.io/ZotMax/search.html) · [文獻評讀表](https://bobyu89.github.io/ZotMax/appraisal.html)
 
-需要 Zotero 10 或 11。**Obsidian 不是必要的**：筆記可以放在 Obsidian、電腦裡的一般資料夾、Notion，或先只存在 Zotero。快速搜尋、評讀表和[課堂練習](https://bobyu89.github.io/ZotMax/classroom.html)是網頁，不用安裝，手機也能用；課堂練習讀兩篇虛構的研究，寫下可以說到哪裡，老師也可以[帶到課堂上用](docs/guide/classroom.md)。
+需要 Zotero 10 或 11。**Obsidian 不是必要的**：筆記先放在電腦的「文件」裡，想用 Obsidian 或 Notion 再接。快速搜尋、評讀表和[課堂練習](https://bobyu89.github.io/ZotMax/classroom.html)是網頁，不用安裝，手機也能用；課堂練習讀兩篇虛構的研究，寫下可以說到哪裡，老師也可以[帶到課堂上用](docs/guide/classroom.md)。
 
 ## English
 
 ZotMax also works fully in English: windows, settings, notes, folders, tags and AI answers. It is a Zotero 10/11 plugin that coaches you from research question to writing: PICO, searching, daily new papers, screening and PRISMA, appraisal (CASP, JBI), GRADE, evidence tables and draft checks. You write the thesis; AI is optional and only coaches.
 
-1. Download `zotero-bridge-x.y.z.xpi` from the [latest release](https://github.com/bobyu89/ZotMax/releases/latest) (in Firefox: right-click → Save Link As).
-2. Zotero → Tools → Plugins → gear icon → **Install Plugin From File…**
-3. The setup wizard opens. If it isn't in English, click **English** in its top right corner, or change it later in Settings → ZotMax → Features → **Language**.
+**Install: [three steps on the website](https://bobyu89.github.io/ZotMax/?lang=en#install).** Then the window “Get started with ZotMax” opens. Choose a paper, and you have your first note: no account, no AI, no cost. The [75-second video](https://bobyu89.github.io/ZotMax/?lang=en#video) shows all of it, and [Step by step](https://bobyu89.github.io/ZotMax/start.html?lang=en) has a picture for every step, also for [getting an API key](https://bobyu89.github.io/ZotMax/start.html?lang=en#key). If the window isn't in English, click **English** at its top right.
 
-Menus follow Zotero's own language. New here? Read **[Getting started](docs/guide/en/setup.md)**, then look things up in the **[user guide in English](docs/guide/en/README.md)**: one page for each research stage, plus [FAQ, privacy and costs](docs/guide/en/faq.md). To keep what you read, save a highlight as an [evidence note](docs/guide/en/evidence-notes.md) in your own words; an optional plugin lets you do the same in Obsidian. The website (install wizard, quick search, appraisal form) is in Chinese only, except the [practice exercise](https://bobyu89.github.io/ZotMax/classroom.html?lang=en): two invented studies, and how much you can claim from them.
+Menus follow Zotero's own language. New here? Read **[Getting started](docs/guide/en/setup.md)**, then look things up in the **[user guide in English](docs/guide/en/README.md)**: one page for each research stage, plus [FAQ, privacy and costs](docs/guide/en/faq.md). To keep what you read, save a highlight as an [evidence note](docs/guide/en/evidence-notes.md) in your own words; an optional plugin lets you do the same in Obsidian. Teachers can use a [page for installing with a class](https://bobyu89.github.io/ZotMax/teach.html?lang=en) and a [practice exercise](https://bobyu89.github.io/ZotMax/classroom.html?lang=en): two invented studies, and how much you can claim from them. Two pages of the website, the quick search and the appraisal form, are in Chinese only.
 
 ## 它是什麼
 
@@ -24,21 +22,19 @@ Menus follow Zotero's own language. New here? Read **[Getting started](docs/guid
 - **依研究的六個階段排好**：研究問題 → 檢索 → 每日新文獻 → 篩選 → 閱讀與評讀 → 寫作。工具列、右鍵選單和快速指令都照這六個階段分組。
 - **AI 是教練，不是代筆**：AI 寫的研讀筆記、比較表、草稿都是**初稿**，每個數字、每個引用都要回原文核對；大綱、缺口論證卡、草稿健檢只提問，不改你的字。
 - **文獻一律來自 PubMed 或你的 Zotero**：AI 只建議關鍵字，不提供文獻（AI 列的參考文獻常是編造的；Walters & Wilder, 2023）。
-- **每個功能都有開關**：設定 → ZotMax → 功能。關掉的功能不出現在選單、不連網、不呼叫 AI。AI 是選用的，沒有 API key 也能用（網頁版 AI 複製貼上，或 OpenRouter 的免費模型）。
+- **每個功能都有開關**：設定 → ZotMax → 功能。關掉的功能不出現在選單、不連網、不呼叫 AI。AI 是選用的，沒有 API key 也能用；想要初稿時再[接上](docs/guide/setup.md#接上-ai)，有免費的方式（[申請 key 的步驟](https://bobyu89.github.io/ZotMax/start.html?lang=zh#key)）。
 
 ## 安裝
 
-1. 下載[最新版](https://github.com/bobyu89/ZotMax/releases/latest)的 `zotero-bridge-x.y.z.xpi`（用 Firefox 請在連結上按右鍵 →「另存連結」）。
-2. Zotero → 工具 → 附加元件（Tools → Plugins）→ 右上角齒輪 → **Install Plugin From File…**，選剛下載的檔案。
-3. 裝好後設定精靈會自動打開。之後 Zotero 會自動更新外掛。
+看網站的[三個步驟](https://bobyu89.github.io/ZotMax/?lang=zh#install)：裝 Zotero、下載 ZotMax、放進 Zotero。卡住時，解法也在那一頁。想要每一步的圖和影片，看[一步一步做](https://bobyu89.github.io/ZotMax/start.html?lang=zh)。之後 Zotero 會自動更新 ZotMax。
 
-不熟 Zotero、API key 或 Notion？[安裝精靈](https://bobyu89.github.io/ZotMax/)有逐步圖解。
+帶一班學生安裝，用[給老師的一頁](https://bobyu89.github.io/ZotMax/teach.html?lang=zh)。
 
-## 第一次打開：只問一題
+## 第一次打開：選一篇論文
 
-「你主要用它做什麼？」選 🎓 **研究生論文**（預設）、🩺 **臨床 EBP 報告**或 ⚙️ **完整**，按「開始使用」就能用。ZotMax 只打開這個身分會用到的功能，之後在 設定 → ZotMax → 功能 隨時換。
+「開始使用 ZotMax」視窗會自己打開。選一篇 PDF，ZotMax 查書目、寫好第一份筆記。手邊沒有論文，就用附的練習論文。不用帳號，不用 AI，不花錢。
 
-想一次設定好，按「套用，再接上筆記工具和 AI（約 3 分鐘）」：選筆記放哪裡（Obsidian vault、**沒有 Obsidian 的一般資料夾**、Notion、兩個都要，或先不用）→ 選 AI 怎麼用 → 用一篇文獻試同步一次（不呼叫 AI、不花錢）。[設定精靈的每一步](docs/guide/setup.md#首次設定精靈)。
+之後每一篇都一樣：**劃線，按「同步」**。常用的功能都開好了，不用選。[筆記放哪裡](docs/guide/setup.md#筆記放哪裡)、[接上 AI](docs/guide/setup.md#接上-ai)、[Notion](docs/guide/setup.md#用-notion)，想用再設定。
 
 ## 研究的六個階段
 
@@ -67,9 +63,9 @@ Menus follow Zotero's own language. New here? Read **[Getting started](docs/guid
 | Obsidian vault | Zotero 子筆記 + vault | vault，在 Obsidian 開啟 |
 | 一般資料夾（預設「文件／ZotMax 筆記」） | Zotero 子筆記 + 資料夾 | 同樣的資料夾結構，用電腦的 Markdown 程式打開 |
 | 只有 Notion | Zotero 子筆記 + Notion 頁面 | Notion；要存成檔案的，第一次用時問你放哪 |
-| 先不用 | Zotero 子筆記（右側 ZotMax 面板看得到） | 第一次用到時問你一次 |
+| 不存檔案 | Zotero 子筆記（右側 ZotMax 面板看得到） | 第一次用到時問你一次 |
 
-之後裝了 Obsidian，把同一個資料夾當 vault 開啟，什麼都不用搬。[筆記放哪裡](docs/guide/setup.md#筆記放哪裡)。
+之後裝了 Obsidian，把同一個資料夾當 vault 開啟，什麼都不用搬。[用 Obsidian](docs/guide/setup.md#用-obsidian)。
 
 把一段劃線寫成一句自己的話，存成[證據摘記](docs/guide/evidence-notes.md)，寫作時點回 PDF 那一頁。用 Obsidian 的人可以再裝選用的 ZotMax 外掛，在 Obsidian 裡存證據摘記、寫主張。
 

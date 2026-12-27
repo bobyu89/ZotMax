@@ -69,7 +69,6 @@
 	"將用 {0} 依 {1} 篇文獻{2}撰寫文獻探討草稿，會產生一次 API 費用。": "{0} will write a literature review draft from {1} {1:paper|papers}{2}. This is one paid API call.",
 	"其中 {0} 篇沒有 AI 筆記，會改用摘要與劃線；先產生 AI 筆記可提高草稿品質。": "{0} of them {0:has|have} no AI note, so the abstract and highlights are used instead. Generating AI notes first gives a better draft.",
 	"文獻探討草稿至少需要 2 篇文獻。": "A literature review draft needs at least 2 papers.",
-	"文獻探討草稿需要 LLM API key：請到 設定 → ZotMax 填入。": "The literature review draft needs an LLM API key: add one under Settings → ZotMax.",
 	"（超過 {0} 篇，只使用前 {1} 篇）": " (more than {0}, so only the first {1} are used)",
 	"{0} 已包含全部 {1} 篇引用文獻。": "{0} already contains all {1} cited {1:paper|papers}.",
 	"已重新匯出 {0}（原本缺少部分引用文獻）。": "Exported {0} again (some cited papers were missing from it).",

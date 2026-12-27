@@ -188,7 +188,7 @@ test("buildEnv: every field, yes/no for the note targets and AI, the library as 
 		"和身分不同的開關：無",
 		"筆記：Obsidian 有設定，Notion 沒有",
 		"AI：有設定（Claude）",
-		"設定精靈：已完成",
+		"開始視窗：已完成",
 		"文獻數：100–1000",
 		"最近的 ZotMax 錯誤：沒有",
 	].join("\n"));
@@ -205,7 +205,7 @@ test("buildEnv: every field, yes/no for the note targets and AI, the library as 
 	assert.match(R.buildEnv(envInfo({ obsidian: false, folder: true })), /^筆記：Obsidian 沒有／一般資料夾 有設定，Notion 沒有$/m);
 	assert.match(R.buildEnv(envInfo({ obsidian: false, folder: true, notion: true })), /^筆記：Obsidian 沒有／一般資料夾 有設定，Notion 有設定$/m);
 	assert.match(custom, /^AI：沒有設定$/m);
-	assert.match(custom, /^設定精靈：沒完成$/m);
+	assert.match(custom, /^開始視窗：沒完成$/m);
 	assert.match(custom, /^文獻數：不明$/m);
 	assert.match(R.buildEnv(envInfo({ ai: { configured: true, provider: "openai" } })), /^AI：有設定（OpenAI）$/m);
 	// Switch IDs come from the catalog; anything else is dropped
@@ -505,22 +505,18 @@ test("issue forms: feedback.yml is a short questionnaire; only usefulness is req
 		assert.ok(ids.has(id), id);
 		assert.equal(field(fb, id).type, "input", `${id} must be a text field to be prefilled`);
 	}
-	// 0.44.0: the preset field asks for the identity (its id stays, for the prefilled URL)
+	// The id stays, for the prefilled URL
 	assert.equal(R.FIELDS.preset, "preset");
-	assert.equal(field(fb, "preset").attributes.label, "用的是哪個身分");
-	assert.equal(field(fb, "preset").attributes.description, "研究生論文、臨床 EBP 報告或完整；不確定可以空著。");
+	assert.equal(field(fb, "preset").attributes.label, "用的是哪一套設定");
+	assert.equal(field(fb, "preset").attributes.description, "從 Zotero 的「試用回饋…」打開時會自動填好；不確定可以空著。");
 	assert.equal(field(fb, "preset").attributes.placeholder, "研究生論文");
 	let required = fb.body.filter(el => el.validations && el.validations.required).map(el => el.id);
 	assert.deepEqual(required, ["usefulness"]);
 	assert.deepEqual(field(fb, "usefulness").attributes.options.map(o => o[0]), ["5", "4", "3", "2", "1"]);
 	let stuck = field(fb, "setup-stuck").attributes.options;
-	// The 5 steps of the 設定精靈 (setup.js STEPS: identity, notes, ai, try, done), in order, + 其他
-	let STEPS = ["身分", "筆記放哪裡", "AI", "試一次", "完成"];
-	assert.equal(stuck[0], "沒有卡住");
-	assert.deepEqual(stuck.slice(1, 6), STEPS.map((s, i) => `${i + 1} ${s}`));
-	assert.equal(stuck.length, 7);
-	assert.equal(stuck.at(-1), "其他");
-	assert.doesNotMatch(stuck.join(" "), /模式|歡迎/, "no step of the old wizard");
+	// The way from the website to the note, and the screens of the start window (setup.js)
+	assert.deepEqual(stuck, ["沒有卡住", "安裝", "選論文", "查書目或寫筆記", "筆記放在哪裡", "接上 AI", "其他"]);
+	assert.doesNotMatch(JSON.stringify(fb), /精靈|身分/, "the old wizard is gone");
 	assert.equal(field(fb, R.FIELDS.version).attributes.placeholder, "ZotMax 1.0.0 · Zotero 10");
 	assert.deepEqual(field(fb, "features").attributes.options.map(o => o.label), [
 		"研究專案頁", "同步到 Obsidian／Notion／一般資料夾", "側邊面板（ZotMax 面板）", "快速指令", "閱讀狀態", "文獻自動分類", "評讀表", "篩選／PRISMA",

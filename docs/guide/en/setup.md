@@ -1,79 +1,38 @@
-# Getting started: install, set up and find your way
+# Getting started: your first note, settings and where everything is
 
 [User guide](README.md) › Getting started
 
-**In short**: download the `.xpi` file and install it in Zotero 10 or 11. The setup wizard asks one question (what you will mainly use ZotMax for); press **Start using ZotMax** and you are ready. Your notes can go into an Obsidian vault, a plain folder on your computer or Notion, or stay in Zotero for now. **You don't need Obsidian.** AI is optional, and you can use it without an API key.
+**In short**: follow the [three steps on the website](https://bobyu89.github.io/ZotMax/?lang=en#install), choose a paper, and you have your first note. No account, no AI, no cost. At first, notes go to “ZotMax notes” in your Documents folder. **Add Obsidian, Notion or AI later, only if you want them.**
 
-On this page: [Start in 5 minutes](#start-in-5-minutes) · [Setup wizard](#setup-wizard) · [Language](#language) · [Where notes go](#where-notes-go) · [AI services](#ai-services) · [AI websites](#ai-websites-no-api-key) · [Identities and feature switches](#identities-and-feature-switches) · [Where the features are](#where-the-features-are) · [Side panel](#side-panel) · [Quick Commands](#quick-commands)
+On this page: [Install](#install) · [Your first note](#your-first-note) · [Language](#language) · [Where notes go](#where-notes-go) · [Connect AI](#connect-ai) · [AI websites](#ai-websites-no-api-key) · [Standard settings and feature switches](#standard-settings-and-feature-switches) · [Where the features are](#where-the-features-are) · [Side panel](#side-panel) · [Quick Commands](#quick-commands)
 
-## Start in 5 minutes
+## Install
 
-1. **Download and install.**
-   - Download `zotero-bridge-x.y.z.xpi` from the [latest release](https://github.com/bobyu89/ZotMax/releases/latest). In Firefox, right-click the link and choose “Save Link As…”; otherwise Firefox tries to install the file as its own extension.
-   - In Zotero: Tools → Plugins → the gear at the top right → **Install Plugin From File…** → choose the `.xpi` file. You can also drag the file into that window.
-   - When **ZotMax** appears in the list, it is installed. Zotero updates it by itself later.
-2. **Follow the setup wizard.** It opens by itself after the installation. First choose an identity: 🎓 Thesis (graduate student), 🩺 Clinical EBP report or ⚙️ Complete. Then either
-   - press **Start using ZotMax** and begin, or
-   - press **Apply, then connect a note app and AI (about 3 minutes)**. You choose where notes go (an Obsidian vault, a plain folder without Obsidian, Notion, both, or not now), choose how to use AI (see the table below), and sync one paper as a test. The test doesn't call an AI and costs nothing. [Every step in detail](#setup-wizard).
-3. **Sync.** Select some papers in the item list. Click the **ZotMax** button in the toolbar above the list (to the right of “New Note”), and under “5 Reading and appraisal” choose **Sync (generate AI note if missing)**.
-4. **Look at the result.**
-   - Obsidian: open `Zotero/00 Home` and pick a paper under “▶️ Start here”. Each literature note begins with a navigation bar and “Key points”.
-   - Plain folder: the same folder structure. Open the `.md` files with any text or Markdown app (Notepad in Windows 11 can show Markdown).
-   - Notion: one page per paper in your database, with columns you can sort and filter.
-   - Zotero only: the AI note is a child note under the item. You also see it under “Key points” in the ZotMax panel on the right.
-5. **See how far your study has come.** Select the collection of your study on the left, click the ZotMax button and choose **Project page…**. See [Project page](project-page.md).
+The steps, and help if you get stuck, are on the [website](https://bobyu89.github.io/ZotMax/?lang=en#install). The [75-second video](https://bobyu89.github.io/ZotMax/?lang=en#video) goes from the installation to the first note. For a picture of every step, or a slower video to follow, see [Step by step](https://bobyu89.github.io/ZotMax/start.html?lang=en#install). You need Zotero 10 or 11. Zotero then updates ZotMax by itself.
 
-**Which AI should I choose?** (You can change it later in Settings → ZotMax → AI.)
+Installing with a class? See the [page for teachers](https://bobyu89.github.io/ZotMax/teach.html?lang=en).
 
-| Your situation | Choose | Cost |
-|---|---|---|
-| You don't want to deal with API keys, or you already use ChatGPT, Claude or Gemini (free or paid) or an AI from your university | **AI website (copy and paste)**: right-click a paper → ZotMax ▸ **AI note by copy and paste (no API key)…**, see [AI websites](#ai-websites-no-api-key) | Nothing extra |
-| You want AI notes made during the sync, but for free | The free models of **OpenRouter**: sign up with a Google account, no credit card | Free; about 50 papers a day without credits ([limits](#openrouters-free-models)) |
-| You want steady quality, or many papers at once | An API key for **Claude** or **OpenAI**, or a paid model on OpenRouter | Billed by use; ZotMax asks first when a run has more than 5 papers |
-| No AI for now | “No AI for now” | Nothing |
+## Your first note
 
-A subscription such as ChatGPT Plus or Claude Pro doesn't work as an API key, but you can use it as an AI website. How to get an API key is under [AI services](#ai-services), and how to connect Notion is under [Notion](#notion).
+After the installation, the window “Get started with ZotMax” opens once by itself.
 
-If you prefer to set things up without the wizard, go to Zotero's settings (Windows: Edit → Settings; macOS: Zotero → Settings) → **ZotMax** and use the “Sync” and “AI” tabs. The rest of this page explains the details. There is also an [illustrated install page](https://bobyu89.github.io/ZotMax/) on the web, but it is in Chinese only; you find all its steps here.
+1. Press **Choose a PDF…**. No PDF at hand? Press **Use the practice paper** (one page, invented). If you already have papers in Zotero, the window suggests one; press **Make the note**. To use another one, select it in Zotero's list and go back to the window. You can also drag a PDF onto the window.
+2. ZotMax adds the PDF to Zotero, looks up the reference (up to 30 seconds) and writes the note. If the reference can't be found, you still get a note, with the file name as its title for now.
+3. A green check means it is ready. Press **Open the PDF**, highlight a sentence, and press **Sync** in the ZotMax panel on the right. Your sentence is now under “My highlights” and in the note.
 
-## Setup wizard
+**Every paper works this way: highlight, then press Sync.** Drag the PDF into Zotero and double-click it: ZotMax is on the right. If the PDF has no reference yet, there is one button, **Make the note**. For many papers at once, select them in the item list, click the **ZotMax** button in the toolbar above it, and under “5 Reading and appraisal” choose **Sync (generate AI note if missing)**.
 
-After the first installation, Zotero opens a window called “ZotMax Setup”. The shortest way takes one screen; all the steps take about 3 minutes.
-
-<p align="center"><img src="../../images/en/setup-wizard.png" width="560" alt="Step 1 of ZotMax Setup: three identities, 🎓 Thesis (graduate student), 🩺 Clinical EBP report and ⚙️ Complete. Buttons: Skip; Apply, then connect a note app and AI (about 3 minutes); Start using ZotMax"></p>
-
-1. **Identity**: “Welcome to ZotMax: what will you mainly use it for?” Choose 🎓 Thesis (graduate student) (the default), 🩺 Clinical EBP report or ⚙️ Complete (see [Identities and feature switches](#identities-and-feature-switches)). You can change it at any time in Settings → ZotMax → Features.
-   - **Start using ZotMax** applies your choice and goes straight to “Done”.
-   - **Apply, then connect a note app and AI (about 3 minutes)** applies it and goes on with the steps below.
-   - “Skip” changes nothing.
-   - AI is used only after you set it up yourself, and every feature can be turned off.
-2. **Where notes go**:
-   - **Obsidian**: choose your vault folder. The wizard checks that it is a folder and has a `.obsidian` folder in it.
-   - **No Obsidian: a plain folder**: by default “ZotMax notes” in your Documents folder; it is created if it doesn't exist. If you install Obsidian later, open this folder as a vault.
-   - **Notion**: paste the token and the database link, then press “Test Connection”. No database yet? Press “Find pages for the database”, choose a page you have shared with the integration, and press “Create the database in this page”. The link is filled in and tested for you. See [Notion](#notion).
-   - **Both**: Obsidian and Notion.
-   - **Not now**: AI notes stay under the Zotero items. Things saved as files, such as PRISMA and progress reports, ask you for a folder the first time.
-3. **AI (optional)**: choose Claude, OpenAI or OpenRouter and paste your API key, or choose “No key: AI website (copy and paste)”. The key is kept in Zotero's password manager, not in the settings file. The wizard only checks what the key looks like; it never calls the API, and so never spends your money, just to test it. If you aren't sure, press “No AI for now”.
-4. **Try it**: syncs one paper: the one you selected, or the first in the list. It doesn't call an AI and costs nothing. Afterwards you see where the note is and can open it with “Open in Obsidian” (plain folder: “Open the note file”, which uses your computer's Markdown app; Notion: “Open in Notion”).
-5. **Done**: tells you where to find
-   - the toolbar button (the commands follow the six stages of a study; less common ones are under “More…”),
-   - the **project page** (select a collection, click the ZotMax button and choose “Project page…” to see where you are in the six stages and what to do next),
-   - the panel on the right, Quick Commands and the settings.
-
-   It also shows your identity, where your notes go and your AI. The line about notes says “Notes: Obsidian”, “Notes: plain folder (path)”, “Notes: Notion” or “Notes: Zotero only (AI notes are child notes)”. If you haven't chosen a place yet, it explains where AI notes are kept for now, and the button **Choose where notes go…** takes you back to step 2.
-
-**中文 | English** at the top right changes the language of all of ZotMax (see [Language](#language)). The wizard stays on the same step and keeps what you have typed.
-
-A step is saved only when you go on to the next one; “Skip” and “Back” change nothing. If you press Esc or close the window, everything already saved is kept.
-
-**To run it again**: search for “setup” in Quick Commands (`Ctrl+Shift+P`, macOS `⇧⌘P`), choose **Setup Wizard…** in the menu of the ZotMax button, or press **Open the Setup Wizard** at the top of Settings → ZotMax → Features. Your current identity is already chosen then. If your switches differ from it, the wizard lists which features “Start using ZotMax” would turn on and off. Notes and data are always kept.
+- **To open the window again**: choose **Get started with ZotMax…** in the menu of the ZotMax button, press the button of the same name at the top of Settings → ZotMax → Features, or use Quick Commands (`Ctrl+Shift+P`, macOS `⇧⌘P`). It then shows your setup: where notes go, and whether AI is connected. You can change both there.
+- **You can close it at any time.** A paper that has been started is finished.
+- **The practice paper** has the tag “ZotMax practice” in Zotero. Delete it when you don't need it any more.
+- **To see how far your study has come**: select the collection of your study on the left, click the ZotMax button and choose **Project page…**. See [Project page](project-page.md).
 
 ## Language
 
 ZotMax has a complete English edition and a complete Chinese edition. One setting covers everything: windows, settings, the panel on the right, notes, folder names, tags, the prompts sent to the AI and the AI's answers.
 
 - **How it is chosen**: when you first install ZotMax, it looks at the language of Zotero. If Zotero is in Chinese, ZotMax is in Chinese; with any other language, it is in English.
-- **How to change it**: Settings → ZotMax → Features → **Language:** at the top, or **中文 | English** at the top right of the setup wizard. Once ZotMax is set up, it first tells you what will change; confirm with **Switch to English** (or **改用中文** for Chinese). ZotMax restarts for a moment; you don't need to restart Zotero.
+- **How to change it**: Settings → ZotMax → Features → **Language:** at the top, or **中文 | English** at the top right of the window “Get started with ZotMax”. Once ZotMax is set up, it first tells you what will change; confirm with **Switch to English** (or **改用中文** for Chinese). ZotMax restarts for a moment; you don't need to restart Zotero.
 - **What follows Zotero's language**: the menus (right-click, toolbar and Tools). If you use ZotMax in English but Zotero is in Chinese, the menus stay in Chinese. Set Zotero itself to English to change them. This guide assumes that both are in English.
 - **What happens to notes you already have**: nothing is deleted.
   - A literature note changes to the new language the next time you sync it. It stays the same file, and “My notes” and everything else you wrote yourself stay as they are.
@@ -81,7 +40,7 @@ ZotMax has a complete English edition and a complete Chinese edition. One settin
   - Reading status and screening tags are understood in both languages.
   - Pages that ZotMax creates, such as the home page, topic pages, the decision log and the defense prep, have different file names in the two languages. ZotMax starts new ones and leaves the old ones where they are.
   - So choose one language before you start writing your thesis. For a clean start after a change, choose a new, empty notes folder.
-- **What is still in Chinese**: the names of Taiwan's databases, shown next to the English name, such as Airiti (華藝); the results of Chinese APA and of the Chinese record check, which only matter if you use papers in Chinese; and the pages on the ZotMax website, except the [practice exercise](classroom.md).
+- **What is still in Chinese**: the names of Taiwan's databases, shown next to the English name, such as Airiti (華藝); the results of Chinese APA and of the Chinese record check, which only matter if you use papers in Chinese; and two pages of the ZotMax website, the quick literature search and the appraisal form.
 
 ## Where notes go
 
@@ -92,17 +51,29 @@ ZotMax has a complete English edition and a complete Chinese edition. One settin
 | Obsidian vault | Zotero child note + the literature note in the vault | The vault | In Obsidian |
 | **Plain folder** (no Obsidian) | Zotero child note + the Markdown note in the folder | This folder, with the same structure as a vault (`10 Literature`, `30 Appraisal and Synthesis`…) | With any text or Markdown app |
 | Notion only | Zotero child note + the Notion page | PRISMA, the comparison table and the literature review draft can go to Notion; for other files, ZotMax asks for a folder the first time | In Notion |
-| Not now | **Zotero child note** (made only by a manual sync; see “Key points” in the ZotMax panel) | ZotMax asks once, the first time you need it | — |
+| No files | **Zotero child note** (made only by a manual sync; see “Key points” in the ZotMax panel) | ZotMax asks once, the first time you need it | — |
 
-- **Where to set it**: Settings → ZotMax → Sync → “Notes folder (Obsidian or a plain folder)”. Choose “Obsidian vault” or “Plain folder (no Obsidian)”, then set the folder location. If you install Obsidian later, open this folder as a vault and choose “Obsidian vault” here. You don't have to move anything.
+- **At first**, your notes go to “ZotMax notes” in your Documents folder. The folder is created when you make your first note. If ZotMax finds exactly one Obsidian vault on your computer, it uses the “Zotero” folder in that vault. The window says which one it is, and you can change it before you start.
+- **To change it**: in the window “Get started with ZotMax”, choose **Change**, then **Change folder…**. Existing notes stay in the old folder. The next sync writes new copies in the new one; text you typed into a note does not move with it.
+- **More settings**: Settings → ZotMax → Sync → “Notes folder (Obsidian or a plain folder)”. Choose “Obsidian vault” or “Plain folder (no Obsidian)”, then set the folder location.
 - **Two computers**: you can sync the notes folder through your own private GitHub repository. See [Sync your notes with GitHub](sync-github.md).
 - **If you haven't set a folder, ZotMax asks once.** The first time a feature needs to write a file (for example PRISMA, a progress report or the search log note), it says: “…: this is saved as Markdown in a folder on your computer, and you haven't chosen a place for your notes yet. Use the plain folder “…/ZotMax notes”?” You can press “Use This Folder”, “Choose Another Folder…” or “Cancel”. If the other folder you choose is already an Obsidian vault (it has a `.obsidian` folder), ZotMax sets it as “Obsidian vault”, not as a plain folder.
-- **Syncing with Zotero only**: a manual sync still makes AI notes and saves them under the items. At the end it reminds you: “You haven't chosen a place for your notes yet, so the AI note is saved under the item in Zotero (ZotMax panel on the right → “Key points”). To save Markdown files too: Settings → ZotMax → Sync.” The automatic sync doesn't do this.
+- **Syncing with Zotero only** (if you used an earlier version and never chose a place): a manual sync still makes AI notes and saves them under the items. At the end it reminds you: “You haven't chosen a place for your notes yet, so the AI note is saved under the item in Zotero (ZotMax panel on the right → “Key points”). To save Markdown files too: Settings → ZotMax → Sync.” The automatic sync doesn't do this.
 - **These need no notes folder**: the project page, the PICO question card, the search log (kept in the Zotero folder), screening tags, the appraisal form (a child note), reading status (a tag), GRADE, the comparison table (without a folder it becomes a standalone note in Zotero), and “My next step” on the project page (without a folder it is kept in the Zotero settings).
 - **These work only in Obsidian**: callout cards, `[[links]]`, Mermaid diagrams and Bases are shown as cards and diagrams only in Obsidian. In a plain folder they are ordinary text, with the same content. The `.base` tables, the `.canvas` files (evidence map, planet canvas) and the CSS snippet for the board are not written in plain-folder mode. Claims and ideas are written in the optional [Obsidian plugin](evidence-notes.md#install-the-obsidian-plugin).
 - Where this guide says “vault”, a plain folder works the same way, except for the Obsidian-only things above.
 
-### Obsidian
+### Use Obsidian
+
+You don't need it at the start. When you want it:
+
+1. Install [Obsidian](https://obsidian.md), open it and choose **Open folder as vault**.
+2. Pick “ZotMax notes” in your Documents folder. **You don't need to move anything.**
+3. At the next sync, ZotMax asks once: “Open notes in Obsidian from now on?” Choose “Yes”.
+
+If you already have a vault: in the window “Get started with ZotMax”, choose **Change**, then **Change folder…**, and pick the vault. ZotMax sees that it is a vault.
+
+**Details**
 
 - **The ZotMax plugin for Obsidian** (optional): save evidence notes and write claims in Obsidian. In Settings → ZotMax → Sync → Notes folder, below “Install the Board Style in Obsidian”, click **Install the Obsidian plugin**. After an update of ZotMax, the same button says “Update the Obsidian plugin”. If this folder has never been opened in Obsidian, there is only a line of text: open it there once, then come back. ZotMax works without it. For the steps, see [Install the Obsidian plugin](evidence-notes.md#install-the-obsidian-plugin).
 - **Default subfolder**: for example `Zotero`.
@@ -116,33 +87,17 @@ ZotMax has a complete English edition and a complete Chinese edition. One settin
 
 ### Notion
 
-You need two things: an **integration token** and a **database shared with the integration**. An integration is a pass that lets another program, here ZotMax, write into the parts of Notion you share with it.
+In the window “Get started with ZotMax”, choose **Change**, then **Connect Notion…**, and follow three steps:
 
-**A. Create the integration**
+1. **Create an integration in Notion.** The link opens <https://www.notion.so/profile/integrations>. Press **New integration**, name it (for example `ZotMax`), choose the type **Internal** and save. Under **Internal Integration Secret**, press Show and copy the token (it starts with `ntn_`). An integration is a pass: it can only write to pages that you share with it. Treat the token like a password.
+2. **Paste its token here.** ZotMax reads the pages it can see.
+3. **Share one page with it.** Open a page in Notion, for example “Thesis literature”, press `⋯` at the top right → **Connections**, and pick your integration. Back in the window, press **Read pages**.
 
-1. Open <https://www.notion.so/profile/integrations> and press **New integration**.
-2. Name it, for example `ZotMax`. Choose the type **Internal** and your workspace, then save.
-3. Under **Internal Integration Secret**, press Show and copy the token (it starts with `ntn_`). Treat it like a password and never post it in public.
+Choose the page and press **Create the literature database here**. ZotMax creates a database called “ZotMax Literature” in that page, with all the columns below.
 
-**B. Get a database, in one of two ways**
+**You already have a database?** Share it with your integration (`•••` at the top right of the database → **Connections**). Then press “I already have a database” and paste its link.
 
-*Let ZotMax create it (easier).* An integration can only create things inside pages that are shared with it, so share a page first:
-
-1. In Notion, open a page, for example “Thesis literature” → `⋯` at the top right → **Connections** → choose your integration.
-2. In the setup wizard, paste the token under Notion and press **Find pages for the database** → choose the page → **Create the database in this page**. Or, in the settings, press **Create a new database…** next to the default database link and choose the page.
-
-ZotMax creates a database called “ZotMax Literature” under that page with all the columns below, fills in the link and tests the connection. It does this only when you press the button, one database at a time. If the integration can't see any page, ZotMax tells you how to share one.
-
-*Create it yourself.*
-
-1. In Notion, create a database (an empty Table is fine; ZotMax adds the columns).
-2. Open it → `•••` at the top right → **Connections** → add your integration. **Without this step, ZotMax isn't allowed to write to it.**
-3. `•••` → **Copy link**. Paste the link (`https://www.notion.so/...`) into the default database link, or into a [routing rule](#routing-rules).
-4. Press **Test the Connection and Add Missing Columns**.
-
-**C. If you didn't use the wizard**, paste the token and the link in Settings → ZotMax → Sync → Notion.
-
-If a database is later deleted, moved to the trash or no longer shared, the connection test and the sync say that they can't find it and remind you that the same button can create a new one. ZotMax never does that by itself.
+**In the settings instead of the window**: go to Settings → ZotMax → Sync → Notion and paste the token. Press **Create a new database…** next to the default database link, or paste a link and press **Test the Connection and Add Missing Columns**. If a database is later deleted, moved to the trash or no longer shared, the sync says that it can't find it. The same button can create a new one; ZotMax never does that by itself.
 
 **Common errors**: 401 or “unauthorized” means the token is wrong or has an extra space, so copy it again. 404 or “object_not_found” means the database isn't shared with the integration, or the link isn't a database link.
 
@@ -172,9 +127,28 @@ Rules are checked from top to bottom, and **the first one that matches is used**
 | Lab | Group: XX Lab | (blank) | link to the lab database | `Zotero/Lab` |
 | Other | All libraries | (blank) | (blank = default) | `Zotero/Inbox` |
 
+## Connect AI
+
+ZotMax works without AI. When you connect it, AI reads the paper first and writes a **draft** of the design, PICO and results. You check the draft against the paper.
+
+Where to connect it: **Connect AI…** in the window “Get started with ZotMax”, the button of the same name in the panel on the right, or Settings → ZotMax → AI. If you use a command that needs AI and none is connected, the same screen opens.
+
+<!-- Only the next paragraph changes with the program. When SIGN_IN_READY in content/setup.js becomes true, replace it with:
+**The free way: OpenRouter.** Press **Connect OpenRouter (free)**. Your browser opens. Sign in, press **Authorize**, and you come back to ZotMax. There is no key to copy and no credit card, and you get about 50 requests a day. If your browser doesn't come back, open “Didn't work?” and follow it.
+-->
+**The free way: OpenRouter.** Press **Connect OpenRouter (free)**. Your browser opens the keys page of OpenRouter. Sign in (a Google account works), create a key and copy it. Go back to ZotMax, paste it and press **Connect**. No credit card; about 50 requests a day. **[How to get a key, with a picture for every step and a video](https://bobyu89.github.io/ZotMax/start.html?lang=en#key)**.
+
+**No new account: the AI website you already use.** Press **Use the ChatGPT, Claude or Gemini website**, copy the prompt over, then paste the answer back. This works for AI literature notes only. See [AI websites](#ai-websites-no-api-key).
+
+**You have a key already?** Paste it into the same box. Keys from OpenRouter, Claude and OpenAI work, and ZotMax sees which one it is. A subscription such as ChatGPT Plus or Claude Pro is not an API key; use the website instead.
+
+> The paper is sent to the AI company, and free models may keep it or train on it. No patient data, and no manuscript you can't share.
+
+A draft is not the answer. Pick one sentence each time and check it in the paper.
+
 ## AI services
 
-Choose the provider and paste the key in Settings → ZotMax → AI → “AI service”, or in the setup wizard.
+The provider, the model and the key are in Settings → ZotMax → AI → “AI service”.
 
 | Provider | Where to get the key | Notes |
 |---|---|---|
@@ -223,23 +197,23 @@ This is for you if you don't want an API key or a credit card, or if you already
 - **The full text is sent to the website you choose.** If it contains patient data or unpublished data, first check that you are allowed to share it (the rules of your hospital or university), and remove identifying details where needed. On free plans, what you send may be used to train models.
 - The other AI features (comparison table, literature review draft, appraisal coach, statistics explainer, AI topic classification) still need an API key. If you have none, you can use OpenRouter's free models.
 
-## Identities and feature switches
+## Standard settings and feature switches
 
-The first tab of Settings → ZotMax is “Features”. Choose an identity at the top. ZotMax then turns on only the features that identity uses, and the toolbar menu follows the six stages of a study.
+Everyone who installs ZotMax now gets the same **standard settings**: 31 of the 39 features are on. They cover what you usually need at each stage of a thesis, and there is nothing to choose.
 
-- 🎓 **Thesis (graduate student)** (the default): for a master's or doctoral thesis. On: the research topic wizard, PICO, searching and citation searching, daily new papers (the topic search bot), screening and PRISMA, AI notes and appraisal, evidence notes, GRADE, the draft check and progress reports. Optional features, such as the AI review draft, auto-classification and the planet map, start off.
-- 🩺 **Clinical EBP report**: for an evidence-based reading report, a case analysis or a clinical EBP report. On: the PICO question card, quick medical literature search (6S), the search log, screening, the appraisal form and coach, AI notes, the PICO table and Chinese APA. The daily bot, the writing tools and the optional features start off.
-- ⚙️ **Complete**: everything on, including the optional features (AI review draft, auto-classification, AI key sentences, the statistics explainer, the planet map and weekly quests).
+Eight are off until you turn them on: PubMed watch, Auto-classification, AI topic classification, AI key sentences, Understand the statistics, Literature review draft, Planet map and Weekly quests.
 
-Choosing a card applies its switches at once. The status line says “Switched to “…”.” and which features were turned off (notes and data are kept); “Undo” takes you back. If you change single switches later, your identity stays the same, and the line says, for example, “Current: 🎓 Thesis (graduate student) (1 more on, 2 turned off)”. Press **Back to this identity’s defaults** to reset them. Under 🎓 and 🩺, “Features this identity turns on” lists them, one line per stage.
+**Where to change them**: Settings → ZotMax → **Features**. The switches follow the six stages of a study, then “Interface”. Some features are options of another one and are indented below it. A switch works at once, without a restart. Turning a feature off deletes nothing; it disappears from the menus and the panel, and neither goes online nor calls an AI.
 
-**Single switches**: all 39 switches are under **Advanced: each switch** (closed for 🎓 and 🩺, open for ⚙️), grouped by the six stages and “Interface”. 🎓 turns on 31 of them, 🩺 18 and ⚙️ all 39. Some features are options of another one and are indented below it; for example, “Reading status”, “Image annotations” and “Full-text notes” are below “Sync to Obsidian / Notion”. Features that only ⚙️ turns on by default are mostly marked “Optional”. A switch works at once, without a restart. When a feature is off, its menu entries, its lines in the panel, its background work and its settings disappear too, and it neither goes online nor calls an AI. In Quick Commands it is still listed, marked as off.
+**To start over**: press **Back to the standard settings…**. It first tells you what it will turn on and off, and changes nothing until you agree. You can still press “Undo” afterwards.
+
+**If you used ZotMax before 1.5.0**: your switches and your menu stay as they are, and so does “Clinical EBP report” or “Complete” if you chose it. To match a new installation, press “Back to the standard settings…”.
 
 **Where the settings are**: the settings have six tabs, and ZotMax opens the one you used last.
 
 | Tab | Settings |
 |---|---|
-| **Features** | Language, identity, switches |
+| **Features** | Language, switches |
 | **Sync** | Notes folder (Obsidian or a plain folder), Notion, routing rules, automatic sync, reading status, Chinese APA, bibliography file |
 | **Organise** | Full-text notes, highlight colours, synonym list and concept notes, auto-classification |
 | **Find literature** | Research topic wizard, quick medical literature search, NCBI, PubMed watch, citation searching, topic search bot, search log, search validation |
@@ -248,58 +222,58 @@ Choosing a card applies its switches at once. The status line says “Switched t
 
 Not sure which tab? Type a word under “Find a setting” at the top, in English or Chinese (for example `Notion`, `API key`, `classify`). Matching sections from all tabs are listed together; press Esc to go back to the tabs. Features that are off are listed too, and a click takes you to their switch. The search box of Zotero's own settings window also finds these settings.
 
-The table follows the order of “Advanced: each switch”. “↳” marks an option of the feature above it.
+✅ is on in the standard settings. The table follows the order of the settings page. “↳” marks an option of the feature above it.
 
-| Switch | What it does | Mark | 🎓 | 🩺 | ⚙️ |
-|---|---|---|:-:|:-:|:-:|
-| **1 Research question** | | | | | |
-| Research topic wizard ¹ | From one sentence about your topic to a daily PubMed bot: any AI suggests keywords (no API key needed) and you tick them; MeSH terms are checked with NLM, hits are counted, and the bot for this collection is set up. AI only gives keywords; papers always come from PubMed | Online | ✅ | — | ✅ |
-| PICO question card and PICO table | A PICO question card and a table of search terms for each study; turns selected papers into a PICO table that you can paste into Word. No AI | | ✅ | ✅ | ✅ |
-| **2 Searching** | | | | | |
-| Medical database search links | Takes the title, MeSH and PICO to PubMed, CINAHL, Cochrane, Airiti (Chinese-language) and other databases | Online | ✅ | ✅ | ✅ |
-| ↳ Search log and PRISMA-S | For each study, records which database you searched, when, with which search string and how many records it found (0 too). The PRISMA note shows the log next to the counts of the source tags, and you can export a PRISMA-S draft. You fill in the numbers. No network, no AI | | ✅ | ✅ | ✅ |
-| ↳ Search validation | Checks a PubMed search string with benchmark papers that you know it should find: how many it finds, which it misses and their MeSH. Papers without a PMID are listed as “Can't be checked automatically”. Gives numbers and questions only and never changes your search string. No AI | Online | ✅ | — | ✅ |
-| Citation searching | Uses OpenAlex to find the references of your included studies and the papers that cite them, as a list of candidates | Online | ✅ | — | ✅ |
-| **3 Daily new papers** | | | | | |
-| Topic search bot | Keeps a search string and core papers for a topic, regularly checks PubMed and new studies that cite the core papers, ranks them by your PICO and says why. Only what you tick is imported. No AI | Online | ✅ | — | ✅ |
-| ↳ PubMed watch | Regularly runs your saved search strings in PubMed and imports new papers into Zotero automatically. For a new topic, we recommend the topic search bot | Online | — | — | ✅ |
-| Chinese record check | Checks the data of imported Chinese papers (split names, years in Taiwan's calendar, volume, issue and pages, DOI, language). Fixes only what you tick, and can be undone. No network, no AI | | ✅ | ✅ | ✅ |
-| Auto-classification | Suggests Zotero sub-collections by study design, PICO and your own rules. Papers are added only after you tick them, and a whole run can be undone | Optional | — | — | ✅ |
-| ↳ AI topic classification ¹ | During auto-classification, an AI decides which of your topics a paper belongs to. Shows the number of papers and the estimated cost first | Optional, AI · paid | — | — | ✅ |
-| **4 Screening** | | | | | |
-| Screening and PRISMA | Saves your screening decisions as Zotero tags and creates the PRISMA 2020 flow diagram and evidence table | | ✅ | ✅ | ✅ |
-| Retraction alerts | Papers that Zotero marks as retracted (Retraction Watch data) get a red notice at the top of their note and ⛔ in the PICO table, GRADE and the appraisal summary; PRISMA and the dashboard list them too. ZotMax only asks how you will handle them. It deletes no items and changes no screening tags. No flag doesn't mean no problem | | ✅ | ✅ | ✅ |
-| **5 Reading and appraisal** | | | | | |
-| Sync to Obsidian / Notion | Puts bibliographic data, highlights, your notes and appraisals into your own notes (an Obsidian vault, a plain folder or Notion; without any of them, AI notes stay in Zotero). This is the core of ZotMax | Online | ✅ | ✅ | ✅ |
-| ↳ Reading status | To read, Reading, Read, Cited: the same in Zotero, Notion and Obsidian | | ✅ | ✅ | ✅ |
-| ↳ Image annotations | Puts screenshots of the figures and tables you marked in the PDF into the note | | ✅ | ✅ | ✅ |
-| ↳ Full-text notes ¹ | Turns the full text of the PDF into Markdown, with your highlights coloured in place. The AI gets this text too, which saves tokens | | ✅ | ✅ | ✅ |
-| AI literature notes ¹ | While syncing, an AI drafts a study note (design, sample, PICO, a first appraisal); quotes are checked against the paper | AI · paid | ✅ | ✅ | ✅ |
-| ↳ Batch API ¹ | When you make many AI notes at once (10 or more by default), offers Claude's Batch API: about half price, up to 24 hours | AI · paid | ✅ | ✅ | ✅ |
-| ↳ AI key sentences ¹ | While making the AI note, the AI also picks a few key sentences; they are checked and marked separately. No extra AI call | Optional, AI · paid | — | — | ✅ |
-| Appraisal form | Appraise item by item with CASP or JBI; saved in Zotero and synced to your notes ² | | ✅ | ✅ | ✅ |
-| Appraisal coach ¹ | After you have filled in the appraisal form yourself, an AI answers it from the paper alone and lists the items where it differs from you. You decide whether to change anything | AI · paid | ✅ | ✅ | ✅ |
-| Evidence notes and next step | Save a highlight as an evidence note from the ZotMax panel: one sentence in your own words, with a link back to the PDF. Write your own next step on the project page. No network, no AI. If you upgraded from an older version, turn it on yourself (see [Evidence notes and claims](evidence-notes.md)) | | ✅ | — | ✅ |
-| GRADE certainty of evidence | Rate the certainty of evidence for each outcome; makes a Summary of Findings table and an evidence profile. No network, no AI | | ✅ | — | ✅ |
-| Understand the statistics ¹ | Select a passage in the PDF, and an AI explains its statistics in plain words, with what to watch out for. Every number is checked against the paper | Optional, AI · paid | — | — | ✅ |
-| **6 Writing** | | | | | |
-| Draft synthesis check | Checks your draft or pasted text: several paragraphs in a row that each cite only one paper, several citations without a comparison, wording stronger than the evidence, citations not on the included list. Asks one question per finding and never changes your draft. No AI | | ✅ | — | ✅ |
-| Progress report ³ | What you read, how far screening is and what comes next, for your advisor. The report itself uses no AI | Online | ✅ | — | ✅ |
-| ↳ Advisor meetings | The progress report window lists candidate questions for “Ask my advisor” (unticked); a decision log that is only ever added to; a bank of defense questions based on the state of your project, with sources, which you answer yourself; “Do this today” on the home page (needs weekly quests). Fixed rules only, no AI | | ✅ | — | ✅ |
-| Comparison table | An AI makes a comparison table, themes and research gaps. Runs only when you ask, and confirms the cost first | AI · paid | ✅ | — | ✅ |
-| Gap argument cards ¹ | Makes a card for each gap on a topic page that you can argue for: nearby studies and the number of PubMed hits. You first make sure it wasn't just missed by your search, then write why it matters. No AI | Online | ✅ | — | ✅ |
-| Literature review draft | An AI drafts the literature review chapter from the papers you select | Optional, AI · paid | — | — | ✅ |
-| Bibliography file | Exports `references.json` (and BibTeX if you like), so you can cite with Pandoc while writing | | ✅ | ✅ | ✅ |
-| Chinese APA | Papers in Chinese are cited in Chinese APA 7. Zotero items are not changed | | ✅ | ✅ | ✅ |
-| Topic pages and dashboard | Writes into your notes folder: a home page, a topic page for each collection (the six stages of the project page at the top, and a “Literature review outline by island” if there are sub-collections) and the research dashboard (reading progress, papers to read, missing data). Only reads your notes, no network | | ✅ | — | ✅ |
-| ↳ Planet map ¹ | Draws collections with sub-collections as planets and islands: island cards on the topic page, “My planets” on the home page, a map for the browser and a planet canvas. When it is off, the “Literature review outline by island” is still written | Optional | — | — | ✅ |
-| ↳ Weekly quests ¹ | Every Monday, a few tasks for the island that needs the most work, ticked off when the dashboard is updated. “Do this today” on the home page is picked from them | Optional | — | — | ✅ |
-| ↳ Concept notes | Turns the `[[concepts]]` in your notes into cards and an index. No AI. You can always edit the synonym list in Settings → Organise, whether this is on or off | | ✅ | — | ✅ |
-| **Interface** | | | | | |
-| Project page | One page for each study (a Zotero collection): where you are in the six stages, the next step in each, and links to what you have made. No network, no AI; works without Obsidian (see [Project page](project-page.md)) | | ✅ | ✅ | ✅ |
-| Toolbar button | The ZotMax button above the item list, with commands in the order of the six stages | | ✅ | ✅ | ✅ |
+| Switch | What it does | Mark | Standard |
+|---|---|---|:-:|
+| **1 Research question** | | | |
+| Research topic wizard ¹ | From one sentence about your topic to a daily PubMed bot: any AI suggests keywords (no API key needed) and you tick them; MeSH terms are checked with NLM, hits are counted, and the bot for this collection is set up. AI only gives keywords; papers always come from PubMed | Online | ✅ |
+| PICO question card and PICO table | A PICO question card and a table of search terms for each study; turns selected papers into a PICO table that you can paste into Word. No AI | | ✅ |
+| **2 Searching** | | | |
+| Medical database search links | Takes the title, MeSH and PICO to PubMed, CINAHL, Cochrane, Airiti (Chinese-language) and other databases | Online | ✅ |
+| ↳ Search log and PRISMA-S | For each study, records which database you searched, when, with which search string and how many records it found (0 too). The PRISMA note shows the log next to the counts of the source tags, and you can export a PRISMA-S draft. You fill in the numbers. No network, no AI | | ✅ |
+| ↳ Search validation | Checks a PubMed search string with benchmark papers that you know it should find: how many it finds, which it misses and their MeSH. Papers without a PMID are listed as “Can't be checked automatically”. Gives numbers and questions only and never changes your search string. No AI | Online | ✅ |
+| Citation searching | Uses OpenAlex to find the references of your included studies and the papers that cite them, as a list of candidates | Online | ✅ |
+| **3 Daily new papers** | | | |
+| Topic search bot | Keeps a search string and core papers for a topic, regularly checks PubMed and new studies that cite the core papers, ranks them by your PICO and says why. Only what you tick is imported. No AI | Online | ✅ |
+| ↳ PubMed watch | Regularly runs your saved search strings in PubMed and imports new papers into Zotero automatically. For a new topic, we recommend the topic search bot | Online | — |
+| Chinese record check | Checks the data of imported Chinese papers (split names, years in Taiwan's calendar, volume, issue and pages, DOI, language). Fixes only what you tick, and can be undone. No network, no AI | | ✅ |
+| Auto-classification | Suggests Zotero sub-collections by study design, PICO and your own rules. Papers are added only after you tick them, and a whole run can be undone | Optional | — |
+| ↳ AI topic classification ¹ | During auto-classification, an AI decides which of your topics a paper belongs to. Shows the number of papers and the estimated cost first | Optional, AI · paid | — |
+| **4 Screening** | | | |
+| Screening and PRISMA | Saves your screening decisions as Zotero tags and creates the PRISMA 2020 flow diagram and evidence table | | ✅ |
+| Retraction alerts | Papers that Zotero marks as retracted (Retraction Watch data) get a red notice at the top of their note and ⛔ in the PICO table, GRADE and the appraisal summary; PRISMA and the dashboard list them too. ZotMax only asks how you will handle them. It deletes no items and changes no screening tags. No flag doesn't mean no problem | | ✅ |
+| **5 Reading and appraisal** | | | |
+| Sync to Obsidian / Notion | Puts bibliographic data, highlights, your notes and appraisals into your own notes (an Obsidian vault, a plain folder or Notion; without any of them, AI notes stay in Zotero). This is the core of ZotMax | Online | ✅ |
+| ↳ Reading status | To read, Reading, Read, Cited: the same in Zotero, Notion and Obsidian | | ✅ |
+| ↳ Image annotations | Puts screenshots of the figures and tables you marked in the PDF into the note | | ✅ |
+| ↳ Full-text notes ¹ | Turns the full text of the PDF into Markdown, with your highlights coloured in place. The AI gets this text too, which saves tokens | | ✅ |
+| AI literature notes ¹ | While syncing, an AI drafts a study note (design, sample, PICO, a first appraisal); quotes are checked against the paper | AI · paid | ✅ |
+| ↳ Batch API ¹ | When you make many AI notes at once (10 or more by default), offers Claude's Batch API: about half price, up to 24 hours | AI · paid | ✅ |
+| ↳ AI key sentences ¹ | While making the AI note, the AI also picks a few key sentences; they are checked and marked separately. No extra AI call | Optional, AI · paid | — |
+| Appraisal form | Appraise item by item with CASP or JBI; saved in Zotero and synced to your notes ² | | ✅ |
+| Appraisal coach ¹ | After you have filled in the appraisal form yourself, an AI answers it from the paper alone and lists the items where it differs from you. You decide whether to change anything | AI · paid | ✅ |
+| Evidence notes and next step | Save a highlight as an evidence note from the ZotMax panel: one sentence in your own words, with a link back to the PDF. Write your own next step on the project page. No network, no AI. If you upgraded from an older version, turn it on yourself (see [Evidence notes and claims](evidence-notes.md)) | | ✅ |
+| GRADE certainty of evidence | Rate the certainty of evidence for each outcome; makes a Summary of Findings table and an evidence profile. No network, no AI | | ✅ |
+| Understand the statistics ¹ | Select a passage in the PDF, and an AI explains its statistics in plain words, with what to watch out for. Every number is checked against the paper | Optional, AI · paid | — |
+| **6 Writing** | | | |
+| Draft synthesis check | Checks your draft or pasted text: several paragraphs in a row that each cite only one paper, several citations without a comparison, wording stronger than the evidence, citations not on the included list. Asks one question per finding and never changes your draft. No AI | | ✅ |
+| Progress report ³ | What you read, how far screening is and what comes next, for your advisor. The report itself uses no AI | Online | ✅ |
+| ↳ Advisor meetings | The progress report window lists candidate questions for “Ask my advisor” (unticked); a decision log that is only ever added to; a bank of defense questions based on the state of your project, with sources, which you answer yourself; “Do this today” on the home page (needs weekly quests). Fixed rules only, no AI | | ✅ |
+| Comparison table | An AI makes a comparison table, themes and research gaps. Runs only when you ask, and confirms the cost first | AI · paid | ✅ |
+| Gap argument cards ¹ | Makes a card for each gap on a topic page that you can argue for: nearby studies and the number of PubMed hits. You first make sure it wasn't just missed by your search, then write why it matters. No AI | Online | ✅ |
+| Literature review draft | An AI drafts the literature review chapter from the papers you select | Optional, AI · paid | — |
+| Bibliography file | Exports `references.json` (and BibTeX if you like), so you can cite with Pandoc while writing | | ✅ |
+| Chinese APA | Papers in Chinese are cited in Chinese APA 7. Zotero items are not changed | | ✅ |
+| Topic pages and dashboard | Writes into your notes folder: a home page, a topic page for each collection (the six stages of the project page at the top, and a “Literature review outline by island” if there are sub-collections) and the research dashboard (reading progress, papers to read, missing data). Only reads your notes, no network | | ✅ |
+| ↳ Planet map ¹ | Draws collections with sub-collections as planets and islands: island cards on the topic page, “My planets” on the home page, a map for the browser and a planet canvas. When it is off, the “Literature review outline by island” is still written | Optional | — |
+| ↳ Weekly quests ¹ | Every Monday, a few tasks for the island that needs the most work, ticked off when the dashboard is updated. “Do this today” on the home page is picked from them | Optional | — |
+| ↳ Concept notes | Turns the `[[concepts]]` in your notes into cards and an index. No AI. You can always edit the synonym list in Settings → Organise, whether this is on or off | | ✅ |
+| **Interface** | | | |
+| Project page | One page for each study (a Zotero collection): where you are in the six stages, the next step in each, and links to what you have made. No network, no AI; works without Obsidian (see [Project page](project-page.md)) | | ✅ |
+| Toolbar button | The ZotMax button above the item list, with commands in the order of the six stages | | ✅ |
 
-- The marks are the same as in the settings. “AI · paid” calls an AI (paid with your API key; OpenRouter's free models cost nothing) and therefore also goes online. “Online” connects to an outside service. “Optional” is on by default only in ⚙️ Complete. You can also make AI literature notes on an AI website by copy and paste, without an API.
+- The marks are the same as in the settings. “AI · paid” calls an AI (paid with your API key; OpenRouter's free models cost nothing) and therefore also goes online. “Online” connects to an outside service. “Optional” is off in the standard settings. You can also make AI literature notes on an AI website by copy and paste, without an API.
 - ¹ Needs another switch. If that one is off, this one is grey and says why:
   - Full-text notes and AI literature notes need “Sync to Obsidian / Notion”.
   - Batch API, AI key sentences and Understand the statistics need “AI literature notes”.
@@ -318,24 +292,23 @@ What changed in each version is in the [changelog](changelog.md).
 
 Three places offer the same commands under the same names, in the same six stages: **1 Research question**, **2 Searching**, **3 Daily new papers**, **4 Screening**, **5 Reading and appraisal**, **6 Writing**.
 
-- **The ZotMax button** in the toolbar above the item list (a bridge, to the right of “New Note”). The menu begins with “Quick Commands…” and **Project page…**, then come the six stages. At the bottom are “Report a Problem…”, “Trial Feedback…”, “Setup Wizard…” and “Settings…”.
-  - 🎓 and 🩺 show only the common commands: at most 3 per stage and 18 in all. Some are small submenus of one stage, such as “Searching ▸”, “New papers inbox ▸”, “AI notes ▸” and “Appraisal ▸”. The other features that are on are under **More…**, after the six stages.
-  - ⚙️ shows every command in its stage and has no “More…”.
+- **The ZotMax button** in the toolbar above the item list (a bridge, to the right of “New Note”). The menu begins with “Quick Commands…” and **Project page…**, then come the six stages. At the bottom are “Report a Problem…”, “Trial Feedback…”, “Get started with ZotMax…” and “Settings…”. On a new installation, “Get started with ZotMax…” is the first entry until you have a first note.
+  - The common commands are outside: at most 3 per stage. Some are small submenus of one stage, such as “Searching ▸” and “AI notes ▸”. The other features that are on are under **More…**, after the six stages.
   - Most commands work on the papers you selected. Finding duplicates, PRISMA, the appraisal summary, citation searching from included studies and exporting a collection's bibliography work on the collection selected on the left.
-  - After you change your identity or a switch, the menu is different the next time you open it. No restart is needed.
-- **Right-click** an item or a collection → **ZotMax ▸**. This single submenu lists every feature that is on and works for the selected papers or this collection, by stage, whatever your identity. For a collection, the first entry is “Project page…”.
-- **Quick Commands**: press `Ctrl+Shift+P` (macOS: `⇧⌘P`) and type to find a feature (see [below](#quick-commands)). The first entry is “Project page…”. It finds every command, whatever your identity.
+  - After you change a switch, the menu is different the next time you open it. No restart is needed.
+- **Right-click** an item or a collection → **ZotMax ▸**. This single submenu lists every feature that is on and works for the selected papers or this collection, by stage. For a collection, the first entry is “Project page…”.
+- **Quick Commands**: press `Ctrl+Shift+P` (macOS: `⇧⌘P`) and type to find a feature (see [below](#quick-commands)). The first entry is “Project page…”. It finds every command.
 - **Side panel**: select a paper, or open its PDF. The **ZotMax** panel on the right shows its key points, highlights, status and common actions (see [below](#side-panel)).
 
 Zotero's Tools menu has only “ZotMax Settings…” and “ZotMax Quick Commands…”, and, while a sync or an AI batch is unfinished, the commands to stop, resume or discard it, or to check or cancel it.
 
 ### Every item in the toolbar and right-click menus
 
-**The commands in each stage** (the ⚙️ toolbar, Quick Commands and the right-click menus all use these groups):
+**The commands in each stage** (Quick Commands and the right-click menus both use these groups):
 
-| Stage | Toolbar button (⚙️) and Quick Commands | Right-click an item, ZotMax ▸ | Right-click a collection, ZotMax ▸ |
+| Stage | Quick Commands | Right-click an item, ZotMax ▸ | Right-click a collection, ZotMax ▸ |
 |---|---|---|---|
-| — | Project page… (second in the toolbar menu, first in Quick Commands) | — | Project page… (first) |
+| — | Project page… (first) | — | Project page… (first) |
 | 1 Research question | Research topic wizard…, PICO question card (current collection)… | — | The same two |
 | 2 Searching | Quick Medical Literature Search…, Search Medical Databases ▸, Search log (current collection)…, Search validation: benchmark recall (current collection)…, Chase Citations of Selected Items (OpenAlex), Citation Searching: Included Studies in Selected Collection, Import Checked Citation Searching Results | Search Medical Databases ▸, Chase Citations of Selected Items (OpenAlex) | Search log…, Search validation…, Citation Searching: Included Studies in Selected Collection, Import Checked Citation Searching Results |
 | 3 Daily new papers | Topic Search Bot: Set Up or Edit (Selected Collection)…, Topic Search Bot: Search Now, Import Checked Topic Search Bot Results, Check for New Papers (PubMed Watch), Check Chinese Item Data (Selected Items or Collection)…, Auto-classify Items (Selected Items or Collection)…; and, once there is something to undo, Undo Last Chinese Data Fix and Undo Last Classification | Check Chinese Item Data…, Auto-classify Items… | The three commands of the topic search bot, Check Chinese Item Data…, Auto-classify Items… |
@@ -343,20 +316,20 @@ Zotero's Tools menu has only “ZotMax Settings…” and “ZotMax Quick Comman
 | 5 Reading and appraisal | Sync (generate AI note if missing), Sync Without AI (reuse existing AI note), Sync to Obsidian Only, Sync to Notion Only, Sync Reading Status, Regenerate AI Note and Sync, AI note by copy and paste (no API key)…, Appraisal coach: compare with AI, Export appraisal summary (current collection), GRADE certainty of evidence (current collection)…, Explain the Selected Statistics, Reorganise Obsidian folders…; with an unfinished sync also resume, stop or discard; with an AI batch also check or cancel | The four kinds of sync, Regenerate AI Note and Sync, AI note by copy and paste (no API key)…, Appraisal coach: compare with AI | The four kinds of sync (the whole collection with its sub-collections), Regenerate AI Note and Sync, Export appraisal summary, GRADE… |
 | 6 Writing | Check my draft…, Gap argument cards (current collection)…, Generate Progress Report (for Advisor), Decision log: add an entry…, Defense questions: update the prep note, Create Literature Comparison (AI), Draft Literature Review (AI), Export PICO table (selected items or collection)…, Export Bibliography to Obsidian, Export Bibliography of Selected Collection, Install the Chinese APA style for Word, Update Research Dashboard, Open Island Map (Selected Collection), Build a Planet: Split This Collection into Islands… (and Undo Last Planet Build), Update Concept Notes | Create Literature Comparison (AI), Draft Literature Review (AI), Export PICO table… | Gap argument cards…, Create Literature Comparison (AI), Draft Literature Review (AI), Export PICO table…, Export Bibliography of Selected Collection, Open Island Map, Build a Planet… |
 
-**The toolbar menu for 🎓 and 🩺**: at most 3 entries per stage. “▸” is a small submenu; everything in it belongs to the same stage.
+**The menu of the toolbar button**: “▸” is a small submenu; everything in it belongs to the same stage.
 
-| Stage | 🎓 Thesis (graduate student) | 🩺 Clinical EBP report |
-|---|---|---|
-| 1 Research question | Research topic wizard…, PICO question card… | PICO question card… |
-| 2 Searching | Searching ▸ (quick search, search log, search validation), Citation searching ▸ | Quick Medical Literature Search…, Search log… |
-| 3 Daily new papers | New papers inbox ▸ (search now, import checked results, check the PubMed watch, set up or edit the bot), Check Chinese Item Data… | Check Chinese Item Data… |
-| 4 Screening | Screen Selected Items ▸, find duplicates, PRISMA | Screen Selected Items ▸, PRISMA |
-| 5 Reading and appraisal | Sync, AI notes ▸ (copy and paste, regenerate, sync without AI), Appraisal ▸ (appraisal coach, appraisal summary, GRADE) | The same (without GRADE while it is off) |
-| 6 Writing | Check my draft…, Gap argument cards…, Progress report and advisor ▸ (progress report, decision log, defense questions) | Export PICO table…, Install the Chinese APA style for Word |
-| More… | The other commands that are on, by stage: sync to Obsidian or Notion only, reading status, reorganise folders, comparison table, PICO table, bibliography, Word style, build a planet, concept notes, and whatever else you turned on (such as auto-classification, the statistics explainer or the literature review draft) | Find duplicates, sync to Obsidian or Notion only, reading status, reorganise folders, bibliography, and whatever else you turned on |
+| Stage | Toolbar, ZotMax button |
+|---|---|
+| 1 Research question | Research topic wizard…, PICO question card… |
+| 2 Searching | Searching ▸ (quick search, search log, search validation), Citation searching ▸ |
+| 3 Daily new papers | New papers inbox ▸ (search now, import checked results, check the PubMed watch, set up or edit the bot), Check Chinese Item Data… |
+| 4 Screening | Screen Selected Items ▸, find duplicates, PRISMA |
+| 5 Reading and appraisal | Sync, AI notes ▸ (copy and paste, regenerate, sync without AI), Appraisal ▸ (appraisal coach, appraisal summary, GRADE) |
+| 6 Writing | Check my draft…, Gap argument cards…, Progress report and advisor ▸ (progress report, decision log, defense questions) |
+| More… | The other commands that are on, by stage: sync to Obsidian or Notion only, reading status, reorganise folders, comparison table, PICO table, bibliography, Word style, build a planet, concept notes, and whatever else you turned on (such as auto-classification, the statistics explainer or the literature review draft) |
 
-- “Quick Commands…” and “Project page…” at the top don't count towards the 3 per stage.
-- While the project page is on, updating the dashboard and opening the planet map are buttons at the bottom of the project page (“Update Home and Topic Pages”, “Open Planet Map”), so they are not under “More…”. If you turn the project page off, they are under “More…”. Quick Commands and the ⚙️ toolbar always have both, and the right-click menu of a collection has the map.
+- If you chose “Clinical EBP report” in an earlier version, your menu is a little shorter. If you chose “Complete”, every command is in its stage and there is no “More…”.
+- While the project page is on, updating the dashboard and opening the planet map are buttons at the bottom of the project page (“Update Home and Topic Pages”, “Open Planet Map”), so they are not under “More…”. If you turn the project page off, they are under “More…”. Quick Commands always has both, and the right-click menu of a collection has the map.
 - A submenu with only one entry left shows that entry directly. If everything in it is off, it disappears.
 - The commands to resume, stop or discard a sync, and to check or cancel an AI batch, appear at the end of “5 Reading and appraisal” when you need them. An undo command comes right after the command it undoes.
 - “Search Medical Databases ▸” has entries of its own and is never under “More…” (that would make three levels). Use the right-click menu of an item or Quick Commands.
@@ -382,11 +355,11 @@ The panel has five sections, and a sixth, “Statistics explained”, once “Un
 
 | Section | What it shows |
 |---|---|
-| Key points | The same data as “Key points” at the top of the literature note: a one-sentence summary; study design · sample size · evidence level · appraisal result; 2–3 main findings. Below: “Open note in Obsidian” (plain folder: “Open the note file”), “Open full-text note” and “Open in Notion”, when they exist, and the full AI note, folded. If the AI note has quotable sentences that weren't found in the paper, there is also a folded list “⚠️ Sentences not verified yet”, where you can tick “Ask my advisor” for each one (see [Advisor meetings](6-write.md#advisor-meetings)). If there is no AI note yet, it says how to make one, or where to turn on “AI literature notes” |
+| Key points | The same data as “Key points” at the top of the literature note: a one-sentence summary; study design · sample size · evidence level · appraisal result; 2–3 main findings. Below: “Open note in Obsidian” (plain folder: “Open the note file”), “Open full-text note” and “Open in Notion”, when they exist, and the full AI note, folded. If the AI note has quotable sentences that weren't found in the paper, there is also a folded list “⚠️ Sentences not verified yet”, where you can tick “Ask my advisor” for each one (see [Advisor meetings](6-write.md#advisor-meetings)). If no AI is connected, you see “Connect AI…” here. If AI is connected and there is no note yet, it says how to make one |
 | Statistics explained | Only when “Understand the statistics” is on and a passage of this paper has been explained; it comes right after “Key points”. Shows the passage, “What it is”, “What this passage says”, “What it means in practice” and “Watch out for”, with “Save to note” and “Explain it more simply”. See [Statistics explainer](5-read.md#statistics-explainer) |
 | My highlights | Your highlights grouped by what their colours mean, with the number in each group and the first three. Click one to open the PDF at that place. With “Evidence notes and next step” on, each one has a “Save note” button, or “✓ Saved” if you saved it (see [Evidence notes and claims](evidence-notes.md#save-a-highlight-as-an-evidence-note)) |
 | Status | Reading status, screening, the appraisal form (open the form, compare with AI), the auto-classified sub-collections the paper is in, and the last sync |
-| Actions | Sync, Sync without AI, Regenerate AI note, Auto-classify…, Search databases…, Chase citations, Compare with AI (the appraisal coach) and Quick Commands…. The same features as in the toolbar menu, but only for this paper. Features that are off don't appear |
+| Actions | Sync, Sync without AI (only when AI is connected), Regenerate AI note, Auto-classify…, Search databases…, Chase citations, Compare with AI (the appraisal coach) and Quick Commands…. The same features as in the toolbar menu, but only for this paper. Features that are off don't appear |
 | Search further | Search links and PICO search links. After you open a database where ZotMax can't see the number of hits, such as CINAHL or a Chinese-language database, you can press “📝 Log this search” to add it to the search log |
 
 - The panel updates at once when you change highlights, tags, notes or collections, when a sync or an action finishes, and when you turn a feature on or off.
@@ -399,7 +372,7 @@ Can't find a feature? Press `Ctrl+Shift+P` (macOS: `⇧⌘P`), or use the first 
 
 - Each result shows its stage. Before you type anything, all commands are listed by the six stages.
 - If a command can't run now, it says why.
-  - If the feature is off, it says “Turn on “…” in Settings → Features”. Enter or “Open Settings” takes you straight to that switch: the settings open “Advanced: each switch” and scroll to it (or to the feature it belongs to).
+  - If the feature is off, it says “Turn on “…” in Settings → Features”. Enter or “Open Settings” takes you straight to that switch: the settings scroll to it (or to the feature it belongs to).
   - If you need to select something, it says “Select items first” or “Select a collection first”.
 - You can also find sections of the settings, such as “Settings: Notion” or “Settings: Auto-classification”. Enter opens that section.
 - Quick Commands is always there. Turning off “Toolbar button” only hides the button. The shortcut works only in the library view of the main window. If you changed one of Zotero's own shortcuts to use P, ZotMax doesn't take it over.

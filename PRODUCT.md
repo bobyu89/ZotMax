@@ -6,7 +6,7 @@
 
 web
 
-ZotMax 是 Zotero 10／11 的外掛（bootstrap plugin），介面跑在 Zotero 內建的 Gecko（Zotero 10 是 Firefox 140，Zotero 11 是 Firefox 153）裡：設定頁（preferences.xhtml）、項目窗格區塊（Item Pane section）、右鍵／工具選單與對話框。另有一個 GitHub Pages 靜態網站（`site/`：首頁、課堂練習、醫學文獻快速搜尋、文獻評讀表），可在一般瀏覽器與手機上使用。選用的 Obsidian 外掛（`obsidian/`）讀寫同一批證據摘記、主張和下一步，不裝也能用 ZotMax。
+ZotMax 是 Zotero 10／11 的外掛（bootstrap plugin），介面跑在 Zotero 內建的 Gecko（Zotero 10 是 Firefox 140，Zotero 11 是 Firefox 153）裡：設定頁（preferences.xhtml）、項目窗格區塊（Item Pane section）、右鍵／工具選單與對話框。另有一個 GitHub Pages 靜態網站（`site/`：首頁、一步一步做、給老師的一頁、課堂練習、醫學文獻快速搜尋、文獻評讀表），可在一般瀏覽器與手機上使用。選用的 Obsidian 外掛（`obsidian/`）讀寫同一批證據摘記、主張和下一步，不裝也能用 ZotMax。
 
 ## Users
 
@@ -20,13 +20,14 @@ ZotMax 是 Zotero 10／11 的外掛（bootstrap plugin），介面跑在 Zotero 
 
 ## Positioning
 
-一般的 AI 文獻工具把「找」和「寫」都自動化；ZotMax 刻意把**找文獻與寫作留給使用者**，只在整理、追蹤、評讀等雜事上幫忙。所有功能都可以逐一開關，第一次打開時選一種身分，決定哪些先打開：
+一般的 AI 文獻工具把「找」和「寫」都自動化；ZotMax 刻意把**找文獻與寫作留給使用者**，只在整理、追蹤、評讀等雜事上幫忙。所有功能都可以逐一開關。
 
-- 🎓 **研究生論文**（預設）：論文每一階段會用到的都打開；AI 寫的文獻探討草稿、自動分類、AI 標重點等選用功能關著。
-- 🩺 **臨床 EBP 報告**：PICO、快速搜尋、篩選、評讀和中文 APA；每日機器人、寫作工具和證據摘記關著。
-- ⚙️ **完整**：全部打開。
+**第一次用，學生只決定一件事：哪一篇論文**（1.5.0）。一位老師帶 20 個學生安裝，花了一小時，因為每個人都要選身分、筆記工具和 AI。所以：
 
-身分隨時可以換，也可以只改其中幾個開關。
+- 新安裝的人都是同一套標準設定（39 個功能打開 31 個），不問身分。
+- 筆記先放在「文件」，不用帳號、不用 AI 就有第一份筆記；Obsidian、Notion 和 AI 想用再接。
+- 安裝只寫在一個地方（網站的三個步驟），其他地方用連結。
+- 以前就在用的人，設定不會自己改變；以前選的「臨床 EBP 報告」和「完整」繼續有效。
 
 ## Operating Context
 
@@ -38,7 +39,7 @@ ZotMax 是 Zotero 10／11 的外掛（bootstrap plugin），介面跑在 Zotero 
 ## Capabilities and Constraints
 
 - 語言：繁體中文（zh-TW）和英文（en-US）兩個完整版本，介面、筆記、標籤和 AI 回答用同一種；原始碼的文字是 zh-TW，英文版在建置時由對照表產生；醫學與方法學術語保留英文（PICO、MeSH、CASP、JBI、PRISMA）。
-- 選單、設定精靈等字串在 Fluent（`locale/*/zotero-bridge.ftl`），其他文字在程式裡，英文在 `locale/en-US/catalog/`；設定值在 Zotero prefs（`prefs.js`）；API key 存在登入管理員，不進 prefs。
+- 選單、設定頁等字串在 Fluent（`locale/*/zotero-bridge.ftl`），其他文字在程式裡，英文在 `locale/en-US/catalog/`；設定值在 Zotero prefs（`prefs.js`）；API key 存在登入管理員，不進 prefs。
 - 設定頁必須用 Zotero 的設定頁機制（XHTML fragment + `preferences.js`），不能載入外部字型或 CDN。
 - 網站是純靜態 HTML/CSS/JS，不能放 API key。
 - 已發布版本的 `updates.json` 項目不可更動。

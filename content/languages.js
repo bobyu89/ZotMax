@@ -5,7 +5,7 @@
  *
  *   pref language     "" = not chosen: as Zotero's interface on a new profile; a profile used before stays
  *                     zh-TW, whatever Zotero's language is, until the user changes it
- *                     "zh-TW" / "en-US" = chosen (setup wizard, settings), or kept at a first start in English
+ *                     "zh-TW" / "en-US" = chosen (start window, settings), or kept at a first start in English
  *   pref language.switched   the profile has been used in the other language: its status and screening tags are
  *                     then read in both (own(), ownTag()), and so are the few fixed words of a literature
  *                     note's properties (status, direction, overall appraisal); otherwise those two change nothing

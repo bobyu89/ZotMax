@@ -1040,7 +1040,7 @@
 		return {
 			topic: () => Object.assign(base(0), { lead: LEAD, topic: state.topic, answer: state.answer, site: state.site, sites: SITES }),
 			terms: () => Object.assign(base(1), {
-				topic: state.topic, prompt: promptText(state.topic), sites: SITES, site: state.site, provider: ctx.provider, labels, elements: [...ELEMENTS, "x"], caps: LIMITS,
+				topic: state.topic, prompt: promptText(state.topic), sites: SITES, site: state.site, provider: ctx.provider, canConnect: !ctx.provider && ctx.canConnect(), labels, elements: [...ELEMENTS, "x"], caps: LIMITS,
 				terms: state.terms.map(t => Object.assign({}, t, { sourceLabels: t.sources.map(s => sourceLabel(s, srcOpts)) })),
 			}),
 			mesh: () => {
@@ -1103,6 +1103,8 @@
 		let qc = () => (pref("queryCheck.enabled") !== false && ZB().queryCheck) || null;
 		let ctx = {
 			provider,
+			// With 「AI 文獻筆記」 off a key would change nothing here
+			canConnect: () => !settings || settings.llm.enabled !== false,
 			labels: vocab.elementLabels(shape, P.fieldLabels(shape)),
 			testOpts: s => ({ type: (card && card.type) || "", queryCheck: ZB().queryCheck, qc: qc(), queryCheckView: ZB().pubmedWatch.queryCheckView, generated: s.built }),
 			botInfo: (s) => {
@@ -1110,7 +1112,7 @@
 				let llm = settings && settings.llm;
 				let aiHint = !llm || llm.enabled === false ? "AI 文獻筆記目前關閉：匯入後只同步書目。"
 					: llm.manual ? "目前是網頁版 AI（複製貼上）：匯入後不會自動產生，請在文獻上按右鍵 → AI 筆記（複製貼上）。"
-						: !llm.apiKey ? "還沒有填 AI 的 API key：匯入後不會產生 AI 筆記。" : "";
+						: !llm.apiKey ? "還沒接上 AI：匯入後不會產生 AI 筆記。" : "";
 				let left = [];
 				try {
 					let c = P.cardFor(collection);
@@ -1175,7 +1177,15 @@
 					}
 					else if (a.action === "provider") {
 						if (!provider) {
-							state.error = [state.error, "沒有設定 AI 服務：用上面的免 key 方式，或自己輸入。"].filter(Boolean).join(" ");
+							// 「接上 AI…」: once it is connected, the next press shows the button that asks it
+							try {
+								settings = await ZB().main.readSettings();
+							}
+							catch (e) {
+								Zotero.logError(e);
+							}
+							ctx.provider = provider = providerOf(settings);
+							if (!provider) ZB().setup.needAI(win || Zotero.getMainWindow(), { purpose: "other" });
 							continue;
 						}
 						await busy(`請 ${provider.replace(/（.*$/, "")} 建議關鍵字中…（只送出研究主題）`);
@@ -1587,7 +1597,11 @@
 					b.append(el("p", { style: MUTED }, `會把研究主題送到 ${m.provider.replace(/（.*$/, "")}（只有主題），費用記在本月 AI 用量。`));
 					b.append(answer(null, false, act("provider"))(`請 ${m.provider.replace(/（.*$/, "")} 建議關鍵字`));
 				}
-				else b.append(el("p", { style: MUTED }, "沒有設定 AI 服務（設定 → AI）：用上面的免 key 方式，或自己輸入。"));
+				else if (m.canConnect) {
+					b.append(el("p", { style: MUTED }, "還沒接上能直接問的 AI。不接也可以：用上面的免 key 方式，或自己輸入。"));
+					b.append(answer(null, false, act("provider"))("接上 AI…"));
+				}
+				else b.append(el("p", { style: MUTED }, "「AI 文獻筆記」關著：用上面的免 key 方式，或自己輸入。"));
 				// (c) typed
 				let c = el("section", { "aria-labelledby": "zb-tw-c" });
 				c.append(el("h3", { id: "zb-tw-c", style: "font-size: 1em; margin: 10px 0 4px;" }, "C. 自己輸入"));

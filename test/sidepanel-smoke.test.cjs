@@ -21,7 +21,8 @@ const P = "extensions.zotero-bridge.";
 // Copied from features-smoke (pref observers that fire like Zotero's, long timers collected), plus
 // attachments with annotations, collections with parents, a Notifier that keeps its observers, the
 // reader and launchURL recorded, and one main window for the stylesheet
-function makeEnv({ prefs, fetch }) {
+// `logins`: the keys in the login manager (a list the test may change)
+function makeEnv({ prefs, fetch, logins }) {
 	let items = new Map();
 	let collections = new Map();
 	let nextID = 100;
@@ -56,7 +57,8 @@ function makeEnv({ prefs, fetch }) {
 		isNote() { return this.itemType === "note"; }
 		isAttachment() { return this.itemType === "attachment"; }
 		isFileAttachment() { return this.itemType === "attachment"; }
-		isPDFAttachment() { return this.itemType === "attachment"; }
+		isPDFAttachment() { return this.itemType === "attachment" && !this.fields.epub; }
+		isEditable() { return Zotero.Libraries.get(this.libraryID).editable; }
 		get attachmentContentType() { return "application/pdf"; }
 		get attachmentFilename() { return "paper.pdf"; }
 		get annotationType() { return this.fields.type; }
@@ -141,7 +143,7 @@ function makeEnv({ prefs, fetch }) {
 			getByLibraryAndKey: () => false,
 			getAll: async () => [],
 		},
-		Libraries: { get: () => ({ libraryType: "user", name: "My Library" }), getAll: () => [] },
+		Libraries: { get: id => ({ libraryType: id === 1 ? "user" : "group", name: "My Library", editable: id === 1 }), getAll: () => [] },
 		Groups: { getGroupIDFromLibraryID: () => null },
 		Collections: {
 			get: ids => (Array.isArray(ids) ? ids.map(id => collections.get(id)).filter(Boolean) : collections.get(ids) || false),
@@ -215,7 +217,7 @@ function makeEnv({ prefs, fetch }) {
 			},
 			prompt: { confirm: () => true },
 			logins: {
-				searchLoginsAsync: async () => [],
+				searchLoginsAsync: async () => logins,
 				addLoginAsync: async l => l,
 				modifyLoginAsync: async () => {},
 				removeLoginAsync: async () => {},
@@ -226,8 +228,10 @@ function makeEnv({ prefs, fetch }) {
 	return { context, Zotero, MockItem, items, addChild, addCollection, menus, panes, unregistered, notifiers, errors, prefStore, timers, observerCount, opened, launched };
 }
 
+// With a key for the AI service, unless opts.logins says otherwise ([]: a new installation)
 async function setup(prefs = {}, opts = {}) {
-	let env = makeEnv({ fetch: async (url) => { throw new Error(`unexpected request ${url}`); }, prefs });
+	let logins = opts.logins || [{ username: "anthropicKey", password: "test-key" }];
+	let env = makeEnv({ fetch: async (url) => { throw new Error(`unexpected request ${url}`); }, prefs, logins });
 	if (opts.window) {
 		let dom = new JSDOM("<!doctype html><html><body></body></html>");
 		dom.window.MozXULElement = { insertFTLIfNeeded: () => {} };
@@ -311,7 +315,9 @@ test("registers one ZotMax section: icon in the side navigation, header ⋯ butt
 	assert.equal(enabled(pdf), true, "the PDF in the reader: its parent item");
 	assert.equal(enabled(note), true);
 	let standalone = new env.MockItem("attachment", { title: "Loose PDF" });
-	assert.equal(enabled(standalone), false, "a standalone PDF has no literature item");
+	assert.equal(enabled(standalone), true, "a PDF without a reference: the panel offers to make its note");
+	standalone.libraryID = 5;
+	assert.equal(enabled(standalone), false, "not in a library that can only be read");
 	// The header and side navigation say ZotMax in both languages
 	for (let lang of ["zh-TW", "en-US"]) {
 		let ftl = fs.readFileSync(path.join(ROOT, "locale", lang, "zotero-bridge.ftl"), "utf8");
@@ -426,7 +432,7 @@ test("empty states: no AI note (switch on or off), no highlights, nothing in 狀
 	let kp = sub(body, "keyPoints");
 	assert.equal(summary, "尚未產生");
 	assert.deepEqual([...kp.querySelectorAll("p")].map(p => p.textContent).slice(0, 2),
-		["這篇還沒有 AI 文獻筆記。", "產生時會呼叫你設定的 AI 服務（要付費），完成後同步到 Notion／Obsidian。"]);
+		["這篇還沒有 AI 文獻筆記。", "產生時會把這篇的內容送到你設定的 AI 服務。免費模型不用錢，其他依用量計費。"]);
 	let generate = kp.querySelector("button[data-zb-command=sync]");
 	assert.equal(generate.textContent, "產生 AI 筆記");
 	assert.equal(kp.querySelector(".zb-sp-facts"), null);
@@ -453,6 +459,166 @@ test("empty states: no AI note (switch on or off), no highlights, nothing in 狀
 	for (let id of ["status", "screening", "appraisalForm", "autoClassify"]) F.setEnabled(id, false);
 	render();
 	assert.equal(sub(body, "status").hidden, true);
+	assert.deepEqual(env.errors, []);
+});
+
+test("no AI connected: 重點 says it works without one and has 同步 and 接上 AI…; a key brings back what people with AI have", async () => {
+	let logins = [];
+	let env = await setup({ [P + "features.version"]: 1 }, { logins });
+	let item = new env.MockItem("journalArticle", { title: "Bare" });
+	let { doc, body } = dom();
+	let summary;
+	let render = () => env.section.onRender({ doc, body, item, setSectionSummary: (s) => { summary = s; } });
+	env.section.onInit({ body, refresh: render });
+	let asked = [];
+	env.ZB.setup.needAI = (win, opts) => { asked.push({ win, opts }); };
+	render();
+	await until(() => !commands(body).includes("sync-no-ai"), "the panel without AI");
+
+	let kp = sub(body, "keyPoints");
+	assert.equal(kp.querySelector(".zb-sp-lead").textContent, "還沒接上 AI，不接也能用。劃線以後按「同步」，劃線就會進筆記。");
+	assert.deepEqual([...kp.querySelectorAll(".zb-sp-actions button")].map(b => b.textContent), ["同步", "接上 AI…"], "同步 next to the line that speaks of it");
+	assert.equal(kp.querySelector(".zb-sp-actions button").dataset.zbCommand, "sync");
+	assert.equal(summary, "", "nothing is missing");
+	assert.deepEqual(commands(body).slice(0, 2), ["sync", "classify"]);
+	let below = sub(body, "actions").querySelector("[data-zb-command=sync]");
+	assert.equal(below.hidden, true, "one 同步 to be seen");
+	kp.open = false;
+	kp.dispatchEvent(new doc.defaultView.Event("toggle"));
+	assert.equal(below.hidden, false, "重點 folded: the one under 動作");
+	kp.open = true;
+	kp.dispatchEvent(new doc.defaultView.Event("toggle"));
+	kp.querySelector("[data-zb-action=connect-ai]").click();
+	assert.equal(asked.length, 1);
+	assert.equal(asked[0].win, doc.defaultView);
+	assert.equal(asked[0].opts.purpose, "note");
+	assert.equal(asked[0].opts.item, item);
+
+	// A paper that has an AI note keeps it, and regenerating stays offered (it asks for the connection)
+	let rich = richPaper(env).item;
+	env.section.onRender({ doc, body, item: rich, setSectionSummary: () => {} });
+	assert.ok(sub(body, "keyPoints").querySelector("[data-zb-full-note]"));
+	assert.deepEqual(commands(body).slice(0, 3), ["sync", "regenerate", "classify"]);
+
+	// A key saved in the settings or the start window
+	await env.ZB.secrets.set("anthropicKey", "test-key");
+	render();
+	await until(() => commands(body).includes("sync-no-ai"), "the panel with AI");
+	assert.equal(sub(body, "keyPoints").querySelector("button[data-zb-command=sync]").textContent, "產生 AI 筆記");
+	assert.equal(summary, "尚未產生");
+
+	// Another service without a key, chosen in the settings: the panel follows the pref by itself
+	env.Zotero.Prefs.set(P + "llm.provider", "openai", true);
+	await until(() => !commands(body).includes("sync-no-ai"), "the panel after the service changed");
+	// 網頁版 AI needs no key: connected, and no word about sending or paying
+	env.Zotero.Prefs.set(P + "llm.provider", "manual", true);
+	await until(() => commands(body).includes("sync-no-ai"), "網頁版 AI");
+	assert.ok(sub(body, "keyPoints").querySelector("button[data-zb-command=manual-ai]"));
+	assert.doesNotMatch(sub(body, "keyPoints").textContent, /依用量計費/);
+	assert.deepEqual(env.errors, []);
+});
+
+test("a key that can't be read now still counts: the panel of someone with AI doesn't change", async () => {
+	let env = await setup({ [P + "features.version"]: 1 });
+	env.ZB.secrets.get = async () => { throw new Error("keychain locked"); };
+	let { doc, body } = dom();
+	env.section.onRender({ doc, body, item: new env.MockItem("journalArticle", { title: "Bare" }), setSectionSummary: () => {} });
+	await new Promise(r => setTimeout(r, 20));
+	env.section.onRender({ doc, body, item: new env.MockItem("journalArticle", { title: "Bare" }), setSectionSummary: () => {} });
+	assert.ok(commands(body).includes("sync-no-ai"));
+});
+
+test("reveal(): opens the side pane of the tab on show, the ZotMax section and 我的劃線, and scrolls there; false when it never comes", async () => {
+	let env = await setup({}, { window: true });
+	let win = env.window;
+	let doc = win.document;
+	let scrolled = [];
+	// Zotero's elements, as far as reveal() uses them
+	let details = (id) => {
+		let el = doc.createElement("item-details");
+		el.id = id;
+		el.scrollToPane = async (key, how) => { scrolled.push([id, key, how]); };
+		let section = doc.createElement("item-pane-custom-section");
+		section.dataset.pane = env.ZB.sidepanel.paneKey;
+		section.open = false;
+		let body = doc.createElement("div");
+		section.append(body);
+		el.append(section);
+		return { el, section, body };
+	};
+	let { item, pdf } = richPaper(env);
+	let reader = details("tab-reader-context");
+	doc.body.append(reader.el);
+	win.Zotero_Tabs = { selectedID: "tab-reader", selectedType: "reader" };
+	win.ZoteroContextPane = { collapsed: true, context: { mode: "notes" } };
+	let library = details("library-details");
+	let pane = doc.createElement("div");
+	pane.collapsed = true;
+	pane.append(library.el);
+	win.ZoteroPane = { itemPane: pane };
+	doc.body.append(pane);
+
+	// The reader: Zotero draws the section a moment later
+	setTimeout(() => env.section.onRender({ doc, body: reader.body, item: pdf, setSectionSummary: () => {} }), 150);
+	assert.equal(await env.ZB.sidepanel.reveal(win), true);
+	assert.equal(win.ZoteroContextPane.collapsed, false);
+	assert.equal(win.ZoteroContextPane.context.mode, "item");
+	assert.equal(reader.section.open, true);
+	assert.equal(sub(reader.body, "highlights").open, true);
+	assert.equal(sub(reader.body, "keyPoints").open, true);
+	assert.deepEqual(scrolled.splice(0)[0], ["tab-reader-context", env.ZB.sidepanel.paneKey, "instant"]);
+	assert.equal(pane.collapsed, true, "the library behind it is left alone");
+
+	// The library (Zotero 11 names its tabs differently: selectedIsLibrary)
+	win.Zotero_Tabs = { selectedID: "tab-library-2", selectedType: "library-2", selectedIsLibrary: true };
+	env.section.onRender({ doc, body: library.body, item, setSectionSummary: () => {} });
+	assert.equal(await env.ZB.sidepanel.reveal(win), true);
+	assert.equal(pane.collapsed, false);
+	assert.equal(scrolled[0][0], "library-details");
+
+	// What is above it shrinks while Zotero scrolls: it scrolls again, until the section stays
+	win.Zotero_Tabs = { selectedID: "tab-reader", selectedType: "reader" };
+	let tops = [-100, 300, 300];
+	reader.section.getBoundingClientRect = () => ({ top: tops.length > 1 ? tops.shift() : tops[0] });
+	scrolled.length = 0;
+	assert.equal(await env.ZB.sidepanel.reveal(win), true);
+	assert.equal(scrolled.length, 3);
+
+	// 做成筆記: Zotero shows the new item from its top, so the panel is brought back; not when another tab is on show
+	let loose = new env.MockItem("attachment", { title: "Loose PDF" });
+	env.section.onRender({ doc, body: reader.body, item: loose, setSectionSummary: () => {} });
+	env.ZB.firstPaper.place = async () => ({ stored: true });
+	env.ZB.firstPaper.make = async () => ({ item, remark: "已經做好" });
+	let make = reader.body.querySelector("[data-zb-action=make-note]");
+	scrolled.length = 0;
+	make.click();
+	await until(() => scrolled.length === 2, "the panel in view again");
+	env.ZB.firstPaper.make = async () => { win.Zotero_Tabs.selectedID = "tab-other"; return { item, remark: "已經做好" }; };
+	scrolled.length = 0;
+	make.disabled = false;
+	make.click();
+	await new Promise(r => setTimeout(r, 400));
+	assert.deepEqual(scrolled, []);
+
+	// A file whose section never comes: folded again by the student it stays folded, and another tab ends the wait
+	reader.section.remove();
+	win.Zotero_Tabs.selectedID = "tab-reader";
+	win.ZoteroContextPane.collapsed = true;
+	let waiting = env.ZB.sidepanel.reveal(win);
+	assert.equal(win.ZoteroContextPane.collapsed, false);
+	win.ZoteroContextPane.collapsed = true;
+	await new Promise(r => setTimeout(r, 250));
+	assert.equal(win.ZoteroContextPane.collapsed, true);
+	win.Zotero_Tabs = { selectedID: "tab-library-2", selectedType: "library-2", selectedIsLibrary: true };
+	pane.collapsed = true;
+	assert.equal(await Promise.race([waiting, new Promise(r => setTimeout(r, 1000, "still waiting"))]), false);
+	assert.equal(pane.collapsed, true, "the library's pane is left alone");
+
+	// Remembered like a part the user opened
+	assert.equal(JSON.parse(env.prefStore[P + "pane.open"]).highlights, true);
+	// Gone with the plugin: no waiting, no error
+	env.ZB.sidepanel.shutdown();
+	assert.equal(await env.ZB.sidepanel.reveal(win), false);
 	assert.deepEqual(env.errors, []);
 });
 
@@ -567,7 +733,7 @@ test("Notifier: the panel refreshes when its item, notes, annotations, tags or c
 	env.section.onRender({ doc, body, item, setSectionSummary: () => {} });
 	let panel = env.notifiers.get("obs-zotero-bridge-panel");
 	assert.ok(panel, "observer registered with the first pane");
-	assert.deepEqual(plain(panel.types), ["item", "item-tag", "collection-item", "collection"]);
+	assert.deepEqual(plain(panel.types), ["item", "item-tag", "collection-item", "collection", "tab"]);
 	let fire = async (event, type, ids) => {
 		let before = refreshed;
 		panel.ref.notify(event, type, ids, {});
@@ -590,6 +756,85 @@ test("Notifier: the panel refreshes when its item, notes, annotations, tags or c
 	panel.ref.notify("modify", "item", [item.id], {});
 	await new Promise(r => setTimeout(r, 400));
 	assert.equal(refreshed, n);
+	assert.deepEqual(env.errors, []);
+});
+
+test("a PDF without a reference: one button makes its note, said while it runs; without a notes folder the start window opens for it", async () => {
+	let env = await setup();
+	let pdf = new env.MockItem("attachment", { title: "Loose PDF" });
+	let { doc, body } = dom();
+	let render = () => env.section.onRender({ doc, body, item: pdf, setSectionSummary: () => {} });
+	env.section.onInit({ body, refresh: render });
+	render();
+	let button = () => body.querySelector("[data-zb-action=make-note]");
+	assert.equal(body.textContent, "這個 PDF 還沒有書目。ZotMax 可以查書目，做成一份筆記。做成筆記");
+	let made = [];
+	let opened = [];
+	let said = [];
+	let place = { stored: false };
+	let result;
+	env.ZB.firstPaper.place = async () => place;
+	env.ZB.firstPaper.make = async (win, source) => { made.push(source.item); return result(); };
+	env.ZB.setup.open = async (win, opts) => { opened.push(opts); };
+	env.ZB.main.notify = (title, text) => said.push(text);
+	button().click();
+	await until(() => opened.length, "the start window");
+	assert.equal(button().disabled, false);
+	assert.equal(opened[0].screen, "start");
+	assert.equal(opened[0].item, pdf);
+	assert.deepEqual(made, [], "nothing is written before the place was shown");
+	place.stored = true;
+	let answer;
+	result = () => new Promise((resolve, reject) => { answer = { resolve, reject }; });
+	button().click();
+	button().click();
+	await until(() => made.length, "make()");
+	await new Promise(r => setTimeout(r, 20));
+	assert.equal(made.length, 1, "two fast presses are one");
+	assert.equal(made[0], pdf);
+	assert.equal(button().disabled, true);
+	render();
+	assert.equal(button().disabled, true, "still busy when the panel is drawn again");
+	assert.match(body.querySelector("[role=status]").textContent, /最多 30 秒/);
+	answer.reject(new Error("磁碟滿了"));
+	await until(() => said.length, "the reason");
+	assert.equal(said[0], "筆記沒有寫成：磁碟滿了");
+	assert.equal(env.errors.splice(0).length, 1);
+	await until(() => !button().disabled, "another try");
+	button().click();
+	await until(() => made.length === 2, "the second try");
+	answer.resolve({ item: { getDisplayTitle: () => "Found" }, remark: "" });
+	await until(() => said.length === 2, "the good news");
+	assert.equal(said[1], "筆記做好了：Found");
+	assert.deepEqual(env.errors, []);
+});
+
+test("new users: the first five readers opened after the first note have ZotMax in view; nobody else's do", async () => {
+	let env = await setup();
+	let { doc, body } = dom();
+	env.section.onInit({ body, refresh: () => {} });
+	let panel = env.notifiers.get("obs-zotero-bridge-panel");
+	let looks = 0;
+	Object.defineProperty(env.Zotero, "getMainWindow", { value: () => { looks++; return null; } });
+	let paper = new env.MockItem("attachment", { title: "Loose PDF" });
+	let epub = new env.MockItem("attachment", { title: "Loose EPUB", epub: true });
+	let open = (id, type = "reader", item = paper) => {
+		panel.ref.notify("add", "tab", [id], { [id]: { type, itemID: item.id } });
+		panel.ref.notify("select", "tab", [id], { [id]: { type } });
+		panel.ref.notify("select", "tab", [id], { [id]: { type } });
+		return looks;
+	};
+	assert.equal(open("a"), 0, "a profile the start window never opened on");
+	env.prefStore[P + "setup.firstNote"] = "waiting";
+	assert.equal(open("b"), 0);
+	env.ZB.setup.noteWritten();
+	env.ZB.setup.noteWritten();
+	assert.equal(open("note", "note"), 0, "a note's tab is not a reader");
+	assert.equal(open("epub", "reader", epub), 0, "ZotMax has nothing to show beside an EPUB without a reference");
+	for (let i = 1; i <= 5; i++) assert.equal(open(`tab-${i}`), i, "once per reader, not at every look at its tab");
+	assert.equal(env.prefStore[P + "setup.firstNote"], "");
+	assert.equal(open("tab-6"), 5);
+	assert.ok(doc);
 	assert.deepEqual(env.errors, []);
 });
 

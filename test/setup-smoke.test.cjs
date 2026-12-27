@@ -1,12 +1,7 @@
-// 設定精靈, the first-run setup wizard (content/setup.js), through the real plugin in a mocked Zotero with
-// jsdom windows: when it opens by itself (fresh install, upgrade with a configured profile, already
-// done), the one identity question (開始使用 straight to 完成, or 套用，再接上… into the other steps), each
-// step writing its settings only when confirmed (identity, Obsidian vault, Notion token in the login
-// manager, AI key in the login manager), the skip paths writing nothing, setup.done on finish and on
-// close, 試一次 through the catalog's sync-no-ai command, 沒有 Obsidian：一般資料夾 (notes.app "folder": the folder
-// created on 下一步, 試一次's 「開啟筆記檔」, 完成's summary), the command in the catalog, the toolbar menu,
-// 快速指令 and the settings pane, the one-time upgrade window (features.identityNotice), and a shutdown
-// that closes the window and leaves nothing behind.
+// 開始使用 ZotMax, the start window (content/setup.js), through the real plugin in a mocked Zotero with jsdom windows:
+// when it opens by itself, the way from a paper to the first note (first-paper.js is a stand-in), where notes go, and
+// AI: the pasted key, signing in at a pretend OpenRouter, the chat website, the first draft and its press of its own.
+// Also here: the settings pane's 「建立新的資料庫…」, the command in every menu, and the language of the whole add-on.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -20,14 +15,16 @@ const ROOT_URI = "file://" + ROOT + "/";
 const P = "extensions.zotero-bridge.";
 const PLUGIN_ID = "zotero-bridge@bobyu89.github.io";
 const DONE = P + "setup.done";
-const IDENTITY = P + "features.identity";
+const FIRST = P + "setup.firstNote";
 const NOTICE = P + "features.identityNotice";
 const CLAUDE_KEY = "sk-ant-api03-e2eTESTkey_0123456789abcdef";
 const NOTION_TOKEN = "ntn_smoke_token_0123456789";
 const NOTION_DB = "https://www.notion.so/me/Literature-0123456789abcdef0123456789abcdef?v=1";
-// Services.dirsvc "Docs" in these tests: main.defaultNotesFolder() is 文件／ZotMax 筆記 under it
+const ROUTER_KEY = "sk-or-v1-" + "0123456789abcdef".repeat(4);
+const OPENAI_KEY = "sk-proj-e2eTESTkey_0123456789abcdef";
 const DOCS = "/home/me/Documents";
 const NOTES_FOLDER = DOCS + "/ZotMax 筆記";
+const PAPER = "Sleep and learning in nursing students";
 
 const MAIN_WINDOW = `<!DOCTYPE html><html><body>
 <toolbar id="zotero-toolbar-item-tree">
@@ -50,14 +47,17 @@ const XUL_FILES = {
 function makeEnv({ prefs = {}, files = {}, logins = [], locale, root = ROOT } = {}) {
 	let items = new Map();
 	let nextID = 100;
-	let descriptions = [];
 	let errors = [];
 	let debug = [];
 	let prefsOpened = [];
 	let dialogs = [];
+	// Zotero's own windows with a page in them (Zotero.openInViewer)
+	let viewers = [];
 	let launched = [];
-	let launchedFiles = [];
-	let made = [];
+	let copied = [];
+	let notices = [];
+	// The folder window: what it gives back (null: cancelled)
+	let picker = { file: null };
 	let selection = { items: [], sorted: [] };
 
 	class MockItem {
@@ -77,6 +77,7 @@ function makeEnv({ prefs = {}, files = {}, logins = [], locale, root = ROOT } = 
 		getTags() { return []; }
 		getNotes() { return []; }
 		getAttachments() { return []; }
+		getDisplayTitle() { return this.fields.title || ""; }
 	}
 
 	// The suites below were written for the flat vault layout; vault-layout-smoke covers the organized one
@@ -101,7 +102,8 @@ function makeEnv({ prefs = {}, files = {}, logins = [], locale, root = ROOT } = 
 			closed = true;
 		};
 		Object.defineProperty(d.window, "closed", { get: () => closed });
-		d.window.focus = () => {};
+		d.window.zbFocused = 0;
+		d.window.focus = () => { d.window.zbFocused++; };
 		d.window.zbName = name;
 		d.window.zbURL = url;
 		dialogs.push(d.window);
@@ -137,6 +139,7 @@ function makeEnv({ prefs = {}, files = {}, logins = [], locale, root = ROOT } = 
 			exists: id => items.has(id),
 			getByLibraryAndKey: () => false,
 			getAll: async () => [...items.values()],
+			getAsync: async id => items.get(id) || false,
 		},
 		Libraries: { userLibraryID: 1, get: () => ({ libraryType: "user", name: "My Library" }), getAll: () => [] },
 		Collections: { get: () => null, getByParent: () => [] },
@@ -146,6 +149,7 @@ function makeEnv({ prefs = {}, files = {}, logins = [], locale, root = ROOT } = 
 					prefsOpened.push(args);
 					return { closed: false };
 				},
+				copyTextToClipboard: t => copied.push(t),
 			},
 		},
 		ProgressWindow: class {
@@ -157,12 +161,11 @@ function makeEnv({ prefs = {}, files = {}, logins = [], locale, root = ROOT } = 
 				};
 			}
 			changeHeadline() {}
-			addDescription(t) { descriptions.push(t); }
+			addDescription(t) { notices.push(t); }
 			show() {}
 			startCloseTimer() {}
 		},
 		launchURL: (url) => { launched.push(url); },
-		launchFile: (file) => { launchedFiles.push(file); },
 		File: {
 			getResourceAsync: async url => fs.promises.readFile(url.replace("file://", ""), "utf8"),
 		},
@@ -179,10 +182,12 @@ function makeEnv({ prefs = {}, files = {}, logins = [], locale, root = ROOT } = 
 				if (!(p in files)) throw new Error(`NotFoundError: ${p}`);
 				return { type: files[p], path: p };
 			},
-			makeDirectory: async (p, opts) => {
-				made.push([p, Object.assign({}, opts)]);
+			makeDirectory: async (p) => {
+				if (files[p] === "locked") throw new Error("Access denied");
 				files[p] = "directory";
 			},
+			writeUTF8: async (p) => { files[p] = "regular"; },
+			remove: async (p) => { delete files[p]; },
 		},
 		PathUtils: { join: (...parts) => path.posix.join(...parts), filename: p => path.basename(p) },
 		fetch: async (url) => { throw new Error(`unexpected request ${url}`); },
@@ -195,7 +200,20 @@ function makeEnv({ prefs = {}, files = {}, logins = [], locale, root = ROOT } = 
 			interfaces: { nsILoginInfo: {} },
 		},
 		DOMParser: new JSDOM("").window.DOMParser,
-		ChromeUtils: { importESModule: () => ({ AddonManager: { getAddonByID: async id => ({ reload: async () => { reloads.push(id); } }) } }) },
+		ChromeUtils: {
+			importESModule: () => ({
+				AddonManager: { getAddonByID: async id => ({ reload: async () => { reloads.push(id); } }) },
+				FilePicker: class {
+					constructor() { Object.assign(this, { modeGetFolder: 2, returnOK: 0 }); }
+					init(w, title, mode) { assert.equal(mode, 2); }
+					async show() {
+						this.file = picker.file;
+						return picker.file ? 0 : 1;
+					}
+				},
+			}),
+		},
+		crypto: require("node:crypto").webcrypto, btoa, URL, URLSearchParams,
 		Services: {
 			scriptloader: {
 				loadSubScript: (url) => {
@@ -218,6 +236,7 @@ function makeEnv({ prefs = {}, files = {}, logins = [], locale, root = ROOT } = 
 					throw new Error(`no ${key}`);
 				},
 			},
+			wm: { getEnumerator: type => (type === "zotero:basicViewer" ? viewers : []) },
 			prefs: {
 				prefHasUserValue: k => k in prefStore,
 				getBranch: prefix => ({ getChildList: () => Object.keys({ ...defaults, ...prefStore }).filter(k => k.startsWith(prefix)).map(k => k.slice(prefix.length)) }),
@@ -240,7 +259,7 @@ function makeEnv({ prefs = {}, files = {}, logins = [], locale, root = ROOT } = 
 		},
 	});
 	vm.runInContext(fs.readFileSync(path.join(root, "bootstrap.js"), "utf8"), context, { filename: "bootstrap.js" });
-	return { reloads, asked, defaults, context, Zotero, MockItem, prefStore, descriptions, errors, debug, prefsOpened, dialogs, launched, launchedFiles, made, selection, win, logins, files };
+	return { reloads, asked, defaults, context, Zotero, MockItem, prefStore, notices, errors, debug, prefsOpened, dialogs, viewers, launched, copied, picker, selection, win, logins, files };
 }
 
 async function setup(opts = {}) {
@@ -249,6 +268,7 @@ async function setup(opts = {}) {
 	let reason = opts.reason === undefined ? "" : `, ${opts.reason}`;
 	await vm.runInContext(`startup({ id: ${JSON.stringify(PLUGIN_ID)}, version: "0.0.0", rootURI: ${JSON.stringify(opts.root ? `file://${opts.root}/` : ROOT_URI)} }${reason})`, env.context);
 	env.ZB = env.context.ZB;
+	if (env.ZB) firstPaper(env);
 	return env;
 }
 
@@ -264,28 +284,96 @@ async function waitFor(fn, what, ms = 3000) {
 	throw new Error(`timed out waiting for ${what}`);
 }
 
-/** Open the wizard as the command does; resolves with the dialog, its view and document. */
-async function openWizard(env) {
+/**
+ * What first-paper.js does, without Zotero (its own tests cover it): one paper, notes in 文件／ZotMax 筆記 unless the
+ * settings say otherwise. env.paper: the item; env.fp: what was asked of it, and what to answer.
+ */
+function firstPaper(env) {
+	let ZB = env.ZB;
+	let paper = env.paper = new env.MockItem("journalArticle", { title: PAPER });
+	let fp = env.fp = { candidate: null, pdf: "/pdf/paper.pdf", made: [], opened: [], lookups: 0, fail: null, noMetadata: false, found: false, hold: null, fellBack: "", remark: "", scanned: false, now: null };
+	ZB.firstPaper = {
+		candidate: async () => fp.candidate,
+		// fp.now: a reference that arrived late has replaced env.paper
+		current: item => (item === paper && fp.now) || item,
+		pickPDF: async () => fp.pdf,
+		place: async () => {
+			let path = env.prefStore[P + "obsidian.vaultPath"];
+			if (path) {
+				let name = path.split("/").pop();
+				return env.prefStore[P + "notes.app"] === "folder" ? { kind: "folder", path, name, label: path, stored: true }
+					: { kind: "vault", path, name, label: `Obsidian「${name}」裡的「Zotero」資料夾`, stored: true };
+			}
+			if (ZB.main.notionTargets(ZB.main.vaultSettings()).size && stored(env, "notionToken").length) return { kind: "notion", path: "", name: "Notion", label: "Notion", stored: true };
+			return { kind: "folder", path: NOTES_FOLDER, name: "ZotMax 筆記", label: "文件／ZotMax 筆記", stored: false };
+		},
+		preparePlace: async () => {
+			if (fp.fail && fp.fail.code === "place" && env.prefStore[P + "obsidian.vaultPath"] === undefined) throw fp.fail;
+			if (!env.prefStore[P + "obsidian.vaultPath"]) {
+				env.prefStore[P + "obsidian.vaultPath"] = NOTES_FOLDER;
+				env.prefStore[P + "notes.app"] = "folder";
+			}
+			return { path: NOTES_FOLDER, fellBack: fp.fellBack };
+		},
+		make: async (win, source, { onStep }) => {
+			assert.equal(win, env.win, "the main window, not the dialog");
+			fp.made.push(source);
+			for (let step of ["import", "lookup", "write"]) {
+				onStep(step, "now");
+				if (fp.hold) await fp.hold;
+				if (fp.fail && fp.fail.code === step) throw fp.fail;
+				onStep(step, step === "lookup" && source.practice ? "skipped" : "done");
+			}
+			ZB.setup.noteWritten();
+			return { item: paper, noMetadata: fp.noMetadata, remark: fp.remark, note: {} };
+		},
+		lookUpAgain: async () => {
+			fp.lookups++;
+			return { item: paper, found: fp.found, kept: fp.kept, remark: fp.remark };
+		},
+		preview: async item => ({ title: item.getDisplayTitle(), byline: "Lin et al., 2026", abstract: "Sixty students took part.", highlights: 0, noMetadata: fp.noMetadata, scanned: fp.scanned }),
+		openPDF: async (win, item) => {
+			fp.opened.push(item);
+			return fp.noPDF !== true;
+		},
+		shutdown() {},
+	};
+}
+
+/** Open the window as the command does (opts: setup.open()); $: an element by its ID without zb-su-. */
+async function openStart(env, opts = {}) {
 	let view = null;
-	let dialog = await env.ZB.setup.open(env.win, { onOpen: (w, v) => { view = v; } });
-	assert.ok(dialog, "the wizard opened");
-	await view.ready();
-	return { dialog, view, doc: dialog.document };
+	let dialog = await env.ZB.setup.open(env.win, Object.assign({ onOpen: (w, v) => { view = v; } }, opts));
+	assert.ok(dialog, "the window opened");
+	return hands(env, dialog, view);
 }
 
-function choose(doc, id) {
-	let radio = doc.getElementById(id);
-	assert.ok(radio, `no ${id}`);
-	radio.checked = true;
-	radio.dispatchEvent(new doc.defaultView.Event("change"));
-}
-
-function type(doc, id, value) {
-	let input = doc.getElementById(id);
-	assert.ok(input, `no ${id}`);
-	input.value = value;
-	input.dispatchEvent(new doc.defaultView.Event("input"));
-	input.dispatchEvent(new doc.defaultView.Event("change"));
+function hands(env, dialog, view) {
+	let doc = dialog.document;
+	let $ = id => doc.getElementById(`zb-su-${id}`);
+	return {
+		dialog, view, doc, $,
+		screen: () => doc.querySelector("[data-zb-screen]").getAttribute("data-zb-screen"),
+		heading: () => $("heading").textContent,
+		text: () => doc.getElementById("zb-setup").textContent,
+		until: screen => waitFor(() => doc.querySelector(`[data-zb-screen="${screen}"]`) && !(view && view.busy()), `screen ${screen}`),
+		click(id) {
+			let b = $(id);
+			assert.ok(b, `no button ${id}`);
+			b.click();
+		},
+		// The one filled button
+		main: () => [...doc.querySelectorAll(".zb-su-primary")].filter(b => !b.closest("[hidden]")).map(b => b.id.replace("zb-su-", "")),
+		type(id, value) {
+			let input = $(id);
+			assert.ok(input, `no ${id}`);
+			input.value = value;
+			input.dispatchEvent(new doc.defaultView.Event("input", { bubbles: true }));
+		},
+		key(el, key) {
+			el.dispatchEvent(new doc.defaultView.KeyboardEvent("keydown", { key, bubbles: true }));
+		},
+	};
 }
 
 /** Prefs that hold a value like this (secrets must never be among them). */
@@ -296,6 +384,10 @@ function prefsHolding(env, text) {
 function stored(env, name) {
 	return env.logins.filter(l => l.username === name).map(l => l.password);
 }
+
+const titleOf = doc => doc.documentElement.getAttribute("title");
+
+const saved = (username, password) => ({ origin: "chrome://zotero-bridge", httpRealm: "Zotero Bridge", username, password });
 
 function ftl(lang) {
 	return fs.readFileSync(path.join(ROOT, "locale", lang, "zotero-bridge.ftl"), "utf8");
@@ -308,576 +400,436 @@ function ftlText(text, id) {
 
 // ---------- when it opens by itself ----------
 
-test("decide(): fresh install opens; configured profiles are marked done silently; done or no reason never opens", async () => {
-	let env = await setup();
-	let S = env.ZB.setup;
-	assert.equal(S.ADDON_INSTALL, 5);
-	assert.equal(S.decide({ reason: 5, done: false, evidence: [] }), "open");
-	// An earlier install that never set anything up (APP_STARTUP, ADDON_UPGRADE)
-	assert.equal(S.decide({ reason: 1, done: false, evidence: [] }), "open");
-	assert.equal(S.decide({ reason: 7, done: false, evidence: [] }), "open");
-	// Upgrade (or reinstall) of a configured profile: never pops up
+test("decide(): a profile with nothing set up opens it; one in use is marked done silently; done or no reason never opens", async () => {
+	let S = (await setup()).ZB.setup;
+	for (let reason of [5, 1, 7]) assert.equal(S.decide({ reason, done: false, evidence: [] }), "open");
 	assert.equal(S.decide({ reason: 7, done: false, evidence: ["obsidian.vaultPath"] }), "mark-done");
 	assert.equal(S.decide({ reason: 5, done: false, evidence: ["anthropicKey"] }), "mark-done");
 	assert.equal(S.decide({ reason: 5, done: true, evidence: [] }), "skip");
 	assert.equal(S.decide({ reason: undefined, done: false, evidence: [] }), "skip");
-	assert.deepEqual(env.errors, []);
 });
 
-test("auto-open: a fresh install opens the wizard once, after the main window is ready", async () => {
+test("auto-open: a fresh install opens it once, after the main window is ready, and waits for the first note", async () => {
 	let ready;
 	let env = makeEnv();
 	env.Zotero.uiReadyPromise = new Promise((resolve) => {
 		ready = resolve;
 	});
 	await vm.runInContext(`startup({ id: ${JSON.stringify(PLUGIN_ID)}, version: "0.0.0", rootURI: ${JSON.stringify(ROOT_URI)} }, 5)`, env.context);
+	env.ZB = env.context.ZB;
+	firstPaper(env);
+	let viewer = viewerOriginalURI => ({ viewerOriginalURI, close() { env.viewers.splice(env.viewers.indexOf(this), 1); } });
+	let page = viewer("https://example.org/");
+	env.viewers.push(page, viewer("chrome://mozapps/content/extensions/aboutaddons.html"));
 	await tick(50);
 	assert.equal(env.dialogs.length, 0, "nothing before the main window is ready");
 	ready();
-	// AUTO_OPEN_DELAY_MS after uiReadyPromise
-	await waitFor(() => env.dialogs.length, "the wizard to open", 4000);
-	let dialog = env.dialogs[0];
+	let dialog = await waitFor(() => env.dialogs[0], "the window", 4000);
 	assert.equal(dialog.zbURL, "chrome://zotero-bridge/content/setup.xhtml");
 	assert.match(dialog.zbName, /^zotero-bridge-setup-\d+$/);
-	await waitFor(() => dialog.document.querySelector(".zb-su-step"), "the first step");
-	assert.equal(dialog.document.querySelector(".zb-su-step").getAttribute("data-zb-step"), "identity");
-	assert.equal(dialog.document.getElementById("zb-su-identity-graduate").checked, true, "🎓 preselected");
-	// Only once per session: another init does not open a second window
-	await env.context.ZB.setup.init({ reason: 5, delayMs: 0 });
-	assert.equal(env.dialogs.length, 1);
+	let w = hands(env, dialog);
+	await w.until("start");
+	assert.equal(w.heading(), "選一篇論文，做成第一份筆記");
+	assert.deepEqual(env.viewers, [page], "the window with the plugins would lie on top of this one (Linux)");
+	assert.equal(env.prefStore[FIRST], "waiting");
 	assert.equal(env.prefStore[DONE], undefined, "opening alone does not mark it done");
-	assert.deepEqual(env.errors, []);
-	env.context.ZB.setup.close();
+	// Only once per session
+	await env.ZB.setup.init({ reason: 5, delayMs: 0 });
+	assert.equal(env.dialogs.length, 1);
+	env.ZB.setup.close();
 	assert.equal(env.prefStore[DONE], true);
+	assert.equal(env.ZB.setup.waiting(), true, "closed without a note: the command stays first in the menu");
+	assert.deepEqual(env.notices, ["要開始時，按 Zotero 上方的 ZotMax 圖示 → 開始使用 ZotMax…"], "and the way back is said");
+	env.ZB.setup.noteWritten();
+	assert.equal(env.ZB.setup.waiting(), false);
+	assert.deepEqual(env.errors, []);
 });
 
-test("auto-open: an upgrade with a configured profile never sees it and is marked done; done or no reason opens nothing", async () => {
-	// A vault (features.js PRIOR_USE), already on 0.44.0 with the upgrade notice answered
-	let vault = await setup({ prefs: { [P + "obsidian.vaultPath"]: "/vault", [P + "features.version"]: 13, [NOTICE]: "done" } });
-	await vault.ZB.setup.init({ reason: 7, delayMs: 0 });
-	assert.equal(vault.dialogs.length, 0);
+test("auto-open: a profile in use never sees it, and nothing of it changes but setup.done; the old notice counts as seen", async () => {
+	let start = async (opts, reason) => {
+		let env = await setup(opts);
+		await env.ZB.setup.init({ reason, delayMs: 0 });
+		assert.equal(env.dialogs.length, 0);
+		assert.equal(env.prefStore[FIRST], undefined);
+		assert.deepEqual(env.errors, []);
+		return env;
+	};
+	let vault = await start({ prefs: { [P + "obsidian.vaultPath"]: "/vault", [P + "features.version"]: 15, [NOTICE]: "pending" } }, 7);
 	assert.equal(vault.prefStore[DONE], true, "set silently");
-	assert.ok(vault.debug.some(t => /setup wizard mark-done; configured: obsidian\.vaultPath/.test(t)));
-	// Only a stored key (the login manager)
-	let keyed = await setup({ logins: [{ origin: "chrome://zotero-bridge", httpRealm: "Zotero Bridge", username: "anthropicKey", password: CLAUDE_KEY }] });
-	await keyed.ZB.setup.init({ reason: 5, delayMs: 0 });
-	assert.equal(keyed.dialogs.length, 0);
+	assert.equal(vault.prefStore[NOTICE], "done");
+	assert.ok(vault.debug.some(t => /start window mark-done; configured: obsidian\.vaultPath/.test(t)));
+	// Only a key; only 網頁版 AI
+	let keyed = await start({ logins: [saved("anthropicKey", CLAUDE_KEY)] }, 5);
 	assert.equal(keyed.prefStore[DONE], true);
 	assert.ok(!keyed.debug.some(t => t.includes(CLAUDE_KEY)), "the key is never in the debug output");
-	// Already done: nothing opens, nothing is written
-	let done = await setup({ prefs: { [DONE]: true } });
-	let before = JSON.stringify(done.prefStore);
-	await done.ZB.setup.init({ reason: 5, delayMs: 0 });
-	assert.equal(done.dialogs.length, 0);
-	assert.equal(JSON.stringify(done.prefStore), before);
-	// Started without a reason (loaded by hand): never on its own
-	let bare = await setup();
-	assert.equal(await bare.ZB.setup.init({ delayMs: 0 }), null);
-	await tick(30);
-	assert.equal(bare.dialogs.length, 0);
-	assert.equal(bare.prefStore[DONE], undefined);
-	// The default is declared with the others
-	assert.match(fs.readFileSync(path.join(ROOT, "prefs.js"), "utf8"), /^pref\("extensions\.zotero-bridge\.setup\.done", false\);$/m);
-	assert.deepEqual([...vault.errors, ...keyed.errors, ...done.errors, ...bare.errors], []);
+	assert.equal((await start({ prefs: { [P + "llm.provider"]: "manual" } }, 5)).prefStore[DONE], true);
+	assert.equal((await start({ prefs: { [DONE]: true } }, 5)).prefStore[DONE], true);
+	// Started without a reason (loaded by hand)
+	assert.equal((await start({}, undefined)).prefStore[DONE], undefined);
+	for (let line of [/^pref\("extensions\.zotero-bridge\.setup\.done", false\);$/m, /^pref\("extensions\.zotero-bridge\.setup\.firstNote", ""\);$/m]) {
+		assert.match(fs.readFileSync(path.join(ROOT, "prefs.js"), "utf8"), line);
+	}
 });
 
-// ---------- the steps ----------
-
-test("the whole way: ⚙️ 完整 with 「套用，再接上…」, Obsidian vault, Claude key, 試一次 with sync-no-ai, 完成 marks it done and closes", async () => {
-	let env = await setup({ files: { "/home/me/Vault": "directory", "/home/me/Vault/.obsidian": "directory" } });
-	let paper = new env.MockItem("journalArticle", { title: "Exercise and falls" });
-	env.selection.items = [paper];
-	let runs = [];
-	env.ZB.main.run = (items, action) => {
-		runs.push([items.map(i => i.id), action]);
-		return Promise.resolve();
-	};
-	env.ZB.main.literatureNote = async item => (item === paper ? { path: "/home/me/Vault/Zotero/lee2021exercise.md", relPath: "Zotero/lee2021exercise.md" } : null);
-	env.ZB.main.noteLinks = async () => ({ obsidian: "obsidian://open?vault=Vault&file=Zotero%2Flee2021exercise", notion: "", found: true, vault: true });
-	let F = env.ZB.features;
-	let { dialog, view, doc } = await openWizard(env);
-	let $ = id => doc.getElementById(id);
-
-	// 1 身分: title, the five steps, the three identities (🎓 preselected, tagged 預設), no 上一步
-	assert.equal(doc.documentElement.getAttribute("title"), "ZotMax 設定精靈");
-	assert.equal(doc.querySelector(".zb-su-count").textContent, "第 1 步，共 5 步");
-	assert.deepEqual([...doc.querySelectorAll(".zb-su-steps-item")].map(li => li.textContent), ["1 身分", "2 筆記放哪裡", "3 AI（選填）", "4 試一次", "5 完成"]);
-	assert.equal(doc.querySelector('[aria-current="step"]').getAttribute("data-zb-step"), "identity");
-	assert.equal($("zb-su-h-identity").textContent, "歡迎使用 ZotMax：你主要用它做什麼？");
-	let stepText = doc.querySelector(".zb-su-step").textContent;
-	assert.match(stepText, /陪你從研究問題走到寫作；沒有 Obsidian 也可以。/);
-	assert.match(stepText, /AI 只在你自己設定之後才會用；每個功能都能關。/);
-	assert.deepEqual([...doc.querySelectorAll('input[name="zb-su-identity"]')].map(r => r.value), ["graduate", "clinical", "complete"]);
-	assert.equal($("zb-su-identity-graduate").checked, true);
-	assert.equal(doc.querySelector('label[for="zb-su-identity-graduate"] .zb-su-option-name').textContent, "🎓 研究生論文預設");
-	assert.equal(doc.querySelector('label[for="zb-su-identity-clinical"] .zb-su-option-name').textContent, "🩺 臨床 EBP 報告");
-	assert.equal(doc.querySelector('label[for="zb-su-identity-complete"] .zb-su-option-name').textContent, "⚙️ 完整");
-	assert.equal($("zb-su-identity-complete-desc").textContent, F.IDENTITIES.complete.desc);
-	assert.equal($("zb-su-identity-diff").hidden, true, "a fresh profile already has the 🎓 switches");
-	assert.equal($("zb-su-back").hidden, true);
-	assert.equal($("zb-su-skip").hidden, false);
-	assert.equal($("zb-su-skip").textContent, "略過");
-	assert.equal($("zb-su-alt").hidden, false);
-	assert.equal($("zb-su-alt").textContent, "套用，再接上筆記工具和 AI（約 3 分鐘）");
-	assert.equal($("zb-su-next").textContent, "開始使用");
-	assert.equal(doc.activeElement, $("zb-su-h-identity"), "focus on the step's heading");
-	// ⚙️: the line says what would turn on (nothing is written before a button)
-	choose(doc, "zb-su-identity-complete");
-	let on = F.identityDiff("complete").on;
-	assert.ok(on.length > 0);
-	assert.equal($("zb-su-identity-diff").hidden, false);
-	assert.equal($("zb-su-identity-diff").textContent, `會打開：${on.map(id => F.get(id).label).join("、")}`);
-	assert.equal(env.prefStore[IDENTITY], undefined, "nothing is written before a button");
-	assert.equal(F.isEnabled("reviewDraft"), false);
-	$("zb-su-alt").click();
-	await waitFor(() => view.step() === "notes", "step 2 after 套用，再接上…");
-	assert.equal(env.prefStore[IDENTITY], "complete");
-	assert.ok(F.matchesIdentity("complete"), "the switches of ⚙️");
-	assert.equal(view.status(), "已選「⚙️ 完整」。");
-	assert.equal(doc.querySelector(".zb-su-count").textContent, "第 2 步，共 5 步");
-	assert.equal($("zb-su-alt").hidden, true, "only the identity step has a second button");
-	assert.equal($("zb-su-back").hidden, false);
-
-	// 3 筆記放哪裡: five options in order; Obsidian; the folder picker; the vault check; 下一步 stores the path
-	assert.equal(view.step(), "notes");
-	assert.deepEqual([...doc.querySelectorAll('input[name="zb-su-notes"]')].map(r => r.value), ["obsidian", "folder", "notion", "both", "none"]);
-	assert.deepEqual([...doc.querySelectorAll('input[name="zb-su-notes"]')].map(r => doc.querySelector(`label[for="${r.id}"] .zb-su-option-name`).textContent),
-		["Obsidian", "沒有 Obsidian：一般資料夾", "Notion", "兩個都要", "先不用"]);
-	assert.equal($("zb-su-notes-none-desc").textContent, "AI 筆記先存在 Zotero 條目底下；PRISMA、進度報告這類要存成檔案的，第一次用時會問你放在哪個資料夾。");
-	assert.ok(![...doc.querySelectorAll('input[name="zb-su-notes"]')].some(r => r.checked), "nothing preselected on a fresh profile");
-	assert.equal(doc.querySelector('[data-zb-box="obsidian"]').hidden, true, "no fields before a choice");
-	assert.equal(doc.querySelector('[data-zb-box="folder"]').hidden, true);
-	assert.equal(await view.next(), false, "a choice is needed");
-	assert.equal(view.status(), "先選一個，或按「略過」。");
-	choose(doc, "zb-su-notes-obsidian");
-	assert.equal(doc.querySelector('[data-zb-box="obsidian"]').hidden, false);
-	assert.equal(doc.querySelector('[data-zb-box="folder"]').hidden, true);
-	assert.equal(doc.querySelector('[data-zb-box="notion"]').hidden, true);
-	// A folder that doesn't exist: said, and 下一步 stays
-	type(doc, "zb-su-vault", "/nope");
-	await waitFor(() => $("zb-su-vault-check").textContent, "the vault check");
-	assert.equal($("zb-su-vault-check").textContent, "找不到這個資料夾，請再選一次。");
-	assert.equal($("zb-su-vault").getAttribute("aria-invalid"), "true");
-	assert.equal(await view.next(), false);
-	assert.equal(env.prefStore[P + "obsidian.vaultPath"], undefined);
-	// Typed (or picked with 選擇資料夾…, see the next test): a vault
-	assert.ok($("zb-su-vault-pick"), "a 選擇資料夾… button");
-	type(doc, "zb-su-vault", "/home/me/Vault");
-	await waitFor(() => /Obsidian vault/.test($("zb-su-vault-check").textContent), "the vault check");
-	assert.equal($("zb-su-vault-check").textContent, "是 Obsidian vault（裡面有 .obsidian 設定資料夾）。");
-	assert.equal($("zb-su-vault").hasAttribute("aria-invalid"), false);
-	assert.equal(await view.next(), true);
-	assert.equal(env.prefStore[P + "obsidian.vaultPath"], "/home/me/Vault");
-	assert.equal(env.prefStore[P + "notes.app"], "obsidian");
-	assert.equal(env.prefStore[P + "notion.database"], undefined, "Notion untouched");
-	assert.deepEqual(env.made, [], "a vault is never created");
-
-	// 3 AI: 略過 is the prominent way; 儲存並繼續 waits for a key; a malformed key is refused
-	assert.equal(view.step(), "ai");
-	assert.equal($("zb-su-skip").textContent, "先不用 AI");
-	assert.ok($("zb-su-skip").classList.contains("zb-su-primary"));
-	assert.equal($("zb-su-next").textContent, "儲存並繼續");
-	assert.equal($("zb-su-next").disabled, true);
-	assert.match(doc.querySelector(".zb-su-step").textContent, /依用量付費/);
-	assert.equal($("zb-su-ai-key").getAttribute("type"), "password");
-	assert.match(doc.querySelector(".zb-su-step").textContent, /也可以完全不用 key/);
-	// 網頁版 AI: no key field, the main button says so; OpenRouter: its key format; back to Claude for the rest
-	$("zb-su-provider-manual").click();
-	assert.equal($("zb-su-ai-key").hidden, true);
-	assert.equal($("zb-su-next").disabled, false);
-	assert.equal($("zb-su-next").textContent, "用網頁版 AI");
-	assert.match($("zb-su-ai-where").textContent, /AI 筆記（複製貼上，免 API key）/);
-	$("zb-su-provider-openrouter").click();
-	assert.equal($("zb-su-ai-key").hidden, false);
-	assert.equal($("zb-su-ai-key").getAttribute("placeholder"), "sk-or-…");
-	assert.match($("zb-su-ai-where").textContent, /openrouter\.ai/);
-	assert.equal($("zb-su-next").textContent, "儲存並繼續");
-	assert.equal($("zb-su-next").disabled, true);
-	$("zb-su-provider-anthropic").click();
-	type(doc, "zb-su-ai-key", "hello");
-	assert.equal($("zb-su-next").disabled, false);
-	assert.equal(await view.next(), false);
-	assert.equal(view.status(), "這不像 Claude 的 API key（應該是 sk-ant- 開頭）。請整段複製再貼一次。");
-	assert.deepEqual(stored(env, "anthropicKey"), []);
-	type(doc, "zb-su-ai-key", CLAUDE_KEY);
-	assert.equal(await view.next(), true);
-	assert.deepEqual(stored(env, "anthropicKey"), [CLAUDE_KEY], "the key is in the login manager");
-	assert.deepEqual(prefsHolding(env, CLAUDE_KEY), [], "and in no pref");
-	assert.equal(env.prefStore[P + "llm.provider"], "anthropic");
-	assert.match(view.status(), /^已存好。/);
-
-	// 4 試一次: the selected item, synced with the catalog's sync-no-ai (ai: reuse), the note shown
-	assert.equal(view.step(), "try");
-	assert.equal($("zb-su-try-item").textContent, "你選取的：Exercise and falls");
-	assert.equal($("zb-su-try-no-target").hidden, true);
-	assert.equal($("zb-su-try-run").disabled, false);
-	$("zb-su-try-run").click();
-	await waitFor(() => $("zb-su-try-result").getAttribute("data-zb-result"), "the sync result");
-	assert.deepEqual(JSON.parse(JSON.stringify(runs)), [[[paper.id], { targets: ["notion", "obsidian"], ai: "reuse" }]]);
-	assert.equal($("zb-su-try-result").textContent, "已寫入 Obsidian：Zotero/lee2021exercise.md");
-	$("zb-su-try-open-obsidian").click();
-	assert.deepEqual(env.launched, ["obsidian://open?vault=Vault&file=Zotero%2Flee2021exercise"]);
-	assert.equal(await view.next(), true);
-
-	// 5 完成: where things are, what is set up; 完成 marks it done and closes
-	assert.equal(view.step(), "done");
-	let text = doc.querySelector(".zb-su-step").textContent;
-	assert.match(text, /工具列的 ZotMax 按鈕（文獻清單上方，「新增筆記」右邊）：指令依研究的六個階段排好，不常用的在「更多…」。/);
-	assert.match(text, /ZotMax 面板（橋形圖示）/);
-	assert.equal($("zb-su-done-project").textContent, "研究專案頁：在左側分類上按右鍵 → ZotMax →「研究專案頁…」（或工具列 ZotMax 按鈕的「研究專案頁…」），看六個階段走到哪裡、下一步做什麼。");
-	assert.match(text, /快速指令 Ctrl\+Shift\+P/);
-	assert.match(text, /設定 → ZotMax/);
-	assert.match(text, /搜「設定精靈」/);
-	await waitFor(() => doc.querySelectorAll("#zb-su-summary li").length === 3, "the summary");
-	assert.deepEqual([...doc.querySelectorAll("#zb-su-summary li")].map(li => li.textContent), ["身分：⚙️ 完整", "筆記：Obsidian", "AI：Claude"]);
-	assert.equal($("zb-su-done-no-notes").hidden, true, "a vault is set up");
-	assert.equal($("zb-su-done-connect").hidden, true);
-	assert.equal($("zb-su-skip").hidden, true);
-	assert.equal($("zb-su-next").textContent, "完成");
-	assert.equal(env.prefStore[DONE], undefined);
-	$("zb-su-next").click();
-	await waitFor(() => dialog.closed, "the window to close");
-	assert.equal(env.prefStore[DONE], true);
-	assert.equal(env.ZB.setup.isOpen, false);
-	assert.deepEqual(env.errors, []);
+test("auto-open: Zotero closed before the first note was done: the next start opens it again, though the folder is stored already", async () => {
+	let env = await setup({ prefs: { [FIRST]: "waiting", [P + "obsidian.vaultPath"]: NOTES_FOLDER, [P + "notes.app"]: "folder" } });
+	await env.ZB.setup.init({ reason: 1, delayMs: 0 });
+	let w = hands(env, env.dialogs[0]);
+	assert.equal(w.heading(), "選一篇論文，做成第一份筆記");
+	env.ZB.setup.close();
+	let next = await setup({ prefs: { ...env.prefStore } });
+	await next.ZB.setup.init({ reason: 1, delayMs: 0 });
+	assert.equal(next.dialogs.length, 0, "closed by the student: never again");
 });
 
-test("the short way: 開始使用 applies the identity and lands on 完成 (one question, one click); no notes yet: AI notes in Zotero, 「選筆記位置…」", async () => {
+test("open(): 「auto」 is the first paper until something is set up, then what is set up; an open window comes to the front", async () => {
 	let env = await setup();
-	let F = env.ZB.features;
-	let before = F.snapshot();
-	let { dialog, view, doc } = await openWizard(env);
-	let $ = id => doc.getElementById(id);
-	assert.equal(view.step(), "identity");
-	$("zb-su-next").click();
-	await waitFor(() => view.step() === "done", "完成 right after 開始使用");
-	assert.equal(env.prefStore[IDENTITY], "graduate");
-	assert.deepEqual(F.snapshot(), before, "🎓 on a fresh profile: no switch changes");
-	assert.equal(view.status(), "已選「🎓 研究生論文」。");
-	assert.equal(doc.querySelector(".zb-su-count").textContent, "第 5 步，共 5 步");
-	await waitFor(() => doc.querySelectorAll("#zb-su-summary li").length === 3, "the summary");
-	assert.deepEqual([...doc.querySelectorAll("#zb-su-summary li")].map(li => li.textContent), ["身分：🎓 研究生論文", "筆記：只在 Zotero（AI 筆記是條目底下的子筆記）", "AI：不使用（不花錢）"]);
-	// Nowhere for notes yet: where AI notes go meanwhile (not an error), with a way back to 筆記放哪裡
-	assert.equal($("zb-su-done-no-notes").hidden, false);
-	assert.equal($("zb-su-done-no-notes").textContent,
-		"還沒設定筆記位置：AI 筆記會存在 Zotero 條目底下（右側 ZotMax 面板看得到）；PRISMA、進度報告這類要存成檔案的，第一次用時會問你放在哪個資料夾。");
-	assert.ok($("zb-su-done-no-notes").classList.contains("zb-su-check"));
-	assert.equal($("zb-su-done-no-notes").classList.contains("is-error"), false, "not styled as an error");
-	assert.equal($("zb-su-done-connect").hidden, false);
-	assert.equal($("zb-su-done-connect").textContent, "選筆記位置…");
-	// The project page point (projectPage is on in every identity)
-	assert.equal($("zb-su-done-project").hidden, false);
-	$("zb-su-done-connect").click();
-	await waitFor(() => view.step() === "notes", "筆記放哪裡 from 完成");
-	assert.equal(env.prefStore[DONE], undefined);
-	// 🩺 the short way on a second profile: its switches, and its name in the summary
+	let w = await openStart(env);
+	assert.equal(w.screen(), "start");
+	assert.equal(w.heading(), "選一篇論文，做成筆記", "not opened by itself: not called the first note");
+	let front = w.dialog.zbFocused;
+	assert.equal(await env.ZB.setup.open(env.win, { screen: "auto" }), w.dialog);
+	assert.ok(w.dialog.zbFocused > front);
+	assert.equal(w.screen(), "start");
+	await env.ZB.setup.needAI(env.win, { purpose: "note", item: env.paper });
+	assert.deepEqual([env.dialogs.length, w.screen()], [1, "ai"], "the same window, on the screen asked for");
 	env.ZB.setup.close();
-	assert.equal(dialog.closed, true);
+
+	let used = await setup({ prefs: { [P + "obsidian.vaultPath"]: "/vaults/Thesis" }, logins: [saved("openaiKey", OPENAI_KEY)] });
+	let m = await openStart(used);
+	assert.equal(m.heading(), "ZotMax 目前的設定");
+	assert.equal(m.$("place").textContent, "Obsidian「Thesis」");
+	assert.equal(m.$("ai").textContent, "還沒接上，不接也能用", "a key of a service that is not the chosen one");
+	assert.deepEqual(m.main(), ["done"]);
+	m.click("another");
+	await m.until("start");
+	assert.match(m.text(), /筆記放在：Obsidian「Thesis」裡的「Zotero」資料夾/);
+	assert.deepEqual([...env.errors, ...used.errors], []);
+});
+
+test("the film: the first window has its button, and it opens the film in the window's language", async () => {
+	for (const [language, words, lang] of [["zh-TW", "看 75 秒影片", "zh"], ["en-US", "Watch the 75-second video", "en"]]) {
+		let env = await setup(language === "en-US" ? { root: await builtRoot(), locale: "en-US", prefs: { [LANGUAGE]: "en-US" } } : {});
+		let w = await openStart(env);
+		assert.equal(w.$("video").textContent, words);
+		w.click("video");
+		await tick(20);
+		assert.deepEqual(env.launched, [`https://bobyu89.github.io/ZotMax/?lang=${lang}#video`]);
+		assert.deepEqual(env.errors, []);
+	}
+});
+
+test("connect AI: a link to the page that shows how to get a key, in the window's language; not when signing in needs no key", async () => {
+	for (const [language, words, lang] of [["zh-TW", "申請 key，一步一步看", "zh"], ["en-US", "Get a key, step by step", "en"]]) {
+		let env = await setup(language === "en-US" ? { root: await builtRoot(), locale: "en-US", prefs: { [LANGUAGE]: "en-US" } } : {});
+		let w = await openStart(env);
+		await w.view.go("ai");
+		assert.equal(w.$("key-steps").textContent, words);
+		w.click("key-steps");
+		await tick(20);
+		assert.deepEqual(env.launched, [`https://bobyu89.github.io/ZotMax/start.html?lang=${lang}#key`]);
+		assert.ok(w.$("key"), "the box for the key is still there");
+		env.ZB.setup.SIGN_IN_READY = true;
+		await w.view.go("ai");
+		assert.equal(w.$("key-steps"), null);
+		assert.deepEqual(env.errors, []);
+	}
+});
+
+// ---------- A and B: from a paper to its note ----------
+
+test("a PDF becomes the first note: two presses, each step shown, then the PDF opens and the window is gone", async () => {
+	let env = await setup({ prefs: { [FIRST]: "waiting" } });
+	let w = await openStart(env);
+	assert.equal(titleOf(w.doc), "開始使用 ZotMax");
+	assert.deepEqual(w.main(), ["pick"]);
+	assert.match(w.text(), /筆記放在：文件／ZotMax 筆記/);
+	assert.deepEqual(prefsHolding(env, NOTES_FOLDER), [], "nothing is written before the press");
+	let go;
+	env.fp.hold = new Promise((resolve) => { go = resolve; });
+	w.click("pick");
+	await waitFor(() => env.fp.made.length, "make()");
+	w.click("change-place");
+	w.click("later");
+	await tick(20);
+	let step = name => w.doc.querySelector(`[data-zb-step="${name}"]`);
+	assert.equal(step("import").getAttribute("data-zb-state"), "now");
+	assert.equal(step("import").parentNode.getAttribute("aria-live"), "polite");
+	assert.equal(env.fp.made.length, 1, "nothing else starts meanwhile");
+	assert.equal(w.dialog.closed, false);
+	env.fp.hold = null;
+	go();
+	await w.until("ready");
+	assert.deepEqual(env.fp.made.map(s => ({ ...s })), [{ path: "/pdf/paper.pdf" }]);
+	assert.equal(w.heading(), "✓ 第一份筆記做好了");
+	assert.equal(w.doc.activeElement, w.$("heading"));
+	assert.match(w.$("note").textContent, new RegExp(`${PAPER}.*Lin et al., 2026.*摘要 Sixty students.*你的劃線 還沒有`));
+	assert.equal(env.prefStore[FIRST], "5", "the next readers open with the panel in view");
+	assert.match(w.text(), /下一篇：把 PDF 拖進 Zotero/);
+	assert.equal(w.$("pick"), null);
+	assert.deepEqual(w.main(), ["open-pdf"]);
+	w.click("open-pdf");
+	w.click("open-pdf");
+	await waitFor(() => w.dialog.closed, "the window to close");
+	assert.deepEqual(env.fp.opened, [env.paper], "opened once");
 	assert.equal(env.prefStore[DONE], true);
-	let clinical = await setup();
-	let w = await openWizard(clinical);
-	choose(w.doc, "zb-su-identity-clinical");
-	let off = clinical.ZB.features.identityDiff("clinical").off;
-	assert.equal(w.doc.getElementById("zb-su-identity-diff").textContent,
-		`會關掉：${off.map(id => clinical.ZB.features.get(id).label).join("、")}（筆記和資料都保留，之後可以再打開）`);
-	assert.match(w.doc.getElementById("zb-su-identity-diff").textContent, /^會關掉：研究主題精靈、/);
-	assert.equal(await w.view.next(), true);
-	assert.equal(w.view.step(), "done");
-	assert.ok(clinical.ZB.features.matchesIdentity("clinical"));
-	assert.equal(clinical.prefStore[IDENTITY], "clinical");
-	await waitFor(() => w.doc.querySelectorAll("#zb-su-summary li").length === 3, "the summary");
-	assert.equal(w.doc.querySelector("#zb-su-summary li").textContent, "身分：🩺 臨床 EBP 報告");
-	clinical.ZB.setup.close();
-	assert.deepEqual([...env.errors, ...clinical.errors], []);
+	assert.deepEqual(env.errors, []);
 });
 
-test("上一步 goes back the way the user came: from 完成 after 開始使用 to 身分, from 筆記放哪裡 (via 選筆記位置…) to 完成", async () => {
+test("the paper at hand is offered, follows Zotero's list when the window is used again, and the practice paper needs no file", async () => {
 	let env = await setup();
-	let { view, doc } = await openWizard(env);
-	let $ = id => doc.getElementById(id);
-	assert.equal(await view.next(), true);
-	assert.equal(view.step(), "done");
-	assert.equal($("zb-su-back").hidden, false);
-	// Not 試一次 (never seen, and it would say 「按上一步接上…」): the identity question again
-	assert.equal(await view.back(), true);
-	assert.equal(view.step(), "identity");
-	assert.equal($("zb-su-back").hidden, true);
-	// 開始使用 again, then 選筆記位置… from 完成: 上一步 returns to 完成, then to 身分
-	assert.equal(await view.next(), true);
-	await waitFor(() => !$("zb-su-done-connect").hidden, "the connect button");
-	$("zb-su-done-connect").click();
-	await waitFor(() => view.step() === "notes", "筆記放哪裡 from 完成");
-	assert.equal(await view.back(), true);
-	assert.equal(view.step(), "done");
-	assert.equal(await view.back(), true);
-	assert.equal(view.step(), "identity");
-	// The long way still steps back one at a time
-	assert.equal(await view.alt(), true);
-	assert.equal(view.step(), "notes");
-	assert.equal(await view.skip(), true);
-	assert.equal(view.step(), "ai");
-	assert.equal(await view.back(), true);
-	assert.equal(view.step(), "notes");
-	assert.equal(await view.back(), true);
-	assert.equal(view.step(), "identity");
-	assert.equal(env.prefStore[DONE], undefined, "上一步 writes nothing");
-	env.ZB.setup.close();
+	env.fp.candidate = env.paper;
+	let w = await openStart(env);
+	assert.equal(w.$("paper").textContent, PAPER);
+	assert.deepEqual(w.main(), ["make"]);
+	assert.ok(w.$("pick"));
+	let other = env.fp.candidate = new env.MockItem("journalArticle", { title: "Another paper" });
+	w.dialog.dispatchEvent(new w.dialog.Event("focus"));
+	await waitFor(() => w.$("paper").textContent === "Another paper", "the new selection");
+	w.click("make");
+	await w.until("ready");
+	assert.equal(env.fp.made[0].item, other);
+	assert.equal(w.heading(), "✓ 筆記做好了");
+	await w.view.go("start");
+	// Cancelled in the file window: still here
+	env.fp.pdf = null;
+	w.click("pick");
+	await tick(20);
+	assert.equal(w.screen(), "start");
+	// Nothing selected any more
+	env.fp.candidate = null;
+	w.dialog.dispatchEvent(new w.dialog.Event("focus"));
+	await waitFor(() => !w.$("paper"), "no paper to offer");
+	assert.deepEqual(w.main(), ["pick"]);
+	w.click("practice");
+	await w.until("ready");
+	assert.equal(env.fp.made[1].practice, true);
 	assert.deepEqual(env.errors, []);
 });
 
-test("reopened wizard: the stored identity preselected, the line says what 開始使用 would change; 略過 changes nothing, 開始使用 applies the switches", async () => {
-	let env = await setup({ prefs: { [DONE]: true, [P + "feature.reviewDraft"]: true, [IDENTITY]: "graduate" } });
-	let F = env.ZB.features;
-	let draft = F.get("reviewDraft").label;
-	let { view, doc } = await openWizard(env);
-	let $ = id => doc.getElementById(id);
-	assert.equal($("zb-su-identity-graduate").checked, true);
-	assert.equal($("zb-su-identity-diff").hidden, false);
-	assert.equal($("zb-su-identity-diff").textContent, `會關掉：${draft}（筆記和資料都保留，之後可以再打開）`);
-	// Another choice: its own line; back to 🎓
-	choose(doc, "zb-su-identity-complete");
-	assert.match($("zb-su-identity-diff").textContent, /^會打開：/);
-	assert.ok(!$("zb-su-identity-diff").textContent.includes(draft), "already on");
-	choose(doc, "zb-su-identity-graduate");
-	// 略過: nothing written
-	let before = JSON.stringify(env.prefStore);
-	assert.equal(await view.skip(), true);
-	assert.equal(view.step(), "notes");
-	assert.equal(JSON.stringify(env.prefStore), before);
-	assert.equal(F.isEnabled("reviewDraft"), true);
-	// 上一步, then 開始使用: the identity with its switches
-	assert.equal(await view.back(), true);
-	assert.equal(view.step(), "identity");
-	assert.equal($("zb-su-identity-diff").hidden, false);
-	assert.equal(await view.next(), true);
-	assert.equal(view.step(), "done");
-	assert.equal(F.isEnabled("reviewDraft"), false);
-	assert.ok(F.matchesIdentity("graduate"));
-	env.ZB.setup.close();
-	assert.deepEqual(env.errors, []);
-});
-
-test("Obsidian: 選擇資料夾… uses the native picker; a plain folder is accepted with a note, a file is refused", async () => {
-	let env = await setup({ files: { "/notes": "directory", "/notes.txt": "regular" } });
-	let titles = [];
-	let view = null;
-	let dialog = await env.ZB.setup.open(env.win, {
-		deps: { pickFolder: async (w, title) => { titles.push(title); return "/notes"; } },
-		onOpen: (w, v) => { view = v; },
-	});
-	let doc = dialog.document;
-	await view.go("notes");
-	choose(doc, "zb-su-notes-obsidian");
-	doc.getElementById("zb-su-vault-pick").click();
-	await waitFor(() => doc.getElementById("zb-su-vault-check").textContent, "the check");
-	assert.deepEqual(titles, ["選擇 Obsidian vault 資料夾"]);
-	assert.equal(doc.getElementById("zb-su-vault").value, "/notes");
-	assert.match(doc.getElementById("zb-su-vault-check").textContent, /^是資料夾，但裡面沒有 \.obsidian/);
-	// A file instead
-	type(doc, "zb-su-vault", "/notes.txt");
-	await waitFor(() => /檔案/.test(doc.getElementById("zb-su-vault-check").textContent), "the file check");
-	assert.equal(await view.next(), false);
-	assert.equal(env.prefStore[P + "obsidian.vaultPath"], undefined);
-	type(doc, "zb-su-vault", "/notes");
-	assert.equal(await view.next(), true);
+test("what goes wrong is said next to a button that helps: the folder, the PDF, the note", async () => {
+	let env = await setup();
+	let w = await openStart(env);
+	let failed = (code, message, item) => Object.assign(new Error(message), { code, item });
+	env.fp.fail = failed("place", "沒有權限");
+	w.click("pick");
+	await waitFor(() => w.$("folder"), "another folder");
+	assert.equal(w.$("start-error").textContent, "這個資料夾不能寫入：沒有權限");
+	assert.deepEqual(w.main(), ["folder"]);
+	// Another folder that can't be used either; then one that can: the same paper goes on
+	env.files["/locked"] = "locked";
+	env.picker.file = "/locked";
+	w.click("folder");
+	await waitFor(() => /「\/locked」不能寫入檔案/.test(w.$("start-error").textContent), "the second folder's error");
+	env.picker.file = "/notes";
+	env.fp.fail = failed("import", "檔案不是 PDF");
+	w.click("folder");
+	await waitFor(() => w.$("again"), "try again");
 	assert.equal(env.prefStore[P + "obsidian.vaultPath"], "/notes");
-	env.ZB.setup.close();
+	assert.deepEqual({ ...env.fp.made.at(-1) }, { path: "/pdf/paper.pdf" });
+	assert.equal(w.$("start-error").textContent, "PDF 沒有放進 Zotero：檔案不是 PDF");
+	assert.ok(w.$("pick"), "or another PDF");
+	// A file that will never do: another one is the only way on
+	env.fp.fail = Object.assign(failed("import", "檔案不是 PDF"), { useless: true });
+	w.click("again");
+	await waitFor(() => w.$("pick") && !w.$("again"), "another PDF only");
+	assert.deepEqual(w.main(), ["pick"]);
+	assert.equal(w.$("pick").textContent, "選別的 PDF…");
+	env.fp.fail = failed("write", "磁碟滿了", env.paper);
+	w.click("pick");
+	await waitFor(() => /沒有寫成/.test((w.$("start-error") || {}).textContent), "the note's error");
+	env.fp.fail = null;
+	w.click("again");
+	await w.until("ready");
+	assert.equal(env.fp.made.at(-1).item, env.paper, "not imported a second time");
+	assert.equal(env.errors.length, 6);
+	// Documents can't be written: said, and still said with the note
+	await w.view.go("start");
+	env.fp.fellBack = "文件／ZotMax 筆記";
+	w.click("pick");
+	await w.until("ready");
+	assert.match(w.text(), /不能寫入文件／ZotMax 筆記，筆記改放在：/);
+});
+
+test("a scan: said on the screen of the note, with another PDF one press away; what failed beside the note is said, too", async () => {
+	let env = await setup();
+	Object.assign(env.fp, { scanned: true, remark: "Notion：沒有權限" });
+	let w = await openStart(env);
+	w.click("pick");
+	await w.until("ready");
+	assert.match(w.text(), /掃描檔，沒有文字可以劃線/);
+	assert.doesNotMatch(w.text(), /打開 PDF 劃一句/);
+	assert.equal(w.doc.querySelector(".zb-su-warning").textContent, "筆記檔寫好了，但有一件事沒做成：Notion：沒有權限");
+	Object.assign(env.fp, { scanned: false, remark: "", pdf: "/pdf/with-text.pdf" });
+	w.click("pick");
+	await waitFor(() => /打開 PDF 劃一句/.test(w.text()), "the note of the other PDF");
+	assert.equal(env.fp.made.at(-1).path, "/pdf/with-text.pdf");
 	assert.deepEqual(env.errors, []);
 });
 
-test("沒有 Obsidian：一般資料夾: prefilled with 文件／ZotMax 筆記, 下一步 creates it and sets notes.app; 試一次 writes there and 「開啟筆記檔」 opens the file; 完成 names the folder", async () => {
+test("a PDF dropped on the window is the paper, as if it was picked; not while something runs or on another screen", async () => {
 	let env = await setup();
-	let paper = new env.MockItem("journalArticle", { title: "Exercise and falls" });
-	env.selection.items = [paper];
-	let runs = [];
-	env.ZB.main.run = (items, action) => {
-		runs.push([items.map(i => i.id), action]);
-		return Promise.resolve();
+	let w = await openStart(env);
+	let drag = (type, files = [{ mozFullPath: "/pdf/dropped.pdf" }], types = ["Files"]) => {
+		let ev = new w.dialog.Event(type, { bubbles: true, cancelable: true });
+		ev.dataTransfer = { types, files };
+		w.$("heading").dispatchEvent(ev);
+		return ev.defaultPrevented;
 	};
-	let notePath = `${NOTES_FOLDER}/10 文獻/lee2021exercise.md`;
-	env.ZB.main.literatureNote = async item => (item === paper ? { path: notePath, relPath: "10 文獻/lee2021exercise.md" } : null);
-	env.ZB.main.noteLinks = async () => ({ obsidian: "", file: notePath, notion: "", found: true, vault: true, app: "folder" });
-	let { dialog, view, doc } = await openWizard(env);
-	let $ = id => doc.getElementById(id);
-	assert.equal(await view.alt(), true);
-	assert.equal(view.step(), "notes");
-	// The box: label, the default path, 選擇…, the hint
-	choose(doc, "zb-su-notes-folder");
-	let box = doc.querySelector('[data-zb-box="folder"]');
-	assert.equal(box.hidden, false);
-	assert.equal(doc.querySelector('[data-zb-box="obsidian"]').hidden, true);
-	assert.equal(doc.querySelector('[data-zb-box="notion"]').hidden, true);
-	assert.equal($("zb-su-notes-folder-desc").textContent, "筆記存成 Markdown 檔，放在電腦裡的一個資料夾。之後裝了 Obsidian，把這個資料夾當 vault 開啟就好。");
-	assert.equal(box.querySelector("legend").textContent, "沒有 Obsidian：一般資料夾");
-	assert.equal(doc.querySelector('label[for="zb-su-folder"]').textContent, "資料夾");
-	assert.equal($("zb-su-folder").value, NOTES_FOLDER, "main.defaultNotesFolder()");
-	assert.equal($("zb-su-folder").value, env.ZB.main.defaultNotesFolder());
-	assert.equal($("zb-su-folder-pick").textContent, "選擇…");
-	assert.equal($("zb-su-folder-hint").textContent, "預設放在「文件」裡的「ZotMax 筆記」；資料夾不存在會自動建立。");
-	assert.equal(env.prefStore[P + "obsidian.vaultPath"], undefined, "nothing written before 下一步");
-	assert.deepEqual(env.made, []);
-	// Empty: refused; a file: refused; nothing created or written
-	type(doc, "zb-su-folder", "  ");
-	assert.equal(await view.next(), false);
-	assert.equal(view.status(), "還沒選資料夾。");
-	assert.equal($("zb-su-folder").getAttribute("aria-invalid"), "true");
-	env.files["/home/me/notes.txt"] = "regular";
-	type(doc, "zb-su-folder", "/home/me/notes.txt");
-	assert.equal($("zb-su-folder").hasAttribute("aria-invalid"), false, "typing clears the mark");
-	assert.equal(await view.next(), false);
-	assert.equal(view.status(), "這是檔案，不是資料夾。請選一個資料夾。", "no vault wording for a plain folder");
-	assert.deepEqual(env.made, []);
-	assert.equal(env.prefStore[P + "obsidian.vaultPath"], undefined);
-	assert.equal(env.prefStore[P + "notes.app"], undefined);
-	// Back to the default (it does not exist yet): 下一步 creates it, then the two prefs
-	type(doc, "zb-su-folder", NOTES_FOLDER);
-	assert.equal(await view.next(), true);
-	assert.deepEqual(env.made, [[NOTES_FOLDER, { createAncestors: true, ignoreExisting: true }]]);
-	assert.equal(env.prefStore[P + "obsidian.vaultPath"], NOTES_FOLDER);
-	assert.equal(env.prefStore[P + "notes.app"], "folder");
-	assert.equal(env.ZB.main.vaultSettings().app, "folder", "main reads it as a plain folder");
-	assert.equal(env.prefStore[P + "notion.database"], undefined, "Notion untouched");
-	assert.equal(view.status(), "筆記位置已儲存。");
-	assert.equal(view.step(), "ai");
-	assert.equal(await view.skip(), true);
+	assert.equal(drag("dragover"), true, "Zotero shows that it can be dropped");
+	assert.equal(drag("dragover", [], ["text/plain"]), false);
+	let go;
+	env.fp.hold = new Promise((resolve) => { go = resolve; });
+	drag("drop");
+	await waitFor(() => env.fp.made.length, "make()");
+	drag("drop");
+	env.fp.hold = null;
+	go();
+	await w.until("ready");
+	assert.deepEqual(env.fp.made.map(s => s.path), ["/pdf/dropped.pdf"]);
+	drag("drop", [{ mozFullPath: "/pdf/next.pdf" }]);
+	await waitFor(() => env.fp.made.length === 2, "the next paper");
+	await w.until("ready");
+	await w.view.go("ai");
+	drag("drop");
+	await tick(20);
+	assert.equal(env.fp.made.length, 2);
+	assert.deepEqual(env.errors, []);
+});
 
-	// 試一次: the folder counts as a target; the note's folder-relative path; 「開啟筆記檔」 (main.openNote)
-	assert.equal(view.step(), "try");
-	assert.equal($("zb-su-try-no-target").hidden, true);
-	assert.equal($("zb-su-try-run").disabled, false);
-	$("zb-su-try-run").click();
-	await waitFor(() => $("zb-su-try-result").getAttribute("data-zb-result"), "the sync result");
-	assert.deepEqual(JSON.parse(JSON.stringify(runs)), [[[paper.id], { targets: ["notion", "obsidian"], ai: "reuse" }]]);
-	assert.equal($("zb-su-try-result").textContent, "已寫入：10 文獻/lee2021exercise.md");
-	assert.equal($("zb-su-try-open-obsidian"), null, "no obsidian:// link for a plain folder");
-	assert.equal($("zb-su-try-open-file").textContent, "開啟筆記檔");
-	$("zb-su-try-open-file").click();
-	assert.deepEqual(env.launchedFiles, [notePath]);
-	assert.deepEqual(env.launched, [], "no URL opened");
-	assert.equal(await view.next(), true);
+test("opened for one paper: that one is offered, whatever is selected in Zotero", async () => {
+	let env = await setup();
+	env.fp.candidate = new env.MockItem("journalArticle", { title: "Selected" });
+	let w = await openStart(env, { screen: "start", item: env.paper });
+	assert.equal(w.$("paper").textContent, PAPER);
+	w.dialog.dispatchEvent(new w.dialog.Event("focus"));
+	await tick(20);
+	assert.equal(w.$("paper").textContent, PAPER);
+	w.click("make");
+	await w.until("ready");
+	assert.equal(env.fp.made[0].item, env.paper);
+	await w.view.go("start");
+	assert.equal(w.$("paper").textContent, "Selected", "afterwards the next one");
+});
 
-	// 完成: 「筆記：一般資料夾（…）」, no 「還沒設定筆記位置」, the project page point
-	assert.equal(view.step(), "done");
-	await waitFor(() => doc.querySelectorAll("#zb-su-summary li").length === 3, "the summary");
-	assert.deepEqual([...doc.querySelectorAll("#zb-su-summary li")].map(li => li.textContent),
-		["身分：🎓 研究生論文", `筆記：一般資料夾（${NOTES_FOLDER}）`, "AI：不使用（不花錢）"]);
-	assert.equal($("zb-su-done-no-notes").hidden, true);
-	assert.equal($("zb-su-done-connect").hidden, true);
-	assert.ok($("zb-su-done-project"));
-	$("zb-su-next").click();
-	await waitFor(() => dialog.closed, "the window to close");
+test("a reference that arrived late: every screen goes on with the found paper", async () => {
+	let env = await setup({ logins: [saved("openrouterKey", ROUTER_KEY)], prefs: { [P + "llm.provider"]: "openrouter" } });
+	env.fp.noMetadata = true;
+	let w = await openStart(env, { screen: "start" });
+	w.click("pick");
+	await w.until("ready");
+	let found = env.fp.now = new env.MockItem("journalArticle", { title: "Found" });
+	env.fp.noMetadata = false;
+	await w.view.go("connected", { provider: "openrouter", known: null });
+	assert.match(w.text(), /Found/);
+	let ran = [];
+	env.ZB.main.run = async (items) => { ran.push(...items); return { ok: 0, errors: ["busy"] }; };
+	w.click("draft");
+	await waitFor(() => ran.length, "the draft");
+	assert.equal(ran[0], found);
+	await waitFor(() => !w.view.busy(), "the end");
+	await w.view.go("ready");
+	assert.match(w.$("note").textContent, /Found/);
+	assert.equal(w.doc.querySelector(".zb-su-warning"), null, "its reference is there");
+});
+
+test("no reference found: said in a line with a second try; a paper without a PDF says what to do", async () => {
+	let env = await setup();
+	env.fp.noMetadata = true;
+	env.fp.noPDF = true;
+	let w = await openStart(env);
+	w.click("pick");
+	await w.until("ready");
+	assert.match(w.doc.querySelector(".zb-su-warning").textContent, /查不到這篇的書目/);
+	w.click("look-up");
+	await waitFor(() => /還是查不到/.test(w.$("ready-error").textContent), "still nothing");
+	w.click("open-pdf");
+	await waitFor(() => /沒有可以打開的 PDF/.test(w.$("ready-error").textContent), "no PDF");
+	assert.equal(w.dialog.closed, false);
+	env.fp.found = true;
+	env.fp.noMetadata = false;
+	w.click("look-up");
+	await waitFor(() => !w.doc.querySelector(".zb-su-warning"), "found");
+	assert.equal(env.fp.lookups, 2);
+	assert.doesNotMatch(w.text(), /原來那一筆/);
+	// The student had added something to the first item: it is still there, and the window says so
+	env.fp.kept = true;
+	env.fp.remark = "Notion：offline";
+	await w.view.go("ready", { noMetadata: true });
+	w.click("look-up");
+	await waitFor(() => /原來那一筆.*都還在/.test(w.text()), "what is still there");
+	assert.match(w.doc.querySelector(".zb-su-warning").textContent, /Notion：offline/);
+	await w.view.go("start");
+	w.click("pick");
+	await w.until("ready");
+	assert.doesNotMatch(w.text(), /原來那一筆/, "not said of the next paper");
+	assert.deepEqual(env.errors, []);
+});
+
+test("closed half way: the note is finished and Zotero's corner says so", async () => {
+	let env = await setup();
+	let w = await openStart(env);
+	let go;
+	env.fp.hold = new Promise((resolve) => { go = resolve; });
+	w.click("pick");
+	await waitFor(() => env.fp.made.length, "make()");
+	w.key(w.doc, "Escape");
+	await waitFor(() => w.dialog.closed, "closed");
 	assert.equal(env.prefStore[DONE], true);
-
-	// Reopened: 一般資料夾 preselected with its path; switching to Obsidian keeps the path and sets notes.app back
-	let again = await openWizard(env);
-	await again.view.go("notes");
-	assert.equal(again.doc.getElementById("zb-su-notes-folder").checked, true);
-	assert.equal(again.doc.querySelector('[data-zb-box="folder"]').hidden, false);
-	assert.equal(again.doc.getElementById("zb-su-folder").value, NOTES_FOLDER);
-	choose(again.doc, "zb-su-notes-obsidian");
-	assert.equal(again.doc.getElementById("zb-su-vault").value, NOTES_FOLDER, "open the folder as a vault: nothing moves");
-	assert.equal(await again.view.next(), true);
-	assert.equal(env.prefStore[P + "obsidian.vaultPath"], NOTES_FOLDER);
-	assert.equal(env.prefStore[P + "notes.app"], "obsidian");
-	env.ZB.setup.close();
+	env.fp.hold = null;
+	go();
+	await waitFor(() => env.notices.length, "the notice");
+	assert.deepEqual(env.notices, [`筆記做好了：${PAPER}`]);
 	assert.deepEqual(env.errors, []);
 });
 
-test("一般資料夾: 選擇… uses the native picker; a folder set in the settings pane is preselected; with Notion too the summary says both", async () => {
-	let env = await setup({
-		prefs: { [P + "obsidian.vaultPath"]: "/data/notes", [P + "notes.app"]: "folder", [P + "notion.database"]: NOTION_DB },
-		logins: [{ origin: "chrome://zotero-bridge", httpRealm: "Zotero Bridge", username: "notionToken", password: NOTION_TOKEN }],
-	});
-	let titles = [];
-	let view = null;
-	let dialog = await env.ZB.setup.open(env.win, {
-		deps: { pickFolder: async (w, title) => { titles.push(title); return "/picked"; } },
-		onOpen: (w, v) => { view = v; },
-	});
-	let doc = dialog.document;
-	await view.go("notes");
-	assert.equal(doc.getElementById("zb-su-notes-folder").checked, true, "a plain folder wins over 兩個都要");
-	assert.equal(doc.getElementById("zb-su-folder").value, "/data/notes");
-	doc.getElementById("zb-su-folder-pick").click();
-	await waitFor(() => doc.getElementById("zb-su-folder").value === "/picked", "the picked folder");
-	assert.deepEqual(titles, ["沒有 Obsidian：一般資料夾"]);
-	assert.equal(await view.next(), true);
-	assert.deepEqual(env.made.map(m => m[0]), ["/picked"]);
-	assert.equal(env.prefStore[P + "obsidian.vaultPath"], "/picked");
-	assert.equal(env.prefStore[P + "notion.database"], NOTION_DB, "Notion kept");
-	await view.go("done");
-	await waitFor(() => doc.querySelectorAll("#zb-su-summary li").length === 3, "the summary");
-	assert.equal(doc.getElementById("zb-su-summary-notes").textContent, "筆記：一般資料夾（/picked） + Notion");
-	env.ZB.setup.close();
-	// Obsidian + Notion as before; projectPage off: no project point
-	let both = await setup({
-		prefs: { [P + "obsidian.vaultPath"]: "/vault", [P + "notion.database"]: NOTION_DB, [P + "feature.projectPage"]: false },
-		logins: [{ origin: "chrome://zotero-bridge", httpRealm: "Zotero Bridge", username: "notionToken", password: NOTION_TOKEN }],
-	});
-	let w = await openWizard(both);
-	await w.view.go("notes");
-	assert.equal(w.doc.getElementById("zb-su-notes-both").checked, true);
-	assert.equal(w.doc.getElementById("zb-su-folder").value, NOTES_FOLDER, "the default, not the vault");
-	await w.view.go("done");
-	await waitFor(() => w.doc.querySelectorAll("#zb-su-summary li").length === 3, "the summary");
-	assert.equal(w.doc.getElementById("zb-su-summary-notes").textContent, "筆記：Obsidian + Notion");
-	assert.equal(w.doc.getElementById("zb-su-done-project"), null);
-	both.ZB.setup.close();
-	assert.deepEqual([...env.errors, ...both.errors], []);
+// ---------- D: where notes go ----------
+
+test("筆記放在哪裡: another folder (one with .obsidian is a vault) says what happens to the notes; 好 goes back", async () => {
+	let env = await setup({ prefs: { [P + "obsidian.vaultPath"]: "/old", [P + "notes.app"]: "folder" } });
+	let w = await openStart(env, { screen: "ready" });
+	w.click("change-place");
+	await w.until("place");
+	assert.equal(w.$("place").textContent, "/old");
+	assert.match(w.$("obsidian").textContent, /選「old」就好/);
+	assert.doesNotMatch(w.$("obsidian").textContent, /先做第一份筆記/);
+	assert.equal(w.$("no-files"), null, "files are the only place there is");
+	// Cancelled: nothing
+	w.click("folder");
+	await tick(20);
+	assert.equal(env.prefStore[P + "obsidian.vaultPath"], "/old");
+	Object.assign(env.files, { "/vault": "directory", "/vault/.obsidian": "directory" });
+	env.picker.file = "/vault";
+	w.click("folder");
+	await waitFor(() => w.$("place").textContent === "「vault」", "the vault");
+	assert.equal(env.prefStore[P + "notes.app"], "obsidian");
+	assert.match(w.$("place-status").textContent, /^做好的筆記留在原來的資料夾/);
+	assert.equal(w.$("obsidian"), null);
+	w.click("ok");
+	await w.until("ready");
+	assert.equal(w.$("place").textContent, "Obsidian「vault」");
+	assert.deepEqual(env.errors, []);
 });
 
-test("Notion: the token goes to the login manager, never to prefs; the link is checked; 測試連線 reuses main.testNotion", async () => {
-	let env = await setup();
-	let tests = 0;
-	env.ZB.main.testNotion = async () => {
-		tests++;
-		// What testNotion reads: the stored token and the database pref, saved before the test
-		assert.equal(await env.ZB.secrets.get("notionToken"), NOTION_TOKEN);
-		assert.equal(env.prefStore[P + "notion.database"], NOTION_DB);
-		return ["✅ 預設：連線成功，欄位齊全"];
-	};
-	let { view, doc } = await openWizard(env);
-	await view.go("notes");
-	choose(doc, "zb-su-notes-notion");
-	assert.equal(doc.querySelector('[data-zb-box="notion"]').hidden, false);
-	assert.equal(doc.getElementById("zb-su-notion-token").getAttribute("type"), "password");
-	// The how-to link opens the site wizard's steps
-	doc.getElementById("zb-su-notion-howto").click();
-	assert.deepEqual(env.launched, ["https://bobyu89.github.io/ZotMax/#install"]);
-	// The site is in Chinese: the English edition opens the English guide
-	env.ZB.languages.init({ language: "en-US", chosen: true });
-	doc.getElementById("zb-su-notion-howto").click();
-	assert.equal(env.launched[1], "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/setup.md#notion");
-	env.ZB.languages.init({ language: "zh-TW", chosen: true });
-	// No token
-	type(doc, "zb-su-notion-database", NOTION_DB);
-	assert.equal(await view.next(), false);
-	assert.equal(view.status(), "請貼上 Notion integration token。");
-	assert.equal(doc.getElementById("zb-su-notion-token").getAttribute("aria-invalid"), "true");
-	// A link without an ID
-	type(doc, "zb-su-notion-token", NOTION_TOKEN);
-	type(doc, "zb-su-notion-database", "https://www.notion.so/my-page");
-	assert.equal(await view.next(), false);
-	assert.match(view.status(), /^這不像 Notion 資料庫連結/);
-	assert.deepEqual(stored(env, "notionToken"), [], "nothing stored while the step is refused");
-	assert.equal(env.prefStore[P + "notion.database"], undefined);
-	// 測試連線: saves both, then shows what testNotion reports
-	type(doc, "zb-su-notion-database", NOTION_DB);
-	doc.getElementById("zb-su-notion-test").click();
-	await waitFor(() => /連線成功/.test(doc.getElementById("zb-su-notion-result").textContent), "the test result");
-	assert.equal(tests, 1);
-	assert.deepEqual(stored(env, "notionToken"), [NOTION_TOKEN]);
-	assert.deepEqual(prefsHolding(env, NOTION_TOKEN), [], "the token is in no pref");
-	assert.equal(doc.getElementById("zb-su-notion-token").value, "", "never shown back");
-	assert.equal(doc.getElementById("zb-su-notion-token-saved").textContent, "已經存了一組 token；留空就沿用。");
-	// A failing test says so in words
-	env.ZB.main.testNotion = async () => { throw new Error("請先填入 Notion integration token"); };
-	doc.getElementById("zb-su-notion-test").click();
-	await waitFor(() => /^連線失敗/.test(doc.getElementById("zb-su-notion-result").textContent), "the failure");
-	// 下一步 with the stored token: the field may stay empty
-	assert.equal(await view.next(), true);
-	assert.equal(view.step(), "ai");
-	env.ZB.setup.close();
+test("筆記放在哪裡 before the first note: Obsidian can't open a folder that isn't there yet, and the window says so", async () => {
+	let env = await setup({ prefs: { [FIRST]: "waiting" } });
+	let w = await openStart(env, { screen: "place" });
+	assert.match(w.$("obsidian").textContent, /先做第一份筆記，資料夾就會出現。在 Obsidian 選/);
+	// A Notion database that only a rule names is connected, too
+	let ruled = await setup({ prefs: { [P + "routing.rules"]: JSON.stringify([{ name: "碩論", notionDatabase: NOTION_DB }]) }, logins: [saved("notionToken", NOTION_TOKEN)] });
+	let r = await openStart(ruled, { screen: "ready" });
+	assert.equal(r.$("place").textContent, "Notion");
+});
+
+test("不存成檔案 only with AI or Notion connected; then notes stay in Zotero", async () => {
+	let env = await setup({ prefs: { [P + "obsidian.vaultPath"]: "/old", [P + "notes.app"]: "folder" }, logins: [saved("anthropicKey", CLAUDE_KEY)] });
+	let w = await openStart(env, { screen: "place" });
+	w.click("no-files");
+	await waitFor(() => /目前不存檔案/.test(w.$("place").textContent), "no files");
+	assert.equal(env.prefStore[P + "obsidian.vaultPath"], "");
+	await w.view.go("ready");
+	assert.equal(w.$("place").textContent, "只在 Zotero");
+	assert.equal(w.$("ai").textContent, "Claude");
 	assert.deepEqual(env.errors, []);
 });
 
@@ -926,140 +878,65 @@ const OTHER_PAGE = {
 	parent: { type: "page_id", page_id: "x" }, properties: { title: { type: "title", title: [{ plain_text: "Class notes" }] } },
 };
 
-test("Notion 「幫我建立」: shown with a token and an empty link; lists the shared pages; the click creates one database, fills the link, saves it and tests", async () => {
+test("Notion: a pasted token reads the pages by itself; one page is picked already; one press makes the database there", async () => {
 	let env = await setup();
-	let notionApi = fakeNotion(() => [SHARED_PAGE, OTHER_PAGE]);
-	env.context.fetch = notionApi.fetch;
-	let { view, doc } = await openWizard(env);
-	await view.go("notes");
-	choose(doc, "zb-su-notes-notion");
-	let $ = id => doc.getElementById(id);
-	// No token yet: nothing to offer
-	assert.equal($("zb-su-notion-create").hidden, true);
-	type(doc, "zb-su-notion-token", NOTION_TOKEN);
-	assert.equal($("zb-su-notion-create").hidden, false);
-	assert.match($("zb-su-notion-create").textContent, /還沒有資料庫？讓 ZotMax 幫你建立/);
-	// A link typed in: the offer goes away; emptied again: back
-	type(doc, "zb-su-notion-database", NOTION_DB);
-	assert.equal($("zb-su-notion-create").hidden, true);
-	type(doc, "zb-su-notion-database", "");
-	assert.equal($("zb-su-notion-create").hidden, false);
-	assert.equal(notionApi.calls.length, 0, "nothing is sent before a click");
-	// 找可以放資料庫的頁面: stores the token, lists the pages (radios), nothing created
-	$("zb-su-notion-find").click();
-	await waitFor(() => doc.querySelectorAll('input[name="zb-su-notion-page"]').length === 2, "the page list");
+	let shared = [];
+	let api = fakeNotion(() => shared);
+	env.context.fetch = api.fetch;
+	let w = await openStart(env, { screen: "place" });
+	assert.equal(w.$("notion").hidden, true);
+	w.click("notion-open");
+	await waitFor(() => w.$("notion-token"), "the steps");
+	assert.equal(w.$("notion").querySelectorAll("li").length, 3);
+	w.click("notion-read");
+	await waitFor(() => /先貼上 token/.test(w.$("notion-status").textContent), "no token yet");
+	w.type("notion-token", "my token");
+	w.click("notion-read");
+	await waitFor(() => /不是 Notion 的 token/.test(w.$("notion-status").textContent), "not a token");
+	assert.deepEqual([stored(env, "notionToken"), api.calls.length], [[], 0]);
+	w.type("notion-token", NOTION_TOKEN);
+	await waitFor(() => /還看不到任何頁面/.test(w.$("notion-status").textContent), "nothing shared");
 	assert.deepEqual(stored(env, "notionToken"), [NOTION_TOKEN]);
 	assert.deepEqual(prefsHolding(env, NOTION_TOKEN), []);
-	assert.deepEqual(notionApi.calls.map(c => `${c.method} ${c.path}`), ["POST search"]);
-	assert.equal(notionApi.calls[0].auth, `Bearer ${NOTION_TOKEN}`);
-	let labels = [...doc.querySelectorAll(".zb-su-page")].map(l => l.textContent);
-	assert.deepEqual(labels, ["🎓 碩論", "Class notes"]);
-	assert.ok(![...doc.querySelectorAll('input[name="zb-su-notion-page"]')].some(r => r.checked), "two pages: none picked for the user");
-	assert.equal($("zb-su-notion-create-run").hidden, false);
-	assert.equal($("zb-su-notion-no-pages").hidden, true);
-	// The button without a page picked asks for one
-	$("zb-su-notion-create-run").click();
-	await tick();
-	assert.equal($("zb-su-notion-create-status").textContent, "先選一個頁面。");
-	assert.equal(notionApi.databases.size, 0);
-	// Pick 碩論 and create
-	choose(doc, "zb-su-notion-page-0");
-	$("zb-su-notion-create-run").click();
-	await waitFor(() => /連線成功/.test($("zb-su-notion-result").textContent), "the automatic 測試連線");
-	assert.equal(notionApi.databases.size, 1, "one database per click");
-	let create = notionApi.calls.find(c => c.method === "POST" && c.path === "databases");
-	assert.deepEqual(create.body.parent, { type: "page_id", page_id: SHARED_PAGE.id });
-	assert.equal(create.body.title[0].text.content, "ZotMax 文獻");
-	let N = env.ZB.notion;
-	assert.deepEqual(Object.keys(create.body.initial_data_source.properties).sort(), [N.TITLE_NAME_ZH, ...Object.keys(N.PROPERTY_SCHEMA).map(k => N.PROPERTY_NAMES_ZH[k])].sort());
-	let [dbId] = [...notionApi.databases.keys()];
-	let url = `https://www.notion.so/${dbId.replace(/-/g, "")}`;
-	assert.equal($("zb-su-notion-database").value, url, "the link is in the field");
-	assert.equal(env.prefStore[P + "notion.database"], url, "and in notion.database, as a pasted link");
-	assert.equal(env.ZB.notion.parseNotionId(env.prefStore[P + "notion.database"]), dbId);
-	assert.equal($("zb-su-notion-result").textContent, "✅ 預設：連線成功，欄位齊全");
-	assert.equal($("zb-su-notion-created").textContent, "已在「碩論」底下建立資料庫，連結已填好。");
-	assert.equal($("zb-su-notion-create").hidden, true, "the offer is gone after it worked");
-	// Emptying the field again doesn't bring it back for a second database
-	type(doc, "zb-su-notion-database", "");
-	assert.equal($("zb-su-notion-create").hidden, true);
-	type(doc, "zb-su-notion-database", url);
-	assert.equal(notionApi.calls.filter(c => c.method === "POST" && c.path === "databases").length, 1);
-	// 下一步 keeps it
-	assert.equal(await view.next(), true);
-	assert.equal(env.prefStore[P + "notion.database"], url);
-	env.ZB.setup.close();
-	assert.deepEqual(env.errors, []);
-});
-
-test("Notion 「幫我建立」: no page shared shows how to share and 重新整理; a stored token is enough; errors say what to do and create nothing", async () => {
-	let env = await setup({ logins: [{ origin: "chrome://zotero-bridge", httpRealm: "Zotero Bridge", username: "notionToken", password: NOTION_TOKEN }] });
-	let shared = [];
-	let notionApi = fakeNotion(() => shared, { fail: {} });
-	env.context.fetch = notionApi.fetch;
-	let { view, doc } = await openWizard(env);
-	await view.go("notes");
-	choose(doc, "zb-su-notes-notion");
-	let $ = id => doc.getElementById(id);
-	await waitFor(() => !$("zb-su-notion-create").hidden, "the offer with the stored token");
-	$("zb-su-notion-find").click();
-	await waitFor(() => !$("zb-su-notion-no-pages").hidden, "the how-to-share steps");
-	let steps = $("zb-su-notion-no-pages").textContent;
-	assert.match(steps, /還看不到任何頁面/);
-	assert.match(steps, /⋯ → Connections → 選你的 integration/);
-	assert.equal($("zb-su-notion-create-run").hidden, true);
-	assert.equal($("zb-su-notion-pages").hidden, true);
-	// Shared now: 重新整理 lists it; one page is picked already, still nothing created
+	assert.equal(w.$("notion-create").hidden, true);
+	shared = [SHARED_PAGE, OTHER_PAGE];
+	w.click("notion-read");
+	await waitFor(() => w.$("notion-pages").children.length === 2, "two pages");
+	assert.equal(w.$("notion-pages").querySelector("input:checked"), null, "two: the student picks");
+	w.click("notion-create");
+	await waitFor(() => /先選一個頁面/.test(w.$("notion-status").textContent), "pick one");
 	shared = [SHARED_PAGE];
-	$("zb-su-notion-refresh").click();
-	await waitFor(() => doc.querySelectorAll('input[name="zb-su-notion-page"]').length === 1, "the page after 重新整理");
-	assert.equal($("zb-su-notion-no-pages").hidden, true);
-	assert.equal(doc.getElementById("zb-su-notion-page-0").checked, true);
-	assert.equal(notionApi.databases.size, 0);
-	// The page was unshared meanwhile: the words say so, nothing is written
-	notionApi.calls.length = 0;
-	let failing = fakeNotion(() => shared, { fail: { "POST databases": [404, "object_not_found"] } });
-	env.context.fetch = failing.fetch;
-	$("zb-su-notion-create-run").click();
-	await waitFor(() => /^沒有建立成功/.test($("zb-su-notion-create-status").textContent), "the failure");
-	assert.match($("zb-su-notion-create-status").textContent, /這個頁面還沒分享給 integration/);
-	assert.equal(env.prefStore[P + "notion.database"], undefined);
-	assert.equal($("zb-su-notion-database").value, "");
-	assert.equal($("zb-su-notion-create").hidden, false, "it can be tried again");
-	assert.equal($("zb-su-notion-result").textContent, "", "no test after a failed create");
-	// A refused token while listing
-	env.context.fetch = fakeNotion(() => shared, { fail: { "POST search": [401, "unauthorized"] } }).fetch;
-	$("zb-su-notion-find").click();
-	await waitFor(() => /^讀不到頁面/.test($("zb-su-notion-create-status").textContent), "the token error");
-	assert.match($("zb-su-notion-create-status").textContent, /Notion 不接受這個 token/);
-	assert.equal($("zb-su-notion-no-pages").hidden, true, "not the how-to-share steps");
-	env.ZB.setup.close();
+	w.click("notion-read");
+	await waitFor(() => w.$("notion-pages").querySelector("input:checked"), "the only page is picked");
+	assert.equal(api.databases.size, 0);
+	w.click("notion-create");
+	w.click("notion-create");
+	await waitFor(() => w.$("notion-state").textContent === "已經接上", "connected");
+	assert.equal(api.databases.size, 1);
+	assert.equal(env.prefStore[P + "notion.database"], `https://www.notion.so/${[...api.databases.keys()][0].replace(/-/g, "")}`);
+	assert.match(w.$("place-status").textContent, /在 Notion 的「碩論」裡面/);
 	assert.deepEqual(env.errors, []);
 });
 
-test("Notion 「幫我建立」 without any token asks for one first; after shutdown a late answer touches nothing", async () => {
-	let env = await setup();
-	let { view, doc } = await openWizard(env);
-	await view.go("notes");
-	choose(doc, "zb-su-notes-notion");
-	let $ = id => doc.getElementById(id);
-	// The offer is hidden without a token; its button still refuses if reached
-	$("zb-su-notion-find").click();
-	await tick();
-	assert.equal(view.status(), "請貼上 Notion integration token。");
-	// A slow listing, then shutdown before it answers
-	let answer;
-	env.ZB.main.listNotionPages = () => new Promise((resolve) => {
-		answer = resolve;
-	});
-	type(doc, "zb-su-notion-token", NOTION_TOKEN);
-	$("zb-su-notion-find").click();
-	await waitFor(() => answer, "the listing to start");
-	await vm.runInContext("shutdown()", env.context);
-	answer([{ id: SHARED_PAGE.id, title: "碩論", url: SHARED_PAGE.url, icon: "" }]);
-	await tick(30);
-	assert.equal(doc.querySelectorAll('input[name="zb-su-notion-page"]').length, 0);
-	assert.deepEqual(env.errors, []);
+test("Notion: a database of one's own is tested before it is kept", async () => {
+	let env = await setup({ prefs: { [P + "notion.database"]: "" }, logins: [saved("notionToken", NOTION_TOKEN)] });
+	let api = fakeNotion(() => [SHARED_PAGE]);
+	env.context.fetch = api.fetch;
+	let w = await openStart(env, { screen: "place" });
+	w.click("notion-open");
+	await waitFor(() => w.$("notion-pages") && w.$("notion-pages").children.length && !w.view.busy(), "a stored token is enough");
+	w.type("notion-database", "my database");
+	w.click("notion-use");
+	await waitFor(() => /不是 Notion 資料庫的連結/.test(w.$("notion-status").textContent), "no link");
+	w.type("notion-database", NOTION_DB);
+	w.key(w.$("notion-database"), "Enter");
+	await waitFor(() => /找不到這個 Notion 資料庫/.test(w.$("notion-status").textContent), "Notion's answer");
+	assert.equal(env.prefStore[P + "notion.database"], "", "a link that doesn't work is not kept");
+	await waitFor(() => !w.view.busy(), "the end");
+	api.databases.set("01234567-89ab-cdef-0123-456789abcdef", {});
+	w.click("notion-use");
+	await waitFor(() => w.$("notion-state").textContent === "已經接上", "connected");
+	assert.equal(env.prefStore[P + "notion.database"], NOTION_DB);
 });
 
 test("settings pane 「建立新的資料庫…」: next to the database link; cancel or no shared page creates nothing; a pick creates one, stores the link and tests", async () => {
@@ -1136,414 +1013,379 @@ test("測試連線 and sync on a database that is gone or not shared: the words 
 	let lines = await env.ZB.main.testNotion();
 	assert.equal(lines.length, 1);
 	assert.match(lines[0], /^❌ 預設：找不到這個 Notion 資料庫：可能被刪除、移到垃圾桶，或沒有分享給 integration/);
-	assert.match(lines[0], /按「建立新的資料庫…」，或打開設定精靈讓 ZotMax 重新建立/);
+	assert.match(lines[0], /按「建立新的資料庫…」重新建立/);
 	assert.ok(notionApi.calls.every(c => c.method === "GET"), "only reads");
 	assert.deepEqual(env.errors, []);
 });
 
-test("略過 everywhere writes nothing but setup.done at the end; a reopened wizard starts fresh in a new window", async () => {
-	let env = await setup();
-	let before = JSON.stringify(env.prefStore);
-	let { dialog, view, doc } = await openWizard(env);
-	let names = [dialog.zbName];
-	// identity → notes → ai → try → done, each skipped (the identity step even with another one chosen,
-	// the AI step even with a key typed)
-	for (let step of ["identity", "notes", "ai", "try"]) {
-		assert.equal(view.step(), step);
-		if (step === "notes") choose(doc, "zb-su-notes-obsidian");
-		if (step === "identity") choose(doc, "zb-su-identity-clinical");
-		if (step === "ai") type(doc, "zb-su-ai-key", CLAUDE_KEY);
-		if (step === "try") {
-			assert.equal(doc.getElementById("zb-su-try-no-target").hidden, false, "nowhere to sync yet");
-			assert.equal(doc.getElementById("zb-su-try-run").disabled, true);
-		}
-		doc.getElementById("zb-su-skip").click();
-		await waitFor(() => view.step() !== step, `${step} skipped`);
-	}
-	assert.equal(view.step(), "done");
-	assert.equal(JSON.stringify(env.prefStore), before, "no pref written by skipping");
-	assert.equal(env.logins.length, 0, "no secret stored by skipping");
-	assert.ok(env.ZB.features.matchesIdentity("graduate"), "the switches untouched");
-	assert.equal(env.ZB.features.identity(), "graduate");
-	await waitFor(() => doc.querySelectorAll("#zb-su-summary li").length === 3, "the summary");
-	assert.deepEqual([...doc.querySelectorAll("#zb-su-summary li")].map(li => li.textContent), ["身分：🎓 研究生論文", "筆記：只在 Zotero（AI 筆記是條目底下的子筆記）", "AI：不使用（不花錢）"]);
-	assert.deepEqual(env.made, [], "no folder created by skipping");
-	// 上一步 goes back without writing either
-	await view.back();
-	assert.equal(view.step(), "try");
-	await view.next();
-	await view.next();
-	assert.equal(dialog.closed, true);
-	assert.equal(env.prefStore[DONE], true);
-	// Reopened right away: a fresh window name, step 1
-	({ dialog, view, doc } = await openWizard(env));
-	names.push(dialog.zbName);
-	assert.notEqual(names[0], names[1]);
-	assert.equal(view.step(), "identity");
-	// A second open brings the open one to the front instead of a new window
-	let count = env.dialogs.length;
-	assert.equal(await env.ZB.setup.open(env.win), dialog);
-	assert.equal(env.dialogs.length, count);
-	env.ZB.setup.close();
-	assert.deepEqual(env.errors, []);
-});
+// ---------- C: AI ----------
 
-test("完成 summary names the provider actually saved: OpenRouter, OpenAI, 網頁版 AI (not always Claude)", async () => {
-	const cases = [
-		["openrouter", "openrouterKey", "AI：OpenRouter"],
-		["openai", "openaiKey", "AI：OpenAI"],
-		["manual", null, "AI：不用 key：網頁版 AI（複製貼上）"],
-		["openrouter", null, "AI：不使用（不花錢）"],
-	];
-	for (let [provider, secret, line] of cases) {
-		let env = await setup({
-			prefs: { [P + "llm.provider"]: provider },
-			logins: secret ? [{ origin: "chrome://zotero-bridge", httpRealm: "Zotero Bridge", username: secret, password: "sk-or-v1-0123456789abcdef0123456789abcdef" }] : [],
-		});
-		let { view, doc } = await openWizard(env);
-		for (let step of ["identity", "notes", "ai", "try"]) {
-			doc.getElementById("zb-su-skip").click();
-			await waitFor(() => view.step() !== step, `${step} skipped`);
-		}
-		assert.equal(view.step(), "done");
-		await waitFor(() => doc.querySelectorAll("#zb-su-summary li").length === 3, "the summary");
-		assert.equal(doc.querySelectorAll("#zb-su-summary li")[2].textContent, line, `${provider} ${secret || "no key"}`);
-		assert.deepEqual(env.errors, []);
-	}
-});
-
-test("closing half way (Esc, or the window's close button) keeps what was confirmed and marks it done", async () => {
-	let env = await setup();
-	let { dialog, view, doc } = await openWizard(env);
-	choose(doc, "zb-su-identity-complete");
-	await view.alt();
-	assert.equal(view.step(), "notes");
-	doc.dispatchEvent(new doc.defaultView.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-	assert.equal(dialog.closed, true);
-	assert.equal(env.prefStore[DONE], true);
-	assert.equal(env.ZB.features.identity(), "complete", "the confirmed step stays");
-	assert.ok(env.ZB.features.matchesIdentity("complete"));
-	// The window's own close button: its unload marks it done too
-	delete env.prefStore[DONE];
-	({ dialog, view, doc } = await openWizard(env));
-	dialog.dispatchEvent(new dialog.Event("unload"));
-	assert.equal(env.prefStore[DONE], true);
-	assert.equal(env.ZB.setup.isOpen, false);
-	assert.deepEqual(env.errors, []);
-});
-
-test("試一次: the first item in the list when nothing is selected; no items says how to add one; a failure says so", async () => {
-	let env = await setup({ prefs: { [P + "obsidian.vaultPath"]: "/v" } });
-	let a = new env.MockItem("journalArticle", { title: "First paper" });
-	let note = new env.MockItem("note");
-	env.selection.sorted = [note, a];
-	env.ZB.main.run = () => Promise.reject(new Error("disk full"));
-	env.ZB.main.literatureNote = async () => null;
-	env.ZB.main.noteLinks = async () => ({});
-	let { view, doc } = await openWizard(env);
-	await view.go("try");
-	assert.equal(doc.getElementById("zb-su-try-item").textContent, "清單裡的第一篇：First paper");
-	// execute() logs a failed command and resolves; the wizard says nothing was written
-	doc.getElementById("zb-su-try-run").click();
-	await waitFor(() => doc.getElementById("zb-su-try-result").getAttribute("data-zb-result"), "the result");
-	assert.equal(doc.getElementById("zb-su-try-result").textContent, "沒有寫出筆記。看看 Zotero 角落的同步視窗說了什麼，或到 設定 → 同步 檢查。");
-	assert.equal(env.errors.length, 1, "the failure is logged for the debug output");
-	env.errors.length = 0;
-	// Select an item now and use it
-	let b = new env.MockItem("journalArticle", { title: "Chosen paper" });
-	env.selection.items = [b];
-	doc.getElementById("zb-su-try-refresh").click();
-	await waitFor(() => /Chosen paper/.test(doc.getElementById("zb-su-try-item").textContent), "the selected item");
-	assert.equal(doc.getElementById("zb-su-try-item").textContent, "你選取的：Chosen paper");
-	env.ZB.setup.close();
-	// An empty library
-	let empty = await setup({ prefs: { [P + "obsidian.vaultPath"]: "/v" } });
-	let w = await openWizard(empty);
-	await w.view.go("try");
-	await waitFor(() => w.doc.getElementById("zb-su-try-item").textContent, "the item line");
-	assert.match(w.doc.getElementById("zb-su-try-item").textContent, /^文獻庫裡還沒有文獻/);
-	assert.equal(w.doc.getElementById("zb-su-try-run").disabled, true);
-	empty.ZB.setup.close();
-	assert.deepEqual([...env.errors, ...empty.errors], []);
-});
-
-/**
- * Classes that setup.css gives a display of their own (a plain `.x { display: … }` rule): an element with
- * one of them and the hidden attribute shows anyway unless setup.css also has `.x[hidden]`.
- */
-function displayedDespiteHidden(doc) {
-	let css = fs.readFileSync(path.join(ROOT, "content", "setup.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-	let shown = new Set();
-	for (let m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-		if (!/display:\s*(?!none)[a-z]/.test(m[2])) continue;
-		for (let sel of m[1].split(",").map(x => x.trim())) if (/^\.[\w-]+$/.test(sel)) shown.add(sel.slice(1));
-	}
-	return [...doc.querySelectorAll("[hidden]")]
-		.flatMap(node => [...node.classList].filter(c => shown.has(c) && !css.includes(`.${c}[hidden]`)).map(c => `${node.id || node.localName}.${c}`));
+/** A pretend OpenRouter for the plugin's fetch: GET /key (data: its answer, null: 429) and the code for a key. */
+function fakeRouter(env, data = { free_model_daily_requests: { used: 2, limit: 50, remaining: 48 } }) {
+	let router = { data, calls: [], closed: 0, status: 200 };
+	let json = (status, body) => ({ status, ok: status < 300, headers: { get: () => null }, text: async () => JSON.stringify(body) });
+	env.context.fetch = async (url, init) => {
+		router.calls.push([url, init]);
+		if (url === "https://openrouter.ai/api/v1/key") return router.data ? json(router.status, { data: router.data }) : json(429, {});
+		if (url === "https://openrouter.ai/api/v1/auth/keys") return json(200, { key: ROUTER_KEY });
+		throw new Error(`unexpected request ${url}`);
+	};
+	env.ZB.openrouterConnect.geckoListen = (handler) => {
+		router.back = (query) => handler({ method: "GET", target: `/openrouter?${new URLSearchParams(query)}`, host: "localhost:51423" }).then(a => a.done && a.done());
+		return { port: 51423, close: () => { router.closed++; } };
+	};
+	return router;
 }
 
-test("hidden parts of the wizard stay hidden: no class of setup.css overrides the hidden attribute (網頁版 AI: no 「API key」 label)", async () => {
-	let env = await setup();
-	let { view, doc } = await openWizard(env);
-	let seen = [];
-	for (let step of ["identity", "notes", "ai", "try", "done"]) {
-		await view.go(step);
-		if (step === "ai") {
-			choose(doc, "zb-su-provider-manual");
-			assert.equal(doc.querySelector('label[for="zb-su-ai-key"]').hidden, true);
-		}
-		seen.push(...displayedDespiteHidden(doc));
-	}
-	env.ZB.setup.close();
-	let { env: up, doc: upDoc } = await upgraded();
-	seen.push(...displayedDespiteHidden(upDoc));
-	up.ZB.setup.close();
-	assert.deepEqual(seen, []);
-	assert.deepEqual([...env.errors, ...up.errors], []);
-});
-
-test("checks: vault, Notion link, key format (no network)", async () => {
-	let env = await setup({ files: { "/v": "directory", "/v/.obsidian": "directory", "/f": "regular", "/plain": "directory" } });
-	let S = env.ZB.setup;
-	let state = async p => (await S.checkVault(p)).state;
-	assert.equal(await state(""), "empty");
-	assert.equal(await state("/missing"), "missing");
-	assert.equal(await state("/f"), "file");
-	assert.equal(await state("/v"), "vault");
-	assert.equal(await state("/plain"), "folder");
-	assert.equal((await S.checkVault("/plain")).ok, true);
-	assert.equal((await S.checkVault("/f")).ok, false);
-	assert.equal(S.checkNotion({ token: "", hasToken: false, database: NOTION_DB }).error, "notionNeedToken");
-	assert.equal(S.checkNotion({ token: "", hasToken: true, database: NOTION_DB }).ok, true);
-	assert.equal(S.checkNotion({ token: "x", database: "https://www.notion.so/page" }).error, "notionBadDatabase");
-	assert.equal(S.checkNotion({ token: " x ", database: "0123456789abcdef0123456789abcdef" }).token, "x");
-	assert.equal(S.checkKey("anthropic", CLAUDE_KEY).ok, true);
-	assert.equal(S.checkKey("anthropic", ` ${CLAUDE_KEY} `).key, CLAUDE_KEY, "trimmed");
-	assert.equal(S.checkKey("anthropic", "sk-proj-abcdefghijklmnopqrstuvwxyz").error, "aiKeyBadClaude");
-	assert.equal(S.checkKey("openai", "sk-proj-abcdefghijklmnopqrstuvwxyz").ok, true);
-	assert.equal(S.checkKey("openai", CLAUDE_KEY).error, "aiKeyWrongProvider");
-	assert.equal(S.checkKey("openai", "token-of-a-compatible-service", { baseURL: "http://localhost:8080/v1" }).ok, true);
-	assert.equal(S.checkKey("openai", "nope").error, "aiKeyBadOpenAI");
-	assert.equal(S.checkKey("anthropic", "  ").error, "empty");
-	assert.equal(S.checkKey("openrouter", "sk-or-v1-0123456789abcdef0123").ok, true);
-	assert.equal(S.checkKey("openrouter", "sk-proj-abcdefghijklmnopqrstuvwxyz").error, "aiKeyBadOpenRouter");
-	assert.equal(S.checkKey("openrouter", CLAUDE_KEY).error, "aiKeyWrongProvider");
-	assert.deepEqual(env.errors, []);
-});
-
-// ---------- the upgrade window (0.44.0's six stages) ----------
-
-/**
- * An existing profile as 0.44.0 starts it: migration step 13 maps it to the closest identity and leaves
- * the notice pending. opts.prefs on top of a vault and setup.done; then the startup's automatic opening.
- */
-// A 0.43.0 profile on 進階: every switch of 0.43.0 on but the two removed ones
-const ADVANCED_043 = Object.fromEntries([[P + "features.version", 12],
-	...require("../content/features.js").V12_SWITCHES.map(sw => [P + sw.pref, !["feature.conceptsAI", "feature.geminiExport"].includes(sw.pref)])]);
-
-async function upgraded(prefs = {}) {
-	let env = await setup({ prefs: Object.assign({ [P + "obsidian.vaultPath"]: "/vault", [DONE]: true }, prefs) });
-	assert.equal(env.prefStore[NOTICE], "pending", "migration step 13 asked for the notice");
-	await env.ZB.setup.init({ reason: 7, delayMs: 0 });
-	let dialog = env.dialogs[0];
-	assert.ok(dialog, "the upgrade window opened");
-	let doc = dialog.document;
-	await waitFor(() => doc.querySelector(".zb-su-step"), "the upgrade screen");
-	return { env, dialog, doc, $: id => doc.getElementById(id) };
+/** The commands' sync: ai "" writes the note, else the reason it fails. */
+function fakeSync(env, ai = "") {
+	let runs = [];
+	let notes = new Set();
+	env.ZB.main.run = async (items, action) => {
+		runs.push([items, { ...action, targets: [...action.targets] }]);
+		if (ai) return { ok: 0, failed: ["1/K"], errors: [ai] };
+		notes.add(items[0].id);
+		return { ok: 1, failed: [], errors: [] };
+	};
+	env.ZB.adapter.getAINote = item => (notes.has(item.id) ? {} : null);
+	return { runs, notes };
 }
 
-test("upgrade: a configured profile with the notice pending gets the one-screen window once (not the wizard), the mapped identity preselected, the box unticked", async () => {
-	// 進階 in 0.43.0 (every switch on, the two removed ones off) → ⚙️ 完整
-	let { env, dialog, doc, $ } = await upgraded(ADVANCED_043);
-	let F = env.ZB.features;
-	assert.equal(env.dialogs.length, 1);
-	assert.equal(env.ZB.setup.openMode, "upgrade");
-	assert.equal(dialog.zbURL, "chrome://zotero-bridge/content/setup.xhtml");
-	assert.equal(doc.querySelector(".zb-su-step").getAttribute("data-zb-step"), "upgrade");
-	// Version-free: the window title and the heading
-	assert.equal(doc.documentElement.getAttribute("title"), "ZotMax：選單改成研究的六個階段");
-	assert.equal($("zb-su-h-upgrade").textContent, "ZotMax：選單改成研究的六個階段");
-	assert.doesNotMatch(env.ZB.setup.STRINGS.upgradeTitle[1], /\d+\.\d+/);
-	assert.equal(doc.querySelector(".zb-su-lead").textContent,
-		"你的功能開關一個都沒有改。依你現在打開的功能，最接近的是「⚙️ 完整」。選一個身分，工具列選單只排出這個身分常用的指令，其他放在「更多…」；快速指令照樣找得到全部。");
-	// One screen: no step list, no 上一步, no second button
-	assert.equal(doc.querySelector(".zb-su-head").hidden, true);
-	assert.equal($("zb-su-back").hidden, true);
-	assert.equal($("zb-su-alt").hidden, true);
-	assert.equal($("zb-su-skip").textContent, "維持現在的樣子");
-	assert.equal($("zb-su-next").textContent, "套用");
-	assert.equal($("zb-su-identity-complete").checked, true);
-	assert.equal($("zb-su-upgrade-switches").checked, false);
-	assert.equal(doc.querySelector('label[for="zb-su-upgrade-switches"]').textContent, "同時把功能開關換成這個身分的預設");
-	assert.equal($("zb-su-upgrade-diff").hidden, true, "no lines while unticked");
-	assert.equal($("zb-su-upgrade-removed"), null, "the removed features were never the user's");
-	assert.ok(env.debug.some(t => /setup wizard skip.*; upgrade notice/.test(t)));
-	// Ticked: the lines, or 「開關已經跟這個身分一樣。」
-	$("zb-su-upgrade-switches").click();
-	assert.equal($("zb-su-upgrade-diff").hidden, false);
-	assert.equal($("zb-su-upgrade-diff").textContent, "會打開：證據摘記與下一步");
-	choose(doc, "zb-su-identity-clinical");
-	let off = F.identityDiff("clinical").off;
-	assert.equal($("zb-su-upgrade-diff").textContent, `會關掉：${off.map(id => F.get(id).label).join("、")}（筆記和資料都保留，之後可以再打開）`);
-	$("zb-su-upgrade-switches").click();
-	assert.equal($("zb-su-upgrade-diff").hidden, true);
-	// 維持現在的樣子: only the notice
-	let before = Object.assign({}, env.prefStore);
-	$("zb-su-skip").click();
-	await waitFor(() => dialog.closed, "the window to close");
-	let changed = Object.keys(Object.assign({}, before, env.prefStore)).filter(k => before[k] !== env.prefStore[k]);
-	assert.deepEqual(changed, [NOTICE]);
-	assert.equal(env.prefStore[NOTICE], "done");
-	assert.equal(env.prefStore[IDENTITY], "complete");
-	// Once: the next startup check opens nothing
-	await env.ZB.setup.init({ reason: 1, delayMs: 0 });
-	assert.equal(env.dialogs.length, 1);
+test("readKey(): the service is read from the key; anything else is refused with what to do", async () => {
+	let env = await setup();
+	let read = env.ZB.setup.readKey;
+	assert.deepEqual({ ...read(` "${ROUTER_KEY}"\n`) }, { provider: "openrouter", key: ROUTER_KEY });
+	assert.deepEqual({ ...read(`「${CLAUDE_KEY}」`) }, { provider: "anthropic", key: CLAUDE_KEY });
+	assert.deepEqual({ ...read(OPENAI_KEY) }, { provider: "openai", key: OPENAI_KEY });
+	assert.match(read("  ").error, /還沒有貼上/);
+	assert.match(read("me@example.com").error, /這不是 API key.*再貼一次/);
+	assert.match(read("sk-or-v1-0123…cdef").error, /沒有複製完整/);
+	env.prefStore[P + "llm.openaiBaseURL"] = "https://llm.example.edu/v1";
+	assert.match(read(OPENAI_KEY).error, /設定 → ZotMax → AI/, "a compatible service's key is not OpenAI's");
+	assert.equal(read(ROUTER_KEY).provider, "openrouter");
+});
+
+test("without signing in (SIGN_IN_READY false): the button opens the keys page, the box is open, the key is asked about and kept; the draft needs its own press", async () => {
+	let env = await setup();
+	assert.equal(env.ZB.setup.SIGN_IN_READY, false);
+	let router = fakeRouter(env);
+	let sync = fakeSync(env);
+	let w = await openStart(env, { screen: "ai", item: env.paper });
+	assert.match(w.doc.querySelector(".zb-su-privacy").textContent, /不要放病人資料/, "before anything can be sent");
+	assert.equal(w.$("video"), null, "no link to a video that isn't there");
+	w.click("connect");
+	w.click("connect");
+	await tick(20);
+	assert.deepEqual(env.launched, ["https://openrouter.ai/keys"], "one page for a double click");
+	assert.equal(w.doc.activeElement, w.$("key"));
+	assert.equal(w.$("key").type, "password");
+	w.type("key", "hello");
+	await waitFor(() => w.main().join() === "key-save", "the box's own button is the main one now");
+	w.click("key-save");
+	await waitFor(() => /這不是 API key/.test(w.$("ai-error").textContent), "no key");
+	assert.equal(w.$("key").getAttribute("aria-invalid"), "true");
+	assert.equal(router.calls.length, 0);
+	// OpenRouter says no: not kept
+	router.status = 401;
+	w.type("key", ROUTER_KEY);
+	w.key(w.$("key"), "Enter");
+	await waitFor(() => /不接受這組 key/.test(w.$("ai-error").textContent), "refused");
+	assert.deepEqual(stored(env, "openrouterKey"), []);
+	await waitFor(() => !w.view.busy(), "the end");
+	router.status = 200;
+	w.click("key-save");
+	await w.until("connected");
+	assert.deepEqual(stored(env, "openrouterKey"), [ROUTER_KEY]);
+	assert.equal(env.prefStore[P + "llm.provider"], "openrouter");
+	assert.deepEqual(prefsHolding(env, ROUTER_KEY), []);
+	assert.match(w.text(), /今天還能用 48 次免費模型/);
+	assert.ok(!w.doc.getElementById("zb-setup").innerHTML.includes(ROUTER_KEY));
+	await tick(20);
+	assert.equal(sync.runs.length, 0, "connecting sends no paper");
+	assert.deepEqual(w.main(), ["draft"]);
+	w.click("draft");
+	w.click("draft");
+	await w.until("drafted");
+	assert.equal(sync.runs.length, 1);
+	assert.deepEqual([sync.runs[0][0][0], sync.runs[0][1].ai], [env.paper, "missing"]);
+	assert.match(w.text(), /這是初稿，不是答案/);
+	assert.deepEqual(w.main(), ["open-pdf"]);
+	assert.ok(![...env.debug, ...env.errors.map(String)].some(t => t.includes(ROUTER_KEY)));
 	assert.deepEqual(env.errors, []);
 });
 
-test("upgrade: 套用 without the box changes only features.identity; with it the switches too; the saved line shows in Zotero's corner", async () => {
-	// 0.43.0 on 研究生引導 at its defaults → 🎓
-	let { env, dialog, doc, $ } = await upgraded({ [P + "features.version"]: 12 });
-	let F = env.ZB.features;
-	assert.equal($("zb-su-identity-graduate").checked, true);
-	assert.match(doc.querySelector(".zb-su-lead").textContent, /最接近的是「🎓 研究生論文」/);
-	let switches = F.snapshot();
-	let before = Object.assign({}, env.prefStore);
-	choose(doc, "zb-su-identity-clinical");
-	$("zb-su-next").click();
-	await waitFor(() => dialog.closed, "the window to close after 套用");
-	let changed = Object.keys(Object.assign({}, before, env.prefStore)).filter(k => before[k] !== env.prefStore[k]).sort();
-	assert.deepEqual(changed, [IDENTITY, NOTICE].sort());
-	assert.equal(env.prefStore[IDENTITY], "clinical");
-	assert.equal(env.prefStore[NOTICE], "done");
-	assert.deepEqual(F.snapshot(), switches, "no switch changed");
-	assert.ok(env.descriptions.includes("已選「🩺 臨床 EBP 報告」。之後在 設定 → ZotMax → 功能 隨時換。"));
-	assert.equal(env.ZB.setup.isOpen, false);
-
-	// With the box: the identity's switches
-	let second = await upgraded({ [P + "features.version"]: 12 });
-	assert.equal(second.env.ZB.features.matchesIdentity("clinical"), false);
-	choose(second.doc, "zb-su-identity-clinical");
-	second.$("zb-su-upgrade-switches").click();
-	assert.match(second.$("zb-su-upgrade-diff").textContent, /會關掉：/);
-	second.$("zb-su-next").click();
-	await waitFor(() => second.dialog.closed, "the window to close after 套用");
-	assert.ok(second.env.ZB.features.matchesIdentity("clinical"));
-	assert.equal(second.env.prefStore[IDENTITY], "clinical");
-	assert.equal(second.env.prefStore[NOTICE], "done");
-	assert.equal(second.env.prefStore[DONE], true);
-	assert.deepEqual([...env.errors, ...second.env.errors], []);
-});
-
-test("upgrade: Esc and the window's close button answer only the notice; shutdown writes nothing, so it shows again next time", async () => {
-	for (let how of ["escape", "unload"]) {
-		let { env, dialog, doc } = await upgraded();
-		let before = Object.assign({}, env.prefStore);
-		if (how === "escape") doc.dispatchEvent(new doc.defaultView.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-		else dialog.dispatchEvent(new dialog.Event("unload"));
-		let changed = Object.keys(Object.assign({}, before, env.prefStore)).filter(k => before[k] !== env.prefStore[k]);
-		assert.deepEqual(changed, [NOTICE], how);
-		assert.equal(env.prefStore[NOTICE], "done", how);
-		assert.equal(env.ZB.setup.isOpen, false, how);
-		assert.deepEqual(env.errors, [], how);
-	}
-	// Zotero quitting while it is open
-	let { env, dialog } = await upgraded();
-	let before = JSON.stringify(env.prefStore);
-	await vm.runInContext("shutdown()", env.context);
-	assert.equal(dialog.closed, true);
-	assert.equal(JSON.stringify(env.prefStore), before);
-	assert.equal(env.prefStore[NOTICE], "pending");
-	dialog.dispatchEvent(new dialog.Event("unload"));
-	assert.equal(env.prefStore[NOTICE], "pending", "a late unload touches nothing");
+test("a key of Claude or OpenAI is kept beside the others; OpenRouter unreachable doesn't stop its key", async () => {
+	let env = await setup({ logins: [saved("openrouterKey", ROUTER_KEY)], prefs: { [P + "llm.provider"]: "openrouter" } });
+	let router = fakeRouter(env, null);
+	let w = await openStart(env, { screen: "ai" });
+	assert.equal(w.$("connect").textContent, "重新連接 OpenRouter");
+	w.type("key", CLAUDE_KEY);
+	w.click("key-save");
+	await w.until("connected");
+	assert.deepEqual([stored(env, "anthropicKey"), stored(env, "openrouterKey"), env.prefStore[P + "llm.provider"]], [[CLAUDE_KEY], [ROUTER_KEY], "anthropic"]);
+	assert.equal(router.calls.length, 0);
+	assert.match(w.text(), /用的是 Claude/);
+	assert.equal(w.$("draft"), null, "no paper at hand");
+	await w.view.go("ai");
+	assert.match(w.text(), /目前用 Claude。連接後改用 OpenRouter，Claude 的 key 會留著/);
+	w.type("key", ROUTER_KEY);
+	w.click("key-save");
+	await w.until("connected");
+	assert.doesNotMatch(w.text(), /今天還能用|undefined|null/);
 	assert.deepEqual(env.errors, []);
-	// Zotero quitting closes its windows itself, before the add-on's shutdown(): that unload is not the
-	// user's answer either (the upgrade window shows again; the wizard is not marked done)
-	let quit = await upgraded();
-	quit.env.context.Services.startup = { shuttingDown: true };
-	quit.dialog.dispatchEvent(new quit.dialog.Event("unload"));
-	assert.equal(quit.env.ZB.setup.isOpen, false);
-	assert.equal(quit.env.prefStore[NOTICE], "pending");
-	let wizard = await setup();
-	let w = await openWizard(wizard);
-	wizard.context.Services.startup = { shuttingDown: true };
-	w.dialog.dispatchEvent(new w.dialog.Event("unload"));
-	assert.equal(wizard.ZB.setup.isOpen, false);
-	assert.equal(wizard.prefStore[DONE], undefined);
-	// Not quitting: the close button still answers
-	wizard.context.Services.startup = { shuttingDown: false };
-	w = await openWizard(wizard);
-	w.dialog.dispatchEvent(new w.dialog.Event("unload"));
-	assert.equal(wizard.prefStore[DONE], true);
-	assert.deepEqual([...quit.env.errors, ...wizard.errors], []);
 });
 
-test("upgrade: 「已經移除」 only when the user had turned one of the two removed features on", async () => {
-	const V12 = { [P + "features.version"]: 12 };
-	for (let [prefs, shown] of [
-		[{ ...V12, [P + "feature.conceptsAI"]: true }, true],
-		[{ ...V12, [P + "feature.geminiExport"]: true }, true],
-		[{ ...V12, [P + "feature.conceptsAI"]: false, [P + "feature.geminiExport"]: false }, false],
-		[V12, false],
-		// Used before the switches existed: 0.43.0's step 1 turned everything on, these two included
-		[{}, true],
+test("OpenRouter unreachable: the key is kept, but the window doesn't say it is connected; a draft without a connection says so in plain words", async () => {
+	for (const [language, saved_, unknown, offline, connected] of [
+		["zh-TW", "key 存好了", /還不知道這組 key 能不能用/, /初稿沒有寫成：連不上 AI 公司。看電腦有沒有連上網路/, "✓ 接好了"],
+		["en-US", "Key saved", /this key hasn't been checked yet/, /can't be reached\. Check that this computer is online/, "✓ Connected"],
 	]) {
-		let { env, $ } = await upgraded(prefs);
-		let line = $("zb-su-upgrade-removed");
-		assert.equal(!!line, shown, JSON.stringify(prefs));
-		if (shown) assert.match(line.textContent, /^「概念卡片 AI 綜整」和「匯出給 Gemini Notebook」已經移除：之前產生的概念綜整和匯出的資料夾都還在。/);
-		env.ZB.setup.close();
+		let env = await setup(language === "en-US" ? { root: await builtRoot(), locale: "en-US", prefs: { [LANGUAGE]: "en-US" } } : {});
+		let router = fakeRouter(env, null);
+		fakeSync(env, "AI 筆記：NetworkError when attempting to fetch resource.");
+		let w = await openStart(env, { screen: "ai", item: env.paper });
+		w.type("key", ROUTER_KEY);
+		w.click("key-save");
+		await w.until("connected");
+		assert.deepEqual(stored(env, "openrouterKey"), [ROUTER_KEY]);
+		assert.equal(w.heading(), saved_, "no tick, no 接好了");
+		assert.match(w.text(), unknown);
+		w.click("draft");
+		await waitFor(() => offline.test(w.$("draft-error").textContent), "in plain words");
+		assert.doesNotMatch(w.$("draft-error").textContent, /NetworkError/);
+		await waitFor(() => !w.view.busy(), "the end");
+		// Back online: asked again, and connected
+		router.data = { free_model_daily_requests: { used: 2, limit: 50, remaining: 48 } };
+		await w.view.go("ai");
+		w.type("key", ROUTER_KEY);
+		w.click("key-save");
+		await waitFor(() => w.heading() === connected, "connected");
+		assert.doesNotMatch(w.text(), unknown);
 		assert.deepEqual(env.errors, []);
 	}
 });
 
-test("upgrade: a profile that gets the full wizard never gets the upgrade window (the notice is answered when the wizard opens)", async () => {
-	// Upgraded from 0.43.0 but never set anything up: decide() says open
-	let env = await setup({ prefs: { [P + "features.version"]: 12 } });
-	assert.equal(env.prefStore[NOTICE], "pending");
-	await env.ZB.setup.init({ reason: 7, delayMs: 0 });
-	assert.equal(env.dialogs.length, 1);
-	let doc = env.dialogs[0].document;
-	await waitFor(() => doc.querySelector(".zb-su-step"), "the wizard");
-	assert.equal(doc.querySelector(".zb-su-step").getAttribute("data-zb-step"), "identity");
-	assert.equal(env.ZB.setup.openMode, "wizard");
-	assert.equal(env.prefStore[NOTICE], "done", "answered when the wizard opens");
-	env.ZB.setup.close();
-	assert.equal(env.prefStore[DONE], true);
-	// Next startup: neither window
-	await env.ZB.setup.init({ reason: 1, delayMs: 0 });
-	assert.equal(env.dialogs.length, 1);
-	// A fresh install has no notice at all
-	let fresh = await setup();
-	assert.equal(fresh.prefStore[NOTICE], undefined);
-	assert.deepEqual([...env.errors, ...fresh.errors], []);
+test("signing in (SIGN_IN_READY true): the browser comes back, the key is kept, the window says how many requests are left", async () => {
+	let env = await setup();
+	env.ZB.setup.SIGN_IN_READY = true;
+	let router = fakeRouter(env);
+	let sync = fakeSync(env);
+	let w = await openStart(env, { screen: "ai", item: env.paper });
+	assert.equal(w.$("own-key").open, false, "the box is folded away");
+	w.click("connect");
+	w.click("connect");
+	await waitFor(() => env.launched.length, "the browser");
+	await tick(20);
+	assert.equal(env.launched.length, 1);
+	assert.equal(w.heading(), "到瀏覽器按 Authorize");
+	let address = new URL(env.launched[0]);
+	assert.equal(address.origin + address.pathname, "https://openrouter.ai/auth");
+	assert.deepEqual(["limit", "expiration"].map(k => address.searchParams.has(k)), [false, false]);
+	assert.equal(w.$("reopen").getAttribute("aria-disabled"), "true", "a moment's pause after a press");
+	w.$("help").open = true;
+	w.click("copy-address");
+	await waitFor(() => env.copied.length, "the address");
+	assert.equal(env.copied[0], env.launched[0]);
+	w.type("key", "no code");
+	w.click("key-save");
+	await waitFor(() => /不是授權碼/.test(w.$("connect-status").textContent), "not a code");
+	// Refused in the browser: said here, and still waiting
+	await router.back({ error: "access_denied" });
+	assert.match(w.$("connect-status").textContent, /沒有同意連接/);
+	let front = w.dialog.zbFocused;
+	await router.back({ code: "auth_code_1", state: address.searchParams.get("state") });
+	await w.until("connected");
+	assert.ok(w.dialog.zbFocused > front);
+	assert.deepEqual(stored(env, "openrouterKey"), [ROUTER_KEY]);
+	assert.match(w.text(), /今天還能用 48 次/);
+	assert.equal(router.closed, 1);
+	assert.equal(sync.runs.length, 0);
+	assert.ok(!env.debug.some(t => /auth_code_1|sk-or-|code_challenge/.test(t)));
+	assert.deepEqual(env.errors, []);
 });
 
-// ---------- where it is offered ----------
+test("signing in: a pasted code or key works too; 取消, Esc and shutdown end the wait and keep nothing", async () => {
+	let begin = async () => {
+		let env = await setup();
+		env.ZB.setup.SIGN_IN_READY = true;
+		let router = fakeRouter(env);
+		let w = await openStart(env, { screen: "ai" });
+		w.click("connect");
+		await waitFor(() => env.launched.length, "the browser");
+		return { env, router, w };
+	};
+	for (let pasted of ["auth_code_7", CLAUDE_KEY]) {
+		let { env, router, w } = await begin();
+		w.type("key", pasted);
+		w.click("key-save");
+		await w.until("connected");
+		assert.equal(router.closed, 1);
+		assert.deepEqual([stored(env, "openrouterKey"), stored(env, "anthropicKey")], pasted === CLAUDE_KEY ? [[], [CLAUDE_KEY]] : [[ROUTER_KEY], []]);
+		assert.deepEqual(env.errors, []);
+	}
+	let ends = {
+		cancel: ({ w }) => w.click("cancel"),
+		escape: ({ w }) => w.key(w.doc, "Escape"),
+		shutdown: ({ env }) => vm.runInContext("shutdown()", env.context),
+	};
+	for (let [name, end] of Object.entries(ends)) {
+		let run = await begin();
+		await end(run);
+		await waitFor(() => run.router.closed === 1, name);
+		await run.router.back({ code: "auth_code_1", state: new URL(run.env.launched[0]).searchParams.get("state") });
+		assert.deepEqual([run.router.calls.length, stored(run.env, "openrouterKey")], [0, []], name);
+		if (name === "cancel") {
+			await run.w.until("ai");
+			assert.equal(run.w.$("ai-error").textContent, "");
+		}
+		assert.deepEqual(run.env.errors, []);
+	}
+});
 
-test("設定精靈… is in the catalog (never switched off), the toolbar menu before 設定…, 快速指令's 設定 group and the settings pane", async () => {
+test("free models blocked by the account: said before the first draft, with the page to open and the website instead; an end within 30 days is said", async () => {
+	let env = await setup();
+	fakeRouter(env, { data_policy: { free_model_training_disabled: true }, expires_at: new Date(Date.now() + 864e6).toISOString() });
+	fakeSync(env, "免費模型現在太多人在用");
+	let w = await openStart(env, { screen: "ai", item: env.paper });
+	w.type("key", ROUTER_KEY);
+	w.click("key-save");
+	await w.until("connected");
+	assert.match(w.$("blocked").textContent, /隱私設定擋掉了免費模型/);
+	assert.match(w.text(), /這個連接到 .+，到時按一次「重新連接」就好/);
+	assert.equal(w.$("web").hidden, false);
+	w.click("privacy");
+	await waitFor(() => env.launched.includes("https://openrouter.ai/settings/privacy"), "the page");
+	w.click("draft");
+	await waitFor(() => /初稿沒有寫成：免費模型現在太多人在用/.test(w.$("draft-error").textContent), "the reason, in the window");
+	await waitFor(() => !w.view.busy(), "the end");
+	assert.equal(w.screen(), "connected");
+	assert.deepEqual(env.errors, []);
+});
+
+test("the chat website: the copy-and-paste window for the paper at hand; it becomes the AI in use only when there is none", async () => {
+	let start = async (opts, out) => {
+		let env = await setup(opts);
+		let asked = [];
+		env.ZB.manualAI.run = async (items) => {
+			asked.push(items);
+			return out;
+		};
+		return { env, asked, w: await openStart(env, { screen: "ai", item: opts && opts.none ? null : env.paper }) };
+	};
+	let { env, asked, w } = await start({}, { saved: 1, skipped: 0, messages: [] });
+	w.click("web");
+	await w.until("drafted");
+	assert.deepEqual([asked.length, asked[0].length, asked[0][0]], [1, 1, env.paper]);
+	assert.equal(env.prefStore[P + "llm.provider"], "manual");
+	let keyed = await start({ logins: [saved("anthropicKey", CLAUDE_KEY)], prefs: { [P + "llm.provider"]: "anthropic" } }, null);
+	keyed.w.click("web");
+	await waitFor(() => /還沒有存下/.test(keyed.w.$("ai-error").textContent), "nothing saved");
+	assert.equal(keyed.env.prefStore[P + "llm.provider"], "anthropic");
+	let gaveUp = await start({}, null);
+	gaveUp.w.click("web");
+	await waitFor(() => /還沒有存下/.test(gaveUp.w.$("ai-error").textContent), "nothing saved");
+	assert.equal(gaveUp.env.prefStore[P + "llm.provider"], undefined, "a try that was given up connects nothing");
+	let none = await start({ none: true }, null);
+	none.w.click("web");
+	await waitFor(() => /先在 Zotero 的清單選一篇/.test(none.w.$("ai-error").textContent), "no paper");
+	assert.equal(none.asked.length, 0);
+	assert.equal(none.env.prefStore[P + "llm.provider"], undefined);
+	assert.deepEqual([...env.errors, ...keyed.env.errors, ...none.env.errors], []);
+});
+
+test("needAI(): for a note the draft is one press away (again, when there is one); for another command the website is not offered", async () => {
+	let env = await setup();
+	fakeRouter(env);
+	let sync = fakeSync(env);
+	sync.notes.add(env.paper.id);
+	await env.ZB.setup.needAI(env.win, { purpose: "note", item: env.paper });
+	let w = hands(env, env.dialogs[0]);
+	assert.equal(w.screen(), "ai");
+	w.type("key", ROUTER_KEY);
+	w.click("key-save");
+	await w.until("connected");
+	await waitFor(() => !w.$("draft").hasAttribute("aria-disabled"), "ready");
+	w.click("draft");
+	await w.until("drafted");
+	assert.equal(sync.runs[0][1].ai, "regenerate");
+	env.ZB.setup.close();
+
+	await env.ZB.setup.needAI(env.win, { purpose: "other", item: env.paper });
+	w = hands(env, env.dialogs[1]);
+	assert.equal(w.$("web"), null);
+	w.type("key", ROUTER_KEY);
+	w.click("key-save");
+	await w.until("connected");
+	assert.equal(w.$("draft"), null);
+	assert.match(w.text(), /再按一次剛才的指令/);
+	await waitFor(() => !w.$("not-now").hasAttribute("aria-disabled"), "ready");
+	w.click("not-now");
+	await waitFor(() => w.dialog.closed, "closed");
+	assert.deepEqual(env.errors, []);
+});
+
+// ---------- the window ----------
+
+test("closing it (完成, Esc, the window's own button) marks it done; Zotero quitting and shutdown don't", async () => {
+	let ends = {
+		later: ({ w }) => w.click("later"),
+		escape: ({ w }) => w.key(w.doc, "Escape"),
+		window: ({ w }) => w.dialog.dispatchEvent(new w.dialog.Event("unload")),
+	};
+	for (let [name, end] of Object.entries(ends)) {
+		let env = await setup();
+		let run = { env, w: await openStart(env) };
+		let before = JSON.stringify(env.prefStore);
+		assert.equal(env.prefStore[DONE], undefined);
+		end(run);
+		await waitFor(() => env.prefStore[DONE] === true, name);
+		assert.equal(env.ZB.setup.isOpen, false);
+		delete env.prefStore[DONE];
+		assert.equal(JSON.stringify(env.prefStore), before, "and nothing else");
+	}
+	let quit = await setup();
+	let w = await openStart(quit);
+	quit.context.Services.startup = { shuttingDown: true };
+	w.dialog.dispatchEvent(new w.dialog.Event("unload"));
+	assert.equal(quit.prefStore[DONE], undefined);
+
+	let env = await setup();
+	w = await openStart(env);
+	let start = env.ZB.setup;
+	await vm.runInContext("shutdown()", env.context);
+	assert.equal(w.dialog.closed, true);
+	w.dialog.dispatchEvent(new w.dialog.Event("unload"));
+	w.click("pick");
+	w.key(w.doc, "Escape");
+	await tick(20);
+	assert.deepEqual([env.prefStore[DONE], env.fp.made.length], [undefined, 0]);
+	assert.equal(await start.open(env.win), null, "a stale reference opens nothing");
+	// A pending automatic opening is cancelled
+	let late = await setup({ reason: 5 });
+	await vm.runInContext("shutdown()", late.context);
+	await tick(1800);
+	assert.equal(late.dialogs.length, 0);
+	assert.deepEqual([...quit.errors, ...env.errors, ...late.errors], []);
+});
+
+test("開始使用 ZotMax… is in the catalog (never switched off), the toolbar menu before 設定…, 快速指令's 設定 group and the settings pane", async () => {
 	let env = await setup();
 	let C = env.ZB.commands;
 	let cmd = C.get("setup-wizard");
 	assert.equal(cmd, C.SETUP);
 	assert.deepEqual([...cmd.features], []);
 	assert.equal(cmd.needs, null);
-	assert.equal(cmd.label, "設定精靈…");
+	assert.equal(cmd.label, "開始使用 ZotMax…");
 	assert.equal(ftlText(ftl("zh-TW"), cmd.l10n), cmd.label);
-	assert.equal(ftlText(ftl("en-US"), cmd.l10n), "Setup Wizard…");
-	// Every wizard string in both locales, zh-TW identical to the module's text
-	for (let [name, [id, text]] of Object.entries(env.ZB.setup.STRINGS)) {
-		assert.equal(ftlText(ftl("zh-TW"), id), text, `zh-TW ${name}`);
-		assert.ok(ftlText(ftl("en-US"), id), `en-US ${name}`);
-	}
-	// Toolbar menu: … 設定精靈…, 設定… last
+	assert.equal(ftlText(ftl("en-US"), cmd.l10n), "Get started with ZotMax…");
+	// Toolbar menu: … 開始使用 ZotMax…, 設定… last
 	let popup = env.win.document.getElementById("zotero-bridge-tb-popup");
 	let last = popup.lastElementChild;
 	assert.equal(last.getAttribute("data-zb-entry"), "settings");
 	assert.equal(last.previousElementSibling.getAttribute("data-zb-entry"), "setup-wizard");
 	assert.equal(last.previousElementSibling.getAttribute("data-l10n-id"), "zotero-bridge-cmd-setup-wizard");
 	last.previousElementSibling.dispatchEvent(new env.win.Event("command"));
-	await waitFor(() => env.dialogs.length === 1, "the wizard from the toolbar");
+	await waitFor(() => env.dialogs.length === 1, "the window from the toolbar");
 	assert.equal(env.dialogs[0].zbURL, "chrome://zotero-bridge/content/setup.xhtml");
 	await waitFor(() => env.ZB.setup.isOpen, "open");
 	env.ZB.setup.close();
@@ -1564,10 +1406,10 @@ test("設定精靈… is in the catalog (never switched off), the toolbar menu b
 	assert.equal(view.active().id, "setup-wizard");
 	assert.equal(palette.document.querySelector('[data-zb-entry="setup-wizard"] .zb-pal-group-tag').textContent, "設定");
 	assert.equal(view.choose(), "run");
-	await waitFor(() => env.dialogs.filter(d => d.zbURL.endsWith("setup.xhtml")).length === 2, "the wizard from 快速指令");
+	await waitFor(() => env.dialogs.filter(d => d.zbURL.endsWith("setup.xhtml")).length === 2, "the window from 快速指令");
 	await waitFor(() => env.ZB.setup.isOpen, "open");
 	env.ZB.setup.close();
-	// The settings pane: 「開啟設定精靈」 at the top of 功能
+	// The settings pane: at the top of 功能
 	let xhtml = fs.readFileSync(path.join(ROOT, "content", "preferences.xhtml"), "utf8");
 	let pane = new JSDOM(`<box xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul" xmlns:html="http://www.w3.org/1999/xhtml">${xhtml}</box>`, { contentType: "application/xml" }).window;
 	let button = pane.document.getElementById("zb-open-setup");
@@ -1584,31 +1426,6 @@ test("設定精靈… is in the catalog (never switched off), the toolbar menu b
 	assert.deepEqual(env.errors, []);
 });
 
-test("shutdown: the wizard window closes, nothing is marked, late callbacks touch nothing", async () => {
-	let env = await setup();
-	let { dialog, view, doc } = await openWizard(env);
-	await view.go("notes");
-	let wizard = env.ZB.setup;
-	await vm.runInContext("shutdown()", env.context);
-	assert.equal(dialog.closed, true);
-	assert.equal(wizard.isOpen, false);
-	assert.equal(env.prefStore[DONE], undefined, "Zotero quitting is not the user closing it");
-	assert.equal(env.context.ZB, undefined);
-	// Events after shutdown are ignored
-	dialog.dispatchEvent(new dialog.Event("unload"));
-	choose(doc, "zb-su-notes-obsidian");
-	doc.dispatchEvent(new doc.defaultView.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-	assert.equal(env.prefStore[DONE], undefined);
-	assert.equal(await wizard.open(env.win), null, "a stale reference opens nothing");
-	// A pending automatic opening is cancelled
-	let late = makeEnv();
-	await vm.runInContext(`startup({ id: ${JSON.stringify(PLUGIN_ID)}, version: "0.0.0", rootURI: ${JSON.stringify(ROOT_URI)} }, 5)`, late.context);
-	await vm.runInContext("shutdown()", late.context);
-	await tick(1800);
-	assert.equal(late.dialogs.length, 0);
-	assert.deepEqual([...env.errors, ...late.errors], []);
-});
-
 // ---------- the language ----------
 
 const LANGUAGE = P + "language";
@@ -1616,8 +1433,6 @@ const SWITCHED = P + "language.switched";
 const LANGUAGE_NOTICE = P + "language.notice";
 const HAN = /[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]/;
 const ADDON_ENABLE = 3;
-
-const titleOf = doc => doc.documentElement.getAttribute("title");
 
 /** What the window says, without the 中文 button. */
 function said(doc) {
@@ -1627,131 +1442,123 @@ function said(doc) {
 	return `${titleOf(doc)} ${root.textContent} ${attrs.join(" ")}`;
 }
 
-test("language: every wizard message has a one-line English text, and Notion's errors are notion.js's words", async () => {
-	let env = await setup();
-	let S = env.ZB.setup;
-	let zh = ftl("zh-TW");
-	let en = ftl("en-US");
-	let all = Object.entries(S.STRINGS).concat(env.ZB.features.FEATURES.map(f => [`feature_${f.id}`, [f.l10n.name, f.label]]));
-	let args = text => [...text.matchAll(/\{([^}]*)\}/g)].map(m => m[1]).sort();
-	for (let [name, [id, text]] of all) {
-		let one = lang => (new RegExp(`^${id} = (.+)\\n(?! )`, "m").exec(lang) || [])[1];
-		assert.equal(one(zh), text, `${name}: zh-TW`);
-		assert.ok(one(en), `${name}: no single-line English text`);
-		assert.deepEqual(args(one(en)), args(text), `${name}: the same arguments`);
-		assert.ok(args(text).every(a => /^ \$\w+ $/.test(a)), `${name}: only { $name } arguments`);
-	}
-	for (let [reason, words] of Object.entries(env.ZB.notion.ERROR_WORDS)) {
-		assert.equal(S.STRINGS[`notionError_${reason}`][1], words, reason);
-	}
-});
-
 test("language: which ZotMax starts — a new profile as Zotero's language, a used one stays Chinese, a choice wins", async () => {
 	let root = await builtRoot();
-	let started = async (opts) => {
-		let env = await setup(Object.assign({ root }, opts));
-		return { env, language: env.ZB.languages.language, menu: env.ZB.setup.STRINGS.title[1] };
+	let titled = async (env) => {
+		firstPaper(env);
+		let w = await openStart(env);
+		return [env.ZB.languages.language, titleOf(w.doc)];
 	};
+	let started = async opts => titled(await setup(Object.assign({ root }, opts)));
 	// makeEnv sets one pref (the flat layout), so a "new" profile has it taken out
 	let fresh = async (locale) => {
 		let env = makeEnv({ root, locale });
 		delete env.prefStore[P + "obsidian.structure"];
 		await vm.runInContext(`startup({ id: ${JSON.stringify(PLUGIN_ID)}, version: "0.0.0", rootURI: ${JSON.stringify(`file://${root}/`)} })`, env.context);
-		return { env, language: env.context.ZB.languages.language, menu: env.context.ZB.setup.STRINGS.title[1] };
+		env.ZB = env.context.ZB;
+		return env;
 	};
 	let zh = await fresh("zh-TW");
-	assert.deepEqual([zh.language, zh.menu], ["zh-TW", "ZotMax 設定精靈"]);
-	assert.equal(zh.env.prefStore[LANGUAGE], undefined);
+	assert.deepEqual(await titled(zh), ["zh-TW", "開始使用 ZotMax"]);
+	assert.equal(zh.prefStore[LANGUAGE], undefined);
 	let en = await fresh("de");
-	assert.deepEqual([en.language, en.menu], ["en-US", "ZotMax Setup"]);
-	assert.equal(en.env.prefStore[LANGUAGE], "en-US", "kept, because the profile counts as used from now on");
-	assert.equal(en.env.defaults[P + "status.tagPrefix"], "Status/");
-	assert.ok(Object.values(en.env.defaults).every(v => !HAN.test(String(v)) || /博碩士|華藝|國圖/.test(v)), "English defaults");
-	let used = await started({ locale: "en-US" });
-	assert.equal(used.language, "zh-TW", "an existing user keeps what they had");
-	assert.equal(used.env.prefStore[LANGUAGE], undefined);
-	assert.equal((await started({ locale: "zh-TW", prefs: { [LANGUAGE]: "en-US" } })).language, "en-US");
-	assert.equal((await started({ locale: "en-US", prefs: { [LANGUAGE]: "zh-TW" } })).language, "zh-TW");
+	assert.deepEqual(await titled(en), ["en-US", "Get started with ZotMax"]);
+	assert.equal(en.prefStore[LANGUAGE], "en-US", "kept, because the profile counts as used from now on");
+	assert.equal(en.defaults[P + "status.tagPrefix"], "Status/");
+	assert.ok(Object.values(en.defaults).every(v => !HAN.test(String(v)) || /博碩士|華藝|國圖/.test(v)), "English defaults");
+	assert.equal((await started({ locale: "en-US" }))[0], "zh-TW", "an existing user keeps what they had");
+	assert.equal((await started({ locale: "zh-TW", prefs: { [LANGUAGE]: "en-US" } }))[0], "en-US");
+	assert.equal((await started({ locale: "en-US", prefs: { [LANGUAGE]: "zh-TW" } }))[0], "zh-TW");
 });
 
-test("language: the wizard in English, every step without Chinese", async () => {
-	let env = await setup({ root: await builtRoot(), locale: "en-US", prefs: { [LANGUAGE]: "en-US" } });
-	let { view, doc } = await openWizard(env);
-	let $ = id => doc.getElementById(id);
-	assert.equal(view.language(), "en-US");
-	assert.equal(titleOf(doc), "ZotMax Setup");
-	assert.equal(doc.getElementById("zb-setup").getAttribute("lang"), "en-US");
-	assert.equal($("zb-su-language-en-US").getAttribute("aria-pressed"), "true");
-	assert.equal($("zb-su-count").textContent, "Step 1 of 5");
-	assert.equal($("zb-su-next").textContent, "Start using ZotMax");
-	choose(doc, "zb-su-identity-clinical");
-	assert.match($("zb-su-identity-diff").textContent, /Turns off: [^、]+, [^、]+ \(notes and data are kept/);
-	for (let step of env.ZB.setup.STEPS) {
-		await view.go(step);
-		await view.view().ready;
-		assert.doesNotMatch(said(doc), HAN, `${step} in English`);
-		assert.doesNotMatch(said(doc), /\{ ?\$|undefined/, step);
+test("language: every screen in English without Chinese", async () => {
+	let env = await setup({ root: await builtRoot(), locale: "en-US", prefs: { [LANGUAGE]: "en-US", [FIRST]: "waiting" }, logins: [saved("anthropicKey", CLAUDE_KEY)] });
+	let place = env.ZB.firstPaper.place;
+	env.ZB.firstPaper.place = async () => Object.assign(await place(), { name: "ZotMax notes", label: "Documents/ZotMax notes" });
+	let api = fakeNotion(() => [SHARED_PAGE].map(p => Object.assign({}, p, { properties: OTHER_PAGE.properties })));
+	let w = await openStart(env);
+	let look = async (name) => {
+		await tick(30);
+		assert.doesNotMatch(said(w.doc), HAN, name);
+		assert.doesNotMatch(said(w.doc), /undefined|null|\{\d/, name);
+	};
+	assert.equal(w.doc.getElementById("zb-setup").getAttribute("lang"), "en-US");
+	assert.equal(w.$("language-en-US").getAttribute("aria-pressed"), "true");
+	assert.equal(w.$("pick").textContent, "Choose a PDF…");
+	await look("start");
+	env.fp.noMetadata = true;
+	await w.view.go("ready", { item: env.paper, made: true, first: true, noMetadata: true, kept: true });
+	assert.equal(w.heading(), "✓ Your first note is ready");
+	await look("ready");
+	for (let ready of [false, true]) {
+		env.ZB.setup.SIGN_IN_READY = ready;
+		await w.view.go("ai");
+		await look("ai");
 	}
-	// Notion's errors too
-	let api = fakeNotion(() => [SHARED_PAGE]);
+	fakeRouter(env);
+	w.click("connect");
+	await waitFor(() => env.launched.length, "the browser");
+	await look("waiting");
+	await w.view.go("connected", { provider: "openrouter", known: { ok: true, free: { remaining: 1 }, noFreeTraining: true, expiresAt: new Date().toISOString() } });
+	assert.match(w.text(), /1 free request left today\./);
+	assert.equal(w.$("not-now").textContent, "Not now");
+	await look("connected");
+	await w.view.go("connected", { provider: "anthropic", known: null, purpose: "other", asked: true });
+	await look("connected, for a command");
+	await w.view.go("drafted");
+	await look("drafted");
 	env.context.fetch = api.fetch;
-	await view.go("notes");
-	choose(doc, "zb-su-notes-notion");
-	type(doc, "zb-su-notion-token", NOTION_TOKEN);
-	type(doc, "zb-su-notion-database", NOTION_DB);
-	$("zb-su-notion-test").click();
-	await waitFor(() => /^❌/.test($("zb-su-notion-result").textContent), "the failed test");
-	assert.match($("zb-su-notion-result").textContent, /^❌ Default: This Notion database was not found/);
-	assert.doesNotMatch($("zb-su-notion-result").textContent, HAN);
-	await waitFor(() => !view.busy(), "the test to finish");
-	env.ZB.setup.close();
-	assert.deepEqual(env.errors, []);
+	await w.view.go("place");
+	w.click("notion-open");
+	await waitFor(() => w.$("notion-token"), "the steps");
+	w.type("notion-token", NOTION_TOKEN);
+	await waitFor(() => w.$("notion-pages").children.length, "the pages");
+	await look("place");
+	w.type("notion-database", NOTION_DB);
+	await waitFor(() => !w.view.busy(), "ready");
+	w.click("notion-use");
+	await waitFor(() => /wasn't found/.test(w.$("notion-status").textContent), "Notion's error");
+	await look("place, after an error");
 });
 
-test("language: 中文／English starts ZotMax again in it, on the same step with what was typed; nothing else is saved", async () => {
+test("language: 中文｜English starts ZotMax again on the same screen with the same paper; no key or token goes along", async () => {
 	let root = await builtRoot();
-	let env = await setup({ root, locale: "zh-TW" });
-	Object.assign(env.files, { "/vault": "directory", "/vault/.obsidian": "directory" });
-	let { view, doc } = await openWizard(env);
-	choose(doc, "zb-su-identity-complete");
-	await view.skip();
-	choose(doc, "zb-su-notes-both");
-	type(doc, "zb-su-vault", "/vault");
-	type(doc, "zb-su-notion-token", NOTION_TOKEN);
+	let env = await setup({ root, locale: "zh-TW", prefs: { [FIRST]: "waiting" } });
+	let w = await openStart(env, { screen: "ai", item: env.paper });
+	w.type("key", CLAUDE_KEY);
 	let before = Object.assign({}, env.prefStore);
-	doc.getElementById("zb-su-language-en-US").click();
+	w.click("language-en-US");
 	await waitFor(() => env.reloads.length, "the add-on to start again");
 	assert.deepEqual(env.reloads, [PLUGIN_ID]);
 	assert.deepEqual(env.asked, [], "the first time, there is nothing to ask");
 	assert.deepEqual(env.prefStore, Object.assign(before, { [LANGUAGE]: "en-US", [SWITCHED]: true }));
-	assert.deepEqual(stored(env, "notionToken"), []);
 	let resume = env.Zotero.ZoteroBridgeResume;
 	assert.equal(typeof resume, "string");
+	assert.ok(!resume.includes(CLAUDE_KEY));
 
 	let next = makeEnv({ root, locale: "zh-TW", prefs: env.prefStore, files: env.files });
 	next.Zotero.ZoteroBridgeResume = resume;
 	next.Zotero.uiReadyPromise = Promise.resolve();
 	await vm.runInContext(`startup({ id: ${JSON.stringify(PLUGIN_ID)}, version: "0.0.0", rootURI: ${JSON.stringify(`file://${root}/`)} }, ${ADDON_ENABLE})`, next.context);
-	await waitFor(() => next.dialogs.length && next.dialogs[0].document.getElementById("zb-su-vault"), "the wizard again");
-	let again = next.dialogs[0].document;
-	let $ = id => again.getElementById(id);
+	next.ZB = next.context.ZB;
+	firstPaper(next);
+	assert.equal(next.paper.id, env.paper.id, "the same library");
+	let again = hands(next, await waitFor(() => next.dialogs[0], "the window again"));
+	await again.until("ai");
 	assert.equal(next.Zotero.ZoteroBridgeResume, undefined, "used once");
-	assert.equal(titleOf(again), "ZotMax Setup");
-	assert.equal($("zb-su-count").textContent, "Step 2 of 5");
-	assert.equal($("zb-su-notes-both").checked, true);
-	assert.equal(again.querySelector('[data-zb-box="obsidian"]').hidden, false);
-	assert.equal(again.querySelector('[data-zb-box="folder"]').hidden, true);
-	assert.equal($("zb-su-vault").value, "/vault");
-	assert.equal($("zb-su-notion-token").value, NOTION_TOKEN);
-	assert.equal(again.activeElement, $("zb-su-language-en-US"), "the focus stays on the switch");
-	assert.deepEqual(prefsHolding(next, "/vault"), [], "nothing saved by switching");
-	next.context.ZB.setup.close();
-	assert.deepEqual(next.errors, []);
+	assert.equal(again.heading(), "Connect AI (optional)");
+	assert.ok(again.$("web"));
+	fakeRouter(next);
+	again.type("key", ROUTER_KEY);
+	again.click("key-save");
+	await again.until("connected");
+	assert.match(again.text(), new RegExp(PAPER));
+	assert.deepEqual([...env.errors, ...next.errors], []);
 });
 
-test("language: with the wizard finished before, ZotMax asks first; Cancel changes nothing", async () => {
+test("language: with ZotMax in use, it asks first; Cancel changes nothing", async () => {
 	let env = await setup({ locale: "zh-TW", prefs: { [DONE]: true } });
-	let { view } = await openWizard(env);
+	let { view } = await openStart(env);
 	let before = Object.assign({}, env.prefStore);
 	env.asked.answer = 1;
 	assert.equal(await view.setLanguage("en-US"), false);

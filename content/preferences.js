@@ -161,7 +161,12 @@
 		if (pending) clearTimeout(pending.timer);
 		pendingSaves.delete(input.id);
 		let p = Zotero.ZoteroBridge.secrets.set(name, input.value)
-			.then(() => secretStatus(""))
+			.then(() => {
+				secretStatus("");
+				// The panel shows another 重點 and 動作 while no AI is connected
+				let bridge = Zotero.ZoteroBridge;
+				if (bridge && bridge.sidepanel) bridge.sidepanel.refreshAll();
+			})
 			.catch((e) => {
 				Zotero.logError(e);
 				secretStatus(`❌ 無法儲存：${e.message || e}`);
@@ -204,6 +209,23 @@
 			}
 			catch (e) {
 				secretStatus(`❌ ${e.message || e}`);
+			}
+		}
+	}
+
+	/** A key can come in from the start window (setup.js) while the pane is open: show it when the user is back here. */
+	async function reloadSecrets() {
+		let bridge = Zotero.ZoteroBridge;
+		if (!bridge || !bridge.secrets) return;
+		for (let [id, name] of Object.entries(SECRET_INPUTS)) {
+			let input = document.getElementById(id);
+			if (!input) continue;
+			try {
+				let value = await bridge.secrets.get(name);
+				if (!pendingSaves.has(id) && !inflightSaves.size) input.value = value;
+			}
+			catch (e) {
+				// loadSecrets() has said it
 			}
 		}
 	}
@@ -356,16 +378,16 @@
 		if (target) target.focus();
 	}
 
-	// ---------- 功能: identities and feature switches (features.js) ----------
+	// ---------- 功能: feature switches (features.js) ----------
 
 	const ZB_PREF = "extensions.zotero-bridge.";
-	// The rendered controls: { inputs, rows, reqs: Map feature ID → element, radios: Map identity → input,
-	//   current, off, undo, reset, summary, stages, advanced, advancedFor, summaryFor }
+	// The set of a new installation (features.js)
+	const STANDARD = "graduate";
+	// The rendered controls: { inputs, rows, reqs: Map feature ID → element, done, undo, standard, kept }
 	let featureUI = null;
-	// After choosing an identity: { applied: identity, before: features.applyIdentity()'s result, off: IDs it
-	// turned off } until the next manual change
+	// After 「回到標準設定…」: features.applyIdentity()'s result (what was there before), until the next manual change
 	let undoState = null;
-	// While an identity or an undo writes the switches: their observers wait for the last one
+	// While 「回到標準設定…」 or its undo writes the switches: their observers wait for the last one
 	let applying = false;
 
 	function featureAPI() {
@@ -900,39 +922,12 @@
 		updatePanels();
 	}
 
-	/** An identity's name as its card shows it: 「🎓 研究生論文」. */
-	function identityName(F, name) {
-		let i = F.IDENTITIES[name];
-		return `${i.icon} ${i.label}`;
-	}
-
-	/** One identity card: a radio, its name (🎓 carries 「預設」) and what it turns on. */
-	function identityCard(F, name, ui) {
-		let i = F.IDENTITIES[name];
-		let id = `zb-identity-${name}`;
-		let radio = el("input", { type: "radio", name: "zb-identity", value: name, id, "aria-describedby": `${id}-desc` });
-		radio.addEventListener("change", () => {
-			if (radio.checked) chooseIdentity(name);
-		});
-		let head = el("span", { class: "zb-identity-head" });
-		head.append(l10nEl("span", { class: "zb-identity-name" }, i.l10n, identityName(F, name)));
-		if (name === F.IDENTITY_ORDER[0]) {
-			head.append(l10nEl("span", { class: "zb-tag zb-tag-default" }, "zotero-bridge-identity-default-tag", "預設"));
-		}
-		let text = el("span", { class: "zb-identity-text" });
-		text.append(head, l10nEl("span", { class: "zb-identity-desc", id: `${id}-desc` }, `${i.l10n}-desc`, i.desc));
-		let label = el("label", { class: "zb-identity", for: id });
-		label.append(radio, text);
-		ui.radios.set(name, radio);
-		return label;
-	}
-
 	/** One switch row: checkbox, name, tags (選用, AI・要付費, 連網), description and the requires note. */
 	function featureRow(F, f, ui) {
 		let id = `zb-feature-${f.id}`;
 		let input = el("input", { type: "checkbox", id, "aria-describedby": `${id}-desc ${id}-req` });
 		input.addEventListener("change", () => {
-			// A manual change ends the chance to undo the identity
+			// A manual change ends the chance to undo 「回到標準設定…」
 			undoState = null;
 			F.setEnabled(f.id, input.checked);
 			// The pref observer redraws too; this covers a pane without observers
@@ -956,44 +951,24 @@
 	}
 
 	/**
-	 * 功能: three identity cards, the line on how the switches differ from the chosen one (復原, 回到這個身分的
-	 * 預設), what the identity turns on by stage, and every switch under 「進階：逐項開關」: by stage, each
-	 * folded feature nested under its host.
+	 * 功能: 「回到標準設定…」 with 復原, one line for who chose an identity before 1.5.0, and every switch by stage,
+	 * each folded feature nested under its host.
 	 */
 	function renderFeatures() {
 		let container = document.getElementById("zb-features");
 		let F = featureAPI();
 		if (!container || !F) return false;
 		container.replaceChildren();
-		let ui = { inputs: new Map(), rows: new Map(), reqs: new Map(), radios: new Map(), advancedFor: null, summaryFor: null };
-
-		let cards = el("div", { class: "zb-identities", role: "radiogroup" });
-		setL10n(cards, "zotero-bridge-identity-group", "");
-		cards.setAttribute("aria-label", "身分");
-		for (let name of F.IDENTITY_ORDER) cards.append(identityCard(F, name, ui));
-
-		let status = el("div", { class: "zb-identity-status" });
-		// Announced when an identity is applied or a switch makes the switches differ from it
-		let live = el("p", { role: "status" });
-		ui.current = el("span", { class: "zb-identity-current" });
-		ui.off = el("span", { class: "zb-identity-off" });
-		live.append(ui.current, ui.off);
+		let ui = { inputs: new Map(), rows: new Map(), reqs: new Map() };
+		ui.kept = el("p", { class: "zb-standard-kept" });
+		ui.done = el("span", { role: "status" });
 		ui.undo = l10nEl("button", { type: "button", class: "zb-undo" }, "zotero-bridge-identity-undo", "復原");
-		ui.undo.addEventListener("click", undoIdentity);
-		ui.reset = l10nEl("button", { type: "button", class: "zb-identity-reset" }, "zotero-bridge-identity-reset", "回到這個身分的預設");
-		ui.reset.addEventListener("click", () => chooseIdentity(F.identity(), { focus: true }));
-		let actions = el("p", { class: "zb-identity-actions" });
-		actions.append(ui.undo, ui.reset);
-		status.append(live, actions);
-
-		ui.summary = el("section", { class: "zb-identity-summary", "aria-labelledby": "zb-identity-summary-title" });
-		ui.stages = el("ul", { class: "zb-identity-stages" });
-		ui.summary.append(l10nEl("h3", { id: "zb-identity-summary-title" }, "zotero-bridge-identity-summary-title", "這個身分打開的功能"), ui.stages);
-
-		ui.advanced = el("details", { id: "zb-features-advanced", class: "zb-more zb-features-advanced" });
-		let summary = el("summary");
-		setL10n(summary, "zotero-bridge-features-advanced", `進階：逐項開關（${F.FEATURES.length} 項）`, { count: F.FEATURES.length });
-		ui.advanced.append(summary);
+		ui.undo.addEventListener("click", undoStandard);
+		ui.standard = l10nEl("button", { type: "button", class: "zb-standard-apply" }, "zotero-bridge-features-standard", "回到標準設定…");
+		ui.standard.addEventListener("click", applyStandard);
+		let actions = el("div", { class: "zb-standard" });
+		actions.append(ui.standard, ui.done, ui.undo);
+		container.append(ui.kept, actions);
 		for (let group of F.GROUPS) {
 			let section = el("section", { class: "zb-feature-group", "aria-labelledby": `zb-feature-group-${group.id}` });
 			section.append(l10nEl("h3", { id: `zb-feature-group-${group.id}` }, group.l10n, group.label));
@@ -1009,33 +984,14 @@
 				}
 				section.append(family);
 			}
-			ui.advanced.append(section);
+			container.append(section);
 		}
-		container.append(cards, status, ui.summary, ui.advanced);
 		featureUI = ui;
 		updateFeatures();
 		return true;
 	}
 
-	/** 「這個身分打開的功能」: one line per stage, the host features the identity turns on. */
-	function renderSummary(F, name) {
-		let ui = featureUI;
-		ui.stages.replaceChildren();
-		for (let group of F.GROUPS.filter(g => g.id !== "base")) {
-			let on = F.FEATURES.filter(f => f.group === group.id && !f.folded && f.identities[name]);
-			if (!on.length) continue;
-			let names = el("span", { class: "zb-identity-list" });
-			on.forEach((f, i) => {
-				if (i) names.append(listSeparator());
-				names.append(l10nEl("span", {}, f.l10n.name, f.label));
-			});
-			let li = el("li");
-			li.append(l10nEl("span", { class: "zb-identity-stage" }, group.l10n, group.label), names);
-			ui.stages.append(li);
-		}
-	}
-
-	/** Switch states, the identity line and the disclosed sections, from the prefs. */
+	/** Switch states, the line about an earlier choice and the disclosed sections, from the prefs. */
 	function updateFeatures() {
 		let F = featureAPI();
 		if (!F || applying) return;
@@ -1052,75 +1008,51 @@
 				if (blockedBy) setL10n(req, "zotero-bridge-feature-requires", `要先打開「${F.get(blockedBy).label}」才會生效。`, { req: blockedBy });
 			}
 			let name = F.identity();
-			for (let [n, radio] of ui.radios) radio.checked = n === name;
-			// What applying the identity would change: what it turns on is what the user turned off, and back
-			let diff = F.identityDiff(name);
-			let same = !diff.on.length && !diff.off.length;
-			let justApplied = !!(undoState && undoState.applied === name && same);
-			if (!justApplied) undoState = null;
-			let label = identityName(F, name);
-			if (justApplied) {
-				setL10n(ui.current, "zotero-bridge-identity-applied", `已切換到「${label}」。`, { identity: name });
-			}
-			else if (same) {
-				setL10n(ui.current, "zotero-bridge-identity-current", `目前：${label}`, { identity: name });
-			}
+			// A new installation has no identity to know about; who chose another one keeps it until they press the button
+			setHidden(ui.kept, name === STANDARD);
+			if (name === STANDARD) clearL10n(ui.kept);
 			else {
-				let args = { identity: name, on: diff.off.length, off: diff.on.length };
-				setL10n(ui.current, "zotero-bridge-identity-current-diff", `目前：${label}（另外打開 ${args.on} 項、關掉 ${args.off} 項）`, args);
+				let label = F.IDENTITIES[name].label;
+				setL10n(ui.kept, "zotero-bridge-features-kept", `你用的是以前選的「${label}」，會一直保留。想跟新安裝的人一樣，按「回到標準設定…」。`, { identity: name });
 			}
-			let off = justApplied ? undoState.off : [];
-			setHidden(ui.off, !off.length);
-			if (off.length) {
-				let list = off.map(featureLabel).join(listSeparator());
-				setL10n(ui.off, "zotero-bridge-identity-applied-off", `關掉了：${list}（筆記和資料都保留，隨時能再打開）。`, { list });
-			}
-			else {
-				clearL10n(ui.off);
-			}
-			setHidden(ui.undo, !justApplied);
-			setHidden(ui.reset, justApplied || same);
-			// What the identity turns on, for the two that leave things off
-			setHidden(ui.summary, name === "complete");
-			if (ui.summaryFor !== name) {
-				renderSummary(F, name);
-				ui.summaryFor = name;
-			}
-			// 進階 opens with ⚙️ 完整 and closes with the others; the user's own toggle stands until the identity changes
-			if (ui.advancedFor !== name) {
-				ui.advanced.open = name === "complete";
-				ui.advancedFor = name;
-			}
+			let same = F.matchesIdentity(STANDARD) && name === STANDARD;
+			if (!same) undoState = null;
+			if (undoState) setL10n(ui.done, "zotero-bridge-features-standard-done", "已回到標準設定。");
+			else clearL10n(ui.done);
+			setHidden(ui.undo, !undoState);
+			setHidden(ui.standard, same);
 		}
 		applyDisclosure();
 	}
 
-	/**
-	 * A card (or 「回到這個身分的預設」): the identity and its switches at once, with 復原. Cards chosen one
-	 * after another (arrow keys walk the radios, and each one they reach is chosen) undo to the state
-	 * before the first, and 關掉了 lists what went off since then.
-	 */
-	function chooseIdentity(name, { focus = false } = {}) {
+	/** 「回到標準設定…」: says what will change, then sets the switches and the menu layout of a new installation. */
+	function applyStandard() {
 		let F = featureAPI();
 		if (!F) return;
+		let { on, off } = F.identityDiff(STANDARD);
+		let list = ids => ids.map(featureLabel).join(listSeparator());
+		let lines = [];
+		if (on.length) lines.push(`會打開：${list(on)}。`);
+		if (off.length) lines.push(`會關掉：${list(off)}。`);
+		if (F.identity() !== STANDARD) lines.push("工具列上 ZotMax 按鈕的選單，也會換成標準的排法。");
+		lines.push("筆記和資料都不動。");
+		if (!Services.prompt.confirm(window, "ZotMax", lines.join("\n\n"))) return;
 		applying = true;
 		try {
-			let applied = F.applyIdentity(name);
-			let before = undoState ? undoState.before : applied;
-			undoState = { applied: name, before, off: F.identityDiff(name, before.values).off };
+			undoState = F.applyIdentity(STANDARD);
 		}
 		finally {
 			applying = false;
 		}
 		updateFeatures();
-		// 「回到這個身分的預設」 hides now: keep keyboard focus in the identity group
-		if (focus && featureUI) featureUI.radios.get(name).focus();
+		// The button is hidden now: keep keyboard focus next to it
+		if (featureUI) featureUI.undo.focus();
 	}
 
-	function undoIdentity() {
+	function undoStandard() {
 		let F = featureAPI();
 		if (!F || !undoState) return;
-		let before = undoState.before;
+		let before = undoState;
 		undoState = null;
 		applying = true;
 		try {
@@ -1130,9 +1062,7 @@
 			applying = false;
 		}
 		updateFeatures();
-		// The undo button is hidden now: keep keyboard focus in the identity group
-		let target = featureUI && featureUI.radios.get(F.identity());
-		if (target) target.focus();
+		if (featureUI) featureUI.standard.focus();
 	}
 
 	// ---------- tabs, search and showSection (DESIGN.md → Settings pane structure) ----------
@@ -1360,12 +1290,6 @@
 		setHidden(notice.go, !open);
 	}
 
-	/** A switch row folded away under 「進階：逐項開關」: open it (it stays open until the identity changes). */
-	function unfoldSwitch(row) {
-		let details = row.closest("details");
-		if (details && !details.open) details.open = true;
-	}
-
 	/**
 	 * 「feature:<ID>」: the 功能 tab at that switch (a host row or one folded under its host). An ID the
 	 * catalog doesn't know (an opener from another version) still lands on 功能, and says false.
@@ -1376,7 +1300,6 @@
 		clearNotice();
 		selectTab(FIRST_TAB);
 		if (!row) return false;
-		unfoldSwitch(row);
 		reveal(row, featureUI.inputs.get(id));
 		return true;
 	}
@@ -1392,7 +1315,6 @@
 			if (box) reveal(box);
 			return true;
 		}
-		unfoldSwitch(row);
 		let p = el("p", { class: "zb-feature-note", id: "zb-section-notice" });
 		let text = el("span");
 		let go = l10nEl("button", { type: "button", class: "zb-notice-go" }, "zotero-bridge-prefs-section-go", "前往設定");
@@ -1753,6 +1675,7 @@
 			refreshCompanion();
 			renderUsage();
 			loadSecrets();
+			window.addEventListener("focus", reloadSecrets);
 			retractionStatus();
 			if (!hasFeatures) applyDisclosure();
 			// Tabs and search (after the switches, whose names the empty tabs list)
@@ -1770,8 +1693,7 @@
 					}, true)),
 					...USAGE_PREFS.map(p => Zotero.Prefs.registerObserver(p, renderUsage, true)),
 					...SEARCH_PREFS.map(p => Zotero.Prefs.registerObserver(p, renderSearchSources, true)),
-					// The switches and the identity can change elsewhere too (another settings window, the
-					// setup wizard): one observer each
+					// The switches and the identity can change elsewhere too (another settings window): one observer each
 					...(hasFeatures && F ? [...F.prefKeys(), F.IDENTITY_PREF].map(k => Zotero.Prefs.registerObserver(ZB_PREF + k, updateFeatures, true)) : []),
 					// A section asked for while the pane is already open
 					...(hasNav ? [Zotero.Prefs.registerObserver(PENDING_PREF, consumePending, true)] : []),
@@ -1787,6 +1709,7 @@
 					teardownNav();
 					teardownMultiComputer();
 					window.removeEventListener("focus", companionFocus);
+					window.removeEventListener("focus", reloadSecrets);
 				}, { once: true });
 			}
 			// A section asked for before the pane loaded (opens once the pane is on screen)
@@ -1877,11 +1800,18 @@
 			renderRules();
 		},
 
-		/** 「開啟設定精靈」 at the top of 功能: the wizard window (setup.js), over the main window. */
+		/** 「開始使用 ZotMax…」 at the top of 功能: the start window (setup.js), over the main window. */
 		openSetup() {
 			let bridge = Zotero.ZoteroBridge;
 			if (!bridge || !bridge.setup) return null;
-			return bridge.setup.open(Zotero.getMainWindow());
+			return bridge.setup.open(Zotero.getMainWindow(), { screen: "auto" });
+		},
+
+		/** 「接上 AI…」 in 設定 → AI: the same screen as in the panel and at the commands that need AI. */
+		connectAI() {
+			let bridge = Zotero.ZoteroBridge;
+			if (!bridge || !bridge.setup) return null;
+			return bridge.setup.open(Zotero.getMainWindow(), { screen: "ai" });
 		},
 
 		/** 「回報問題…」 and 「試用回饋…」 at the foot of 功能 (report.js); the dialog belongs to this window. */

@@ -135,7 +135,7 @@
 	// How a page is shared with the integration, for the places that don't use Fluent (settings pane)
 	const SHARE_PAGE_HOWTO = "在 Notion 打開要放資料庫的頁面（沒有的話先新增一個），右上角 ⋯ → Connections（連結）→ 選你的 integration，再回來按一次。";
 	// What to do when the configured database is gone (wording only: nothing is created by itself)
-	const RECREATE_HINT = "如果資料庫已經不在了，可以到 設定 → ZotMax → Notion 按「建立新的資料庫…」，或打開設定精靈讓 ZotMax 重新建立。";
+	const RECREATE_HINT = "如果資料庫已經不在了，可以到 設定 → ZotMax → Notion 按「建立新的資料庫…」重新建立。";
 	// Default title-column names Notion gives a new database; only these are offered for renaming
 	const DEFAULT_TITLE_NAMES = ["Name", "Title", "名稱", "Aa Name"];
 
@@ -259,8 +259,7 @@
 	}
 
 	/**
-	 * The errors that come with what to do about them, by reason (NotionError.reason): the setup wizard
-	 * (setup.js) says them in the language it is shown in, everything else in these words.
+	 * The errors that come with what to do about them, by reason (NotionError.reason).
 	 */
 	const ERROR_WORDS = {
 		token: "Notion 不接受這個 token：到 notion.so/profile/integrations 打開你的 integration，重新複製 token（ntn_ 開頭）貼上。",
