@@ -905,7 +905,7 @@
 			let project = projectOn ? await projectFor(topic, settings, ctx.layout) : null;
 			entries.push(project ? { topic, stats, project: project.current } : { topic, stats });
 			let dir = PathUtils.join(settings.vaultPath, ...page.dirParts);
-			await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
+			await scope.ZB.main.makeNotesDir(dir);
 			let path = PathUtils.join(dir, page.name + ".md");
 			done.add(path);
 			// 🗺️ 證據地圖 next to the topic page; one the user added cards to is left alone

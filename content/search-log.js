@@ -946,7 +946,8 @@
 		let settings = await readSettings();
 		let note = null;
 		let copy = null;
-		if (settings && settings.vaultPath) {
+		// Notes folder gone (moved, a drive not connected): the log in the Zotero data folder goes on, its note waits
+		if (settings && settings.vaultPath && !(await ZB().main.folderMissing(settings.vaultPath))) {
 			try {
 				note = await noteTarget(settings, sc);
 				let data = note.existing ? decodeData(note.existing) : null;
@@ -994,7 +995,7 @@
 				let meta = { name: sc.name, path: sc.path, scope: sc.key, uri: sc.uri, layout: core.layoutPref(), generatedAt: runtime.now().toISOString() };
 				let next = buildLogNote(log.note.existing, entries, meta);
 				if (next !== log.note.existing) {
-					await IOUtils.makeDirectory(log.note.dir, { createAncestors: true, ignoreExisting: true });
+					await ZB().main.makeNotesDir(log.note.dir);
 					await IOUtils.writeUTF8(log.note.path, next);
 					log.note.existing = next;
 				}
@@ -1567,10 +1568,14 @@
 			let log = await read(collection);
 			let sc = log.scope;
 			let settings = log.settings || {};
+			if (settings.vaultPath) {
+				settings = await ZB().main.findFolder(settings, { title: headline, decline: "先不用" });
+				if (!settings) return null;
+			}
 			let dir;
 			if (settings.vaultPath) dir = PathUtils.join(settings.vaultPath, ...logFolderParts(settings));
 			else dir = (await ZB().pico.destination(settings)).folder;
-			await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
+			await ZB().main.makeNotesDir(dir);
 			let base = core.sanitizeFilename(sc.name);
 			let files = [];
 			let write = async (name, value) => {

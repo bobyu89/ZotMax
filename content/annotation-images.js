@@ -266,7 +266,7 @@
 				if (e.path) {
 					let bytes = await entryBytes(e);
 					if (!(await sameBytes(dest, bytes))) {
-						await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
+						await root.ZB.main.makeNotesDir(dir);
 						await IOUtils.write(dest, bytes);
 					}
 					embeds.set(e.annotation.key, embedPath(folderParts, e.name, folder));

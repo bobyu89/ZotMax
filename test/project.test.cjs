@@ -206,8 +206,20 @@ test("5 閱讀與評讀: nothing started → todo; all read, verified and (GRADE
 	assert.deepEqual(next({ read: 14, unappraised: [1, 2] }, offs("appraisalForm")), GRADE, "評讀表 off: reading is enough");
 	assert.deepEqual(next({ read: 0, unread: [1, 2], appraised: 14, verified: 14 }, offs("status")), GRADE, "閱讀狀態 off: a paper can't be marked read, so it never blocks");
 	assert.deepEqual(next({ read: 14, appraised: 14, verified: 14 }, offs("grade")), null);
-	// Without AI: the same from 還沒讀 on, never an AI step
-	assert.equal(next({ ai: false, aiMissing: [1], read: 14, unappraised: [1] }).label, "選出還沒評讀的 1 篇");
+	// 閱讀狀態 off, with AI: papers without an appraisal are offered with 先讀, since nothing else says to read them
+	assert.deepEqual(next({ read: 0, unread: [1, 2], unappraised: [1, 2] }, offs("status")), { command: null, label: "選出還沒評讀的 2 篇，先讀再評讀", select: [1, 2] });
+	// Without AI: 1.5.1's steps (unread, also while 閱讀狀態 is off; unverified; GRADE), never an AI step
+	let noAI = (over, isOn) => next(Object.assign({ ai: false, aiMissing: [1, 2, 3] }, over), isOn);
+	assert.deepEqual(noAI({ read: 14, unappraised: [1, 2, 3] }), GRADE);
+	assert.deepEqual(noAI({ read: 0, unread: [1, 2, 3], unappraised: [1, 2, 3] }, offs("status")), { command: null, label: "選出還沒讀的 3 篇", select: [1, 2, 3] });
+	assert.equal(noAI({ read: 0, unread: [1], unverified: [2] }, offs("sync")).label, "選出評讀還沒核對的 1 篇");
+	// An outcome nobody rated is not done: said apart, and GRADE stays the next step
+	let all = { total: 3, read: 3, status: 3, appraised: 3, verified: 3 };
+	let open = r(Object.assign({ grade: 0, gradeUnrated: 1 }, all));
+	assert.deepEqual([open.state, open.lines[1], open.next], ["doing", "GRADE：1 個結果指標還沒評", GRADE]);
+	open = r(Object.assign({ grade: 2, gradeUnrated: 1 }, all));
+	assert.deepEqual([open.state, open.lines[1], open.next], ["doing", "GRADE：評好 2 個結果指標，還有 1 個沒評", GRADE]);
+	assert.equal(r(Object.assign({ grade: 3, gradeUnrated: 0 }, all)).state, "done");
 	let done = r({ total: 2, read: 2, status: 2, appraised: 2, verified: 2, grade: 1, gradeLink: "Zotero/Reviews/跌倒 GRADE 證據摘要" });
 	assert.deepEqual([done.state, done.next], ["done", null]);
 	assert.deepEqual(done.links, [{ label: "評讀總表", kind: "command", target: "appraisal-summary" }, { label: "GRADE 證據摘要", kind: "note", target: "Zotero/Reviews/跌倒 GRADE 證據摘要" }]);
@@ -525,7 +537,7 @@ function library(env) {
 	const PREF = "extensions.zotero-bridge.";
 	env.prefs[PREF + "pico.cards"] = JSON.stringify({ "library/collections/COLL11": { question: "長者運動能減少跌倒嗎？", p: "長者", i: "運動", o: "跌倒", vocab: { p: { zh: [{ t: "老人", src: "card" }] } } } });
 	env.prefs[PREF + "topicBot.bots"] = JSON.stringify({ "library/collections/COLL11": { name: "跌倒", path: "碩論/跌倒", notePath: "Zotero/50 新文獻/跌倒 搜尋機器人", stats: { pending: 4, high: 2, at: "2026-12-02T00:00:00Z" } } });
-	env.prefs[PREF + "grade.tables"] = JSON.stringify({ "library/collections/COLL11": { outcomes: [{ name: "跌倒發生率" }, { name: "" }] } });
+	env.prefs[PREF + "grade.tables"] = JSON.stringify({ "library/collections/COLL11": { outcomes: [{ name: "跌倒發生率", domains: { rob: { level: 1, reason: "" } } }, { name: "住院天數" }, { name: "" }] } });
 	// The notes folder: the search log note, the bot's list, the PRISMA note, a gap card (and another topic's), the
 	// GRADE note, the topic page, the citation-chase note with two rounds
 	let fm = (o, body = "") => core.buildFrontmatter(o, null) + `\n# x\n${body}`;
@@ -572,7 +584,7 @@ test("gather: the facts of 碩論/跌倒 (its sub-collection's items too) from t
 			total: 6, decided: 4, waitingTA: [3, 4], waitingFT: [5], included: 2, includedIDs: [1, 6], excluded: 1, retracted: 0, duplicates: 0,
 			dedupeChecked: false, prismaLink: "Zotero/Reviews/跌倒",
 		});
-		assert.deepEqual(f.read, { total: 2, aiMissing: [6], read: 1, status: 1, appraised: 2, verified: 1, unread: [6], unappraised: [], unverified: [6], grade: 1, gradeLink: "Zotero/Reviews/跌倒 GRADE 證據摘要" });
+		assert.deepEqual(f.read, { total: 2, aiMissing: [6], read: 1, status: 1, appraised: 2, verified: 1, unread: [6], unappraised: [], unverified: [6], grade: 1, gradeUnrated: 1, gradeLink: "Zotero/Reviews/跌倒 GRADE 證據摘要" });
 		assert.deepEqual(f.write, { report: { date: "2026-11-30", link: "Zotero/進度報告/2026-11-30" }, gapCards: 1, subcollections: 1, outlinePref: true, synthesis: [60], topicLink: "Zotero/主題/碩論／跌倒" });
 		let m = P.model(f, { isOn: ALL_ON });
 		assert.deepEqual(m.stages.map(s => s.state), ["done", "done", "ongoing", "doing", "doing", "doing"]);

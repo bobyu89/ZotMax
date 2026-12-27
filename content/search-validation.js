@@ -798,7 +798,7 @@
 			uri: `zotero://select/${lib.path}/collections/${collection.key}`, layout: core.layoutPref(),
 			generatedAt: runtime.now().toISOString(), overlap, chaseLink,
 		});
-		await IOUtils.makeDirectory(target.dir, { createAncestors: true, ignoreExisting: true });
+		await ZB().main.makeNotesDir(target.dir);
 		if (textValue !== target.existing) await IOUtils.writeUTF8(target.path, textValue);
 		return target.rel;
 	}
@@ -1122,6 +1122,9 @@
 			return null;
 		}
 		try {
+			// The notes folder is gone: asked before PubMed is searched
+			let settings = await readSettings();
+			if (settings && !(await ZB().main.findFolder(settings, { title: TITLE, decline: "先不用" }))) return null;
 			let info = await formInfo(collection);
 			return await dialog(Zotero.getMainWindow(), info);
 		}

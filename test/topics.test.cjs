@@ -373,6 +373,7 @@ async function runSplit({ prefs = {}, switches = {}, structure = "organized", la
 	};
 	globalThis.PathUtils = { join: (...p) => path.join(...p), filename: p => path.basename(p), parent: p => path.dirname(p) };
 	globalThis.ZB = Object.assign({
+		main: { makeNotesDir: dir => IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true }) },
 		planet: P,
 		features: {
 			isEnabled: (id) => {

@@ -67,7 +67,7 @@
 	/**
 	 * The questions for a project, in GROUPS order and the rule order within a group: [{ id, group, question, source, why }].
 	 * facts: { reviews: [{ title, link, databases: [name], duplicates, chaseRound, limits: [{ database, limits, reason }] }],
-	 *   appraisals: { total, verified, tools: [nameZh], dual, kappa }, grade: [{ outcome, rating, downs: [{ label, en }] }],
+	 *   appraisals: { total, verified, tools: [nameZh], dual, kappa }, grade: [{ outcome, rating ("" while unrated), downs: [{ label, en }] }],
 	 *   decisions: [DecisionEntry], gapCards: n, picoCard }
 	 */
 	function defenseQuestions(facts) {

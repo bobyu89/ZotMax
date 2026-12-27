@@ -155,5 +155,6 @@
 	"寫初稿中。{0}": "Writing the draft. {0}",
 	"初稿沒有寫成：{0}。": "No draft was written: {0}.",
 	"/。$/": "/\\.$/",
-	"AI 初稿寫好了：{0}": "The AI draft is written: {0}"
+	"AI 初稿寫好了：{0}": "The AI draft is written: {0}",
+	"{0}。原本的 AI 筆記還在。": "{0}. The earlier AI note is still there."
 }

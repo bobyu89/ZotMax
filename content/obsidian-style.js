@@ -607,7 +607,7 @@ ${icons}
 		else if (versionOf(existing) === null && !opts.force) status = "edited";
 		else status = "updated";
 		if (status === "written" || status === "updated") {
-			await IOUtils.makeDirectory(p.snippets, { createAncestors: true, ignoreExisting: true });
+			await scope.ZB.main.makeNotesDir(p.snippets);
 			await IOUtils.writeUTF8(p.file, text);
 		}
 		let r = { status, enabled: false, error: "", path: p.file };

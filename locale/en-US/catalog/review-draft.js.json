@@ -77,6 +77,7 @@
 	"⚠️ 沒有 citekey 的文獻（Pandoc 無法引用）：{0}": "⚠️ Papers without a citekey (Pandoc can't cite them): {0}",
 	"⚠️ 無法更新 {0}：{1}；請手動執行 ZotMax 按鈕或快速指令 → 匯出參考文獻到 Obsidian": "⚠️ Couldn't update {0}: {1}. Run ZotMax button or Quick Commands → Export Bibliography to Obsidian yourself",
 	"沒有設定 Obsidian vault：只寫入 Notion（Pandoc 版草稿需要 vault）。": "No Obsidian vault is set, so the draft was written to Notion only (the Pandoc version needs a vault).",
+	"Zotero 筆記": "Zotero note",
 	"⚠️ 查核清單有 {0} 項需要回原文確認（見草稿文末）。": "⚠️ The verification checklist has {0} {0:point|points} to check against the original papers (see the end of the draft).",
 	"數字查核：沒有發現對不上的數字；仍請回原文確認。": "Number check: no mismatched numbers found. Still check the draft against the original papers.",
 	"/^>\\s*⚠️\\s*輸出(?:達到長度上限|未完成).*$/m": "/^>\\s*⚠️\\s*(?:Output (?:reached the length limit|not finished)|輸出(?:達到長度上限|未完成)).*$/m",

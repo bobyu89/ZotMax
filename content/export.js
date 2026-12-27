@@ -356,7 +356,7 @@
 		// The default folder, or 90 系統 in the organized layout (core.js)
 		let dirParts = core.vaultFolder(settings, "system");
 		let dir = PathUtils.join(settings.vaultPath, ...dirParts);
-		await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
+		await scope.ZB.main.makeNotesDir(dir);
 		await writeIfChanged(PathUtils.join(dir, name + ".json"), buildCSLJSON(entries));
 		// Remember the generated keys so they never move to another item
 		await writeIfChanged(storePath(settings), JSON.stringify(result.store, null, "\t") + "\n");

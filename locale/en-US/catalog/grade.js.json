@@ -155,5 +155,7 @@
 	"已儲存「{0}」的 GRADE 評等。之後隨時回來改，或按「儲存並匯出證據摘要表」產生表格。": "Saved the GRADE ratings of “{0}”. Come back and change them any time, or click “Save and Export Summary of Findings” to make the table.",
 	"/^(?:n\\/?a|null|none|nil|未報告|未提及|不適用|無|沒有)$/i": "/^(?:n\\/?a|null|none|nil|無|沒有|不適用|未報告|未提及|文中未報告|not reported|not applicable|not stated)$/i",
 	"/\\s*[、，,;；\\n]\\s*/": "/\\s*[、，,;；\\n]\\s*/",
-	"{0} {1}：{2}": "{0} {1}: {2}"
+	"{0} {1}：{2}": "{0} {1}: {2}",
+	"ZotMax：GRADE": "ZotMax: GRADE",
+	"\n\n按「先不用」也能評等和儲存，找到資料夾以後再匯出表格。": "\n\nWith “Not now” you can still rate and save. Export the table once the folder is back."
 }

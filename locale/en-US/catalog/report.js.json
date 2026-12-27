@@ -58,5 +58,8 @@
 	"ZotMax：同步結果": "ZotMax: Sync results",
 	"複製好了。": "Copied.",
 	"再試一次": "Try again",
-	"視窗沒有打開": "the window didn't open"
+	"視窗沒有打開": "the window didn't open",
+	"畫線和筆記存好了，AI 筆記沒有重寫，原本的還在（{0} 篇）": "Highlights and notes saved, AI note not rewritten, the earlier one is still there ({0})",
+	"筆記存好了，{0} 篇的 AI 筆記沒有重寫": "Notes saved, {0} AI {0:note|notes} not rewritten",
+	"筆記存好了，{0} 篇沒有新的 AI 筆記": "Notes saved, {0} without a new AI note"
 }

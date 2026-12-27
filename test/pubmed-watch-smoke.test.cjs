@@ -763,5 +763,16 @@ test("the notes folder is gone: the papers are imported, no list is written into
 	assert.equal(digest, "");
 	assert.equal(fs.existsSync(env.vault), false);
 	assert.ok(env.descriptions.some(d => d.startsWith(`找不到筆記資料夾：${env.vault}。`) && d.endsWith("新文獻已經在 Zotero 裡，這次沒有列出清單檔。")), env.descriptions.join("\n"));
-	vm.runInContext("shutdown()", env.context);
+	// The automatic checks go on as well
+	env.Zotero.Prefs.set(P + "pubmedWatch.autoCheck", true);
+	let later = new Date(NOW.getTime() + 25 * 3600 * 1000);
+	env.watch.runtime.now = () => later;
+	try {
+		for (let i = 0; i < 200 && state(env).falls.lastCheck !== later.toISOString(); i++) await new Promise(r => setTimeout(r, 5));
+		assert.equal(state(env).falls.lastCheck, later.toISOString());
+	}
+	finally {
+		vm.runInContext("shutdown()", env.context);
+	}
+	assert.equal(fs.existsSync(env.vault), false);
 });

@@ -75,6 +75,7 @@ function makeEnv(prefs = {}) {
 	let launched = [];
 	let copied = [];
 	let mem = memoryFS();
+	mem.dirs.add(VAULT);
 
 	class MockItem {
 		constructor(type, fields = {}) {
@@ -1255,6 +1256,105 @@ test("檢索詞表: only looking at a heading's Entry Terms is not a change; unt
 	escape(again.root);
 	await again.running;
 	assert.equal(env.confirms.length, 1);
+	assert.deepEqual(env.errors, []);
+});
+
+/** What the 研究主題精靈 does to a card: words and a topic, no field. */
+function wizardWrites(env, key, words) {
+	let { ZB } = env;
+	let card = ZB.pico.cardFor(env.collection) || ZB.pico.emptyCard();
+	card.vocab = words.reduce((v, w) => ZB.vocab.withTerm(v, key, "en", w, "ai"), card.vocab);
+	card.topic = { text: "跌倒預防", at: "2026-12-01" };
+	return ZB.pico.saveCard(env.collection, card);
+}
+
+const enWords = (card, key) => card.vocab[key].en.filter(t => t.on).map(t => t.t);
+
+test("PICO card of the 研究主題精靈 (words and a topic, no field): can be saved, and closing it with changes asks", async () => {
+	let env = await setup();
+	wizardWrites(env, "o", ["falls"]);
+	let { running, root } = await openVocab(env);
+	assert.equal(root.querySelector(".zb-cl-apply").disabled, false);
+	pressX(env.dialogs[0]);
+	await running;
+	assert.equal(env.confirms.length, 0, "unchanged: no question");
+
+	({ running, root } = await openVocab(env, 2));
+	addWord(vocabBlock(root, "o"), "en", "slip*");
+	addWord(vocabBlock(root, "p"), "en", "inpatients");
+	env.answer = 0;
+	pressX(env.dialogs[1]);
+	let { saved } = await running;
+	assert.deepEqual(env.confirms.pop(), Object.assign({ title: "PICO 問題卡" }, ASK));
+	assert.deepEqual([[...enWords(saved, "o")], [...enWords(saved, "p")], saved.topic.text], [["falls", "slip*"], ["inpatients"], "跌倒預防"]);
+	assert.deepEqual(env.errors, []);
+});
+
+test("PICO card: every field of a stored card cleared asks 不儲存／繼續編輯, and the stored card stays; a new card left empty just closes", async () => {
+	let env = await setup();
+	let running = env.ZB.pico.openCard(env.collection);
+	let root = await openedDialog(env, "zb-pico-card");
+	assert.equal(root.querySelector(".zb-cl-summary").textContent, "還有 4 項要補；寫了內容就能儲存。");
+	escape(root);
+	await running;
+	assert.equal(env.confirms.length, 0);
+
+	env.ZB.pico.saveCard(env.collection, { p: "住院病人" });
+	running = env.ZB.pico.openCard(env.collection);
+	root = await openedDialog(env, "zb-pico-card", 2);
+	type(root.ownerDocument.getElementById("zb-pc-p"), "");
+	assert.equal(root.querySelector(".zb-cl-apply").disabled, true);
+	env.answer = 1;
+	escape(root);
+	assert.deepEqual([...env.confirms.at(-1).buttons], ["不儲存", "繼續編輯"]);
+	assert.match(env.confirms.at(-1).text, /空白的卡不能儲存/);
+	assert.equal(env.dialogs[1].closed, false);
+	env.answer = 0;
+	escape(root);
+	assert.equal(JSON.stringify(await running), '{"cancelled":true}');
+	assert.equal(env.ZB.pico.cardFor(env.collection).p, "住院病人");
+	assert.deepEqual(env.errors, []);
+});
+
+test("PICO card written by the 研究主題精靈 while its window is open: opening it again shows the new card; with edits, 儲存 keeps both", async () => {
+	let env = await setup();
+	let { ZB } = env;
+	ZB.pico.saveCard(env.collection, VOCAB_CARD);
+	// No edits: the same window, with the stored card
+	let { running, root } = await openVocab(env);
+	env.dialogs[0].focus = () => {};
+	wizardWrites(env, "o", ["slip*"]);
+	let shown = env.descriptions.length;
+	assert.equal(await ZB.pico.openCard(env.collection), null);
+	assert.equal(env.descriptions.length, shown, "nothing to say: the card is there");
+	assert.equal(env.dialogs.length, 1);
+	assert.match(root.querySelector('[data-zb="pico-topic"]').textContent, /跌倒預防/);
+	assert.ok(chip(vocabBlock(root, "o"), "en", "slip*"));
+	// Esc once, one close: the drawing before it no longer answers
+	escape(root);
+	assert.equal(JSON.stringify(await running), '{"cancelled":true}');
+	assert.equal(env.confirms.length, 0);
+
+	// Both changed: said so, and saving keeps the wizard's topic and words next to the edits
+	ZB.pico.saveCard(env.collection, VOCAB_CARD);
+	({ running, root } = await openVocab(env, 2));
+	env.dialogs[1].focus = () => {};
+	type(root.ownerDocument.getElementById("zb-pc-setting"), "區域醫院");
+	addWord(vocabBlock(root, "o"), "en", "fall rate");
+	wizardWrites(env, "o", ["slip*"]);
+	assert.equal(await ZB.pico.openCard(env.collection), null);
+	assert.match(env.descriptions.at(-1), /你改的還沒儲存。按「儲存」時，研究主題精靈剛寫進去的主題和詞也會留著。/);
+	root.querySelector(".zb-cl-apply").click();
+	let { saved } = await running;
+	assert.deepEqual([saved.setting, saved.topic.text, [...enWords(saved, "o")]], ["區域醫院", "跌倒預防", ["falls", "fall rate", "slip*"]]);
+
+	// Also without opening it again
+	ZB.pico.saveCard(env.collection, VOCAB_CARD);
+	({ running, root } = await openVocab(env, 3));
+	wizardWrites(env, "o", ["slip*"]);
+	root.querySelector(".zb-cl-apply").click();
+	({ saved } = await running);
+	assert.deepEqual([saved.topic.text, [...enWords(saved, "o")]], ["跌倒預防", ["falls", "slip*"]]);
 	assert.deepEqual(env.errors, []);
 });
 

@@ -649,8 +649,8 @@
 
 	/**
 	 * What the window says, as text only: { heading, groups: [{ title, papers: [{ title, reason }] }], lines }.
-	 * info: main.js runNow(): ok, failed, aiMissing, aiSkipped, left (papers not tried), resumable,
-	 * trouble: [{ title, reason, written, ai }].
+	 * info: main.js runNow(): ok, failed, aiMissing, aiKept (of those: with an AI note from
+	 * before), aiSkipped, left (papers not tried), resumable, trouble: [{ title, reason, written, ai, kept }].
 	 */
 	function resultText(info) {
 		let failed = info.trouble.filter(t => !t.ai);
@@ -658,14 +658,17 @@
 		let end = s => String(s).trim().replace(/。$/, "");
 		let groups = [];
 		let room = MAX_REASONS;
-		let add = (title, list) => {
-			if (!list.length) return;
+		let kept = info.aiKept || 0;
+		let add = (title, count, list) => {
+			if (!count) return;
 			let papers = list.slice(0, room);
 			room -= papers.length;
 			groups.push({ title, papers, more: list.length - papers.length });
 		};
-		add(`沒有同步成功（${info.failed} 篇）`, failed.map(t => ({ title: t.title, reason: `${end(t.reason)}。${t.written ? "電腦裡的筆記已經寫好了。" : ""}` })));
-		add(`畫線和筆記存好了，還沒有 AI 初稿（${info.aiMissing} 篇）`, noAI.map(t => ({ title: t.title, reason: `${end(t.reason)}。` })));
+		add(`沒有同步成功（${info.failed} 篇）`, info.failed, failed.map(t => ({ title: t.title, reason: `${end(t.reason)}。${t.written ? "電腦裡的筆記已經寫好了。" : ""}` })));
+		let why = list => list.map(t => ({ title: t.title, reason: `${end(t.reason)}。` }));
+		add(`畫線和筆記存好了，還沒有 AI 初稿（${info.aiMissing - kept} 篇）`, info.aiMissing - kept, why(noAI.filter(t => !t.kept)));
+		add(`畫線和筆記存好了，AI 筆記沒有重寫，原本的還在（${kept} 篇）`, kept, why(noAI.filter(t => t.kept)));
 		for (let g of groups) {
 			g.notes = g.more ? [`還有 ${g.more} 篇沒有列在這裡。`] : [];
 			delete g.more;
@@ -678,7 +681,8 @@
 		if (info.left) lines.push(`還有 ${info.left} 篇這次沒有處理。`);
 		lines.push(`照上面的原因處理好，再按「再試一次」。已經存好的不會重做。${info.resumable ? "晚一點再做也可以：工具 → 繼續未完成的 ZotMax 同步。" : ""}`);
 		return {
-			heading: !info.failed ? `筆記存好了，${info.aiMissing} 篇還沒有 AI 初稿`
+			heading: !info.failed ? (!kept ? `筆記存好了，${info.aiMissing} 篇還沒有 AI 初稿`
+				: kept === info.aiMissing ? `筆記存好了，${kept} 篇的 AI 筆記沒有重寫` : `筆記存好了，${info.aiMissing} 篇沒有新的 AI 筆記`)
 				: info.ok ? `${info.ok} 篇存好了，${info.failed} 篇沒有同步成功` : `${info.failed} 篇沒有同步成功`,
 			groups, lines,
 		};

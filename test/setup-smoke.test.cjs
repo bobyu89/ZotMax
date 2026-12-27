@@ -1394,6 +1394,14 @@ test("needAI(): for a note the draft is one press away (again, when there is one
 	w.click("key-save");
 	await w.until("connected");
 	await waitFor(() => !w.$("draft").hasAttribute("aria-disabled"), "ready");
+	// It fails: the note from before is still there, and that is said
+	let { main } = env.ZB;
+	let works = main.run;
+	main.run = async () => ({ ok: 1, failed: [], errors: ["AI 服務沒有回答。"], aiMissing: ["1/K"] });
+	w.click("draft");
+	await waitFor(() => w.$("draft-error").textContent === "初稿沒有寫成：AI 服務沒有回答。原本的 AI 筆記還在。", "the reason and what is left");
+	main.run = works;
+	await waitFor(() => !w.$("draft").hasAttribute("aria-disabled"), "ready again");
 	w.click("draft");
 	await w.until("drafted");
 	assert.equal(sync.runs[0][1].ai, "regenerate");

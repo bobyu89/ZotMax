@@ -1139,7 +1139,7 @@
 		let dir = PathUtils.join(settings.vaultPath, ...parts);
 		let path = PathUtils.join(dir, BASE_NAME);
 		if (!(await IOUtils.exists(path))) {
-			await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
+			await scope.ZB.main.makeNotesDir(dir);
 			await IOUtils.writeUTF8(path, buildDashboardBase());
 		}
 		return [...parts, BASE_NAME].join("/");
@@ -1147,14 +1147,14 @@
 
 	/**
 	 * Rebuild the dashboard note (and create the .base file when missing).
-	 * Returns { relPath, stats, written } or null without a vault.
+	 * Returns { relPath, stats, written } or null without a vault, and while its folder is gone.
 	 */
 	async function update(settings, opts = {}) {
-		if (!settings || !settings.vaultPath) return null;
+		if (!settings || !settings.vaultPath || await scope.ZB.main.folderMissing(settings.vaultPath)) return null;
 		let now = opts.now || new Date();
 		let folderParts = core.splitFolder(settings.defaults.obsidianFolder);
 		let dir = PathUtils.join(settings.vaultPath, ...folderParts);
-		await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
+		await scope.ZB.main.makeNotesDir(dir);
 		let records = await literatureRecords(settings);
 		let stats = aggregate(records, { now });
 		let reviews = await projectRecords(settings, "reviews");

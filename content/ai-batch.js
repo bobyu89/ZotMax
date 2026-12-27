@@ -328,7 +328,8 @@
 	}
 
 	function needsAI(item, action) {
-		return action.ai === "regenerate" || (action.ai === "missing" && !scope.ZB.adapter.getAINote(item));
+		let ai = scope.ZB.main.aiFor(action, scope.ZB.main.itemRef(item));
+		return ai === "regenerate" || (ai === "missing" && !scope.ZB.adapter.getAINote(item));
 	}
 
 	/**
@@ -406,7 +407,8 @@
 					createdAt: created.created_at || runtime.now().toISOString(),
 					expiresAt: created.expires_at || "",
 					model: settings.llm.model,
-					action: { targets: [...action.targets], ai: action.ai },
+					action: Object.assign({ targets: [...action.targets], ai: action.ai },
+						Object.keys(action.aiOf || {}).length ? { aiOf: action.aiOf } : {}),
 					status: created.processing_status || "in_progress",
 					counts: created.request_counts || null,
 					checkedAt: runtime.now().toISOString(),

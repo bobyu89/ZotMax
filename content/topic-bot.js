@@ -1590,7 +1590,7 @@
 			let { text, stats } = buildBotNote(target.existing, result, bot, { layout: core.layoutPref(), expire });
 			// Unchanged list (a refresh with nothing new): the file is left as it was
 			if (text !== target.existing) {
-				await IOUtils.makeDirectory(target.dir, { createAncestors: true, ignoreExisting: true });
+				await ZB().main.makeNotesDir(target.dir);
 				await IOUtils.writeUTF8(target.path, text);
 			}
 			if (!refreshOnly) bot.seen = [...new Set([...bot.seen, ...stats.listed, ...stats.dropped])].slice(-SEEN_LIMIT);

@@ -121,5 +121,10 @@
 	"，失敗 {0} 筆": ", {0} failed",
 	"，{0} 筆還沒有 AI 初稿": ", {0} without an AI draft yet",
 	"這次只同步到 Notion。": "Only Notion was synced this time.",
-	"⚠️ {0}。後面 {1} 篇就沒有再呼叫 AI。之後再同步一次就會補上。": "⚠️ {0}. The AI was not called for the {1} {1:item|items} after that. Sync again later to add {1:its draft|their drafts}."
+	"⚠️ {0}。後面 {1} 篇就沒有再呼叫 AI。之後再同步一次就會補上。": "⚠️ {0}. The AI was not called for the {1} {1:item|items} after that. Sync again later to add {1:its draft|their drafts}.",
+	"AI 筆記沒有重寫，原本的還在：{0}": "The AI note was not rewritten and the earlier one is still there: {0}",
+	"{0}AI 筆記已經存在 Zotero。資料夾接上以後：工具 → 繼續未完成的 ZotMax 同步。": "{0}The AI notes are saved in Zotero. Once the folder is back: Tools → Resume Unfinished ZotMax Sync.",
+	"，{0} 筆的 AI 筆記沒有重寫，原本的還在": ", {0} AI {0:note|notes} not rewritten (the earlier {0:one is|ones are} still there)",
+	"⚠️ {0}。後面 {1} 篇就沒有再呼叫 AI。": "⚠️ {0}. The AI was not called for the {1} {1:item|items} after that.",
+	"⚠️ OpenRouter 今天的免費額度用完了，後面的文獻只同步、沒有產生 AI 筆記。急的話改用「網頁版 AI（複製貼上）」。": "⚠️ Today's free OpenRouter quota is used up, so the remaining items were synced without an AI note. Switch to “AI website (copy and paste)” if you can't wait."
 }

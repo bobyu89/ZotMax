@@ -117,5 +117,7 @@
 	"已寫入{0}：{1}、CSV、Word 版 Markdown": "Written to {0}: {1}, CSV, Word version (Markdown)",
 	"⚠️ {0} 篇仍是 AI 初評或評讀中，尚未核對。": "⚠️ {0} {0:paper is|papers are} still AI first pass or in progress, not verified yet.",
 	"/\\s*[（(][^）)]*[）)]\\s*$/": "/\\s*[（(][^）)]*[）)]\\s*$/",
-	"/^⛔ 已撤稿/": "/^⛔ Retracted:?\\s*/"
+	"/^⛔ 已撤稿/": "/^⛔ Retracted:?\\s*/",
+	"✅ 評讀表已儲存，還沒有同步。": "✅ The appraisal form is saved, but not synced yet.",
+	"✅ 評讀表已儲存，也同步到 Notion 了。找不到筆記資料夾，資料夾裡的筆記還沒更新。": "✅ The appraisal form is saved and synced to Notion. The notes folder can't be found, so the note in it hasn't been updated yet."
 }

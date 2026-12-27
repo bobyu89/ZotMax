@@ -780,7 +780,7 @@
 		let dir = PathUtils.join(settings.vaultPath, ...parts);
 		let date = localDate(now);
 		let path = PathUtils.join(dir, `${date}.md`);
-		await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
+		await scope.ZB.main.makeNotesDir(dir);
 		let existing = (await IOUtils.exists(path)) ? await IOUtils.readUTF8(path) : null;
 		let text = buildDigestNote(existing, date, groups, { layout: core.layoutPref() });
 		if (text !== existing) await IOUtils.writeUTF8(path, text);
@@ -939,12 +939,15 @@
 		schedule(TICK_MS);
 	}
 
-	/** The auto-writer gate for an automatic check: true without a notes folder (only the digest note goes there). */
+	/**
+	 * The auto-writer gate for an automatic check: true without a notes folder, and while it is gone (only the digest note
+	 * goes there, and runAllNow leaves it out then).
+	 */
 	async function mayRunInBackground() {
 		let ZB = scope.ZB;
 		if (!ZB.autoWriter) return true;
 		let settings = await ZB.main.readSettings();
-		return !settings.vaultPath || await ZB.autoWriter.allow(settings, "pubmedWatch");
+		return !settings.vaultPath || await ZB.main.folderMissing(settings.vaultPath) || await ZB.autoWriter.allow(settings, "pubmedWatch");
 	}
 
 	function init() {

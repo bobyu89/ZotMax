@@ -237,7 +237,7 @@
 
 	/**
 	 * PRISMA over several collections with neither a notes folder nor a Notion parent: ask for the folder once
-	 * here, so 取消 stops them all instead of asking again for every collection. One collection asks in generateReport.
+	 * here, so 取消 stops them all instead of asking again for every collection; the same for a folder that is gone. One collection asks in generateReport.
 	 */
 	async function prismaPlace(cols) {
 		if (cols.length < 2) return true;
@@ -248,7 +248,8 @@
 		catch (e) {
 			return true; // generateReport reports the settings error
 		}
-		if (settings.vaultPath || (settings.notionToken && ZB().screening.notionParent(settings))) return true;
+		if (settings.vaultPath) return !!(await ZB().main.findFolder(settings, { title: "ZotMax：PRISMA 與證據表", decline: "先不用" }));
+		if (settings.notionToken && ZB().screening.notionParent(settings)) return true;
 		try {
 			return !!(await ZB().main.notesPlace("ZotMax：PRISMA 與證據表", { purpose: "PRISMA 流程圖與證據表" }));
 		}

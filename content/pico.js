@@ -261,6 +261,57 @@
 		return TEXT_FIELDS.some(f => text(card && card[f]));
 	}
 
+	/** Worth keeping in the card window: a text field, a word of the 檢索詞表 or a topic (a card of the 研究主題精靈 has only those two). */
+	function cardWorthSaving(card) {
+		let c = normalizeCard(card);
+		return cardHasContent(c) || !!c.vocab || !!c.topic;
+	}
+
+	/** To compare two cards: without the times, and the Entry Terms count that only opening a heading's list fills in. */
+	function contentOf(card) {
+		return JSON.stringify(card, (key, value) => (key === "updatedAt" || key === "entryCount" ? undefined : value));
+	}
+
+	/**
+	 * The card to save when the stored one changed while the window was open (the 研究主題精靈 wrote it): what the user
+	 * changed in the window stays, the rest is the stored card's, with its topic and the words added or ticked there.
+	 * opened: the card the window started from. → { card, left: the words the 檢索詞表 has no room for }.
+	 */
+	function mergeStored(card, opened, stored) {
+		let out = normalizeCard(card);
+		let base = normalizeCard(opened);
+		let now = normalizeCard(stored);
+		let left = [];
+		for (let f of ["type", "mode", ...TEXT_FIELDS]) if (out[f] === base[f]) out[f] = now[f];
+		if (now.topic) out.topic = now.topic;
+		if (now.vocab) {
+			let VM = V();
+			let name = t => t.heading || t.t;
+			let find = (list, t) => (list || []).find(x => VM.termKey(name(x)) === VM.termKey(name(t)));
+			let merge = (mine, before, after, cap) => {
+				for (let t of after) {
+					let old = find(before, t);
+					if (old && contentOf(old) === contentOf(t)) continue;
+					let m = find(mine, t);
+					if (!m) {
+						if (mine.length < cap) mine.push(t);
+						else left.push(name(t));
+						continue;
+					}
+					if (t.on && !(old && old.on)) m.on = true;
+					if (t.entry) merge(m.entry, old && old.entry, t.entry, VM.CAPS.entry);
+				}
+			};
+			let vocab = out.vocab || { updatedAt: now.vocab.updatedAt };
+			for (let k of Object.keys(now.vocab).filter(x => x !== "updatedAt")) {
+				vocab[k] = vocab[k] || { zh: [], en: [], mesh: [], cinahl: [] };
+				for (let kind of ["zh", "en", "mesh", "cinahl"]) merge(vocab[k][kind], base.vocab && base.vocab[k] && base.vocab[k][kind], now.vocab[k][kind], VM.CAPS[kind]);
+			}
+			out.vocab = vocab;
+		}
+		return { card: normalizeCard(out), left };
+	}
+
 	/** One field's terms: split at commas, slashes and and/or; brackets and quotes removed; placeholders dropped. */
 	function terms(value) {
 		let s = String(value === null || value === undefined ? "" : value).normalize("NFKC").replace(/[`"“”「」『』()（）[\]【】{}]/g, " ");
@@ -984,8 +1035,8 @@
 	 * targets: [{ name, url, copy, query }] (without layers: one flat row) } | null, open(target), copy(text),
 	 * canLog(target) → whether 「📝 記一筆」 follows the opened target, logTarget(target) (檢索日誌); for the 檢索詞表:
 	 * meshLookup(terms) → Promise<blocks>, entryTerms(uid) → Promise<[t]>, copyHTML(html, plain), addAliases(anchor,
-	 * names) → Promise<result>, vocabTarget(id, query) → a search-links.js target or null; ask() → "save" | "discard" |
-	 * "keep" (with unsaved changes, before 取消, Esc and the window's X) }
+	 * names) → Promise<result>, vocabTarget(id, query) → a search-links.js target or null; ask(canSave) → "save" | "discard" |
+	 * "keep" (with unsaved changes, before 取消, Esc and the window's X; canSave false: everything was cleared) }
 	 */
 	function renderCard(doc, root, info, handlers) {
 		root.replaceChildren();
@@ -1294,8 +1345,8 @@
 			}
 			if (vocabUI) vocabUI.update({ card: c, labels: fieldLabels(c), queries: vocabQueries(c) });
 			let warns = found.filter(f => f.level === "warn").length;
-			summary.textContent = warns ? `還有 ${warns} 項要補；也可以先存，之後再改。` : "可以儲存了；之後隨時回來改。";
-			save.disabled = decided || !cardHasContent(c);
+			save.disabled = decided || !cardWorthSaving(c);
+			summary.textContent = warns && save.disabled ? `還有 ${warns} 項要補；寫了內容就能儲存。` : warns ? `還有 ${warns} 項要補；也可以先存，之後再改。` : "可以儲存了；之後隨時回來改。";
 		}
 
 		function finish(result) {
@@ -1309,26 +1360,27 @@
 			else handlers.onCancel();
 		}
 
-		// Without the times, and the Entry Terms count that only opening a heading's list fills in
-		function contentOf(c) {
-			return JSON.stringify(c, (key, value) => (key === "updatedAt" || key === "entryCount" ? undefined : value));
+		/** Does the card differ from the one the window opened with? */
+		function changed() {
+			return contentOf(read()) !== opened;
 		}
 
-		/** The card when it differs from the one the window opened with, else null (an empty card can't be saved). */
+		/** The card to keep: null when nothing changed, or when it is empty (that can't be saved). */
 		function unsaved() {
 			let c = read();
-			return cardHasContent(c) && contentOf(c) !== opened ? c : null;
+			return cardWorthSaving(c) && changed() ? c : null;
 		}
 
 		/** 取消, Esc and the window's X: unchanged closes at once, else the user says what happens to the changes. */
 		function requestClose() {
 			if (decided || asking) return;
-			let c = handlers.ask ? unsaved() : null;
+			let c = unsaved();
 			let answer = "discard";
-			if (c) {
+			// A stored card with every field cleared asks too; only 不儲存 or 繼續編輯 is left then
+			if (handlers.ask && (c || (!info.isNew && changed()))) {
 				asking = true;
 				try {
-					answer = handlers.ask();
+					answer = handlers.ask(!!c);
 				}
 				finally {
 					asking = false;
@@ -1338,6 +1390,11 @@
 			else if (answer === "discard") finish(null);
 		}
 
+		/** Another drawing takes this one's place: nothing here may answer any more. */
+		function retire() {
+			decided = true;
+		}
+
 		relabel();
 		update();
 		let opened = contentOf(read());
@@ -1345,7 +1402,7 @@
 			fields.p.focus();
 		}
 		catch (e) {}
-		return { update, finish, requestClose, unsaved, read, fields, buttons: { save, cancel, del, compose }, typeSelect, modeRadios, vocab: vocabUI };
+		return { update, finish, requestClose, unsaved, changed, retire, read, fields, buttons: { save, cancel, del, compose }, typeSelect, modeRadios, vocab: vocabUI };
 	}
 
 	// ---------- the table window (DOM) ----------
@@ -1719,16 +1776,21 @@
 
 	/**
 	 * Closing a window with unsaved changes (the card here, the GRADE window): "save" | "discard" | "keep". Esc and the
-	 * X of the question itself answer 1, the button that loses nothing.
+	 * X of the question itself answer 1, the button that loses nothing. canSave false: only 不儲存 and 繼續編輯.
 	 */
-	function askUnsaved(win, title) {
+	function askUnsaved(win, title, canSave = true) {
 		let p = Services.prompt;
+		if (!canSave) {
+			let two = p.BUTTON_POS_0 * p.BUTTON_TITLE_IS_STRING + p.BUTTON_POS_1 * p.BUTTON_TITLE_IS_STRING + p.BUTTON_POS_1_DEFAULT;
+			return p.confirmEx(win, title, "欄位都清空了，空白的卡不能儲存。選「不儲存」會留著原本的卡；要拿掉這張卡，請按「刪除這張卡」。", two, "不儲存", "繼續編輯", null, null, {}) === 0 ? "discard" : "keep";
+		}
 		let flags = p.BUTTON_POS_0 * p.BUTTON_TITLE_IS_STRING + p.BUTTON_POS_1 * p.BUTTON_TITLE_IS_STRING + p.BUTTON_POS_2 * p.BUTTON_TITLE_IS_STRING + p.BUTTON_POS_0_DEFAULT;
 		let b = p.confirmEx(win, title, "這次改的內容還沒儲存。要儲存嗎？", flags, "儲存", "繼續編輯", "不儲存", null, {});
 		return b === 0 ? "save" : b === 2 ? "discard" : "keep";
 	}
 
-	// The open card window. A second openDialog with its name would load over it, showing the card from before its edits
+	// The open card window: { win, info, ui, draw }. A second openDialog with its name would load over it, showing the
+	// card from before its edits
 	let cardWindow = null;
 
 	/** The card window: resolves the saved card, "delete", or null (cancelled, closed). Sets info.closing when it went away with changes (Zotero quits). */
@@ -1736,7 +1798,7 @@
 		if (runtime.cardDialog) return runtime.cardDialog(info);
 		let main = Zotero.getMainWindow();
 		let win = main.openDialog(CARD_URL, "zotero-bridge-pico-card", "chrome,dialog=no,resizable,centerscreen");
-		cardWindow = win;
+		let shown = cardWindow = { win, info, ui: null, draw: null };
 		let rootEl = await waitForDialog(win, CARD_ROOT);
 		return new Promise((resolve) => {
 			let done = false;
@@ -1750,16 +1812,15 @@
 				}
 				catch (e) {}
 			};
-			let ui = null;
 			// The window's X can wait for an answer; a window that is already going away can't, so its changes are kept
 			win.addEventListener("close", (ev) => {
-				if (ui) ui.requestClose();
-				if (ui && !done) ev.preventDefault();
+				if (shown.ui) shown.ui.requestClose();
+				if (shown.ui && !done) ev.preventDefault();
 			});
 			win.addEventListener("unload", () => {
 				let card = null;
 				try {
-					card = !done && ui ? ui.unsaved() : null;
+					card = !done && shown.ui ? shown.ui.unsaved() : null;
 				}
 				catch (e) {
 					Zotero.logError(e);
@@ -1767,11 +1828,11 @@
 				if (card) info.closing = true;
 				finish(card);
 			});
-			ui = renderCard(win.document, rootEl, info, {
+			let handlers = {
 				onSave: card => finish(card),
 				onDelete: () => finish("delete"),
 				onCancel: () => finish(null),
-				ask: () => askUnsaved(win, CARD_TITLE),
+				ask: canSave => askUnsaved(win, CARD_TITLE, canSave),
 				search: card => searchInfo(card),
 				open: (t) => {
 					try {
@@ -1800,7 +1861,13 @@
 				copyHTML: (html, plain) => copyHTML(html, plain),
 				addAliases: async (anchor, names) => addAliases(anchor, names),
 				vocabTarget: (id, query) => vocabTarget(id, query),
-			});
+			};
+			// Again when the stored card changed and the window has no edits (openCard)
+			shown.draw = () => {
+				if (shown.ui) shown.ui.retire();
+				shown.ui = renderCard(win.document, rootEl, info, handlers);
+			};
+			shown.draw();
 			if (opts.onOpen) opts.onOpen(win);
 		});
 	}
@@ -1814,12 +1881,27 @@
 			ZB().main.notifyFeatureOff(FEATURE);
 			return null;
 		}
-		if (cardWindow && !cardWindow.closed) {
-			cardWindow.focus();
-			notify(CARD_TITLE, "上一張問題卡還開著。先儲存或關掉它，再開這一張。");
+		let sc = scopeOf(collection);
+		if (cardWindow && !cardWindow.win.closed) {
+			let open = cardWindow;
+			let stored = open.ui && scopeOf(open.info.collection).key === sc.key ? cardFor(collection) : null;
+			let message = "上一張問題卡還開著。先儲存或關掉它，再開這一張。";
+			// The same card, written since the window opened (研究主題精靈): show it, unless there are edits to keep
+			if (stored && contentOf(stored) !== contentOf(normalizeCard(open.info.card))) {
+				// The wizard may have saved a query too (已在檢索式)
+				let queries = open.info.vocab ? await savedQueries(collection) : open.info.queries;
+				if (open.win.closed) return null;
+				if (open.ui.changed()) message = "這張問題卡已經開著，你改的還沒儲存。按「儲存」時，研究主題精靈剛寫進去的主題和詞也會留著。";
+				else {
+					Object.assign(open.info, { card: stored, isNew: false, queries });
+					open.draw();
+					message = "";
+				}
+			}
+			open.win.focus();
+			if (message) notify(CARD_TITLE, message);
 			return null;
 		}
-		let sc = scopeOf(collection);
 		let existing = cardFor(collection);
 		let tagLists = [];
 		if (collection) {
@@ -1853,10 +1935,15 @@
 			notify(CARD_TITLE, `已刪除「${sc.name}」的問題卡。`);
 			return { deleted: true };
 		}
+		// Written while the window was open (研究主題精靈): keep that too
+		let stored = cardFor(collection);
+		let left = [];
+		if (stored && contentOf(stored) !== contentOf(normalizeCard(info.card))) ({ card: choice, left } = mergeStored(choice, info.card, stored));
 		let saved = saveCard(collection, choice);
 		// Zotero is quitting: nothing more to show
 		if (info.closing) return { saved };
-		notify(CARD_TITLE, `已儲存「${sc.name}」的問題卡。匯出 PICO 表和 PRISMA 筆記時會帶上它。`);
+		notify(CARD_TITLE, `已儲存「${sc.name}」的問題卡。匯出 PICO 表和 PRISMA 筆記時會帶上它。`
+			+ (left.length ? `\n檢索詞表滿了，這些詞沒有放進去：${left.join("、")}。` : ""));
 		return { saved };
 	}
 
@@ -2058,7 +2145,7 @@
 			keywords: keywordSuggestions(o.rows.map(r => r.tags), o.card, { query: o.query }),
 		};
 		let r = { dir: o.folder, files: [], items: o.rows.length, noData: o.rows.filter(x => !x.hasData).length, notionUrl: "", notionError: "", card: !!(o.card && cardHasContent(o.card)), rows: o.rows };
-		await IOUtils.makeDirectory(o.folder, { createAncestors: true, ignoreExisting: true });
+		await z.main.makeNotesDir(o.folder);
 		if (o.notion) {
 			try {
 				let md = noteSection(o.rows, o.card, Object.assign({}, meta, { links: false, csvPath: "", htmlPath: "" }));
@@ -2117,6 +2204,9 @@
 				z.main.notify("ZotMax 設定有誤", String(e.message || e));
 				return null;
 			}
+			// The notes folder is gone: asked before the window
+			settings = await z.main.findFolder(settings, { title: TABLE_TITLE, decline: "先不用" });
+			if (!settings) return null;
 			let collection = scopeInfo.collection || null;
 			let scopeName = String(scopeInfo.name || "").trim() || SELECTED_NAME;
 			let sc = scopeOf(collection);
@@ -2176,7 +2266,7 @@
 		FEATURE, CARD_TITLE, TABLE_TITLE, CARD_URL, TABLE_URL, CARD_ROOT, TABLE_ROOT, TYPES, TEXT_FIELDS, SELECTED_NAME, REVIEW_FOLDER,
 		MATCH_LEGEND, SOURCE_NOTE, CSV_COLUMNS, MODES, LAYERS, TYPE_HELPER, RETRACTION_LEGEND, runtime,
 		// pure
-		emptyCard, normalizeCard, normalizeTopic, modeOf, typeHelper, fieldLabels, fieldHints, cardHasContent, terms, cardAsStudy, cardQuery, composeQuestion, checkCard,
+		emptyCard, normalizeCard, normalizeTopic, modeOf, typeHelper, fieldLabels, fieldHints, cardHasContent, cardWorthSaving, mergeStored, terms, cardAsStudy, cardQuery, composeQuestion, checkCard,
 		parseGuidelineLinks, broadQuery, searchLayers,
 		tagTerm, keywordSuggestions, keywordSection,
 		matchField, matchCard, cardMarkdown, tableRow, citeCell, sortRows, tableMarkdown, tableCSV, tableFragment, tableTSV, tableHTML,

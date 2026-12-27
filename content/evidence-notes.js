@@ -363,7 +363,7 @@
 		let name = records.fileName(r);
 		let file = "";
 		try {
-			await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
+			await ZB().main.makeNotesDir(dir);
 			for (let n = 1; ; n++) {
 				file = PathUtils.join(dir, `${name}${n > 1 ? ` (${n})` : ""}.md`);
 				if (!(await IOUtils.exists(file))) break;

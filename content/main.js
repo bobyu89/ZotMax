@@ -12,6 +12,8 @@
 	let menuIDs = [];
 	let notifierID = null;
 	let autoSyncTimer = null;
+	// The papers of the result window opened last (report.js syncResult())
+	let resultRefs = [];
 	let autoSyncQueue = new Set();
 	// Items trashed or deleted in Zotero: zotero key → item ID (null once the item is gone)
 	let archiveQueue = new Map();
@@ -414,8 +416,11 @@
 				let processed = processGeneratedNote(result.text.trim(), data);
 				messages.push(...processed.messages);
 				quoteCheck = processed.check;
-				ai = { md: processed.md, model: result.model || settings.llm.model, at, data: processed.data };
-				await saveGeneratedNote(item, ai, processed);
+				let made = { md: processed.md, model: result.model || settings.llm.model, at, data: processed.data };
+				await saveGeneratedNote(item, made, processed);
+				ai = made;
+				// Whatever fails below: a retry never pays for this one again
+				ctx.wroteAI(itemRef(item));
 			}
 			catch (e) {
 				aiError = String((e && e.message) || e).trim().replace(/。$/, "");
@@ -427,8 +432,11 @@
 			aiError = ctx.aiStop.code === "daily-limit" ? "今天的 AI 免費額度已用完，這篇先不產生 AI 筆記" : "AI 這次用不了，這篇先不產生 AI 筆記";
 			if (action.targets.size) messages.push(aiError);
 		}
+		// After a failed 「重新產生」 the note from before is still there
+		let aiKept = !!(aiError && data.aiNote);
+		let aiFailure = aiKept ? `AI 筆記沒有重寫，原本的還在：${aiError}` : `AI 筆記：${aiError}`;
 		// Nowhere to write but the AI note: without it nothing was done
-		if (aiError && !action.targets.size) errors.push(aiSkipped ? aiError : `AI 筆記：${aiError}`);
+		if (aiError && !action.targets.size) errors.push(aiSkipped ? aiError : aiFailure);
 		if (!ai && data.aiNote && action.ai !== "none") {
 			ai = readAINote(data.aiNote.html);
 			if (ai.dataError) messages.push(`⚠️ AI 子筆記的結構化資料無法讀取：${ai.dataError}`);
@@ -491,9 +499,13 @@
 		}
 
 		let written = false;
+		let gone = false;
 		if (action.targets.has("obsidian")) {
 			ctx.status("寫入 Obsidian…");
 			try {
+				// The drive or the synced folder went away during the run: a new, empty folder in its place would hide that
+				gone = await folderMissing(settings.vaultPath);
+				if (gone) throw new Error(folderMissingText(settings.vaultPath));
 				let noteData = await ZB.images.writeToVault(obsidian, data, images, messages);
 				await writeObsidian(obsidian, noteData, { ai, notesMarkdown, notionUrl, status, appraisal, aiHighlights, fullText: fullTextInfo, settings, messages });
 				written = true;
@@ -504,16 +516,16 @@
 			}
 		}
 		if (errors.length) {
-			if (aiError && !aiSkipped && action.targets.size) errors.unshift(`AI 筆記：${aiError}`);
-			throw Object.assign(new Error([...errors, ...messages].join("；")), { written, aiError });
+			if (aiError && !aiSkipped && action.targets.size) errors.unshift(aiFailure);
+			throw Object.assign(new Error([...errors, ...messages].join("；")), { written, aiError, folderMissing: gone });
 		}
 		if (aiError && !aiSkipped) {
-			messages.unshift(data.aiNote
+			messages.unshift(aiKept
 				? `畫線和筆記存好了。AI 筆記沒有重寫，原本的還在：${aiError}`
 				: `畫線和筆記存好了。AI 初稿沒寫成：${aiError}。之後再同步一次就會補上`);
 		}
 		return {
-			aiError, aiSkipped,
+			aiError, aiSkipped, aiKept,
 			route, notionUrl, obsidianPath: obsidian && obsidian.relPath, generated: !!ai && needAI, messages, quoteCheck,
 			fullTextStats: needAI && fullText ? fullText.stats : null,
 		};
@@ -782,9 +794,7 @@
 	}
 
 	async function writeObsidian(obsidian, data, opts) {
-		// The drive or the synced folder went away during the run: a new, empty folder in its place would hide that
-		if (opts.settings && await folderMissing(opts.settings.vaultPath)) throw new Error(folderMissingText(opts.settings.vaultPath));
-		await IOUtils.makeDirectory(obsidian.dir, { createAncestors: true, ignoreExisting: true });
+		await makeNotesDir(obsidian.dir);
 		let existing = (await IOUtils.exists(obsidian.path)) ? await IOUtils.readUTF8(obsidian.path) : null;
 		let notionUrl = opts.notionUrl;
 		if (!notionUrl && existing) {
@@ -865,7 +875,7 @@
 		let dir = PathUtils.join(settings.vaultPath, ...ZB.core.vaultFolder(settings, "system"));
 		let path = PathUtils.join(dir, "Zotero 文獻庫.base");
 		if (await IOUtils.exists(path)) return;
-		await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
+		await makeNotesDir(dir);
 		await IOUtils.writeUTF8(path, ZB.core.buildBaseFile());
 	}
 
@@ -980,8 +990,10 @@
 	// ---------- batch state: stop and resume ----------
 
 	// Manual runs of more than one item keep their unfinished items in a pref, so a batch that was
-	// stopped, interrupted (Zotero quit or crashed) or had failures can be resumed later.
-	// { action: { targets, ai }, remaining: ["libraryID/KEY"], failed: [...], total, running, startedAt }
+	// stopped, interrupted (Zotero quit or crashed) or had failures can be resumed later. A single item
+	// whose AI note failed is added to it.
+	// { action: { targets, ai, aiOf }, remaining: ["libraryID/KEY"], failed: [...], total, running, startedAt }
+	// aiOf: { "libraryID/KEY": ai } for the items that need something else than `ai` (absent when none do)
 	const BATCH_PREF = "batch.pending";
 	let currentBatch = null;
 
@@ -1022,17 +1034,14 @@
 
 	/**
 	 * Add items to the stop/resume list as failed, so 「繼續未完成的同步」 retries them (ai-batch.js:
-	 * batch requests that errored, expired or were canceled). An existing record with another action
-	 * is kept: targets are merged, and differing AI actions become "missing" (never a surprise regenerate).
+	 * batch requests that errored, expired or were canceled). An existing record is kept: targets are
+	 * merged, and every item keeps the AI action it was listed with.
 	 */
 	function addPendingFailures(refs, action) {
 		if (!refs.length) return readPendingBatch();
-		let targets = [...new Set(action.targets)];
-		let batch = readPendingBatch() || { action: { targets, ai: action.ai }, remaining: [], failed: [], total: 0, running: false, startedAt: nowISO() };
-		batch.action = {
-			targets: [...new Set([...batch.action.targets, ...targets])],
-			ai: batch.action.ai === action.ai ? action.ai : "missing",
-		};
+		let batch = readPendingBatch();
+		if (!batch) batch = { action: null, remaining: [], failed: [], total: 0, running: false, startedAt: nowISO() };
+		batch.action = joinActions([batch.action && [batch.action, [...batch.remaining, ...batch.failed]], [action, refs]]);
 		for (let ref of refs) {
 			if (batch.remaining.includes(ref) || batch.failed.includes(ref)) continue;
 			batch.failed.push(ref);
@@ -1040,6 +1049,48 @@
 		}
 		writePendingBatch(batch);
 		return batch;
+	}
+
+	/** What an action asks of the AI for one item. */
+	function aiFor(action, ref) {
+		return (action.aiOf && action.aiOf[ref]) || action.ai;
+	}
+
+	const AI_ORDER = ["none", "reuse", "missing", "regenerate"];
+
+	/** One action for several lists, [[action, refs], …] → { targets, ai, aiOf }; an item in two of them keeps the one that asks more. */
+	function joinActions(parts) {
+		parts = parts.filter(Boolean);
+		let ai = parts[0][0].ai;
+		let all = new Map();
+		for (let [action, refs] of parts) {
+			for (let ref of refs) {
+				let wants = aiFor(action, ref);
+				if (!all.has(ref) || AI_ORDER.indexOf(wants) > AI_ORDER.indexOf(all.get(ref))) all.set(ref, wants);
+			}
+		}
+		let aiOf = {};
+		for (let [ref, wants] of all) if (wants !== ai) aiOf[ref] = wants;
+		let out = { targets: [...new Set(parts.flatMap(([action]) => [...action.targets]))], ai };
+		if (Object.keys(aiOf).length) out.aiOf = aiOf;
+		return out;
+	}
+
+	/** A single item was synced (targets: where to, null when it failed): off the list when that was all it was listed for; its new AI note isn't written again. */
+	function settlePending(item, targets, wroteAI) {
+		let batch = readPendingBatch();
+		let ref = itemRef(item);
+		if (!batch || ![...batch.remaining, ...batch.failed].includes(ref)) return;
+		let owed = aiFor(batch.action, ref);
+		if (owed === "regenerate" && wroteAI) {
+			owed = "missing";
+			batch.action.aiOf = Object.assign({}, batch.action.aiOf, { [ref]: owed });
+		}
+		if (targets && batch.action.targets.every(t => targets.has(t)) && owed !== "regenerate" && (owed !== "missing" || ZB.adapter.getAINote(item))) {
+			batch.remaining = batch.remaining.filter(r => r !== ref);
+			batch.failed = batch.failed.filter(r => r !== ref);
+		}
+		writePendingBatch(pendingCount(batch) ? batch : null);
 	}
 
 	/** Tools menu: stop the running batch after the item in progress. */
@@ -1074,7 +1125,7 @@
 			notify("ZotMax", "未完成的文獻都已刪除，已清除這筆紀錄。");
 			return Promise.resolve();
 		}
-		return run(items, { targets: batch.action.targets, ai: batch.action.ai, resumed: true });
+		return run(items, Object.assign({}, batch.action, { resumed: true }));
 	}
 
 	/**
@@ -1157,6 +1208,29 @@
 
 	function folderMissingText(path) {
 		return `找不到筆記資料夾：${path}。可能搬走、改名，或隨身碟、雲端硬碟還沒接上。`;
+	}
+
+	/** Is `path` the folder `dir`, or in it? Windows and Mac: capitals don't count; Windows: both slashes. */
+	function insideFolder(dir, path) {
+		let norm = (p) => {
+			p = String(p || "").normalize("NFC");
+			if (Zotero.isWin) p = p.replace(/\\/g, "/");
+			if (Zotero.isWin || Zotero.isMac) p = p.toLowerCase();
+			return p.replace(/\/+$/, "") + "/";
+		};
+		return !!dir && norm(path).startsWith(norm(dir));
+	}
+
+	/**
+	 * Create a folder for a file of the notes folder: everything that writes there uses this. While the notes folder itself
+	 * is gone it throws (code "folder-missing"); a folder somewhere else is just created.
+	 */
+	async function makeNotesDir(dir) {
+		let vault = vaultSettings().vaultPath;
+		if (insideFolder(vault, dir) && await folderMissing(vault)) {
+			throw Object.assign(new Error(folderMissingText(vault)), { code: "folder-missing" });
+		}
+		await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
 	}
 
 	/** The dialog about a folder that is gone: true to pick again. decline: the other button's words (closing it declines). */
@@ -1315,14 +1389,15 @@
 	/**
 	 * @param {Zotero.Item[]} items
 	 * @param {object} action { targets: ["notion","obsidian"], ai: "missing"|"regenerate"|"reuse"|"none", silent, existingOnly,
+	 *   aiOf ({ "libraryID/KEY": ai }, for items that need another ai), resumed (the pending list), retry (some of its papers),
 	 *   quiet (the start window's sync: no progress window and no messages, its caller shows what happened),
 	 *   background (no user command started it: auto-sync, 撤稿提醒; the notes folder is written only by the computer that
 	 *   does its automatic updates, auto-writer.js), job (the background job's name for the log: "autoSync" | "retraction"),
 	 *   unasked (nobody pressed anything just now: an AI batch that ended; no question about a folder that is gone),
 	 *   ownResult (its caller says what went wrong: no window about it), onRetry(text) (a second place for 「…秒後重試」) }
 	 * Resolves to { ok, failed: ["libraryID/KEY"], errors: [why: per failed item, and per item whose AI note failed],
-	 * written (failed items whose file was written), aiMissing: [refs of items in ok that lack the AI note they were to
-	 * get] } once the items were tried (undefined when nothing ran; with the folder gated and nothing else to
+	 * written (failed items whose file was written), aiMissing: [refs of items in ok whose AI note failed, one from before
+	 * may be there], folderMissing (true: the notes folder is gone, only Notion was written) } once the items were tried (undefined when nothing ran; with the folder gated and nothing else to
 	 * write: { ok: 0, failed: every item, gated: true }; the same with folderMissing: true and errors when it is gone).
 	 */
 	function run(items, action) {
@@ -1379,8 +1454,9 @@
 			notify("ZotMax 設定有誤", String(e.message || e));
 			return;
 		}
-		action = Object.assign({}, action, { targets: new Set(action.targets) });
+		action = Object.assign({}, action, { targets: new Set(action.targets), aiOf: Object.assign({}, action.aiOf) });
 		let asked = new Set(action.targets);
+		let tried = items.map(itemRef);
 		// Skip a destination that isn't configured; complain only if nothing is left
 		let missing = [];
 		if (action.targets.has("notion") && !settings.notionToken) {
@@ -1398,6 +1474,8 @@
 		}
 		// The notes folder is set but gone: asked about, or left alone. Before the AI is called, and nothing creates it
 		let folderGone = "";
+		// Its files are still to be written, once the folder is back
+		let owed = false;
 		if (await folderMissing(settings.vaultPath)) {
 			let gone = settings.vaultPath;
 			let writes = action.targets.has("obsidian");
@@ -1405,7 +1483,7 @@
 			if (writes && !action.silent && !action.quiet && !action.unasked) {
 				found = await findFolder(settings, { more: action.targets.has("notion") ? "\n\n按「先不同步」的話，這次只同步到 Notion。" : "" });
 			}
-			else if (writes && !action.quiet) {
+			else if (writes && action.silent) {
 				ZB.autoWriter.noticeMissing(gone);
 			}
 			if (found) {
@@ -1417,10 +1495,15 @@
 				settings.vaultPath = "";
 				settings.folderMissing = true;
 				action.targets.delete("obsidian");
+				owed = writes && !!(action.resumed || action.retry || action.unasked);
+				// 撤稿提醒 keeps its own list (retraction.js)
+				if (writes && action.silent && !action.existingOnly) rememberMissed(tried);
 				if (writes && !action.targets.size) {
-					let refs = items.map(itemRef);
-					if (action.unasked) addPendingFailures(refs, { targets: ["obsidian"], ai: action.ai });
-					return { ok: 0, failed: refs, errors: refs.map(() => folderGone), written: 0, aiMissing: [], folderMissing: true };
+					if (action.unasked) {
+						addPendingFailures(tried, Object.assign({}, action, { targets: ["obsidian"] }));
+						notify("ZotMax", `${folderGone}AI 筆記已經存在 Zotero。資料夾接上以後：工具 → 繼續未完成的 ZotMax 同步。`);
+					}
+					return { ok: 0, failed: tried, errors: tried.map(() => folderGone), written: 0, aiMissing: [], folderMissing: true };
 				}
 			}
 		}
@@ -1459,8 +1542,7 @@
 			}
 		}
 
-		let wantsAI = settings.llm.enabled && (action.ai === "regenerate"
-			|| (action.ai === "missing" && items.some(i => !ZB.adapter.getAINote(i))));
+		let wantsAI = settings.llm.enabled && aiItemCount(items, action) > 0;
 		let willGenerate = wantsAI && !settings.llm.manual;
 		let withoutAI = false;
 		if (willGenerate && !settings.llm.apiKey) {
@@ -1470,20 +1552,27 @@
 			}
 			// 「同步」 with no AI connected still writes the note: details, abstract, highlights
 			action.ai = "reuse";
+			action.aiOf = {};
 			willGenerate = wantsAI = false;
 			withoutAI = true;
 		}
 		if (wantsAI && settings.llm.manual && !action.silent && action.ai === "regenerate") {
 			notify("ZotMax", "目前是「網頁版 AI（複製貼上）」：同步不會產生 AI 筆記。要產生請在文獻上按右鍵 → ZotMax ▸ AI 筆記（複製貼上）。");
 		}
+		// What this run is to write in the end: with the files that wait for the folder
+		let goalTargets = [...action.targets, ...(owed ? ["obsidian"] : [])];
 		// Many AI notes with 「使用批次 API」 on: the user picks the Message Batches API or the normal path;
 		// the batched items are synced when the batch has ended (ai-batch.js), the others below
 		if (willGenerate && ZB.aiBatch.applies(aiItemCount(items, action), action, settings)) {
 			let choice = confirmBatchMode(items, action, settings);
 			if (!choice) return;
 			if (choice === "batch") {
-				items = await ZB.aiBatch.submit(items, action, settings);
-				if (!items.length) return;
+				items = await ZB.aiBatch.submit(items, Object.assign({}, action, { targets: goalTargets }), settings);
+				if (!items.length) {
+					// Sent off: no longer to be resumed
+					if (action.resumed || action.retry) writePendingBatch(batchOf([], action, tried));
+					return;
+				}
 			}
 		}
 		else if (willGenerate && items.length > 5 && !action.silent) {
@@ -1493,6 +1582,11 @@
 			if (!ok) return;
 		}
 
+		// An open result window about these papers is out of date: its 「再試一次」 would do the work twice
+		if (!action.silent && tried.some(ref => resultRefs.includes(ref))) {
+			resultRefs = [];
+			ZB.report.closeResult();
+		}
 		let pw = action.silent || action.quiet ? null : new Zotero.ProgressWindow({ closeOnClick: true });
 		if (pw) {
 			pw.changeHeadline(action.resumed ? "ZotMax：繼續未完成的同步" : "ZotMax");
@@ -1500,17 +1594,11 @@
 		}
 		// Only manual batches are tracked; auto-sync runs again on the next change anyway
 		let batch = null;
-		if (!action.silent && (items.length > 1 || action.resumed)) {
-			batch = {
-				action: { targets: [...action.targets], ai: action.ai },
-				remaining: items.map(itemRef),
-				failed: [],
-				total: items.length,
-				running: true,
-				startedAt: nowISO(),
-			};
+		let goal = Object.assign({}, action, { targets: goalTargets });
+		if (!action.silent && (items.length > 1 || action.resumed || action.retry || action.unasked)) {
+			batch = batchOf(items.map(itemRef), goal, tried);
 			writePendingBatch(batch);
-			if (pw) pw.addDescription("要中途停止：工具 → 停止 ZotMax 同步（處理中的這篇完成後停止）");
+			if (pw && (items.length > 1 || action.resumed)) pw.addDescription("要中途停止：工具 → 停止 ZotMax 同步（處理中的這篇完成後停止）");
 		}
 		let stopLine = null;
 		currentBatch = batch && {
@@ -1522,6 +1610,7 @@
 			},
 		};
 		let clients = new Map();
+		let wroteAI = false;
 		let ctx = {
 			schemaCache: new Map(),
 			schemaHints: new Set(),
@@ -1538,6 +1627,13 @@
 			// { code, message } of the error after which this run calls no AI any more (AI_STOP_CODES)
 			aiStop: null,
 			aiTimeouts: 0,
+			// Paid for and saved: from here on 「重新產生」 is done for this paper, also in the list to resume
+			wroteAI(ref) {
+				wroteAI = true;
+				for (let a of batch ? [action, batch.action] : [action]) {
+					if (aiFor(a, ref) === "regenerate") a.aiOf = Object.assign({}, a.aiOf, { [ref]: "missing" });
+				}
+			},
 		};
 		let ok = 0;
 		let written = 0;
@@ -1548,10 +1644,16 @@
 		// The same for the synced items whose AI note is still missing, those not tried after ctx.aiStop included
 		let aiMissing = [];
 		let aiSkipped = 0;
-		// [{ title, reason, written, ai }] for the window at the end: ai = the note is there, only the AI note isn't
+		// Of aiMissing, and of aiSkipped: those with an AI note from before
+		let aiKept = 0;
+		let keptSkipped = 0;
+		// Failed because the notes folder went away during the run
+		let lost = [];
+		// Of failedRefs: those whose AI note failed, too
+		let aiFailures = [];
+		// [{ title, reason, written, ai, kept }] for the window at the end: ai = the note is there, only the AI note isn't
+		// (kept: the one from before is)
 		let trouble = [];
-		// What a retry asks of the AI: 「重新產生」 again only when an AI note failed
-		let aiFailed = false;
 		let quotes = { total: 0, verified: 0, notFound: 0, unchecked: 0 };
 		// Full text sent to the AI as trimmed Markdown (fulltext.js): characters before and after
 		let trimmed = { items: 0, raw: 0, sent: 0, cut: [] };
@@ -1567,7 +1669,7 @@
 				if (line) line.setText(`${title} — ${s}`);
 			};
 			try {
-				let result = await syncItem(item, action, settings, ctx);
+				let result = await syncItem(item, Object.assign({}, action, { ai: aiFor(action, itemRef(item)) }), settings, ctx);
 				// existingOnly without a note: neither synced nor failed
 				if (result.skipped) {
 					if (line) line.setProgress(100);
@@ -1585,18 +1687,23 @@
 					notionUrl: result.notionUrl || known.notionUrl || "",
 				});
 				if (result.aiError) {
-					aiFailed = true;
 					aiMissing.push(itemRef(item));
+					if (result.aiKept) aiKept++;
 					// Still in 「繼續未完成的同步」, which writes the AI note when it can
 					if (batch) batch.failed.push(itemRef(item));
 					if (result.aiSkipped) {
 						aiSkipped++;
+						if (result.aiKept) keptSkipped++;
 					}
 					else {
 						Zotero.logError(new Error(`AI 筆記：${result.aiError}`));
 						errors.push(result.aiError);
-						trouble.push({ title, reason: result.aiError, written: true, ai: true });
+						trouble.push({ title, reason: result.aiError, written: true, ai: true, kept: result.aiKept });
 					}
+				}
+				// Only Notion this time: the file is still to come
+				else if (owed) {
+					batch.failed.push(itemRef(item));
 				}
 				if (result.quoteCheck) {
 					for (let k of Object.keys(quotes)) quotes[k] += result.quoteCheck[k];
@@ -1617,8 +1724,9 @@
 				failures.push(`${title}：${e.message || e}`);
 				errors.push(String(e.message || e));
 				trouble.push({ title, reason: String(e.message || e), written: !!e.written, ai: false });
-				if (e.aiError) aiFailed = true;
 				if (e.written) written++;
+				if (e.aiError) aiFailures.push(itemRef(item));
+				if (e.folderMissing) lost.push(itemRef(item));
 				failedRefs.push(itemRef(item));
 				if (batch) batch.failed.push(itemRef(item));
 				if (line) {
@@ -1642,6 +1750,14 @@
 			batch.running = stoppedByShutdown;
 			writePendingBatch(pendingCount(batch) ? batch : null);
 		}
+		// One paper: its missing AI note joins what is left of an earlier run
+		let listed = false;
+		if (!batch && !action.silent) {
+			listed = !action.quiet && !action.ownResult && !!(aiMissing.length || aiFailures.length);
+			if (listed) addPendingFailures(tried, goal);
+			else settlePending(items[0], ok ? action.targets : null, wroteAI);
+		}
+		if (action.silent && !action.existingOnly && lost.length) rememberMissed(lost);
 		// Gone during the run: nothing below may create it again
 		if (settings.vaultPath && await folderMissing(settings.vaultPath)) settings = Object.assign({}, settings, { vaultPath: "", folderMissing: true });
 		if (action.targets.has("obsidian") && ok) {
@@ -1657,7 +1773,8 @@
 		if (pw) {
 			let quoteSummary = items.length > 1 ? ZB.verify.summarize(quotes) : "";
 			pw.addDescription(`完成 ${ok} 筆${failures.length ? `，失敗 ${failures.length} 筆` : ""}`
-				+ (aiMissing.length ? `，${aiMissing.length} 筆還沒有 AI 初稿` : "")
+				+ (aiMissing.length > aiKept ? `，${aiMissing.length - aiKept} 筆還沒有 AI 初稿` : "")
+				+ (aiKept ? `，${aiKept} 筆的 AI 筆記沒有重寫，原本的還在` : "")
 				+ (cancelled ? `，未處理 ${batch.remaining.length} 筆` : "")
 				+ (quoteSummary ? `；${quoteSummary}` : ""));
 			if (batch && pendingCount(batch)) {
@@ -1666,8 +1783,14 @@
 			let trimLine = fullTextLine(trimmed);
 			if (trimLine) pw.addDescription(trimLine);
 			if (folderGone) pw.addDescription(`⚠️ ${folderGone}${action.targets.has("notion") ? "這次只同步到 Notion。" : ""}`);
-			if (ctx.aiStop && ctx.aiStop.code !== "daily-limit" && aiSkipped) pw.addDescription(`⚠️ ${ctx.aiStop.message}。後面 ${aiSkipped} 篇就沒有再呼叫 AI。之後再同步一次就會補上。`);
-			if (ctx.aiStop && ctx.aiStop.code === "daily-limit") pw.addDescription("⚠️ OpenRouter 今天的免費額度用完了，後面的文獻只同步、沒有產生 AI 筆記。額度重置後再同步一次就會補上；急的話改用「網頁版 AI（複製貼上）」。");
+			if (ctx.aiStop && ctx.aiStop.code !== "daily-limit" && aiSkipped) {
+				pw.addDescription(keptSkipped ? `⚠️ ${ctx.aiStop.message}。後面 ${aiSkipped} 篇就沒有再呼叫 AI。`
+					: `⚠️ ${ctx.aiStop.message}。後面 ${aiSkipped} 篇就沒有再呼叫 AI。之後再同步一次就會補上。`);
+			}
+			if (ctx.aiStop && ctx.aiStop.code === "daily-limit") {
+				pw.addDescription(aiKept ? "⚠️ OpenRouter 今天的免費額度用完了，後面的文獻只同步、沒有產生 AI 筆記。急的話改用「網頁版 AI（複製貼上）」。"
+					: "⚠️ OpenRouter 今天的免費額度用完了，後面的文獻只同步、沒有產生 AI 筆記。額度重置後再同步一次就會補上；急的話改用「網頁版 AI（複製貼上）」。");
+			}
 			let usageLine = runUsageLine(ctx.usage);
 			if (usageLine) pw.addDescription(usageLine);
 			if (zoteroOnly) pw.addDescription(ZOTERO_ONLY_LINE);
@@ -1681,11 +1804,13 @@
 		// The progress window closes by itself; what failed stays on screen. Not waited for: the next sync goes on
 		if (pw && !action.ownResult && !stoppedByShutdown && (failures.length || aiMissing.length)) {
 			let refs = [...failedRefs, ...aiMissing];
-			let retry = { targets: [...action.targets], ai: action.ai === "regenerate" && !aiFailed ? "missing" : action.ai };
+			let retry = { targets: goal.targets, ai: action.ai, aiOf: action.aiOf, retry: true };
+			resultRefs = refs;
 			Promise.resolve(runtime.showResult({
-				ok, failed: failures.length, aiMissing: aiMissing.length, aiSkipped, trouble,
-				left: cancelled ? batch.remaining.length : 0, resumable: !!(batch && pendingCount(batch)),
-				retry: () => retryRun(refs, retry),
+				ok, failed: failures.length, aiMissing: aiMissing.length, aiKept, aiSkipped, trouble,
+				left: cancelled ? batch.remaining.length : 0, resumable: listed || !!(batch && pendingCount(batch)),
+				// 「再試一次」: these papers and no others; the list to resume keeps the rest
+				retry: () => run(itemsOf(refs), retry),
 			})).catch(e => Zotero.logError(e));
 		}
 		// A note is there: the start window no longer waits for the first one (setup.js)
@@ -1721,15 +1846,25 @@
 			}
 		}
 		if (ok && settings.vaultPath && !action.silent && !action.quiet) offerObsidian(settings).catch(e => Zotero.logError(e));
-		return { ok, failed: failedRefs, errors, written, aiMissing };
+		return Object.assign({ ok, failed: failedRefs, errors, written, aiMissing }, folderGone && asked.has("obsidian") ? { folderMissing: true } : {});
 	}
 
-	/** 「再試一次」 of the window about failures: 「繼續未完成的同步」 while it still lists them, else these items again. */
-	function retryRun(refs, action) {
-		let pending = readPendingBatch();
-		let listed = pending ? [...pending.remaining, ...pending.failed] : [];
-		if (refs.every(ref => listed.includes(ref))) return resumeBatch();
-		return run(itemsOf(refs), action);
+	/**
+	 * The record of a run about to start; null when there is nothing to list. A new run replaces the one before; 「再試一次」
+	 * and an ended AI batch keep the older one's other papers (tried: the refs they started with), as failed.
+	 */
+	function batchOf(refs, action, tried) {
+		let older = action.retry || action.unasked ? readPendingBatch() : null;
+		let rest = older ? [...older.remaining, ...older.failed].filter(ref => !tried.includes(ref)) : [];
+		if (!refs.length && !rest.length) return null;
+		return {
+			action: joinActions([refs.length && [action, refs], rest.length && [older.action, rest]]),
+			remaining: refs,
+			failed: rest,
+			total: refs.length + rest.length,
+			running: refs.length > 0,
+			startedAt: nowISO(),
+		};
 	}
 
 	/** 「全文：送出 38,900 字（原本 52,300 字，省下 26%：References、Funding）」, or "" when nothing was trimmed. */
@@ -1743,7 +1878,10 @@
 
 	/** How many of the items this run would generate an AI note for. */
 	function aiItemCount(items, action) {
-		return action.ai === "regenerate" ? items.length : items.filter(i => !ZB.adapter.getAINote(i)).length;
+		return items.filter((i) => {
+			let ai = aiFor(action, itemRef(i));
+			return ai === "regenerate" || (ai === "missing" && !ZB.adapter.getAINote(i));
+		}).length;
 	}
 
 	/**
@@ -1808,7 +1946,7 @@
 	 * Obsidian notes as deleted (the files are kept). `keys` are zotero keys as written to Notion and
 	 * Obsidian ("library/KEY", "groups/ID/KEY"). Runs after any sync in progress; returns counts.
 	 * opts.background (auto-sync): the notes are marked only by the computer that does the folder's automatic updates
-	 * (auto-writer.js); the Notion pages are trashed either way.
+	 * (auto-writer.js); the Notion pages are trashed either way. opts.notesOnly: Notion is left alone.
 	 */
 	function archiveItems(keys, opts = {}) {
 		let p = running.then(() => archiveNow(keys, opts));
@@ -1829,7 +1967,7 @@
 			return counts;
 		}
 		let errors = [];
-		if (settings.notionToken) {
+		if (settings.notionToken && !opts.notesOnly) {
 			try {
 				// The page of an item that was replaced belongs to the new one, which may not have reached Notion yet
 				let moving = Object.values(handedOver());
@@ -1839,6 +1977,7 @@
 				errors.push(`Notion：${e.message || e}`);
 			}
 		}
+		if (opts.background && await folderMissing(settings.vaultPath)) rememberMissed([], keys);
 		if (settings.vaultPath && (!opts.background || await ZB.autoWriter.allow(settings, "autoSync"))) {
 			try {
 				counts.obsidian = await markObsidianNotesDeleted(settings, keys);
@@ -1963,6 +2102,22 @@
 		return p;
 	}
 
+	/** A Zotero note of its own about several papers: related to them, in the collection and with the tag if given. */
+	async function saveStandaloneNote(html, items, { tag, collection } = {}) {
+		let note = new Zotero.Item("note");
+		note.libraryID = items[0].libraryID;
+		note.setNote(html);
+		if (tag) note.addTag(tag);
+		if (collection && collection.libraryID === note.libraryID) note.addToCollection(collection.id);
+		for (let item of items) {
+			if (item.libraryID === note.libraryID) note.addRelatedItem(item);
+		}
+		await note.saveTx();
+		selfModified.add(note.id);
+		setTimeout(() => selfModified.delete(note.id), AUTO_SYNC_DELAY_MS * 2);
+		return note;
+	}
+
 	async function runSynthesisNow(items, scope) {
 		if (!featureOn("synthesis")) {
 			notifyFeatureOff("synthesis");
@@ -2051,7 +2206,7 @@
 						if (await IOUtils.exists(target.path)) linkTargets[entries[i].id] = target.relPath.replace(/\.md$/i, "");
 					}
 					let dir = PathUtils.join(settings.vaultPath, ...ZB.core.vaultFolder(settings, "synthesis"));
-					await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
+					await makeNotesDir(dir);
 					let path = PathUtils.join(dir, `${ZB.core.sanitizeFilename(title)} ${stamp()}.md`);
 					await IOUtils.writeUTF8(path, ZB.synthesis.buildSynthesisNote(md, entries, {
 						title, scope: scope.label, model, generatedAt, notionUrl, linkTargets,
@@ -2066,18 +2221,8 @@
 
 			line.setText("存入 Zotero…");
 			try {
-				let note = new Zotero.Item("note");
-				note.libraryID = items[0].libraryID;
-				note.setNote(`<h1>📊 ${escapeHTML(title)}</h1>\n<p><em>由 ${escapeHTML(model)} 於 ${generatedAt} 產生（ZotMax）</em></p>\n`
-					+ ZB.markdown.mdToHtml(ZB.synthesis.buildSynthesisPlain(md, entries)));
-				note.addTag("zotero-bridge-synthesis");
-				if (scope.collection && scope.collection.libraryID === note.libraryID) note.addToCollection(scope.collection.id);
-				for (let item of items) {
-					if (item.libraryID === note.libraryID) note.addRelatedItem(item);
-				}
-				await note.saveTx();
-				selfModified.add(note.id);
-				setTimeout(() => selfModified.delete(note.id), AUTO_SYNC_DELAY_MS * 2);
+				await saveStandaloneNote(`<h1>📊 ${escapeHTML(title)}</h1>\n<p><em>由 ${escapeHTML(model)} 於 ${generatedAt} 產生（ZotMax）</em></p>\n`
+					+ ZB.markdown.mdToHtml(ZB.synthesis.buildSynthesisPlain(md, entries)), items, { tag: "zotero-bridge-synthesis", collection: scope.collection });
 				outputs.push("Zotero 筆記");
 			}
 			catch (e) {
@@ -2383,6 +2528,81 @@
 		if (items.length) run(items, { targets: ["notion", "obsidian"], ai: "reuse", silent: true, background: true }).catch(e => Zotero.logError(e));
 	}
 
+	// Changes that auto-sync could not write because the notes folder was gone: { items: ["libraryID/KEY"], deleted:
+	// [zotero key] }, kept over a restart. Looked at every minute until the folder is back
+	const MISSED_PREF = "autoSync.missed";
+	const MISSED_POLL_MS = 60000;
+	let missedTimer = null;
+
+	function readMissed() {
+		try {
+			let m = JSON.parse(pref(MISSED_PREF) || "{}");
+			return { items: m.items || [], deleted: m.deleted || [] };
+		}
+		catch (e) {
+			return { items: [], deleted: [] };
+		}
+	}
+
+	function writeMissed(missed) {
+		Zotero.Prefs.set(PREF + MISSED_PREF, missed.items.length || missed.deleted.length ? JSON.stringify(missed) : "", true);
+		watchMissed();
+	}
+
+	/** Look again in a minute, while something is left. */
+	function watchMissed() {
+		if (missedTimer) clearTimeout(missedTimer);
+		missedTimer = pref(MISSED_PREF) ? setTimeout(() => {
+			writeMissedNotes().catch(e => Zotero.logError(e));
+		}, MISSED_POLL_MS) : null;
+	}
+
+	function rememberMissed(items, deleted = []) {
+		let missed = readMissed();
+		writeMissed({ items: [...new Set([...missed.items, ...items])], deleted: [...new Set([...missed.deleted, ...deleted])] });
+	}
+
+	/** Is the paper with this zotero key ("library/KEY", "groups/ID/KEY") in Zotero, and not in the trash? */
+	function inLibrary(key) {
+		let m = /^(?:library|groups\/(\d+))\/([^/]+)$/.exec(key);
+		if (!m) return false;
+		try {
+			let libraryID = m[1] ? Zotero.Groups.getLibraryIDFromGroupID(Number(m[1])) : Zotero.Libraries.userLibraryID;
+			let item = libraryID && Zotero.Items.getByLibraryAndKey(libraryID, m[2]);
+			return !!item && !item.deleted;
+		}
+		// The group is gone
+		catch (e) {
+			return false;
+		}
+	}
+
+	/** The folder is back: write what auto-sync could not. Nothing, and the list is emptied, once auto-sync is off. */
+	async function writeMissedNotes() {
+		let missed = readMissed();
+		let { vaultPath } = vaultSettings();
+		let on = featureOn("sync") && pref("autoSync") && vaultPath;
+		if (on && await folderMissing(vaultPath)) {
+			watchMissed();
+			return;
+		}
+		if (on) {
+			// Back out of the trash meanwhile: no longer deleted. Notion was told when it happened
+			let gone = missed.deleted.filter(key => !inLibrary(key));
+			if (gone.length) await archiveItems(gone, { background: true, notesOnly: true });
+			let items = itemsOf(missed.items);
+			if (items.length) await run(items, { targets: ["notion", "obsidian"], ai: "reuse", silent: true, background: true });
+			// Gone again meanwhile: all of it once more
+			if (await folderMissing(vaultPath)) {
+				watchMissed();
+				return;
+			}
+		}
+		// Off the list only now: Zotero may close in between
+		let now = readMissed();
+		writeMissed({ items: now.items.filter(r => !missed.items.includes(r)), deleted: now.deleted.filter(k => !missed.deleted.includes(k)) });
+	}
+
 	// ---------- lifecycle ----------
 
 	function init(opts) {
@@ -2405,6 +2625,7 @@
 		ZB.sidepanel.init({ pluginID, rootURI, chrome: !!opts.chrome });
 		ZB.sidepanel.register();
 		registerNotifier();
+		watchMissed();
 		remindInterruptedBatch();
 		// Automatic PubMed checks (off unless enabled in the settings)
 		ZB.pubmedWatch.init();
@@ -2459,6 +2680,8 @@
 		notifierID = null;
 		if (autoSyncTimer) clearTimeout(autoSyncTimer);
 		autoSyncTimer = null;
+		if (missedTimer) clearTimeout(missedTimer);
+		missedTimer = null;
 		autoSyncQueue.clear();
 		archiveQueue.clear();
 		ZB.bibliography.shutdown();
@@ -2487,6 +2710,8 @@
 		noteLinks, vaultSettings,
 		// a notes folder that is set but gone (auto-writer.js, status.js, pubmed-watch.js, first-paper.js)
 		folderMissing, folderMissingText, findFolder,
+		// for every module that writes into the notes folder
+		makeNotesDir, insideFolder, saveStandaloneNote,
 		// the notes place (design 1.0.0 §2.2): a folder for commands that write files, opening a note, the default folder
 		notesPlace, openNote, takeStyleNews, defaultNotesFolder, useNotesFolder, noReferenceLine,
 		// for stats-explainer.js (「存到筆記」)
@@ -2500,5 +2725,5 @@
 		// for review-draft.js
 		recordAIUsage, runUsageLine, retryStatus,
 		// for ai-batch.js
-		notesFor, noteOptions, processGeneratedNote, saveGeneratedNote, addPendingFailures, itemRef };
+		notesFor, noteOptions, processGeneratedNote, saveGeneratedNote, addPendingFailures, itemRef, aiFor };
 })(this);

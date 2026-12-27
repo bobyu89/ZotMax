@@ -805,6 +805,11 @@ end
 			}
 			if (!settings) return;
 		}
+		// Gone: asked before the options and the AI; 先不用 leaves the command
+		else if (settings.vaultPath) {
+			settings = await ZB.main.findFolder(settings, { title: "ZotMax：文獻探討草稿", decline: "先不用" });
+			if (!settings) return;
+		}
 		let extra = items.length > MAX_ITEMS ? `（超過 ${MAX_ITEMS} 篇，只使用前 ${MAX_ITEMS} 篇）` : "";
 		items = items.slice(0, MAX_ITEMS);
 		let where = draftScope(scope, selectedCollections(context));
@@ -923,7 +928,7 @@ end
 					meta.paths = draftPaths(folderParts, where.name,
 						{ dirParts: core.vaultFolder(settings, "drafts"), referencesParts: core.vaultFolder(settings, "system") });
 					let dir = PathUtils.join(settings.vaultPath, ...meta.paths.dirParts);
-					await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
+					await ZB.main.makeNotesDir(dir);
 					let path = PathUtils.join(dir, meta.paths.fileName);
 					let existing = (await IOUtils.exists(path)) ? await IOUtils.readUTF8(path) : null;
 					await IOUtils.writeUTF8(path, buildDraftNote(existing, draft, entries, Object.assign({}, meta, { layout: core.layoutPref() })));
@@ -947,6 +952,17 @@ end
 				notes.push("沒有設定 Obsidian vault：只寫入 Notion（Pandoc 版草稿需要 vault）。");
 			}
 
+			// Written nowhere (the folder went away while the AI wrote): the paid text is kept in Zotero
+			if (!outputs.length) {
+				try {
+					await ZB.main.saveStandaloneNote(ZB.markdown.mdToHtml(`# 📝 ${title}\n\n${buildDraftPlain(draft, entries, meta)}`), sources.map(src => src.item));
+					outputs.push("Zotero 筆記");
+				}
+				catch (e) {
+					errors.push(`Zotero：${e.message || e}`);
+				}
+			}
+
 			line.setText(`${title} — 已寫入${/^[A-Za-z]/.test(outputs[0] || "") ? " " : ""}${outputs.join("、") || "（無）"}`);
 			if (errors.length) {
 				line.setError();
@@ -957,7 +973,7 @@ end
 				line.setProgress(100);
 			}
 			let count = issueCount(draft.issues);
-			pw.addDescription(count ? `⚠️ 查核清單有 ${count} 項需要回原文確認（見草稿文末）。` : "數字查核：沒有發現對不上的數字；仍請回原文確認。");
+			if (outputs.length) pw.addDescription(count ? `⚠️ 查核清單有 ${count} 項需要回原文確認（見草稿文末）。` : "數字查核：沒有發現對不上的數字；仍請回原文確認。");
 			for (let n of notes) pw.addDescription(n);
 			let usageLine = ZB.main.runUsageLine(runTotals);
 			if (usageLine) pw.addDescription(usageLine);

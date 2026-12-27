@@ -641,3 +641,26 @@ test("指導教授會議: 想問老師 on a closed item (feature on only), saved
 	assert.deepEqual(env.errors, []);
 	await vm.runInContext("shutdown()", env.context);
 });
+
+test("儲存並同步: what it says afterwards is what happened", async () => {
+	let env = makeEnv({ fetch: async () => { throw new Error("no network"); }, prefs: { "extensions.zotero-bridge.llm.enabled": false } });
+	await vm.runInContext(`startup({ id: "zb", version: "0", rootURI: ${JSON.stringify(ROOT_URI)} })`, env.context);
+	let item = new env.MockItem("journalArticle", { title: "Exercise and falls", year: "2022", creators: [{ lastName: "Smith", creatorType: "author" }] });
+	aiNote(env, item, "<h2>一句話摘要</h2><p>x</p>", { study_design: "RCT", appraisal_tool: null });
+	let doc = new JSDOM("<div id=b></div>").window.document;
+	let body = doc.getElementById("b");
+	env.panes[0].onRender({ doc, body, item, setSectionSummary: () => {} });
+	let row = () => body.querySelector("[data-zb-appraisal]");
+	row().querySelector('[data-zb-action="toggle"]').click();
+	for (let [out, text] of [
+		[{ ok: 1, failed: [] }, "✅ 已儲存並同步。"],
+		[{ ok: 1, failed: [], folderMissing: true }, "✅ 評讀表已儲存，也同步到 Notion 了。找不到筆記資料夾，資料夾裡的筆記還沒更新。"],
+		[{ ok: 0, failed: ["1/A"], folderMissing: true }, "✅ 評讀表已儲存，還沒有同步。"],
+		[undefined, "✅ 評讀表已儲存，還沒有同步。"],
+	]) {
+		env.context.ZB.main.run = async () => out;
+		row().querySelector('[data-zb-action="save-sync"]').click();
+		await new Promise(r => setTimeout(r, 20));
+		assert.ok(row().textContent.includes(text), `${text}\n${row().textContent}`);
+	}
+});

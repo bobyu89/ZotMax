@@ -118,7 +118,7 @@
 		// All three read before the first is written
 		let texts = await Promise.all(FILES.map(bundled));
 		let dir = pluginDir(settings.vaultPath);
-		await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
+		await scope.ZB.main.makeNotesDir(dir);
 		for (let [i, file] of FILES.entries()) {
 			let path = PathUtils.join(dir, file);
 			await IOUtils.writeUTF8(path, texts[i], { tmpPath: path + ".tmp" });
@@ -171,7 +171,7 @@
 		let text = records.projectsText(projects());
 		// Git may have given the file Windows line ends
 		if (old !== null && text === old.replace(/\r\n/g, "\n")) return false;
-		await IOUtils.makeDirectory(PathUtils.parent(path), { createAncestors: true, ignoreExisting: true });
+		await scope.ZB.main.makeNotesDir(PathUtils.parent(path));
 		await IOUtils.writeUTF8(path, text, { tmpPath: path + ".tmp" });
 		return true;
 	}

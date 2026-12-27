@@ -194,24 +194,39 @@
 			let read = num(f.read);
 			let verified = num(f.verified);
 			let grade = num(f.grade);
+			let unrated = num(f.gradeUnrated);
 			let withAI = Math.max(0, n - missing.length);
 			let lines = [f.ai === false && !withAI ? `${n} 篇要讀：已讀 ${read}/${n}、評讀已核對 ${verified}/${n}`
 				: `${n} 篇要讀：AI 筆記 ${withAI}/${n}、已讀 ${read}/${n}、評讀已核對 ${verified}/${n}`];
-			if (on("grade")) lines.push(grade ? `GRADE：${grade} 個結果指標` : "還沒有 GRADE");
+			if (on("grade")) {
+				lines.push(!unrated ? (grade ? `GRADE：${grade} 個結果指標` : "還沒有 GRADE")
+					: grade ? `GRADE：評好 ${grade} 個結果指標，還有 ${unrated} 個沒評` : `GRADE：${unrated} 個結果指標還沒評`);
+			}
 			let started = n - missing.length > 0 || num(f.status) > 0 || num(f.appraised) > 0;
 			let state = !n || !started ? "todo"
-				: read === n && (!on("appraisalForm") || verified === n) && (!on("grade") || grade > 0) ? "done" : "doing";
+				: read === n && (!on("appraisalForm") || verified === n) && (!on("grade") || (grade > 0 && !unrated)) ? "done" : "doing";
 			let steps = [];
-			// Without AI there is nothing to make them with (f.ai is false; undefined: not looked up)
-			if (missing.length && f.ai !== false) steps.push({ command: "sync", feature: "aiNotes", label: `替 ${missing.length} 篇產生 AI 筆記`, select: missing });
-			if (unread.length) steps.push({ command: null, feature: "status", label: `選出還沒讀的 ${unread.length} 篇`, select: unread });
-			if (unappraised.length) steps.push({ command: null, feature: "appraisalForm", label: `選出還沒評讀的 ${unappraised.length} 篇`, select: unappraised });
-			if (unverified.length) steps.push({ command: null, feature: "appraisalForm", label: `選出評讀還沒核對的 ${unverified.length} 篇`, select: unverified });
-			// GRADE's risk of bias needs the papers read and the student's own appraisals (without 閱讀狀態 nothing says 已讀)
-			if (!grade && n && (read >= n || !on("status")) && (!on("appraisalForm") || verified)) steps.push({ command: "grade", label: "為主要結果指標評 GRADE 證據確定性" });
+			let toGrade = n && (!grade || unrated) ? { command: "grade", label: "為主要結果指標評 GRADE 證據確定性" } : null;
+			let toVerify = unverified.length ? { command: null, feature: "appraisalForm", label: `選出評讀還沒核對的 ${unverified.length} 篇`, select: unverified } : null;
+			let unreadLabel = `選出還沒讀的 ${unread.length} 篇`;
+			// Without AI there is nothing to make AI notes with, and the steps are 1.5.1's (f.ai undefined: not looked up)
+			if (f.ai === false) {
+				if (unread.length) steps.push({ command: null, feature: "sync", label: unreadLabel, select: unread });
+				steps.push(toVerify, toGrade);
+			}
+			else {
+				if (missing.length) steps.push({ command: "sync", feature: "aiNotes", label: `替 ${missing.length} 篇產生 AI 筆記`, select: missing });
+				if (unread.length) steps.push({ command: null, feature: "status", label: unreadLabel, select: unread });
+				// Without 閱讀狀態 nothing says 已讀 and the step above never shows, so this one says to read first
+				if (unappraised.length) steps.push({ command: null, feature: "appraisalForm", select: unappraised,
+					label: on("status") ? `選出還沒評讀的 ${unappraised.length} 篇` : `選出還沒評讀的 ${unappraised.length} 篇，先讀再評讀` });
+				steps.push(toVerify);
+				// GRADE's risk of bias needs the papers read and the student's own appraisals
+				if ((read >= n || !on("status")) && (!on("appraisalForm") || verified)) steps.push(toGrade);
+			}
 			let links = [{ label: "評讀總表", kind: "command", target: "appraisal-summary" }];
 			if (f.gradeLink) links.push({ label: "GRADE 證據摘要", kind: "note", target: f.gradeLink });
-			return { state, lines, steps: state === "done" ? [] : steps, links };
+			return { state, lines, steps: state === "done" ? [] : steps.filter(Boolean), links };
 		},
 
 		write(f, { on, now }) {
@@ -638,7 +653,7 @@
 			let included = facts.screen ? facts.screen.includedIDs : [];
 			let papers = screened || included.length ? items.filter(i => included.includes(i.id)) : items;
 			let statusCfg = Z.status ? Z.status.config() : null;
-			let out = { total: papers.length, aiMissing: [], read: 0, status: 0, appraised: 0, verified: 0, unread: [], unappraised: [], unverified: [], grade: 0, gradeLink: "" };
+			let out = { total: papers.length, aiMissing: [], read: 0, status: 0, appraised: 0, verified: 0, unread: [], unappraised: [], unverified: [], grade: 0, gradeUnrated: 0, gradeLink: "" };
 			if (Z.setup && Z.setup.connectedAI) out.ai = await attempt("the AI service", async () => !!(await Z.setup.connectedAI()), true);
 			for (let item of papers) {
 				if (!(await attempt("an AI note", () => !!A.getAINote(item), false))) out.aiMissing.push(item.id);
@@ -658,7 +673,9 @@
 			}
 			if (Z.grade) {
 				let table = await attempt("the GRADE table", () => Z.grade.tableFor(collection), null);
-				out.grade = table && Z.grade.hasContent(table) ? table.outcomes.filter(o => o.name).length : 0;
+				let named = table && Z.grade.hasContent(table) ? table.outcomes.filter(o => o.name) : [];
+				out.grade = named.filter(o => Z.grade.certainty(o).judged).length;
+				out.gradeUnrated = named.length - out.grade;
 				if (vault) {
 					let rel = [...core.vaultFolder(settings, "reviews"), Z.grade.fileNames(collection.name).base].join("/");
 					if (await noteExists(settings, rel)) out.gradeLink = rel;

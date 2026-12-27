@@ -75,7 +75,7 @@ In each group ZotMax keeps one item (it prefers the one that is already screened
 | Mark as Duplicate | `Screening/Duplicate` |
 | Clear Screening Decisions | removes all screening tags |
 
-- **More than one paper selected**: ZotMax asks first, for example “12 papers are selected. Apply “Title/abstract: Exclude” to all of them?”. It also says how many already have a decision that will be replaced (or cleared, if you clear decisions). Nothing changes until you press “Apply to all”; “Cancel” is the default. It doesn't ask for a single paper, or when nothing would change.
+- **More than one paper selected**: ZotMax asks first, for example “12 papers are selected. Apply “Title/abstract: Exclude” to all of them?”. It also says how many already have a decision that will be replaced (or cleared, if you clear decisions; papers you mark as duplicates no longer count as included or excluded). Nothing changes until you press “Apply to all”; “Cancel” is the default. It doesn't ask for a single paper, or when nothing would change.
 - The latest decision counts. A full-text decision also records “Title/Abstract: Include”. If you change to “Title/Abstract: Exclude”, the full-text decision is removed. Each paper keeps only one reason for exclusion.
 - Once you start screening, “Status” in the ZotMax side panel has a line “Screening: …” with Include, Exclude and Maybe buttons.
 - Because decisions are tags, you can use Zotero's tag selector to find papers you haven't screened yet. You can also give the tags colours and set them with the number keys. Number keys don't remove the old decision; conflicts are listed in the consistency checks.

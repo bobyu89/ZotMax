@@ -1321,9 +1321,15 @@
 		let plans = items.map(item => planChange(item.getTags().map(t => t.tag), change, cfg));
 		if (!plans.some(p => p.add.length || p.remove.length)) return true;
 		let replaced = plans.filter(p => p.remove.length).length;
+		// 重複 only adds its tag, but the paper no longer counts by its decision
+		let decided = change.duplicate !== true ? 0 : items.filter((item, k) => {
+			let s = readState(item.getTags().map(t => t.tag), cfg);
+			return plans[k].add.length && (s.ta || s.ft);
+		}).length;
 		let text = [
 			`選了 ${items.length} 篇。要一次全部「${describeChange(change)}」嗎？`,
 			replaced ? (change.clear ? `其中 ${replaced} 篇已經有決定，會被清掉。` : `其中 ${replaced} 篇已經有決定，會被改掉。`) : "",
+			decided ? `其中 ${decided} 篇已經有決定，標記後會算成重複，不再算納入或排除。` : "",
 			"想一篇一篇決定，請按「取消」，再點其中一篇。",
 		].filter(Boolean).join("\n\n");
 		let p = Services.prompt;
@@ -1699,6 +1705,10 @@
 			}
 			if (!settings) return null;
 		}
+		else if (settings.vaultPath) {
+			settings = await ZB.main.findFolder(settings, { title: headline, decline: "先不用" });
+			if (!settings) return null;
+		}
 		let cfg = config();
 		let items = ZB.adapter.itemsInCollection(collection, true);
 		if (!items.length) {
@@ -1835,7 +1845,7 @@
 				line.setText(`寫入 ${place}…`);
 				let csv = false;
 				try {
-					await IOUtils.makeDirectory(target.dir, { createAncestors: true, ignoreExisting: true });
+					await ZB.main.makeNotesDir(target.dir);
 					let mark = (CSV_MARK_RE.exec(target.existing || "") || [])[1] || "";
 					// Its own try: a CSV held by Excel must not stop the note
 					try {

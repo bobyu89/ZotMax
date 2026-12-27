@@ -903,7 +903,7 @@
 		let write = async () => {
 			let parts = writingParts(settings);
 			let dir = PathUtils.join(settings.vaultPath, ...parts);
-			await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
+			await ZB().main.makeNotesDir(dir);
 			let path = PathUtils.join(dir, DECISIONS_FILE);
 			let existing = await readExisting(path);
 			let text = appendDecision(existing, entries, { now: now().toISOString() });
@@ -1118,7 +1118,8 @@
 			let G = gradeModule();
 			for (let raw of Object.values(gradeTables())) {
 				for (let o of G.normalizeTable(raw).outcomes.filter(x => x.name)) {
-					facts.grade.push({ outcome: o.name, rating: G.certainty(o).level.label,
+					let c = G.certainty(o);
+					facts.grade.push({ outcome: o.name, rating: c.judged ? c.level.label : "",
 						downs: G.DOMAINS.filter(d => o.domains[d.id].level > 0).map(d => ({ label: d.label, en: d.en })) });
 				}
 			}
@@ -1145,7 +1146,7 @@
 			let questions = defense.defenseQuestions(await defenseFacts(settings));
 			let parts = writingParts(settings);
 			let dir = PathUtils.join(settings.vaultPath, ...parts);
-			await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
+			await ZB().main.makeNotesDir(dir);
 			let path = PathUtils.join(dir, DEFENSE_FILE);
 			let existing = await readExisting(path);
 			let text = defense.defenseNote(existing, questions, { now: now().toISOString() });

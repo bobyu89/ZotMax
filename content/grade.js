@@ -1159,7 +1159,7 @@
 			htmlPath: o.dirParts ? [...o.dirParts, names.html].join("/") : names.html,
 			links: !!o.dirParts,
 		};
-		await IOUtils.makeDirectory(o.folder, { createAncestors: true, ignoreExisting: true });
+		await z.main.makeNotesDir(o.folder);
 		let notePath = PathUtils.join(o.folder, names.note);
 		let existing = (await IOUtils.exists(notePath)) ? await IOUtils.readUTF8(notePath) : null;
 		let layout = core.layoutPref();
@@ -1200,6 +1200,8 @@
 				z.main.notify("ZotMax 設定有誤", String(e.message || e));
 				return null;
 			}
+			// The notes folder is gone: rating and saving go on without it, only the export needs it
+			settings = await z.main.findFolder(settings, { title: "ZotMax：GRADE", decline: "先不用", more: "\n\n按「先不用」也能評等和儲存，找到資料夾以後再匯出表格。" }) || settings;
 			let P = z.pico;
 			let sc = P.scopeOf(collection);
 			let card = P.cardFor(collection);

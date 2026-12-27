@@ -403,5 +403,6 @@
  "這個頁面還沒分享給 integration，或 integration 沒有「Insert content」權限：在 Notion 打開頁面，右上角 ⋯ → Connections → 選你的 integration；integration 的 Capabilities 要勾 Insert content。": "This page is not shared with the integration, or the integration lacks “Insert content”: open the page in Notion, ⋯ at the top right → Connections → pick your integration; under the integration’s Capabilities, tick Insert content.",
  "integration 沒有權限做這件事：到 notion.so/profile/integrations 打開你的 integration，確認 Capabilities 有勾 Read content 和 Insert content。": "The integration is not allowed to do this: open it at notion.so/profile/integrations and check that Read content and Insert content are ticked under Capabilities.",
  "測試中…": "Testing…",
- "預設": "Default"
+ "預設": "Default",
+ "先不用": "Not now"
 }

@@ -283,7 +283,8 @@ function withVault(files, prefs, fn) {
 	let dirs = new Set(["/"]);
 	let add = (p) => { for (let d = path.dirname(p); !dirs.has(d); d = path.dirname(d)) dirs.add(d); };
 	for (let p of mem.keys()) add(p);
-	let saved = { IOUtils: globalThis.IOUtils, PathUtils: globalThis.PathUtils, Zotero: globalThis.Zotero };
+	let saved = { IOUtils: globalThis.IOUtils, PathUtils: globalThis.PathUtils, Zotero: globalThis.Zotero, ZB: globalThis.ZB };
+	globalThis.ZB = { main: { makeNotesDir: dir => IOUtils.makeDirectory(dir) } };
 	globalThis.IOUtils = {
 		exists: async p => mem.has(p) || dirs.has(p),
 		makeDirectory: async (p) => { dirs.add(p); add(p + "/x"); },

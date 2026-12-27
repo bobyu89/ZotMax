@@ -87,8 +87,10 @@ On this page: [Questions and troubleshooting](#questions-and-troubleshooting) ·
 
 - USB drive or cloud drive: press “Don't sync now”, connect it, then sync again.
 - Moved or renamed: press “Choose the folder again” and pick its new place. The sync then goes on.
-- “Don't sync now” stops there: no notes are written and no AI is called. If you use Notion, only Notion is synced this time.
-- Automatic updates in the background write no notes in the meantime and tell you once. They go on when the folder is back.
+- “Don't sync now” stops there: no notes are written and no AI is called. If you use Notion, the sync goes on to Notion only, and papers without an AI note still get one.
+- Commands that write files, such as the literature review draft, PRISMA and the PICO table, ask first too.
+- Automatic updates in the background write no notes in the meantime and tell you once. They go on when the folder is back, and papers you changed in the meantime are updated then. New PubMed papers are still added to Zotero, only without the list file.
+- If you use AI batches, the AI notes are kept in Zotero. When the folder is back, choose Tools → **Resume Unfinished ZotMax Sync**.
 
 **No AI draft was written?** Your highlights and notes are saved. Fix the reason that the window gives, then sync again to add the draft. If it says that the AI can't be reached, first check that your computer is online. A school or hospital network may block it; try a phone hotspot.
 

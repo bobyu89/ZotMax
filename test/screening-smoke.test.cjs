@@ -392,6 +392,9 @@ test("a decision for more than one paper asks once: how many, what, how many dec
 	assert.match(env.asked.at(-1).text, /^選了 3 篇。要一次全部「清除篩選決定」嗎？\n\n其中 2 篇已經有決定，會被清掉。/);
 	await ZB.screening.setDecision([a, paper(env, 4)], { duplicate: true });
 	assert.equal(env.asked.at(-1).text, "選了 2 篇。要一次全部「標記為重複」嗎？\n\n想一篇一篇決定，請按「取消」，再點其中一篇。");
+	// 重複 overrides a decision without removing its tag: the decided ones are counted, one already marked is not
+	await ZB.screening.setDecision([a, b, c, paper(env, 5, { tags: ["篩選/標題摘要/納入", "篩選/重複"] })], { duplicate: true });
+	assert.equal(env.asked.at(-1).text, "選了 4 篇。要一次全部「標記為重複」嗎？\n\n其中 2 篇已經有決定，標記後會算成重複，不再算納入或排除。\n\n想一篇一篇決定，請按「取消」，再點其中一篇。");
 	assert.deepEqual(tags(), before);
 	// Yes: all of them, once
 	answer = 0;

@@ -939,7 +939,9 @@
 				let out = await ZB().main.run([item], { targets: BOTH, ai: before && state.asked ? "regenerate" : "missing", ownResult: true, onRetry });
 				// Written again or not: a note from before is no answer to 「重新產生」
 				if (out && out.ok && !(out.aiMissing || []).length && (ZB().adapter.getAINote(item) || ZB().adapter.getAINote(paper()))) return "";
-				return (out && out.errors && out.errors[0]) || "看 Zotero 角落的同步視窗寫了什麼，再試一次。";
+				let why = (out && out.errors && out.errors[0]) || "看 Zotero 角落的同步視窗寫了什麼，再試一次。";
+				// 「重新產生」 failed (with nowhere to write but Zotero, main.js says the same in the error)
+				return before && out && out.ok ? `${why.trim().replace(/。$/, "")}。原本的 AI 筆記還在。` : why;
 			}
 			catch (e) {
 				log(e);

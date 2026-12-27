@@ -1045,7 +1045,7 @@
 				let signal = round.candidates ? null : saturationSignal(stats);
 				meta.rounds = { list, stats, signal };
 			}
-			await IOUtils.makeDirectory(target.dir, { createAncestors: true, ignoreExisting: true });
+			await ZB.main.makeNotesDir(target.dir);
 			await IOUtils.writeUTF8(PathUtils.join(target.dir, `${target.name}.csv`), buildChaseCSV(run.candidates));
 			if (round) await IOUtils.writeUTF8(PathUtils.join(target.dir, `${target.name} 第 ${round.n} 輪.csv`), buildChaseCSV(run.candidates));
 			let layout = core.layoutPref();

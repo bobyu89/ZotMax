@@ -1842,7 +1842,7 @@ end
 			let place = settings.app === "folder" ? "筆記資料夾" : "Obsidian";
 			line.setText(settings.app === "folder" ? "寫入筆記資料夾…" : "寫入 Obsidian…");
 			let dir = PathUtils.join(settings.vaultPath, ...paths.dirParts);
-			await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
+			await ZB.main.makeNotesDir(dir);
 			let path = PathUtils.join(dir, paths.fileName);
 			let existing = (await IOUtils.exists(path)) ? await IOUtils.readUTF8(path) : null;
 			let layout = core.layoutPref();

@@ -115,6 +115,7 @@
 	"選了 {0} 篇。要一次全部「{1}」嗎？": "{0} papers are selected. Apply “{1}” to all of them?",
 	"其中 {0} 篇已經有決定，會被清掉。": "{0} of them already {0:has|have} a decision, which will be cleared.",
 	"其中 {0} 篇已經有決定，會被改掉。": "{0} of them already {0:has|have} a decision, which will be replaced.",
+	"其中 {0} 篇已經有決定，標記後會算成重複，不再算納入或排除。": "{0} of them already {0:has|have} a decision. Once marked, {0:it counts|they count} as {0:a duplicate|duplicates}, no longer as included or excluded.",
 	"想一篇一篇決定，請按「取消」，再點其中一篇。": "To decide one by one, press Cancel and click a single paper.",
 	"全部套用": "Apply to all",
 	"{0}：已更新 {1} 篇": "{0}: {1} {1:paper|papers} updated",
