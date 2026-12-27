@@ -83,7 +83,18 @@ On this page: [Questions and troubleshooting](#questions-and-troubleshooting) ·
 
 **What happens to the notes when I delete a paper in Zotero?** The Notion page moves to Notion's trash. The Obsidian note is not deleted; only its `status` changes to “Deleted”.
 
-**Where can I see what went wrong?** The progress window lists the result for each paper. The detailed log is in Zotero under Help → Debug Output Logging. If you still have a problem, use “Report a Problem…” (see [below](#report-a-problem-or-give-feedback)) or [GitHub Issues](https://github.com/bobyu89/ZotMax/issues).
+**A sync says “The notes folder can't be found”?** The folder may have been moved or renamed, or a USB drive or cloud drive isn't connected.
+
+- USB drive or cloud drive: press “Don't sync now”, connect it, then sync again.
+- Moved or renamed: press “Choose the folder again” and pick its new place. The sync then goes on.
+- “Don't sync now” stops there: no notes are written and no AI is called. If you use Notion, the sync goes on to Notion only, and papers without an AI note still get one.
+- Commands that write files, such as the literature review draft, PRISMA and the PICO table, ask first too.
+- Automatic updates in the background write no notes in the meantime and tell you once. They go on when the folder is back, and papers you changed in the meantime are updated then. New PubMed papers are still added to Zotero, only without the list file.
+- If you use AI batches, the AI notes are kept in Zotero. When the folder is back, choose Tools → **Resume Unfinished ZotMax Sync**.
+
+**No AI draft was written?** Your highlights and notes are saved. Fix the reason that the window gives, then sync again to add the draft. If it says that the AI can't be reached, first check that your computer is online. A school or hospital network may block it; try a phone hotspot.
+
+**Where can I see what went wrong?** When some papers of a sync that you started didn't work, the window “ZotMax: Sync results” opens and says which ones and why. Fix that, then press “Try again”. If you still have a problem, use “Report a Problem…” (see [below](#report-a-problem-or-give-feedback)) or [GitHub Issues](https://github.com/bobyu89/ZotMax/issues).
 
 **The plugin was disabled after a new major version of Zotero?** ZotMax supports Zotero 10 and 11. If it is missing or shown as incompatible after you upgrade from Zotero 10 to 11: Tools → Plugins → gear icon at the top right → **Check for Updates**, with your computer online. ZotMax comes back, and your settings and notes are still there; you don't need to remove and reinstall it. The same will happen with later major versions (for example, Zotero 12). Zotero's rules don't let a plugin claim support for future versions in advance, so it is disabled at first. Once it has been confirmed to work, checking for updates brings it back.
 

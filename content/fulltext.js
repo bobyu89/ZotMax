@@ -355,7 +355,7 @@
 			source: opts.engine || "built-in",
 			board: opts.layout === "board",
 		});
-		await IOUtils.makeDirectory(target.dir, { createAncestors: true, ignoreExisting: true });
+		await ZB().main.makeNotesDir(target.dir);
 		let existing = (await IOUtils.exists(target.path)) ? await IOUtils.readUTF8(target.path) : null;
 		if (existing !== null && !isOurs(existing, zoteroKey)) {
 			// A note of the user's with that name: never overwrite it

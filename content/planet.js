@@ -629,6 +629,7 @@
 		let label = s ? s.verdict.label : "";
 		if (!s || label === "尚無判斷") out.push("先讀完或產生 AI 筆記：還看不出這座島的研究結論，段落要從「研究問了什麼」寫起。");
 		else if (label === "結論分歧" || (s.directions && s.directions["不一致"])) out.push("結果為什麼不一致？比較族群、介入劑量和測量工具（GRADE 的 inconsistency）。");
+		else if (/^多數/.test(label) && s.directions && s.directions["無差異"] * 2 > s.directions.judged) out.push("多數研究未達統計顯著，這不等於證明沒有效：樣本夠不夠大？信賴區間多寬？有沒有可能漏掉真的效果？");
 		else if (/^多數/.test(label)) out.push(`大多數研究${label.replace(/^多數/, "")}：效果在哪些族群、劑量、追蹤時間下成立？有沒有例外？`);
 		else out.push(`目前的結論是「${label}」：這個結論有多少篇、多強的研究支持？`);
 		let best = Number.parseInt(n.best, 10);
@@ -1152,11 +1153,8 @@
 	 * chosen or explained it is the start level, said so; with no study ticked either, not rated yet.
 	 */
 	function outcomeRating(o, G) {
-		let n = G.normalizeOutcome(o);
-		let judged = Object.values(n.domains).concat(n.design === "obs" ? Object.values(n.upgrades) : []).some(v => v.level || v.reason);
-		let c = G.certainty(n);
-		if (judged) return G.ratingText(c);
-		return n.studies.length ? `${G.ratingText(c)}（起始等級，尚未評升降級）` : "尚未評等（還沒勾選研究）";
+		let c = G.certainty(o);
+		return c.judged || G.normalizeOutcome(o).studies.length ? G.ratingText(c) : "尚未評等（還沒勾選研究）";
 	}
 
 	/**

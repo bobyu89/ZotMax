@@ -97,6 +97,10 @@ test("verdict and nextSteps: split results, nothing judged yet, one study, old a
 	assert.equal(T.verdict(T.tally([])).label, "尚無判斷");
 	assert.equal(T.verdict(T.tally([{ direction: "有效" }])).label, "僅 1 篇：有效");
 	assert.equal(T.verdict(T.tally([{ direction: "有效" }, { direction: "無差異" }])).label, "結論分歧");
+	// 無差異 is only 「未達統計顯著」 as a conclusion; the stored value and the counts keep their word
+	assert.equal(T.verdict(T.tally([{ direction: "無差異" }])).label, "僅 1 篇：未達統計顯著");
+	let none = T.verdict(T.tally([{ direction: "無差異" }, { direction: "無差異" }, { direction: "無差異" }, { direction: "有效" }]));
+	assert.deepEqual([none.label, none.text], ["多數未達統計顯著", "4 篇可判斷方向的研究：有效 1、無差異 3。"]);
 	assert.equal(T.verdict(T.tally([{ direction: "不一致" }, { direction: "不一致" }, { direction: "有效" }])).label, "多數結果不一致");
 	let mixed = T.topicStats(T.groupTopics([
 		note("M1", { design: "cohort", level: "3", i: "按摩", o: "疼痛", dir: "有效", year: "2012", size: 20, status: "已讀" }),
@@ -122,7 +126,7 @@ test("topicSection (classic): info with links, one summary line, 證據說什麼
 	let order = ["## 🧭 證據說什麼", "### 依介入", "## 📈 趨勢", "## 🕳️ 研究缺口與下一步", "### 🗺️ 證據缺口地圖", "#### 證據最多的組合", "## 📚 文獻（5 篇）"].map(h => md.indexOf(h));
 	assert.ok(order.every((at, k) => at > 0 && (!k || at > order[k - 1])), JSON.stringify(order));
 	assert.match(md, /\| 運動訓練 \| 2 \| 2 \| {2}\| {2}\| {2}\| {2}\| L2 \|/);
-	assert.match(md, /> \[!warning\] 結論方向是 AI 初判，不是 GRADE/);
+	assert.match(md, /> \[!warning\] 結論方向是 AI 初判，不是 GRADE\n> .*「無差異」是未達統計顯著，不等於證明沒有效；篇數多寡也不是結論。/);
 	assert.match(md, /近 5 年（2022–2026）\*\*2 篇\*\*，再往前 5 年 2 篇：研究量持平 →。最早 2016 年，最新 2024 年。/);
 	assert.match(md, /`2016` ▰▰▰▰▰▰▰▰▰▰ 1 {2}\n`2019`/);
 	assert.match(md, /\*\*常見的介入\*\*：運動訓練（2）、衛教（2）/);
@@ -143,7 +147,7 @@ test("topicSection (看板): folded update note, links as buttons, 主題總覽,
 	// 證據: one square per paper by direction, the same per intervention, papers per year, the strongest papers
 	let cards = [...md.matchAll(/^> > \[!(zm-[a-z]+)(?:\|wide)?\] (.+)$/gm)].map(m => `${m[1]} ${m[2]}`).filter(c => !c.startsWith("zm-kpi"));
 	assert.deepEqual(cards, ["zm-chart 結論方向", "zm-chart 依介入", "zm-chart 研究量", "zm-reading 證據等級最高的文獻（5）", "zm-next 下一步（" + s.steps.length + "）"]);
-	assert.match(md, /> > \[!zm-chart\] 結論方向\n> > 🟩🟩🟩🟦⬜ {2}\n> > 🟢 有效 3 · 🔵 無差異 1 · ⚪ 未判定 1 {2}\n> > AI 初判，不是 GRADE\n/);
+	assert.match(md, /> > \[!zm-chart\] 結論方向\n> > 🟩🟩🟩🟦⬜ {2}\n> > 🟢 有效 3 · 🔵 無差異 1 · ⚪ 未判定 1 {2}\n> > AI 初判，不是 GRADE {2}\n> > 未達統計顯著，不等於證明沒有效；篇數多寡也不是結論\n/, "in the open card, not only in the fold");
 	assert.match(md, /> > 運動訓練 🟩🟩 2 · L2 {2}\n/);
 	assert.match(md, /> > \[!zm-chart\] 研究量\n> > 最早 2016 · 最新 2024 {2}\n> > 2016 ▰+▱* 1/);
 	assert.match(md, /> > - \[\[Zotero\/D\|D\]\] · 2024 · RCT · CEBM 1 · 有效\n/, "strongest first");
@@ -369,6 +373,7 @@ async function runSplit({ prefs = {}, switches = {}, structure = "organized", la
 	};
 	globalThis.PathUtils = { join: (...p) => path.join(...p), filename: p => path.basename(p), parent: p => path.dirname(p) };
 	globalThis.ZB = Object.assign({
+		main: { makeNotesDir: dir => IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true }) },
 		planet: P,
 		features: {
 			isEnabled: (id) => {
@@ -409,7 +414,16 @@ async function runSplit({ prefs = {}, switches = {}, structure = "organized", la
 	let planetPrefs = Object.fromEntries(Object.entries(store).filter(([k]) => k.startsWith("planet.")));
 	return { files, prefs: planetPrefs, errors, results: JSON.parse(JSON.stringify(results).split(vault).join("<VAULT>")) };
 }
-const FIXTURE = require("./fixtures/planet-0.43.0.json");
+/** The fixtures' pages with the texts 1.5.2 changed on purpose: 無差異 as a conclusion, and what a count of papers doesn't say. */
+function since152(fixture) {
+	let change = text => text.split("僅 1 篇：無差異").join("僅 1 篇：未達統計顯著")
+		.split("也不代表證據確定性高。寫進").join("也不代表證據確定性高。「無差異」是未達統計顯著，不等於證明沒有效；篇數多寡也不是結論。寫進")
+		.split("\n> > AI 初判，不是 GRADE\n").join("\n> > AI 初判，不是 GRADE  \n> > 未達統計顯著，不等於證明沒有效；篇數多寡也不是結論\n");
+	return Object.fromEntries(Object.entries(fixture).map(([name, c]) => [name, Object.assign({}, c,
+		{ files: Object.fromEntries(Object.entries(c.files).map(([f, text]) => [f, change(text)])) })]));
+}
+
+const FIXTURE = since152(require("./fixtures/planet-0.43.0.json"));
 // Switches every run shares (0.43.0's run had them so)
 const BASE = { advisorMeeting: true, gapCards: false, topicBot: false, pico: false, grade: false };
 const SPLIT_CASES = [
@@ -518,7 +532,7 @@ test("planet.outline off: no 「📝 文獻探討大綱（依島）」 — with 
 // harness from the 0.44.0 sources); with the two, every structure × layout.
 
 const Pj = require("../content/project.js");
-const FIXTURE_044 = require("./fixtures/topics-0.44.0.json");
+const FIXTURE_044 = since152(require("./fixtures/topics-0.44.0.json"));
 const ALL_CASES = [
 	{ name: "organized-board", structure: "organized", layout: "board", fixture: FIXTURE },
 	{ name: "flat-classic", structure: "flat", layout: "classic", fixture: FIXTURE },

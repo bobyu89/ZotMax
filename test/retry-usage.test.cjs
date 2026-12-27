@@ -99,7 +99,7 @@ test("retry-after headers override the backoff", async () => {
 });
 
 test("client errors and refusals are not retried", async () => {
-	for (let status of [400, 401, 403, 404]) {
+	for (let status of [400, 403, 404]) {
 		let { fetch, calls } = scripted([response(status, { error: { message: "nope" } })]);
 		let sleeps = [];
 		await assert.rejects(llm.generateText(settings, "s", "u", fetch, { sleep: async ms => sleeps.push(ms) }),
@@ -115,7 +115,7 @@ test("client errors and refusals are not retried", async () => {
 	assert.equal(openai.calls(), 1);
 });
 
-test("network errors are retried, and rethrown when retries run out", async () => {
+test("network errors are retried, and said plainly when retries run out", async () => {
 	let net = new TypeError("NetworkError when attempting to fetch resource.");
 	let { fetch, calls } = scripted([net, response(200, CLAUDE_OK)]);
 	let seen = [];
@@ -126,7 +126,12 @@ test("network errors are retried, and rethrown when retries run out", async () =
 	assert.equal(r.text, "## 一句話摘要\nOK");
 
 	let down = scripted([net]);
-	await assert.rejects(llm.generateText(settings, "s", "u", down.fetch, { sleep: async () => {}, maxRetries: 2 }), e => e === net);
+	await assert.rejects(llm.generateText(settings, "s", "u", down.fetch, { sleep: async () => {}, maxRetries: 2 }), (e) => {
+		assert.equal(e.code, "network");
+		assert.equal(e.cause, net);
+		assert.equal(e.message, "連不上 Claude。看電腦有沒有連上網路，再試一次。學校或醫院的網路可能擋掉了，換一個網路試試。");
+		return true;
+	});
 	assert.equal(down.calls(), 3);
 
 	// A body that fails mid-read counts as a network error too
@@ -262,4 +267,85 @@ test("estimateCost averages past calls of the model across months", () => {
 	assert.equal(usage.estimateCost(l, "claude-haiku-4-5", prices, 10), null, "no history");
 	assert.equal(usage.estimateCost(l, "gpt-5.5", prices, 10), null, "unpriced");
 	assert.equal(usage.estimateCost(l, "claude-opus-5-5", prices, 0), null);
+});
+
+test("a request that gets no answer is given up after its time, once: no retry, code \"timeout\"", async () => {
+	assert.equal(llm.REQUEST_TIMEOUT_MS, 5 * 60 * 1000);
+	let hang = () => new Promise(() => {});
+	let calls = 0;
+	let signals = [];
+	let opts = { sleep: async () => assert.fail("slept"), timeout: 30 };
+	let never = async (url, init) => {
+		calls++;
+		signals.push(init.signal);
+		return hang();
+	};
+	let timedOut = service => (e) => {
+		assert.equal(e.code, "timeout");
+		assert.equal(e.message, `等了 1 分鐘，${service} 還沒有回答。對方可能正忙，晚一點再試。`);
+		return true;
+	};
+	await assert.rejects(llm.generateText(settings, "s", "u", never, opts), timedOut("Claude"));
+	assert.equal(calls, 1);
+	assert.equal(signals[0].aborted, true, "the request itself is ended, too");
+	// The answer began and never ended
+	await assert.rejects(llm.generateText({ provider: "openrouter", apiKey: "k" }, "s", "u", async () => ({ status: 200, ok: true, headers: { get: () => null }, text: hang }), opts), timedOut("OpenRouter"));
+	// The bootstrap sandbox of Zotero 10 and 11 has no AbortController
+	let kept = global.AbortController;
+	delete global.AbortController;
+	try {
+		await assert.rejects(llm.generateText(settings, "s", "u", never, opts), timedOut("Claude"));
+		assert.equal(signals.at(-1), undefined);
+	}
+	finally {
+		global.AbortController = kept;
+	}
+	// The browser engine gives up at the same moment with a network error of its own: the same wait, not a retry
+	let engine = () => new Promise((resolve, reject) => setTimeout(() => reject(new TypeError("NetworkError")), 97));
+	await assert.rejects(llm.generateText(settings, "s", "u", engine, Object.assign({}, opts, { timeout: 100 })), e => e.code === "timeout");
+});
+
+test("a web page instead of an answer: never shown, and not called a bad key", async () => {
+	let page = "<!DOCTYPE html>\n<html><head><title>Access Denied</title></head><body>expired key</body></html>";
+	for (let status of [200, 302, 401, 403, 511]) {
+		let { fetch, calls } = scripted([response(status, page)]);
+		await assert.rejects(llm.generateText(settings, "s", "u", fetch, { sleep: async () => assert.fail("slept") }), (e) => {
+			assert.equal(e.code, "blocked", String(status));
+			assert.equal(e.message, "連不上 Claude：收到的是一個網頁，多半是學校或醫院的網路擋住了。換一個網路（例如手機熱點）再試一次，key 不用換。");
+			return true;
+		});
+		assert.equal(calls(), 1);
+	}
+	// A server of the AI company that is down sends a page as well: retried, then said plainly
+	let down = scripted([response(502, page)]);
+	await assert.rejects(llm.generateText(settings, "s", "u", down.fetch, { sleep: async () => {}, maxRetries: 1 }), /^Error: Claude API 502: 對方的伺服器暫時沒有回應，晚一點再試（已重試 1 次）$/);
+	// An error text without end is cut
+	let long = scripted([response(400, { error: { message: "x".repeat(9000) } })]);
+	await assert.rejects(llm.generateText(settings, "s", "u", long.fetch), e => e.message.length < 600);
+});
+
+test("the key and the credit: plain words, a code, no retry", async () => {
+	let openai = { provider: "openai", apiKey: "k" };
+	let router = { provider: "openrouter", apiKey: "k" };
+	for (let [s, status, body, code, said] of [
+		[settings, 401, { error: { message: "invalid x-api-key" } }, "key", /^Claude 不接受這組 key（401）。到 設定 → ZotMax → AI 按「接上 AI…」/],
+		[openai, 401, { error: { message: "Incorrect API key provided: sk-abc" } }, "key", /^OpenAI 不接受這組 key（401）/],
+		[settings, 400, { error: { message: "Your credit balance is too low to access the Anthropic API." } }, "credit", /^Claude 帳戶的餘額不足（400）/],
+		[openai, 429, { error: { code: "insufficient_quota", message: "You exceeded your current quota" } }, "credit", /^OpenAI 帳戶的餘額不足（429）/],
+		[router, 401, { error: { message: "User not found." } }, "key", /^OpenRouter 的連接失效了/],
+		[router, 402, { error: { message: "Insufficient credits" } }, "credit", /^OpenRouter 帳戶餘額不足（402）/],
+		[router, 403, { error: { message: "Key limit exceeded (total limit)." } }, "credit", /^這組 OpenRouter key 的花費上限用完了（403）/],
+	]) {
+		let { fetch, calls } = scripted([response(status, body)]);
+		await assert.rejects(llm.generateText(s, "s", "u", fetch, { sleep: async () => assert.fail("slept") }), (e) => {
+			assert.equal(e.code, code);
+			assert.match(e.message, said);
+			assert.doesNotMatch(e.message, /過期/);
+			return true;
+		});
+		assert.equal(calls(), 1);
+	}
+	// Too many requests at once is still retried
+	let busy = scripted([response(429, { error: { code: "rate_limit_exceeded", message: "slow down" } }), response(200, { output_text: "OK" })]);
+	assert.equal((await llm.generateText(openai, "s", "u", busy.fetch, { sleep: async () => {} })).text, "OK");
 });

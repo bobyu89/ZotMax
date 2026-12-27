@@ -340,7 +340,7 @@
 		let keepArticleURL = !!Zotero.Prefs.get("export.citePaperJournalArticleURL");
 		let entries = [];
 		let exported = [];
-		let failed = 0;
+		let failed = [];
 		for (let item of items) {
 			let key = keys.get(item.id);
 			if (!key) continue; // not a regular item of a user/group library
@@ -349,14 +349,14 @@
 				exported.push(item);
 			}
 			catch (e) {
-				failed++;
+				failed.push(item.getField("title") || item.key);
 				Zotero.logError(e);
 			}
 		}
 		// The default folder, or 90 系統 in the organized layout (core.js)
 		let dirParts = core.vaultFolder(settings, "system");
 		let dir = PathUtils.join(settings.vaultPath, ...dirParts);
-		await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
+		await scope.ZB.main.makeNotesDir(dir);
 		await writeIfChanged(PathUtils.join(dir, name + ".json"), buildCSLJSON(entries));
 		// Remember the generated keys so they never move to another item
 		await writeIfChanged(storePath(settings), JSON.stringify(result.store, null, "\t") + "\n");
@@ -373,7 +373,9 @@
 			}
 		}
 		if (duplicates.length) warnings.push(`Zotero 裡有重複的 Citation key，後來加入的已加上 a/b/c 後綴：${[...new Set(duplicates)].join("、")}`);
-		if (failed) warnings.push(`${failed} 筆無法轉換（詳見 說明 → 除錯輸出記錄）`);
+		if (failed.length) {
+			warnings.push(`${failed.length} 筆沒有寫進去：${failed.slice(0, 3).join("、")}${failed.length > 3 ? "…" : ""}。檢查這幾筆的書目資料，再匯出一次。`);
+		}
 		return { count: entries.length, relPaths, warnings };
 	}
 

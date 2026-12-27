@@ -97,6 +97,7 @@ The questions come from fixed rules. For example:
 | When | The outline asks or says |
 |---|---|
 | The findings diverge | “Why are the results inconsistent? Compare the populations, intervention doses and measures” |
+| Most studies are not statistically significant | “Were the samples large enough? How wide are the confidence intervals? Could they have missed a real effect?” |
 | The strongest evidence only reaches CEBM 3 or weaker | “say in your text that the evidence is limited” |
 | There is a gap | “Why does it matter? Who would care? Which assumptions behind the existing studies do you disagree with?” |
 
@@ -109,7 +110,7 @@ ZotMax lists only questions and papers. You write the paragraphs.
 - **Your claim.** Each island starts with “✍️ What is your claim in this section?”. Write one sentence under “✍️ My notes” at the bottom of the planet's topic page (the outline links to it). The outline is rewritten at every update; what you write there is kept.
 - **🧭 Direction (AI first pass).** The island's studies are grouped by the direction of findings in their AI notes: Effective, No difference, Harmful, Inconsistent, Undecided. Each group lists up to 4 papers, strongest evidence first, with the CEBM level and “Verified”; the rest are shown as “n more”.
 - **What your verified studies say.** This question appears when at least 2 studies with a direction have an appraisal you verified, one direction is clearly the most common among them, and it isn't the most common one among the other studies. The outline then asks “What do the better-quality studies say?” and gives the counts on both sides.
-- **Certainty of evidence**, in the top line of the outline. If the planet's collection has a GRADE table, it lists the certainty of each outcome, e.g. “Fall rate ⊕⊕◯◯ Low”. An outcome you haven't rated down or up yet is marked “starting level”; one with no studies ticked is marked “Not rated yet”. Without a table, it reminds you that the CEBM level describes the study design, not the certainty of evidence, which you judge with GRADE.
+- **Certainty of evidence**, in the top line of the outline. If the planet's collection has a GRADE table, it lists the certainty of each outcome, e.g. “Fall rate ⊕⊕◯◯ Low”. An outcome you haven't rated down or up yet says “Not yet rated down or up (starts at: High)”; one with no studies ticked is marked “Not rated yet”. Without a table, it reminds you that the CEBM level describes the study design, not the certainty of evidence, which you judge with GRADE.
 - **Your setting.** If you filled in “My setting” on the PICO question card, the top also asks how the settings of these studies differ from yours (nurse-to-patient ratio, patient characteristics, insurance coverage) and whether the results can be applied there (Burchett et al., 2011). On the planet map, every island's panel shows this question.
 
 **To turn it off:** go to Settings → ZotMax → Sync → Notes folder. Untick “Add prompts for your argument to the literature review outline by island: …” to keep only the rule-based questions and the papers to read first. Untick “Add a “Literature review outline by island” to topic pages: …” to remove the whole section.

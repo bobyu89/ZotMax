@@ -418,7 +418,7 @@
 	async function moveFile(vaultPath, from, to) {
 		let src = PathUtils.join(vaultPath, ...from);
 		let dst = PathUtils.join(vaultPath, ...to);
-		await IOUtils.makeDirectory(PathUtils.parent(dst), { createAncestors: true, ignoreExisting: true });
+		await scope.ZB.main.makeNotesDir(PathUtils.parent(dst));
 		await IOUtils.move(src, dst, { noOverwrite: true });
 	}
 
@@ -629,7 +629,7 @@
 			let now = new Date();
 			let logParts = [...core.vaultFolder(settings, "system"), `整理紀錄 ${stamp(now)}.md`];
 			try {
-				await IOUtils.makeDirectory(PathUtils.join(settings.vaultPath, ...logParts.slice(0, -1)), { createAncestors: true, ignoreExisting: true });
+				await ZB.main.makeNotesDir(PathUtils.join(settings.vaultPath, ...logParts.slice(0, -1)));
 				await IOUtils.writeUTF8(PathUtils.join(settings.vaultPath, ...logParts), buildLog(thePlan, result, { now, layout: core.layoutPref() }));
 			}
 			catch (e) {

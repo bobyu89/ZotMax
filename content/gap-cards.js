@@ -754,7 +754,7 @@
 		}
 		let parts = folderOf(settings);
 		let dir = PathUtils.join(settings.vaultPath, ...parts);
-		await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
+		await ZB().main.makeNotesDir(dir);
 		// A name another collection's card already has: the parent collection in the name, then a number
 		let base = cardFileName(topic.path, gap);
 		let name = base;

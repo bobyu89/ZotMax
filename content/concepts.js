@@ -759,10 +759,10 @@
 
 	/**
 	 * Rebuild every card and the index. Nothing is written while there are no concepts and no cards yet.
-	 * Returns { concepts, papers, relPath (index), folderParts, written, orphans, aliasErrors } or null without a vault.
+	 * Returns { concepts, papers, relPath (index), folderParts, written, orphans, aliasErrors } or null without a vault, and while its folder is gone.
 	 */
 	async function update(settings, opts = {}) {
-		if (!settings || !settings.vaultPath) return null;
+		if (!settings || !settings.vaultPath || await scope.ZB.main.folderMissing(settings.vaultPath)) return null;
 		let options = readOptions();
 		let parts = folderParts(settings, options);
 		let dir = PathUtils.join(settings.vaultPath, ...parts);
@@ -773,7 +773,7 @@
 		let indexLink = [...parts, INDEX_NAME].join("/");
 		let out = { concepts: result.concepts, papers: result.papers, relPath: indexLink + ".md", folderParts: parts, written: 0, orphans: 0, aliasErrors: options.aliases.errors };
 		if (!result.concepts.length && !existingFiles.length) return out;
-		await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
+		await scope.ZB.main.makeNotesDir(dir);
 		let cfg = searchConfig();
 		let layout = pref("obsidian.layout") === "classic" ? "classic" : "board";
 		let planned = new Set(result.concepts.map(c => c.fileName.toLowerCase()));

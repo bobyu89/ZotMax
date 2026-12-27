@@ -621,6 +621,13 @@ test("what goes wrong is said next to a button that helps: the folder, the PDF, 
 	await waitFor(() => w.$("folder"), "another folder");
 	assert.equal(w.$("start-error").textContent, "這個資料夾不能寫入：沒有權限");
 	assert.deepEqual(w.main(), ["folder"]);
+	// One that was chosen before and is gone: the sentence about it, with nothing before it
+	env.fp.fail = Object.assign(failed("place", "找不到筆記資料夾：/E/notes。可能搬走、改名，或隨身碟、雲端硬碟還沒接上。"), { missing: true });
+	await w.view.go("start");
+	w.click("pick");
+	await waitFor(() => /找不到/.test((w.$("start-error") || {}).textContent), "the missing folder");
+	assert.match(w.$("start-error").textContent, /^找不到筆記資料夾：\/E\/notes。/);
+	assert.deepEqual(w.main(), ["folder"]);
 	// Another folder that can't be used either; then one that can: the same paper goes on
 	env.files["/locked"] = "locked";
 	env.picker.file = "/locked";
@@ -647,7 +654,7 @@ test("what goes wrong is said next to a button that helps: the folder, the PDF, 
 	w.click("again");
 	await w.until("ready");
 	assert.equal(env.fp.made.at(-1).item, env.paper, "not imported a second time");
-	assert.equal(env.errors.length, 6);
+	assert.equal(env.errors.length, 7);
 	// Documents can't be written: said, and still said with the note
 	await w.view.go("start");
 	env.fp.fellBack = "文件／ZotMax 筆記";
@@ -1209,6 +1216,83 @@ test("signing in (SIGN_IN_READY true): the browser comes back, the key is kept, 
 	assert.deepEqual(env.errors, []);
 });
 
+test("the hidden pref setup.openrouterSignIn: off by default and nowhere in the settings; on, the button signs in", async () => {
+	assert.match(fs.readFileSync(path.join(ROOT, "prefs.js"), "utf8"), /^pref\("extensions\.zotero-bridge\.setup\.openrouterSignIn", false\);$/m);
+	assert.doesNotMatch(fs.readFileSync(path.join(ROOT, "content/preferences.xhtml"), "utf8"), /openrouterSignIn/);
+	let env = await setup({ prefs: { [P + "setup.openrouterSignIn"]: true } });
+	assert.equal(env.ZB.setup.SIGN_IN_READY, false);
+	fakeRouter(env);
+	let w = await openStart(env, { screen: "ai" });
+	assert.equal(w.$("own-key").open, false);
+	w.click("connect");
+	await waitFor(() => env.launched.length, "the browser");
+	assert.match(env.launched[0], /^https:\/\/openrouter\.ai\/auth\?/);
+	assert.equal(w.heading(), "到瀏覽器按 Authorize");
+	w.click("cancel");
+	await w.until("ai");
+	assert.deepEqual(env.errors, []);
+});
+
+test("while the draft is written: a retry is said, 「先不用」 works, and how it ended is said where the student is", async () => {
+	for (let ending of ["another screen", "closed", "failed"]) {
+		let env = await setup();
+		fakeRouter(env);
+		let w = await openStart(env, { screen: "ready", item: env.paper });
+		await w.view.go("ai", { back: ending === "closed" ? "" : "ready" });
+		w.type("key", ROUTER_KEY);
+		w.click("key-save");
+		await w.until("connected");
+		let finish;
+		let action;
+		let notes = new Set();
+		env.ZB.adapter.getAINote = item => (notes.has(item.id) ? {} : null);
+		env.ZB.main.run = (items, a) => new Promise((resolve) => {
+			action = a;
+			finish = resolve;
+		});
+		w.click("draft");
+		await waitFor(() => finish, "the sync");
+		assert.equal(action.ownResult, true, "the window itself says what went wrong");
+		action.onRetry("AI 服務暫時無法使用（503），4 秒後重試（1/4）…");
+		assert.equal(w.$("draft-error").textContent, "寫初稿中。AI 服務暫時無法使用（503），4 秒後重試（1/4）…");
+		assert.equal(w.$("draft").getAttribute("aria-disabled"), "true");
+		assert.notEqual(w.$("not-now").getAttribute("aria-disabled"), "true");
+		w.click("not-now");
+		await tick(30);
+		if (ending === "closed") {
+			assert.equal(w.dialog.closed, true);
+		}
+		else {
+			assert.equal(w.screen(), "ready");
+			assert.match(w.text(), /初稿還在寫，寫好會存進筆記。Zotero 角落看得到進度。/);
+			assert.equal(w.view.busy(), false);
+		}
+		if (ending !== "failed") notes.add(env.paper.id);
+		// A note without its AI draft is a sync that went well (main.js), not a draft
+		finish(ending === "failed" ? { ok: 1, failed: [], errors: ["連不上 OpenRouter"], aiMissing: ["1/K"] } : { ok: 1, failed: [], errors: [], aiMissing: [] });
+		let said = () => (ending === "closed" ? env.notices.join("\n") : w.text());
+		await waitFor(() => (ending === "failed" ? /初稿沒有寫成：連不上 OpenRouter。/ : new RegExp(`AI 初稿寫好了：${PAPER}`)).test(said()), ending);
+		assert.deepEqual(env.errors, []);
+	}
+});
+
+test("a key that could not be asked about: the reason it was not, and what to do", async () => {
+	for (let [status, body, said] of [
+		[403, "<html>blocked</html>", /收到的是一個網頁，多半是學校或醫院的網路擋住了 OpenRouter.*換一個網路/],
+		[503, "{}", /OpenRouter 現在很忙，還不知道這組 key 能不能用。等幾分鐘再用。/],
+	]) {
+		let env = await setup();
+		env.context.fetch = async () => ({ status, ok: false, headers: { get: () => null }, text: async () => body });
+		let w = await openStart(env, { screen: "ai" });
+		w.type("key", ROUTER_KEY);
+		w.click("key-save");
+		await w.until("connected");
+		assert.equal(w.heading(), "key 存好了");
+		assert.match(w.text(), said);
+		assert.deepEqual(stored(env, "openrouterKey"), [ROUTER_KEY]);
+	}
+});
+
 test("signing in: a pasted code or key works too; 取消, Esc and shutdown end the wait and keep nothing", async () => {
 	let begin = async () => {
 		let env = await setup();
@@ -1310,6 +1394,14 @@ test("needAI(): for a note the draft is one press away (again, when there is one
 	w.click("key-save");
 	await w.until("connected");
 	await waitFor(() => !w.$("draft").hasAttribute("aria-disabled"), "ready");
+	// It fails: the note from before is still there, and that is said
+	let { main } = env.ZB;
+	let works = main.run;
+	main.run = async () => ({ ok: 1, failed: [], errors: ["AI 服務沒有回答。"], aiMissing: ["1/K"] });
+	w.click("draft");
+	await waitFor(() => w.$("draft-error").textContent === "初稿沒有寫成：AI 服務沒有回答。原本的 AI 筆記還在。", "the reason and what is left");
+	main.run = works;
+	await waitFor(() => !w.$("draft").hasAttribute("aria-disabled"), "ready again");
 	w.click("draft");
 	await w.until("drafted");
 	assert.equal(sync.runs[0][1].ai, "regenerate");
@@ -1510,6 +1602,10 @@ test("language: every screen in English without Chinese", async () => {
 	await look("connected");
 	await w.view.go("connected", { provider: "anthropic", known: null, purpose: "other", asked: true });
 	await look("connected, for a command");
+	for (let reason of ["network", "busy", "blocked"]) {
+		await w.view.go("connected", { provider: "openrouter", unasked: true, known: { ok: null, reason } });
+		await look(`connected, not asked: ${reason}`);
+	}
 	await w.view.go("drafted");
 	await look("drafted");
 	env.context.fetch = api.fetch;

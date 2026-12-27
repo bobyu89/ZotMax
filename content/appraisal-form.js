@@ -996,8 +996,9 @@
 		action("儲存評讀表", "save", save);
 		action("儲存並同步", "save-sync", async () => {
 			await save();
-			await ZB().main.run([item], { targets: ["notion", "obsidian"], ai: "reuse" });
-			st.message = "✅ 已儲存並同步。";
+			let out = await ZB().main.run([item], { targets: ["notion", "obsidian"], ai: "reuse" });
+			st.message = !out || !out.ok ? "✅ 評讀表已儲存，還沒有同步。"
+				: out.folderMissing ? "✅ 評讀表已儲存，也同步到 Notion 了。找不到筆記資料夾，資料夾裡的筆記還沒更新。" : "✅ 已儲存並同步。";
 			redraw();
 		});
 		action("帶入 AI 初評（只填空白題）", "merge-ai", () => {
@@ -1167,7 +1168,7 @@
 				title: `${collection.name}：文獻評讀總表`,
 				paths: target.paths,
 			};
-			await IOUtils.makeDirectory(target.dir, { createAncestors: true, ignoreExisting: true });
+			await z.main.makeNotesDir(target.dir);
 			let layout = core.layoutPref();
 			let fm = summaryFrontmatter(entries, meta);
 			let classes = core.pageClasses(target.existing ? core.splitFrontmatter(target.existing).frontmatter : "", layout === "board" ? [core.NOTE_CLASS, core.REVIEW_CLASS] : []);

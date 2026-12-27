@@ -568,3 +568,709 @@ test("1.1.0 auto-writer: a background run without a notes place creates nothing 
 	assert.equal((await ZB.autoWriter.state(folder)).decision, "mine");
 	assert.deepEqual(env.errors, []);
 });
+
+// ---------- 1.5.2: a notes folder that is gone, an AI that fails ----------
+
+const AI_CALLS = env => env.log.filter(r => r.url.startsWith("https://api.anthropic.com/")).length;
+const GONE = dir => `找不到筆記資料夾：${dir}。可能搬走、改名，或隨身碟、雲端硬碟還沒接上。`;
+
+/** Started with a notes folder that is set but gone; every question about it is in env.folderAsked. */
+async function goneFolder({ prefs = {}, ai } = {}) {
+	let gone = path.join(await fsp.mkdtemp(path.join(os.tmpdir(), "zb-gone-")), "USB", "notes");
+	let env = await setup({ prefs: Object.assign({ [P + "obsidian.vaultPath"]: gone, [P + "notes.app"]: "folder" }, prefs) });
+	env.gone = gone;
+	env.folderAsked = [];
+	env.again = false;
+	env.results = [];
+	env.ZB.main.runtime.askFolder = (win, title, text, decline) => {
+		env.folderAsked.push({ title, text, decline });
+		return env.again;
+	};
+	env.ZB.main.runtime.showResult = async (info) => { env.results.push(info); };
+	if (ai) env.context.fetch = ai;
+	return env;
+}
+
+const NOTION = { [P + "notion.token"]: "ntn_test", [P + "notion.database"]: "https://www.notion.so/ws/Default-11111111111111111111111111111111" };
+/** Notion and the AI together. */
+function bothFetch(env, pages) {
+	let ai = aiFetch(env.log);
+	let n = notionFetch(pages);
+	env.context.fetch = (url, init) => (url.startsWith("https://api.anthropic.com/") ? ai : n)(url, init);
+}
+
+test("notes folder gone, 同步: asked before the AI is called; 先不同步 writes nothing, 重新選資料夾 goes on in the new one", async () => {
+	let env = await goneFolder();
+	let { ZB } = env;
+	let item = paper(env);
+	let out = await ZB.main.run([item], { targets: ["notion", "obsidian"], ai: "missing" });
+	assert.deepEqual(env.folderAsked.map(q => ({ ...q })), [{ title: "ZotMax", text: GONE(env.gone), decline: "先不同步" }]);
+	assert.deepEqual([out.ok, out.failed.length, out.folderMissing, [...out.errors]], [0, 1, true, [GONE(env.gone)]]);
+	assert.equal(AI_CALLS(env), 0, "no AI is paid for a note that can't be kept");
+	assert.equal(fs.existsSync(env.gone), false, "nothing creates it");
+	// Pick again, then no folder in the folder window: the same as 先不同步
+	env.again = true;
+	assert.equal((await ZB.main.run([item], { targets: ["obsidian"], ai: "missing" })).folderMissing, true);
+	env.picked = path.join(env.home, "moved");
+	out = await ZB.main.run([item], { targets: ["notion", "obsidian"], ai: "missing" });
+	assert.deepEqual([out.ok, out.aiMissing.length], [1, 0]);
+	assert.equal(env.prefStore[P + "obsidian.vaultPath"], env.picked);
+	assert.ok(filesIn(env.picked).includes("Smith 2020 - Falls in elders.md"), filesIn(env.picked).join("\n"));
+	assert.equal(AI_CALLS(env), 1);
+	assert.equal(fs.existsSync(env.gone), false);
+	assert.deepEqual(env.results, []);
+	assert.deepEqual(env.errors, []);
+	// There again: no more questions
+	await ZB.main.run([item], { targets: ["obsidian"], ai: "missing" });
+	assert.equal(env.folderAsked.length, 3);
+});
+
+test("notes folder gone, the question itself: 重新選資料夾 and the other button; closing it declines", async () => {
+	let env = await setup();
+	let seen = [];
+	let answer = 0;
+	Object.assign(env.context.Services.prompt, {
+		BUTTON_POS_0: 1, BUTTON_POS_1: 256, BUTTON_TITLE_IS_STRING: 127, BUTTON_POS_0_DEFAULT: 0,
+		confirmEx: (...args) => { seen.push(args); return answer; },
+	});
+	let gone = path.join(env.home, "gone");
+	env.picked = path.join(env.home, "new");
+	env.prefStore[P + "obsidian.vaultPath"] = gone;
+	let settings = await env.ZB.main.readSettings();
+	assert.equal((await env.ZB.main.findFolder(settings)).vaultPath, env.picked);
+	assert.deepEqual(seen[0].slice(1, 6), ["ZotMax", GONE(gone), 127 + 256 * 127, "重新選資料夾", "先不同步"]);
+	answer = 1;
+	env.prefStore[P + "obsidian.vaultPath"] = gone;
+	assert.equal(await env.ZB.main.findFolder(settings, { decline: "先不用" }), null);
+	assert.equal(seen[1][5], "先不用");
+	assert.equal(await env.ZB.main.folderMissing(""), false, "none set is not a missing one");
+});
+
+test("notes folder gone, Notion set: 先不同步 still updates Notion, keeps its Obsidian link and creates no folder, whatever is written after a sync", async () => {
+	let env = await goneFolder({ prefs: Object.assign({ [P + "dashboard.autoUpdate"]: true, [P + "concepts.autoUpdate"]: true, [P + "export.autoUpdate"]: true, [P + "obsidian.structure"]: "" }, NOTION) });
+	let pages = [];
+	bothFetch(env, pages);
+	let item = paper(env);
+	let out = await env.ZB.main.run([item], { targets: ["notion", "obsidian"], ai: "missing" });
+	assert.match(env.folderAsked[0].text, /按「先不同步」的話，這次只同步到 Notion。$/);
+	assert.deepEqual([out.ok, out.folderMissing], [1, true]);
+	assert.equal(env.ZB.main.readPendingBatch(), null, "the user chose Notion only");
+	assert.equal(pages.length, 1);
+	assert.equal("Obsidian" in pages[0].properties, false, "the link of an earlier sync stays");
+	assert.ok(env.descriptions.some(d => d.includes(GONE(env.gone)) && d.includes("這次只同步到 Notion。")), env.descriptions.join("\n"));
+	assert.equal(fs.existsSync(env.gone), false);
+	assert.equal(env.prefStore[P + "obsidian.structure"], "", "the layout is not decided from a folder that isn't there");
+	assert.deepEqual(env.errors, []);
+});
+
+test("notes folder gone, in the background: no question, no AI, no file, said once; the start window's and an ended batch's syncs", async () => {
+	let env = await goneFolder();
+	let { ZB } = env;
+	let item = paper(env);
+	for (let i = 0; i < 3; i++) {
+		let out = await ZB.main.run([item], { targets: ["notion", "obsidian"], ai: "missing", silent: true, background: true, job: "autoSync" });
+		assert.deepEqual([out.ok, [...out.failed]], [0, [`1/${item.key}`]]);
+	}
+	assert.equal(await ZB.autoWriter.allow(await ZB.main.readSettings(), "topicBot"), false);
+	assert.deepEqual(env.descriptions, [GONE(env.gone) + "接上以後會自己繼續。要換資料夾：設定 → ZotMax → 同步 → 筆記資料夾。"]);
+	// quiet: its caller says it
+	let out = await ZB.main.run([item], { targets: ["obsidian"], ai: "missing", quiet: true });
+	assert.deepEqual([...out.errors], [GONE(env.gone)]);
+	// Nobody pressed anything: kept for 「繼續未完成的同步」
+	assert.equal(ZB.main.readPendingBatch(), null);
+	await ZB.main.run([item], { targets: ["obsidian"], ai: "reuse", unasked: true });
+	assert.deepEqual([...ZB.main.readPendingBatch().failed], [`1/${item.key}`]);
+	assert.deepEqual(env.descriptions.slice(1), [GONE(env.gone) + "AI 筆記已經存在 Zotero。資料夾接上以後：工具 → 繼續未完成的 ZotMax 同步。"], "it doesn't go on by itself");
+	assert.deepEqual(env.folderAsked, []);
+	assert.equal(AI_CALLS(env), 0);
+	assert.equal(fs.existsSync(env.gone), false);
+	assert.deepEqual(env.results, []);
+});
+
+test("notes folder gone during the sync (a drive pulled out while the AI writes): said, not created again, still on the list to resume", async () => {
+	let env = await goneFolder({ prefs: { [P + "dashboard.autoUpdate"]: true, [P + "export.autoUpdate"]: true } });
+	fs.mkdirSync(env.gone, { recursive: true });
+	let ai = aiFetch(env.log);
+	env.context.fetch = async (url, init) => {
+		fs.rmSync(env.gone, { recursive: true, force: true });
+		return ai(url, init);
+	};
+	let items = [paper(env), paper(env, { title: "B" })];
+	let out = await env.ZB.main.run(items, { targets: ["obsidian"], ai: "missing" });
+	assert.equal(out.ok, 0);
+	assert.ok(out.errors.every(e => e.includes(GONE(env.gone))), out.errors.join("\n"));
+	assert.equal(fs.existsSync(env.gone), false);
+	assert.equal(aiNotes(env, items[0]).length, 1, "the AI note is safe in Zotero");
+	assert.equal(env.ZB.main.readPendingBatch().failed.length, 2);
+	assert.equal(env.results[0].failed, 2);
+});
+
+test("notes folder gone, commands that write into it: asked, or left; the reading status keeps its three-way sync for later", async () => {
+	let env = await goneFolder({ prefs: { [P + "status.enabled"]: true } });
+	let { ZB } = env;
+	assert.equal(await ZB.main.notesPlace("ZotMax：進度報告", { purpose: "進度報告" }), null);
+	assert.deepEqual(env.folderAsked.map(q => [q.title, q.decline]), [["ZotMax：進度報告", "先不用"]]);
+	assert.equal(await ZB.main.notesPlace("x", { ask: false }), null);
+	assert.equal(env.folderAsked.length, 1);
+	assert.equal(await ZB.status.runPass(), null);
+	assert.equal(env.folderAsked.length, 2);
+	await ZB.main.runSynthesis([paper(env), paper(env, { title: "B" })]);
+	assert.equal(env.folderAsked.length, 3);
+	assert.equal(AI_CALLS(env), 0);
+	env.again = true;
+	env.picked = path.join(env.home, "moved");
+	assert.equal((await ZB.main.notesPlace("x")).vaultPath, env.picked);
+	assert.deepEqual(env.prompts, [], "never the question of someone who has no folder yet");
+	assert.equal(fs.existsSync(env.gone), false);
+});
+
+/** Notes in a folder that is there; the AI answers as `ai` says ((n) → a response, or throws). */
+async function failingAI(ai, prefs) {
+	let env = await goneFolder({ prefs });
+	fs.mkdirSync(env.gone, { recursive: true });
+	env.calls = 0;
+	env.context.fetch = async url => ai(++env.calls, url);
+	env.ZB.main.runtime.retry = { sleep: async () => {} };
+	return env;
+}
+const reply = (status, json) => ({ status, ok: status < 300, headers: { get: () => null }, text: async () => (typeof json === "string" ? json : JSON.stringify(json)) });
+const papers = (env, n) => Array.from({ length: n }, (_, i) => paper(env, { title: `Paper ${i + 1}`, year: "2020" }));
+
+test("the AI fails and the note is written: done, still on the list to resume; the network is asked for once, not for every paper", async () => {
+	let env = await failingAI(() => { throw new TypeError("NetworkError when attempting to fetch resource."); });
+	let { ZB } = env;
+	let items = papers(env, 4);
+	let out = await ZB.main.run(items, { targets: ["obsidian"], ai: "missing" });
+	assert.deepEqual([out.ok, out.failed.length, out.written, out.aiMissing.length], [4, 0, 0, 4]);
+	assert.equal(env.calls, 5, "one try and its four retries, then no more");
+	assert.equal(filesIn(env.gone).filter(f => /^Smith 2020 - Paper \d\.md$/.test(f)).length, 4);
+	assert.deepEqual([...out.errors], ["連不上 Claude。看電腦有沒有連上網路，再試一次。學校或醫院的網路可能擋掉了，換一個網路試試"]);
+	let first = env.progressLines.find(l => /初稿沒寫成/.test(l.text));
+	assert.match(first.text, /畫線和筆記存好了。AI 初稿沒寫成：連不上 Claude。.*換一個網路試試。之後再同步一次就會補上/);
+	assert.notEqual(first.error, true);
+	assert.equal(env.progressLines.filter(l => /AI 這次用不了，這篇先不產生 AI 筆記/.test(l.text)).length, 3);
+	assert.equal(env.descriptions.filter(d => /後面 3 篇就沒有再呼叫 AI/.test(d)).length, 1, "said once");
+	assert.ok(env.descriptions.some(d => d === "完成 4 筆，4 筆還沒有 AI 初稿"), env.descriptions.join("\n"));
+	assert.doesNotMatch(env.descriptions.join("\n"), /除錯|含失敗/);
+	assert.equal(ZB.main.readPendingBatch().failed.length, 4);
+
+	// The window that stays: told what happened; 再試一次 goes on with those papers
+	assert.equal(env.results.length, 1);
+	let { retry, trouble, ...info } = env.results[0];
+	assert.deepEqual(info, { ok: 4, failed: 0, aiMissing: 4, aiKept: 0, aiSkipped: 3, left: 0, resumable: true });
+	assert.equal(trouble.map(t => `${t.title} ${t.written} ${t.ai}`).join(), "Paper 1 true true");
+	env.context.fetch = aiFetch(env.log);
+	await retry();
+	assert.equal(AI_CALLS(env), 4);
+	assert.ok(items.every(i => aiNotes(env, i).length === 1));
+	assert.equal(ZB.main.readPendingBatch(), null);
+	assert.equal(env.results.length, 1, "no window when all went well");
+});
+
+test("what ends the AI for the rest of the run: the key, the credit, a blocking network, two timeouts; one busy answer doesn't", async () => {
+	for (let [name, ai, calls] of [
+		["key", () => reply(401, { error: { message: "invalid x-api-key" } }), 1],
+		["credit", () => reply(400, { error: { message: "Your credit balance is too low" } }), 1],
+		["blocked", () => reply(403, "<html>Access denied</html>"), 1],
+		["timeouts", () => new Promise(() => {}), 2],
+		["refusal", () => reply(400, { error: { message: "prompt is too long" } }), 3],
+	]) {
+		let env = await failingAI(ai);
+		env.ZB.main.runtime.retry = { sleep: async () => {}, timeout: 30 };
+		let out = await env.ZB.main.run(papers(env, 3), { targets: ["obsidian"], ai: "missing" });
+		assert.deepEqual([out.ok, out.aiMissing.length, env.calls], [3, 3, calls], name);
+		assert.doesNotMatch(env.descriptions.join() + env.progressLines.map(l => l.text).join() + out.errors.join(), /<html|過期/, name);
+	}
+});
+
+test("the AI fails: no window for a background, a quiet or the start window's sync; notes only in Zotero stay a failure; an old AI note stays", async () => {
+	let env = await failingAI(() => reply(401, {}));
+	let { ZB } = env;
+	let [item] = papers(env, 1);
+	let retries = [];
+	for (let how of [{ silent: true }, { quiet: true }, { ownResult: true, onRetry: t => retries.push(t) }]) {
+		let out = await ZB.main.run([item], Object.assign({ targets: ["obsidian"], ai: "missing" }, how));
+		assert.deepEqual([out.ok, out.aiMissing.length, out.errors.length], [1, 1, 1], JSON.stringify(how));
+	}
+	assert.equal(env.results.length, 0);
+	// onRetry: a second place for the retry line (the start window)
+	let n = 0;
+	env.context.fetch = async () => (++n === 1 ? reply(529, {}) : reply(401, {}));
+	await ZB.main.run([item], { targets: ["obsidian"], ai: "missing", ownResult: true, onRetry: t => retries.push(t) });
+	assert.equal(retries.length, 1);
+	assert.match(retries[0], /^AI 服務暫時無法使用（529），\d+ 秒後重試（1\/4）…$/);
+
+	// 重新產生 with a note from before: it is still there, and that is said
+	env.context.fetch = aiFetch(env.log);
+	await ZB.main.run([item], { targets: ["obsidian"], ai: "missing" });
+	let before = aiNotes(env, item);
+	assert.equal(before.length, 1);
+	env.context.fetch = async () => reply(401, {});
+	await ZB.main.run([item], { targets: ["obsidian"], ai: "regenerate" });
+	assert.deepEqual(aiNotes(env, item), before);
+	assert.ok(env.progressLines.some(l => /AI 筆記沒有重寫，原本的還在：Claude 不接受這組 key/.test(l.text)));
+	assert.equal(env.results.length, 1);
+	let retried = null;
+	env.context.fetch = async (url) => { retried = url; return aiFetch(env.log)(url, { body: "{}" }); };
+	await env.results[0].retry();
+	assert.ok(retried, "再試一次 writes it again, though there is one");
+
+	// Nowhere to write but the AI note
+	let bare = await setup();
+	bare.context.fetch = async () => reply(401, {});
+	bare.ZB.main.runtime.showResult = async () => {};
+	let out = await bare.ZB.main.run([paper(bare)], { targets: ["obsidian"], ai: "missing" });
+	assert.deepEqual([out.ok, out.failed.length, out.aiMissing.length], [0, 1, 0]);
+	assert.match(out.errors[0], /^AI 筆記：Claude 不接受這組 key/);
+});
+
+test("Notion fails and the AI, too: both reasons; the sync after it doesn't wait for the window", async () => {
+	let env = await failingAI((n, url) => { throw new TypeError("NetworkError"); }, NOTION);
+	env.ZB.main.runtime.showResult = info => new Promise(() => { env.results.push(info); });
+	let [item] = papers(env, 1);
+	let out = await env.ZB.main.run([item], { targets: ["notion", "obsidian"], ai: "missing" });
+	assert.deepEqual([out.ok, out.failed.length, out.written], [0, 1, 1]);
+	assert.match(out.errors[0], /AI 筆記：連不上 Claude/);
+	assert.match(out.errors[0], /Notion：連不上 Notion/);
+	assert.equal(env.results.length, 1);
+	assert.equal((await env.ZB.main.run([item], { targets: ["obsidian"], ai: "none" })).ok, 1);
+});
+
+test("網頁版 AI: an answer saved while the notes folder is gone is kept in Zotero, and not called synced", async () => {
+	let env = await goneFolder();
+	let item = paper(env);
+	let out = await env.ZB.main.saveManualNote(item, AI_MD);
+	assert.equal(out.synced, false);
+	assert.equal(aiNotes(env, item).length, 1);
+	env.again = true;
+	env.picked = path.join(env.home, "moved");
+	assert.equal((await env.ZB.main.saveManualNote(item, AI_MD)).synced, true);
+	assert.equal(fs.existsSync(env.gone), false);
+});
+
+// ---------- 1.5.2, after the review ----------
+
+test("makeNotesDir: throws only inside the notes folder that is gone, whatever the slashes and capitals; a sibling with a longer name is another folder", async () => {
+	let env = await goneFolder();
+	let { main } = env.ZB;
+	await assert.rejects(main.makeNotesDir(path.join(env.gone, "40 寫作")), e => e.code === "folder-missing" && e.message === GONE(env.gone));
+	assert.equal(fs.existsSync(path.dirname(env.gone)), false);
+	await main.makeNotesDir(env.gone + " 2");
+	assert.ok(fs.existsSync(env.gone + " 2"));
+	fs.mkdirSync(env.gone, { recursive: true });
+	await main.makeNotesDir(path.join(env.gone, "a", "b"));
+	assert.ok(fs.existsSync(path.join(env.gone, "a", "b")));
+
+	let inside = main.insideFolder;
+	assert.equal(inside("/n/Notes", "/n/notes/a"), false, "Linux");
+	assert.equal(inside("", "/n/notes/a"), false);
+	assert.equal(inside("/n/notes/", "/n/notes"), true);
+	env.Zotero.isWin = true;
+	assert.equal(inside("C:\\Notes", "c:/notes/Reviews"), true);
+	assert.equal(inside("C:\\Notes", "C:\\Notes 2\\Reviews"), false);
+	assert.equal(inside("E:\\", "E:\\Reviews"), true);
+	env.Zotero.isWin = false;
+	env.Zotero.isMac = true;
+	assert.equal(inside("/Volumes/USB/筆記", "/volumes/usb/筆記/a"), true);
+	assert.equal(inside("/Users/a/Caf\u00e9", "/Users/a/Cafe\u0301/x"), true);
+});
+
+test("every writer into the notes folder uses makeNotesDir: a plain makeDirectory with ancestors only where the folder is ZotMax's own or was just picked", () => {
+	let found = [];
+	for (let f of fs.readdirSync(path.join(ROOT, "content")).filter(f => f.endsWith(".js"))) {
+		for (let line of fs.readFileSync(path.join(ROOT, "content", f), "utf8").split("\n")) {
+			if (/makeDirectory\(/.test(line) && !/createAncestors: false/.test(line)) found.push(`${f}: ${line.trim()}`);
+		}
+	}
+	assert.deepEqual(found.sort(), [
+		"fulltext.js: await IOUtils.makeDirectory(cacheDir(), { createAncestors: true, ignoreExisting: true });",
+		"main.js: await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });",
+		"main.js: await IOUtils.makeDirectory(folder, { createAncestors: true, ignoreExisting: true });",
+		"search-log.js: await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });",
+	]);
+});
+
+test("the notes folder goes while the AI writes, with pictures of annotations: nothing is copied, nothing creates it", async () => {
+	let env = await goneFolder();
+	fs.mkdirSync(env.gone, { recursive: true });
+	let png = path.join(env.home, "a.png");
+	fs.writeFileSync(png, "png");
+	env.ZB.images.collect = async () => ({ export: true, entries: [{ name: "IMG.png", path: png, annotation: { key: "ANN1" } }], messages: [] });
+	let ai = aiFetch(env.log);
+	env.context.fetch = async (url, init) => {
+		fs.rmSync(env.gone, { recursive: true, force: true });
+		return ai(url, init);
+	};
+	let out = await env.ZB.main.run([paper(env)], { targets: ["obsidian"], ai: "missing" });
+	assert.equal(out.ok, 0);
+	assert.match(out.errors[0], /找不到筆記資料夾/);
+	assert.equal(fs.existsSync(env.gone), false);
+});
+
+test("notes folder gone, what is written beside a sync: the search log keeps its entry in the Zotero data folder, 首頁 and 概念卡片 wait", async () => {
+	let env = await goneFolder();
+	env.Zotero.DataDirectory = { dir: env.home };
+	env.Zotero.Libraries.userLibraryID = 1;
+	await env.ZB.searchLog.autoDraft(null, { origin: "pubmed-watch", database: "PubMed", query: "x", sentQuery: "x", hits: 3, date: "2026-01-01" });
+	assert.equal((await env.ZB.searchLog.read(null)).entries.length, 1);
+	assert.deepEqual(env.descriptions, [], "no word about it in the background");
+	let settings = await env.ZB.main.readSettings();
+	assert.equal(await env.ZB.dashboard.update(settings), null);
+	assert.equal(await env.ZB.concepts.update(settings), null);
+	assert.equal(fs.existsSync(env.gone), false);
+	// A press on 匯出 asks
+	assert.equal(await env.ZB.searchLog.exportPrismaS(null), null);
+	assert.deepEqual(env.folderAsked.map(q => [q.title, q.decline]), [["ZotMax：匯出 PRISMA-S 草稿", "先不用"]]);
+	assert.equal(fs.existsSync(env.gone), false);
+	assert.deepEqual(env.errors, []);
+});
+
+test("notes folder gone, commands with an AI call or long work: asked first, once for several collections; 先不用 stops there", async () => {
+	let env = await goneFolder();
+	let { ZB } = env;
+	let items = papers(env, 2);
+	let col = (id, name) => ({ id, key: `COLL${id}`, name, libraryID: 1, getChildItems: () => items, getChildCollections: () => [] });
+	let [a, b] = [col(1, "A"), col(2, "B")];
+	ZB.adapter.itemsInCollection = () => items;
+	ZB.adapter.collectionPath = c => c.name;
+	let titles = () => env.folderAsked.splice(0).map(q => q.title);
+	ZB.reviewDraft.runtime.ask = () => assert.fail("no options before the question about the folder");
+	await ZB.reviewDraft.run(items, null, {});
+	assert.deepEqual(titles(), ["ZotMax：文獻探討草稿"]);
+	assert.equal(await ZB.screening.generateReport(a), null);
+	assert.deepEqual(titles(), ["ZotMax：PRISMA 與證據表"]);
+	ZB.screening.generateReport = () => assert.fail("declined for all of them");
+	let prisma = ZB.commands.get("prisma");
+	assert.equal(await prisma.run({ surface: "collection", collections: [a, b] }), null);
+	assert.deepEqual(titles(), ["ZotMax：PRISMA 與證據表"]);
+	assert.equal(await ZB.pico.exportTable(items, {}, { dialog: () => assert.fail("no window") }), null);
+	assert.deepEqual(titles(), ["PICO 表"]);
+	ZB.searchValidation.runtime.dialog = () => assert.fail("no window");
+	assert.equal(await ZB.searchValidation.open(a), null);
+	assert.deepEqual(titles(), ["ZotMax：檢索驗證"]);
+	ZB.draftCheck.runtime.dialog = () => assert.fail("no window");
+	assert.equal(await ZB.draftCheck.open(), null);
+	assert.deepEqual(titles(), ["ZotMax：草稿綜整健檢"]);
+	assert.equal(AI_CALLS(env), 0);
+	assert.equal(fs.existsSync(env.gone), false);
+
+	// GRADE: rating goes on; the export says why it can't
+	let table = ZB.grade.emptyTable();
+	let rated = 0;
+	let dialog = () => (rated++, { table, exportNow: rated > 1 });
+	assert.ok((await ZB.grade.open(null, { dialog })).saved);
+	assert.match(env.folderAsked[0].text, /按「先不用」也能評等和儲存，找到資料夾以後再匯出表格。$/);
+	assert.deepEqual(titles(), ["ZotMax：GRADE"]);
+	assert.equal((await ZB.grade.open(null, { dialog })).result, undefined);
+	assert.equal(env.descriptions.at(-1), `匯出失敗：${GONE(env.gone)}`);
+	assert.equal(fs.existsSync(env.gone), false);
+});
+
+test("notes folder gone, Notion set, an ended AI batch and a resumed list: Notion now, the files stay on the list and are written when the folder is back", async () => {
+	let env = await goneFolder({ prefs: NOTION });
+	let { main } = env.ZB;
+	let pages = [];
+	bothFetch(env, pages);
+	let old = paper(env, { title: "Old" });
+	let items = papers(env, 2);
+	let ref = i => `1/${i.key}`;
+	main.addPendingFailures([ref(old)], { targets: ["obsidian"], ai: "reuse" });
+	let out = await main.run(items, { targets: ["notion", "obsidian"], ai: "reuse", unasked: true });
+	assert.deepEqual([out.ok, out.folderMissing, pages.length], [2, true, 2]);
+	assert.deepEqual(env.folderAsked, []);
+	assert.deepEqual([...main.readPendingBatch().failed].sort(), [old, ...items].map(ref).sort(), "with the older one");
+	assert.ok(env.descriptions.some(d => /這次只同步到 Notion。$/.test(d)));
+	assert.ok(env.descriptions.some(d => /要接續：工具 → 繼續未完成的 ZotMax 同步（3 筆）/.test(d)), env.descriptions.join("\n"));
+	assert.doesNotMatch(env.descriptions.join(), /接上以後會自己繼續/);
+
+	await main.resumeBatch();
+	assert.equal(env.folderAsked.length, 1);
+	assert.equal(main.readPendingBatch().failed.length, 3, "先不同步: still owed");
+	assert.equal(fs.existsSync(env.gone), false);
+
+	fs.mkdirSync(env.gone, { recursive: true });
+	await main.resumeBatch();
+	assert.equal(main.readPendingBatch(), null);
+	assert.equal(filesIn(env.gone).filter(f => /^Smith 2020 - .*\.md$/.test(f)).length, 3, filesIn(env.gone).join("\n"));
+	assert.equal(AI_CALLS(env), 0);
+});
+
+test("notes folder gone, 建造星球: the islands are built in Zotero; the message says the topic page waits, and nothing creates the folder", async () => {
+	let env = await goneFolder();
+	let { ZB } = env;
+	let items = papers(env, 4);
+	for (let [i, item] of items.entries()) {
+		item.tags = [i < 2 ? "exercise" : "education"];
+		item.inCollection = () => false;
+		item.addToCollection = () => {};
+	}
+	let n = 0;
+	env.Zotero.Collection = class { async saveTx() { this.id = ++n; this.key = `ISLAND${n}`; } };
+	let said = [];
+	Object.assign(ZB.planetBuild.runtime, { ask: init => init.islands, notify: t => said.push(t) });
+	let out = await ZB.planetBuild.run({ id: 9, key: "TOPIC", name: "跌倒", libraryID: 1, getChildItems: () => items });
+	assert.equal(out.created, 2);
+	assert.equal(said.length, 1);
+	assert.ok(said[0].endsWith(`${GONE(env.gone)}找到資料夾、再同步一次，主題頁才會更新。`), said[0]);
+	assert.equal(fs.existsSync(env.gone), false);
+	assert.deepEqual(env.errors, []);
+});
+
+/** The one-minute look for a folder that is back, called by hand. */
+function polls(env) {
+	let real = env.context.setTimeout;
+	env.context.setTimeout = (fn, ms, ...args) => {
+		if (ms !== 60000) return real(fn, ms, ...args);
+		env.poll = fn;
+		return null;
+	};
+	return async () => {
+		let fn = env.poll;
+		env.poll = null;
+		fn();
+		for (let i = 0; i < 40; i++) await new Promise(r => setTimeout(r, 5));
+	};
+}
+
+test("auto-sync while the notes folder is gone: the changed papers are remembered, over a restart too, and written once it is back", async () => {
+	let env = await goneFolder({ prefs: { [P + "autoSync"]: true } });
+	let poll = polls(env);
+	fs.mkdirSync(env.gone, { recursive: true });
+	let item = paper(env);
+	let AUTO = { targets: ["notion", "obsidian"], ai: "reuse", silent: true, background: true };
+	await env.ZB.main.run([item], { targets: ["obsidian"], ai: "none" });
+	let note = () => fs.readFileSync(path.join(env.gone, "Smith 2020 - Falls in elders.md"), "utf8");
+	fs.renameSync(env.gone, env.gone + "-off");
+	item.fields.abstractNote = "CHANGED";
+	await env.ZB.main.run([item], AUTO);
+	assert.deepEqual(JSON.parse(env.prefStore[P + "autoSync.missed"]), { items: [`1/${item.key}`], deleted: [] });
+	await poll();
+	assert.equal(typeof env.poll, "function", "not back: looked at again");
+	assert.equal(fs.existsSync(env.gone), false);
+	fs.renameSync(env.gone + "-off", env.gone);
+	await poll();
+	assert.match(note(), /CHANGED/);
+	assert.equal(env.prefStore[P + "autoSync.missed"], "");
+	assert.equal(env.poll, null);
+	assert.equal(AI_CALLS(env), 0);
+
+	// Deleted meanwhile: the note gets its mark then
+	fs.renameSync(env.gone, env.gone + "-off");
+	await env.ZB.main.archiveItems([`library/${item.key}`], { background: true });
+	fs.renameSync(env.gone + "-off", env.gone);
+	item.deleted = true;
+	await poll();
+	item.deleted = false;
+	assert.notEqual(note().indexOf("deleted"), -1);
+	assert.equal(env.prefStore[P + "autoSync.missed"], "");
+	// 撤稿提醒 has a list of its own
+	fs.renameSync(env.gone, env.gone + "-off");
+	await env.ZB.main.refreshNotes([item]);
+	assert.equal(env.prefStore[P + "autoSync.missed"], "");
+	assert.deepEqual(env.errors, []);
+
+	// Zotero was closed in between: the next start looks again
+	let next = await setup({ prefs: { [P + "autoSync.missed"]: JSON.stringify({ items: ["1/A"], deleted: [] }) } });
+	assert.equal(next.prefStore[P + "autoSync.missed"], JSON.stringify({ items: ["1/A"], deleted: [] }));
+});
+
+test("trashed and restored while the notes folder is gone: neither the Notion page nor the note is marked deleted", async () => {
+	let env = await goneFolder({ prefs: { ...NOTION, [P + "autoSync"]: true } });
+	let poll = polls(env);
+	fs.mkdirSync(env.gone, { recursive: true });
+	let pages = [];
+	let trashed = [];
+	bothFetch(env, pages);
+	let answer = env.context.fetch;
+	env.context.fetch = (url, init) => {
+		if (init && init.body && JSON.parse(init.body).in_trash === true) trashed.push(url);
+		return answer(url, init);
+	};
+	env.Zotero.Libraries.userLibraryID = 1;
+	let item = paper(env);
+	await env.ZB.main.run([item], { targets: ["notion", "obsidian"], ai: "none" });
+	let note = () => fs.readFileSync(path.join(env.gone, filesIn(env.gone).find(f => /Falls in elders\.md$/.test(f))), "utf8");
+	let key = env.ZB.adapter.zoteroKeyFor(item.libraryID, item.key);
+
+	fs.renameSync(env.gone, env.gone + "-off");
+	item.deleted = true;
+	await env.ZB.main.archiveItems([key], { background: true });
+	let told = trashed.length;
+	item.deleted = false;
+	fs.renameSync(env.gone + "-off", env.gone);
+	await poll();
+	assert.equal(trashed.length, told);
+	assert.doesNotMatch(note(), /已刪除|zotero_deleted/);
+	assert.equal(env.prefStore[P + "autoSync.missed"], "");
+
+	// Still in the trash: the note is marked, Notion was told before
+	fs.renameSync(env.gone, env.gone + "-off");
+	item.deleted = true;
+	await env.ZB.main.archiveItems([key], { background: true });
+	told = trashed.length;
+	fs.renameSync(env.gone + "-off", env.gone);
+	await poll();
+	assert.equal(trashed.length, told);
+	assert.match(note(), /已刪除/);
+});
+
+test("auto-sync turned off while the notes folder is gone: nothing is written later", async () => {
+	let env = await goneFolder({ prefs: { [P + "autoSync"]: true } });
+	let poll = polls(env);
+	await env.ZB.main.run([paper(env)], { targets: ["obsidian"], ai: "reuse", silent: true, background: true });
+	assert.notEqual(env.prefStore[P + "autoSync.missed"], "");
+	env.prefStore[P + "autoSync"] = false;
+	fs.mkdirSync(env.gone, { recursive: true });
+	await poll();
+	assert.deepEqual(filesIn(env.gone), []);
+	assert.equal(env.prefStore[P + "autoSync.missed"], "");
+	assert.equal(env.poll, null);
+});
+
+test("a new Zotero that is still getting its citation styles: the sync waits once, not for ever, and a later one has the reference", async () => {
+	let env = await goneFolder();
+	fs.mkdirSync(env.gone, { recursive: true });
+	env.ZB.adapter.stylesWait.ms = 30;
+	let loaded;
+	let asked = 0;
+	env.Zotero.Styles.init = () => { asked++; return new Promise(resolve => loaded = resolve); };
+	env.Zotero.Styles.get = () => ({ getCiteProc: () => ({}) });
+	env.Zotero.Cite = { makeFormattedBibliographyOrCitationList: () => "Smith (2020). THE REFERENCE." };
+	let items = papers(env, 2);
+	let text = () => filesIn(env.gone).filter(f => /Paper \d\.md$/.test(f)).map(f => fs.readFileSync(path.join(env.gone, f), "utf8"));
+	assert.equal((await env.ZB.main.run(items, { targets: ["obsidian"], ai: "none" })).ok, 2);
+	assert.equal(asked, 1);
+	assert.equal(text().filter(t => t.includes("THE REFERENCE")).length, 0);
+	loaded();
+	await new Promise(r => setTimeout(r, 5));
+	await env.ZB.main.run(items, { targets: ["obsidian"], ai: "none" });
+	assert.equal(text().filter(t => t.includes("THE REFERENCE")).length, 2);
+});
+
+test("文獻探討草稿 whose folder goes away while the AI writes is kept as a Zotero note", async () => {
+	let env = await goneFolder();
+	fs.mkdirSync(env.gone, { recursive: true });
+	let items = papers(env, 2);
+	let related = [];
+	env.Zotero.Item.prototype.addRelatedItem = item => related.push(item);
+	env.ZB.reviewDraft.runtime.ask = () => ({ outline: "a", question: "q" });
+	env.context.fetch = async () => {
+		fs.rmSync(env.gone, { recursive: true, force: true });
+		return reply(200, { stop_reason: "end_turn", content: [{ type: "text", text: "# x\n\nThe paid draft." }], usage: { input_tokens: 1, output_tokens: 1 } });
+	};
+	let out = await env.ZB.reviewDraft.run(items, null, {});
+	assert.deepEqual([...out.outputs], ["Zotero 筆記"]);
+	assert.equal(out.errors.length, 1);
+	assert.equal(fs.existsSync(env.gone), false);
+	let notes = [...env.items.values()].filter(i => i.itemType === "note" && /The paid draft/.test(i.getNote()));
+	assert.equal(notes.length, 1);
+	assert.deepEqual(related, items);
+});
+
+test("auto-sync, Notion set or the folder gone in the middle: the file half is remembered as well", async () => {
+	let env = await goneFolder({ prefs: NOTION });
+	polls(env);
+	bothFetch(env, []);
+	let AUTO = { targets: ["notion", "obsidian"], ai: "reuse", silent: true, background: true };
+	let items = papers(env, 2);
+	assert.equal((await env.ZB.main.run([items[0]], AUTO)).ok, 1);
+	fs.mkdirSync(env.gone, { recursive: true });
+	let collect = env.ZB.images.collect;
+	env.ZB.images.collect = async (...args) => {
+		fs.rmSync(env.gone, { recursive: true, force: true });
+		return collect(...args);
+	};
+	await env.ZB.main.run([items[1]], AUTO);
+	assert.deepEqual(JSON.parse(env.prefStore[P + "autoSync.missed"]).items, items.map(i => `1/${i.key}`));
+});
+
+test("再試一次 does the papers of its own window; the rest of an older list stays listed", async () => {
+	let env = await failingAI(() => reply(401, {}));
+	let { main } = env.ZB;
+	let items = papers(env, 4);
+	await main.run(items, { targets: ["obsidian"], ai: "missing" });
+	await main.run([items[0]], { targets: ["obsidian"], ai: "missing" });
+	assert.equal(main.readPendingBatch().failed.length, 4);
+	env.context.fetch = aiFetch(env.log);
+	await env.results.at(-1).retry();
+	assert.equal(AI_CALLS(env), 1);
+	assert.deepEqual([...main.readPendingBatch().failed], items.slice(1).map(i => `1/${i.key}`));
+});
+
+test("重新產生, the AI note is written and Notion fails: 再試一次 and 繼續未完成的同步 never pay for it again", async () => {
+	let env = await failingAI(() => null, NOTION);
+	let calls = 0;
+	let ai = aiFetch(env.log);
+	let down = async (url, init) => {
+		if (!url.includes("anthropic")) return reply(401, {});
+		// The third paper's AI note fails
+		if (++calls % 3 === 0) return reply(400, { error: { message: "prompt is too long" } });
+		return ai(url, init);
+	};
+	env.context.fetch = down;
+	let items = papers(env, 3);
+	await env.ZB.main.run(items, { targets: ["notion", "obsidian"], ai: "regenerate" });
+	assert.equal(calls, 3);
+	let { action } = env.ZB.main.readPendingBatch();
+	assert.deepEqual([action.ai, { ...action.aiOf }], ["regenerate", { [`1/${items[0].key}`]: "missing", [`1/${items[1].key}`]: "missing" }]);
+	calls = 0;
+	await env.results[0].retry();
+	assert.equal(calls, 1, "only the one whose AI note failed");
+	await env.ZB.main.resumeBatch();
+	assert.equal(calls, 1, "written by now");
+});
+
+test("a later sync of the same papers closes the result window, so its 再試一次 can't pay again", async () => {
+	let env = await failingAI(() => reply(401, {}));
+	let closed = 0;
+	env.ZB.report.closeResult = () => closed++;
+	let items = papers(env, 3);
+	await env.ZB.main.run(items.slice(0, 2), { targets: ["obsidian"], ai: "regenerate" });
+	assert.equal(closed, 0);
+	env.context.fetch = aiFetch(env.log);
+	await env.ZB.main.run([items[2]], { targets: ["obsidian"], ai: "missing" });
+	assert.equal(closed, 0, "about other papers: stays open");
+	await env.ZB.main.resumeBatch();
+	assert.equal(closed, 1);
+});
+
+test("a failed 重新產生 with notes from before: every text says they are still there, none promises that a sync adds them", async () => {
+	let env = await failingAI(() => null);
+	let items = papers(env, 2);
+	env.context.fetch = aiFetch(env.log);
+	await env.ZB.main.run(items, { targets: ["obsidian"], ai: "missing" });
+	env.context.fetch = async () => reply(401, {});
+	env.descriptions.length = 0;
+	await env.ZB.main.run(items, { targets: ["obsidian"], ai: "regenerate" });
+	assert.ok(env.descriptions.includes("完成 2 筆，2 筆的 AI 筆記沒有重寫，原本的還在"), env.descriptions.join("\n"));
+	assert.doesNotMatch(env.descriptions.join(), /就會補上|還沒有 AI 初稿/);
+	let text = env.ZB.report.resultText(env.results[0]);
+	assert.equal(text.heading, "筆記存好了，2 篇的 AI 筆記沒有重寫");
+	assert.deepEqual([...text.groups].map(g => g.title), ["畫線和筆記存好了，AI 筆記沒有重寫，原本的還在（2 篇）"]);
+	assert.equal(env.results[0].aiKept, 2);
+});
+
+test("one paper whose AI draft fails joins 繼續未完成的同步; an older list keeps its own AI choice; a sync that works takes it off", async () => {
+	let env = await failingAI(() => reply(401, {}));
+	let { main } = env.ZB;
+	let [one, other] = papers(env, 2);
+	main.addPendingFailures([`1/${other.key}`], { targets: ["obsidian"], ai: "reuse" });
+	await main.run([one], { targets: ["obsidian"], ai: "missing" });
+	let list = main.readPendingBatch();
+	assert.deepEqual([...list.failed], [`1/${other.key}`, `1/${one.key}`]);
+	assert.deepEqual([list.action.ai, { ...list.action.aiOf }], ["reuse", { [`1/${one.key}`]: "missing" }]);
+	assert.equal(env.results[0].resumable, true);
+	// 同步但不呼叫 AI: the draft is still owed
+	await main.run([one], { targets: ["obsidian"], ai: "reuse" });
+	assert.equal(main.readPendingBatch().failed.length, 2);
+	env.context.fetch = aiFetch(env.log);
+	await main.run([one], { targets: ["obsidian"], ai: "missing" });
+	assert.deepEqual([...main.readPendingBatch().failed], [`1/${other.key}`]);
+	await main.resumeBatch();
+	assert.equal(AI_CALLS(env), 1, "no AI for the paper that was synced without");
+	assert.equal(main.readPendingBatch(), null);
+	// The start window says it itself
+	env.context.fetch = async () => reply(401, {});
+	await main.run([other], { targets: ["obsidian"], ai: "missing", ownResult: true });
+	assert.equal(main.readPendingBatch(), null);
+});

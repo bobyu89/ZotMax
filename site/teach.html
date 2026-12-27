@@ -55,14 +55,17 @@
   body { font-size: 10.5pt; line-height: 1.5; background: #fff; }
   .mast-in, main.teach { padding: 0; max-width: none; }
   .mast .brand::after { content: "bobyu89.github.io/ZotMax"; font-weight: 400; font-size: 10pt; }
-  .teach { gap: 12pt; padding-top: 8pt; }
+  .teach { gap: 10pt; padding-top: 6pt; }
   .teach h1 { font-size: 22pt; } .teach h2 { font-size: 14pt; }
   .rule { font-size: 12pt; padding: 7pt 0; }
-  .before { grid-template-columns: 1.15fr 1fr; gap: 0 20pt; }
+  .before { grid-template-columns: 1.6fr 1fr; gap: 0 18pt; }
   .before section { gap: 5pt; }
-  .msg { padding: 7pt 9pt; }
-  .plan, .plan tbody th, .plan thead th { font-size: 10.5pt; }
-  .plan th, .plan td { padding: 6pt 8pt; }
+  .msg { padding: 6pt 9pt; }
+  .before, .plan { line-height: 1.4; }
+  .files li { padding: 1pt 0; }
+  .plan, .plan tbody th, .plan thead th { font-size: 10pt; }
+  .plan th, .plan td { padding: 4pt 7pt; }
+  .plan thead th:nth-child(2) { width: 33%; } .plan thead th:nth-child(3) { width: 27%; }
   .plan thead th, .goal td, .goal th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .btn { display: none; }
   a { color: #000; }
@@ -94,7 +97,7 @@
   <div class="before">
     <section aria-labelledby="h-send-zh">
       <h2 id="h-send-zh">上課前兩天傳給學生</h2>
-      <p class="msg" id="msg-zh">上課前請先做兩件事：① 到 bobyu89.github.io/ZotMax 做第 1 步，裝好 Zotero，打開一次。② 帶一篇跟你題目有關的論文 PDF。其他的上課一起做。打開 Zotero 時，瀏覽器可能跳出請你註冊的網頁，關掉就好，先不用註冊任何帳號。</p>
+      <p class="msg" id="msg-zh">上課前請先做兩件事：① 到 bobyu89.github.io/ZotMax 做第 1 步，裝好 Zotero，打開一次。② 看 Zotero 的版本：按「說明」→「關於 Zotero」（Mac：左上角「Zotero」→「關於 Zotero」）。上課需要 10 或 11。比較舊，就照第 1 步下載，裝上去，原來的論文都會留著。上課請帶：裝好 Zotero 的那台電腦、充電器、一篇跟你題目有關的論文 PDF。其他的上課一起做。打開 Zotero 時，瀏覽器可能跳出請你註冊的網頁，關掉就好，先不用註冊任何帳號。</p>
       <button type="button" class="btn" data-copy="msg-zh" data-done="已複製" data-failed="按 Ctrl 或 ⌘ + C 複製" aria-live="polite" hidden>複製這段話</button>
     </section>
     <section aria-labelledby="h-usb-zh">
@@ -116,13 +119,14 @@
     <table class="plan">
       <thead><tr><th scope="col">分鐘</th><th scope="col">老師</th><th scope="col">學生</th><th scope="col">做到這樣才往下</th></tr></thead>
       <tbody>
-          <tr><th scope="row">上課前</th><td data-h="老師">還沒裝 Zotero 的人用 USB 裝</td><td data-h="學生">安裝</td><td data-h="做到這樣才往下">Zotero 打得開</td></tr>
+          <tr><th scope="row">上課前</th><td data-h="老師">還沒裝，或版本太舊的人，用 USB 裝</td><td data-h="學生">安裝</td><td data-h="做到這樣才往下">打得開 Zotero 10 或 11</td></tr>
           <tr><th scope="row">0–2</th><td data-h="老師">放<a href="./?lang=zh#video">影片</a></td><td data-h="學生">看</td><td data-h="做到這樣才往下">–</td></tr>
           <tr><th scope="row">2–7</th><td data-h="老師">投影<a href="./?lang=zh#install">第 3 步</a>，做一次</td><td data-h="學生">下載、安裝</td><td data-h="做到這樣才往下">每個人都看到 ZotMax 的視窗</td></tr>
           <tr class="goal"><th scope="row">7–10</th><td data-h="老師">「選一篇 PDF…」；沒帶的用練習論文</td><td data-h="學生">按一顆按鈕</td><td data-h="做到這樣才往下"><strong><span class="tick" aria-hidden="true">✓</span> 每個螢幕都有綠色的勾</strong></td></tr>
           <tr><th scope="row">10–15</th><td data-h="老師">走一圈；先做好的人幫隔壁</td><td data-h="學生">打開 PDF，劃一句，按「同步」</td><td data-h="做到這樣才往下">右側「我的劃線」看得到那一句</td></tr>
           <tr><th scope="row">15–35 <br><small>選做</small></th><td data-h="老師">放「申請 key」影片，再投影<a href="start.html?lang=zh#key">步驟</a>，一起做</td><td data-h="學生">申請 key，貼上，寫一篇初稿</td><td data-h="做到這樣才往下">15 分鐘還沒接上的人，改用<a href="start.html?lang=zh#without-key">網頁版</a></td></tr>
           <tr><th scope="row">35–40 <br><small>選做</small></th><td data-h="老師">「挑一句，回原文找」</td><td data-h="學生">核對一句</td><td data-h="做到這樣才往下">每個人說得出一句對或不對</td></tr>
+          <tr><th scope="row">下課前 <br><small>學校電腦</small></th><td data-h="老師">有接 AI 的人都要清掉 key（<a href="start.html?lang=zh#keep-safe">怎麼清</a>）</td><td data-h="學生">清空 ZotMax 設定裡的 key，再到瀏覽器登出 OpenRouter</td><td data-h="做到這樣才往下">key 那一格是空的，也登出了</td></tr>
       </tbody>
     </table>
     <p class="aside">卡住的人看<a href="start.html?lang=zh">一步一步做</a>，每一步都有圖。時間不夠，申請 key 可以當回家功課。下一次上課，或讓學生自己做，用<a href="lessons.html?lang=zh">七堂圖解課</a>。想練習評讀，用<a href="classroom.html?lang=zh">課堂練習</a>，不用安裝，手機也能做（<a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/classroom.md">怎麼帶</a>）。</p>
@@ -151,7 +155,7 @@
   <div class="before">
     <section aria-labelledby="h-send-en">
       <h2 id="h-send-en">Send this two days before class</h2>
-      <p class="msg" id="msg-en">Before class, please do two things: ① Go to bobyu89.github.io/ZotMax, do step 1 (install Zotero) and open it once. ② Bring one paper on your topic as a PDF. We do everything else in class. When Zotero opens, a web page may ask you to register: just close it. You don’t need any account yet.</p>
+      <p class="msg" id="msg-en">Before class, please do two things: ① Go to bobyu89.github.io/ZotMax, do step 1 (install Zotero) and open it once. ② Check the version: choose Help → About Zotero (Mac: Zotero → About Zotero). For class you need 10 or 11. If yours is older, download it as in step 1 and install it over the old one. Your papers stay. Bring to class: the computer you installed Zotero on, its charger, and one paper on your topic as a PDF. We do everything else in class. When Zotero opens, a web page may ask you to register: just close it. You don’t need any account yet.</p>
       <button type="button" class="btn" data-copy="msg-en" data-done="Copied" data-failed="Press Ctrl or ⌘ + C to copy" aria-live="polite" hidden>Copy this message</button>
     </section>
     <section aria-labelledby="h-usb-en">
@@ -173,13 +177,14 @@
     <table class="plan">
       <thead><tr><th scope="col">Minutes</th><th scope="col">Teacher</th><th scope="col">Students</th><th scope="col">Go on when</th></tr></thead>
       <tbody>
-          <tr><th scope="row">Before class</th><td data-h="Teacher">USB stick for anyone without Zotero</td><td data-h="Students">Install</td><td data-h="Go on when">Zotero opens</td></tr>
+          <tr><th scope="row">Before class</th><td data-h="Teacher">USB stick for anyone without Zotero, or with an old one</td><td data-h="Students">Install</td><td data-h="Go on when">Zotero 10 or 11 opens</td></tr>
           <tr><th scope="row">0–2</th><td data-h="Teacher">Play the <a href="./?lang=en#video">video</a></td><td data-h="Students">Watch</td><td data-h="Go on when">–</td></tr>
           <tr><th scope="row">2–7</th><td data-h="Teacher">Show <a href="./?lang=en#install">step 3</a> once on the projector</td><td data-h="Students">Download, install</td><td data-h="Go on when">Everyone sees the ZotMax window</td></tr>
           <tr class="goal"><th scope="row">7–10</th><td data-h="Teacher">“Choose a PDF…”; no PDF: the practice paper</td><td data-h="Students">Press one button</td><td data-h="Go on when"><strong><span class="tick" aria-hidden="true">✓</span> A green check on every screen</strong></td></tr>
           <tr><th scope="row">10–15</th><td data-h="Teacher">Walk round; those who are done help a neighbour</td><td data-h="Students">Open the PDF, highlight, press Sync</td><td data-h="Go on when">The sentence is under “My highlights”</td></tr>
           <tr><th scope="row">15–35 <br><small>optional</small></th><td data-h="Teacher">Play the video “Get a key”, then show the <a href="start.html?lang=en#key">steps</a> and do them together</td><td data-h="Students">Get a key, paste it, draft one note</td><td data-h="Go on when">Not connected after 15 minutes: use an <a href="start.html?lang=en#without-key">AI website</a> instead</td></tr>
           <tr><th scope="row">35–40 <br><small>optional</small></th><td data-h="Teacher">“Pick one sentence, find it in the paper”</td><td data-h="Students">Check one sentence</td><td data-h="Go on when">Everyone can say whether it was right</td></tr>
+          <tr><th scope="row">Before leaving <br><small>school computer</small></th><td data-h="Teacher">Everyone who connected AI removes the key (<a href="start.html?lang=en#keep-safe">how</a>)</td><td data-h="Students">Empty the key box in ZotMax’s settings, sign out of OpenRouter</td><td data-h="Go on when">The key box is empty; signed out</td></tr>
       </tbody>
     </table>
     <p class="aside">If someone is stuck, use <a href="start.html?lang=en">Step by step</a>: a picture for every step. Short of time? Getting a key can be homework. For the next class, or for students on their own, there are <a href="lessons.html?lang=en">seven illustrated lessons</a>. To practise appraisal, use the <a href="classroom.html?lang=en">practice exercise</a>: nothing to install, and it works on a phone (<a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/classroom.md">how to teach with it</a>).</p>

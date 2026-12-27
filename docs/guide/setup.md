@@ -8,7 +8,7 @@
 
 ## 安裝
 
-安裝步驟和「卡住了？」都在[網站](https://bobyu89.github.io/ZotMax/?lang=zh#install)。[75 秒影片](https://bobyu89.github.io/ZotMax/?lang=zh#video)從安裝做到第一份筆記。想要每一步的圖，或跟著影片慢慢做，看[一步一步做](https://bobyu89.github.io/ZotMax/start.html?lang=zh#install)。需要 Zotero 10 或 11。之後 Zotero 會自動更新 ZotMax。
+安裝步驟和「卡住了？」都在[網站](https://bobyu89.github.io/ZotMax/?lang=zh#install)。[75 秒影片](https://bobyu89.github.io/ZotMax/?lang=zh#video)從安裝做到第一份筆記。想要每一步的圖，或跟著影片慢慢做，看[一步一步做](https://bobyu89.github.io/ZotMax/start.html?lang=zh#install)。需要 Zotero 10 或 11。看版本：按「說明」→「關於 Zotero」（Mac：左上角「Zotero」→「關於 Zotero」）。比較舊，就下載新的裝上去，原來的論文都會留著。之後 Zotero 會自動更新 ZotMax。
 
 要帶一班學生裝，看[給老師的一頁](https://bobyu89.github.io/ZotMax/teach.html?lang=zh)。
 
@@ -50,6 +50,7 @@ ZotMax 有完整的中文版和英文版：視窗、設定頁、右側面板、�
 
 - **一開始**：放在「文件」裡的「ZotMax 筆記」，做第一份筆記時才建立。電腦上剛好有一個 Obsidian vault 時，就放進那個 vault 的「Zotero」資料夾。視窗上寫著是哪裡，做之前可以換。
 - **換地方**：「開始使用 ZotMax」視窗 →「換地方」→ **換資料夾…**。做好的筆記留在原來的資料夾；下次同步會在新資料夾另寫一份，你在筆記裡自己打的字不會跟過去。
+- **資料夾不見了**：搬走、改名，或隨身碟、雲端硬碟還沒接上時，同步會先問你要「重新選資料夾」還是「先不同步」。見[常見問題](faq.md#常見問題與疑難排解)。
 - **其他設定**：設定 → ZotMax → 同步 →「筆記資料夾（Obsidian 或一般資料夾）」：選「Obsidian vault」或「一般資料夾（沒有 Obsidian）」，再填資料夾位置。
 - **兩台電腦**：用你自己的 GitHub 私人儲存庫同步筆記資料夾，見[用 GitHub 同步筆記](sync-github.md)。
 - **還沒設定時會問一次**：要寫檔案的功能（例如 PRISMA、進度報告、檢索日誌筆記）第一次用時跳出「…要存成 Markdown 檔，放在電腦裡的一個資料夾。你還沒有設定筆記位置：要用一般資料夾「文件／ZotMax 筆記」嗎？」，可以按「用這個資料夾」「選別的資料夾…」或「取消」。用「選別的資料夾…」選到的資料夾裡已經有 `.obsidian`（是 Obsidian vault）時，ZotMax 會把它記成「Obsidian vault」，不會改成一般資料夾。
@@ -153,6 +154,9 @@ ZotMax 有完整的中文版和英文版：視窗、設定頁、右側面板、�
 - 預設模型可以在設定頁改。
 - **全文最多送出字元數**：預設 150,000。超過會截斷，frontmatter 標 `fulltext_truncated: true`，也會告訴 AI 後段沒有提供。設成 0 表示只送摘要與註記，最省錢。
 - **自動重試**：API 暫時忙碌或網路中斷（HTTP 408／409／429／500／502／503／504、Claude 的 529）最多重試 4 次，間隔以指數退避並遵守 `retry-after`；金鑰錯誤（401）、請求錯誤（400）或模型拒絕處理不重試。
+- **最多等 5 分鐘**：一次請求等了 5 分鐘還沒有回答就停下來，不再重試。
+- **AI 用不了時**：連不上網路、key 不能用、餘額或額度用完，或同一次同步等太久兩次，後面的文獻就先不呼叫 AI，畫線和筆記照樣存好，原因只說一次。處理好再同步一次，就會補上初稿。
+- **學校或醫院的網路**可能擋住 AI。ZotMax 會寫「收到的是一個網頁，多半是學校或醫院的網路擋住了」。換一個網路（例如手機熱點）再試，key 不用換。
 - **筆記模板**：「AI 文獻筆記 → 筆記模板（system prompt）」可以照課程或指導教授的要求改；按「載入內建模板來修改」從內建版開始。改了模板，外掛仍會要求 AI 附上結構化資料。
 
 ### OpenRouter 免費額度

@@ -1105,7 +1105,7 @@
 		let split = splitFindings(result, parseIgnored(existing || ""));
 		let relPath = "";
 		if (target) {
-			await IOUtils.makeDirectory(target.dir, { createAncestors: true, ignoreExisting: true });
+			await ZB().main.makeNotesDir(target.dir);
 			if (markdown !== existing) await IOUtils.writeUTF8(target.path, markdown);
 			relPath = target.rel;
 		}
@@ -1296,6 +1296,8 @@
 			return null;
 		}
 		try {
+			let settings = await readSettings();
+			if (settings && !(await ZB().main.findFolder(settings, { win, title: TITLE, decline: "先不用" }))) return null;
 			let info = await formInfo();
 			let choice;
 			if (runtime.dialog) {

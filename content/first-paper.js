@@ -133,11 +133,15 @@
 	/**
 	 * Make the notes place ready before the first note: { path, fellBack: the label of the place that was meant and can't
 	 * be written, else "" }.
-	 * A place in the settings stays as it is.
+	 * A place in the settings stays as it is; a folder that is gone throws "place" with .missing.
 	 */
 	async function preparePlace() {
 		let now = await place();
-		if (now.stored) return { path: now.path, fellBack: "" };
+		if (now.stored) {
+			// Moved, renamed, or a drive that isn't connected: said before anything is imported, and not created again
+			if (await ZB.main.folderMissing(now.path)) throw Object.assign(failure("place", ZB.main.folderMissingText(now.path)), { missing: true });
+			return { path: now.path, fellBack: "" };
+		}
 		let documents = ZB.main.defaultNotesFolder();
 		let home = ZB.main.defaultNotesFolder(["Home"]);
 		let reason = "";

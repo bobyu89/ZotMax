@@ -612,6 +612,38 @@ test("AI batch: cancel from the Tools menu; finished results are kept, the rest 
 	await vm.runInContext("shutdown()", env.context);
 });
 
+test("AI batch: a resumed list whose papers ask for different things sends only those that need the AI, and forgets them from the list", async () => {
+	let vault = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-batch-"));
+	let log = [];
+	let claude = claudeMock(log);
+	let env = makeEnv({ fetch: claude.fetch, timers: [], prefs: prefsFor(vault), confirmEx: () => 0 });
+	let ZB = await start(env);
+	let items = Object.values(addItems(env, ["a", "b", "c", "d"]));
+	let refs = items.map(i => ZB.main.itemRef(i));
+	ZB.main.addPendingFailures(refs.slice(3), { targets: ["obsidian"], ai: "reuse" });
+	ZB.main.addPendingFailures(refs.slice(0, 3), { targets: ["obsidian"], ai: "missing" });
+	assert.deepEqual(pending(env).action, { targets: ["obsidian"], ai: "reuse", aiOf: Object.fromEntries(refs.slice(0, 3).map(r => [r, "missing"])) });
+	await ZB.main.resumeBatch();
+	assert.deepEqual(stored(env).batches[0].requests.map(r => r.ref), refs.slice(0, 3));
+	assert.equal(pending(env), null, "the fourth is synced, the others are on their way");
+	assert.equal(aiNoteOf(env, items[3]), undefined);
+	await vm.runInContext("shutdown()", env.context);
+});
+
+test("AI batch: a list resumed while the notes folder is gone still owes the files when the batch ends", async () => {
+	let vault = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-batch-"));
+	let claude = claudeMock([]);
+	let env = makeEnv({ fetch: claude.fetch, timers: [], confirmEx: () => 0,
+		prefs: Object.assign(prefsFor(path.join(vault, "gone")), { "extensions.zotero-bridge.notion.token": "ntn_x", "extensions.zotero-bridge.notion.database": "11111111111111111111111111111111" }) });
+	let ZB = await start(env);
+	ZB.main.runtime.askFolder = () => false;
+	let refs = Object.values(addItems(env, ["a", "b", "c"])).map(i => ZB.main.itemRef(i));
+	ZB.main.addPendingFailures(refs, { targets: ["notion", "obsidian"], ai: "missing" });
+	await ZB.main.resumeBatch();
+	assert.deepEqual([...stored(env).batches[0].action.targets], ["notion", "obsidian"]);
+	await vm.runInContext("shutdown()", env.context);
+});
+
 test("AI batch: below the threshold, with the setting off or when the batch cannot be created, the normal path runs", async () => {
 	let vault = await fsp.mkdtemp(path.join(os.tmpdir(), "zb-batch-"));
 	let log = [];

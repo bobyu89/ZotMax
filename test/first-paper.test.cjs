@@ -178,6 +178,8 @@ async function setup(opts = {}) {
 			env.prefs[P + "obsidian.vaultPath"] = folder;
 			env.prefs[P + "notes.app"] = fs.existsSync(path.join(folder, ".obsidian")) ? "obsidian" : "folder";
 		},
+		folderMissing: async folder => !!folder && folder === env.gone,
+		folderMissingText: folder => `找不到筆記資料夾：${folder}。`,
 		handOver: async (from, to) => { env.handed.push([from, to]); },
 		enqueue,
 		noteLinks: async item => ({ file: item.getField("title") }),
@@ -262,6 +264,16 @@ test("place(): Documents by default; the only vault that is really there; two va
 	assert.deepEqual(await show(), ["folder", "x/mine", path.join(env.home, "x", "mine"), true]);
 	await env.F.preparePlace();
 	assert.ok(!fs.existsSync(path.join(env.home, "x", "mine")), "a place in the settings is left alone");
+	// Moved, or its drive isn't connected: said, and nothing takes its place
+	env.gone = path.join(env.home, "x", "mine");
+	await assert.rejects(env.F.preparePlace(), (e) => {
+		assert.equal(e.code, "place");
+		assert.equal(e.missing, true);
+		assert.match(e.message, /^找不到筆記資料夾：.*mine。$/);
+		return true;
+	});
+	assert.equal(env.prefs[P + "obsidian.vaultPath"], env.gone);
+	assert.ok(!fs.existsSync(env.gone));
 });
 
 test("preparePlace(): stores the folder it could write to; Documents refused: home; both refused: an error and nothing stored", async () => {

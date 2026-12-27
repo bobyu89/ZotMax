@@ -78,5 +78,14 @@
 	"你的 OpenRouter 隱私設定擋掉了免費模型。打開 openrouter.ai/settings/privacy，允許免費模型用你的輸入來訓練，再試一次。": "Your OpenRouter privacy settings block every free model. Open openrouter.ai/settings/privacy, allow free models to train on your input, then try again. ",
 	"打開以後，送出的內容可能被留下或拿去訓練：不要放病人資料，也不要放還不能公開的稿子。": "After that, what you send may be kept or used for training: no patient data, and no manuscript you can't share. ",
 	"不想打開，就改用「網頁版 AI」。": "If you would rather not, use the website instead.",
-	"OpenRouter 的連接失效了。到 設定 → ZotMax → AI 按「接上 AI…」，重新連接就好，筆記都還在。": "Your OpenRouter connection has expired. Go to Settings → ZotMax → AI, press Connect AI… and connect again. Your notes are safe."
+	"OpenRouter 的連接失效了。到 設定 → ZotMax → AI 按「接上 AI…」，重新連接就好，筆記都還在。": "Your OpenRouter connection has expired. Go to Settings → ZotMax → AI, press Connect AI… and connect again. Your notes are safe.",
+	"等了 {0} 分鐘，{1} 還沒有回答。對方可能正忙，晚一點再試。": "{1} did not answer within {0} {0:minute|minutes}. It may be busy: try again later.",
+	"連不上 {0}：收到的是一個網頁，多半是學校或醫院的網路擋住了。": "{0} can't be reached: a web page came back instead, most likely because the school's or hospital's network blocks it. ",
+	"換一個網路（例如手機熱點）再試一次，key 不用換。": "Try again on another network, such as a phone hotspot. The key can stay.",
+	"連不上 {0}。看電腦有沒有連上網路，再試一次。": "{0} can't be reached. Check that this computer is online, then try again. ",
+	"學校或醫院的網路可能擋掉了，換一個網路試試。": "A school or hospital network may block it: try another one.",
+	"對方的伺服器暫時沒有回應，晚一點再試": "the service isn't responding right now, try again later",
+	"{0} 不接受這組 key（401）。到 設定 → ZotMax → AI 按「接上 AI…」，重新貼一次 key，筆記都還在。": "{0} doesn't accept this key (401). Go to Settings → ZotMax → AI, press Connect AI… and paste the key again. Your notes are all still there.",
+	"{0} 帳戶的餘額不足（{1}）。到 {2} 的網站儲值，或到 設定 → ZotMax → AI 改用 OpenRouter 的免費模型。": "The {0} account is out of credit ({1}). Add credit on the {2} website, or switch to OpenRouter's free models in Settings → ZotMax → AI.",
+	"這組 OpenRouter key 的花費上限用完了（403）。到 openrouter.ai/keys 調高上限，或把模型改回免費的 openrouter/free。": "This OpenRouter key has reached its spending limit (403). Raise the limit at openrouter.ai/keys, or set the model back to the free openrouter/free."
 }

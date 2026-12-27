@@ -576,3 +576,19 @@ test("retracted items: the legend once, right after the table (看板: in the up
 		delete globalThis.ZB;
 	}
 });
+
+test("mergeStored: the window's edits stay, the stored card's topic, words, ticks and Entry Terms come in; words without room are named", () => {
+	let mesh = (on, entry) => ({ heading: "Accidental Falls", ui: "D000058", uid: "68000058", on, entryCount: 3, entry });
+	let word = (t, on = true) => ({ t, src: "mine", on });
+	let vocab = (en, m) => ({ o: { zh: [], en, mesh: m, cinahl: [] } });
+	let opened = P.normalizeCard({ p: "病人", o: "跌倒", vocab: vocab([word("falls"), word("slip", false), word("trip")], [mesh(false, [])]) });
+	let mine = P.normalizeCard({ p: "住院病人", o: "跌倒", vocab: vocab([word("falls", false), word("slip", false), word("own")], [mesh(false, [])]) });
+	let stored = P.normalizeCard({ p: "病人", o: "跌倒率", topic: { text: "主題" }, vocab: vocab([word("falls"), word("slip"), word("trip"), word("new")], [mesh(true, [word("Slip and Fall")])]) });
+	let { card, left } = P.mergeStored(mine, opened, stored);
+	assert.deepEqual([card.p, card.o, card.topic.text, left], ["住院病人", "跌倒率", "主題", []]);
+	assert.deepEqual(card.vocab.o.en.map(t => [t.t, t.on]), [["falls", false], ["slip", true], ["own", true], ["new", true]], "unticked or removed in the window stays so");
+	assert.deepEqual([card.vocab.o.mesh[0].on, card.vocab.o.mesh[0].entry.map(t => t.t)], [true, ["Slip and Fall"]]);
+	let full = P.normalizeCard({ vocab: vocab(Array.from({ length: 20 }, (_, k) => word(`w${k}`)), []) });
+	assert.deepEqual(P.mergeStored(full, {}, stored).left, ["falls", "slip", "trip", "new"]);
+	assert.deepEqual(P.mergeStored(P.emptyCard(), P.emptyCard(), stored).card, stored);
+});

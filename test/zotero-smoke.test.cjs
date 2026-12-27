@@ -531,8 +531,8 @@ test("AI failure still writes Obsidian, and an unconfigured Notion is skipped", 
 	assert.deepEqual(calls, Array(5).fill("https://api.openai.com/v1/responses"));
 	assert.deepEqual(sleeps, [250, 250, 250, 250]);
 	let line = env.progressLines[0];
-	assert.equal(line.error, true);
-	assert.match(line.text, /AI 筆記：OpenAI API 500: overloaded（已重試 4 次）/);
+	assert.notEqual(line.error, true, "the note is there: done, only the AI draft is missing");
+	assert.match(line.text, /畫線和筆記存好了。AI 初稿沒寫成：OpenAI API 500: overloaded（已重試 4 次）。之後再同步一次就會補上/);
 	assert.equal(env.prefStore["extensions.zotero-bridge.usage.ledger"], undefined, "failed calls are not billed");
 	let text = fs.readFileSync(path.join(vault, "WHO 2020 - Nursing Theory.md"), "utf8");
 	assert.match(text, /^title: "Nursing Theory"$/m);

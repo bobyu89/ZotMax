@@ -288,12 +288,16 @@
 		return String((await scope.ZB.secrets.get("anthropicKey")) || "").trim();
 	}
 
+	// Up to 256 MB go up when a batch is made, and its results come down: cut off after half an hour, not the five
+	// minutes of one paper's request (a batch cut off while it is being made could be paid for twice)
+	const TRANSFER_TIMEOUT_MS = 30 * 60 * 1000;
+
 	async function api(method, url, key, body) {
 		let { res, json, retries } = await llm.postWithRetry(runtime.fetch, url, {
 			method,
 			headers: llm.anthropicHeaders(key, { fallback: false }),
 			body: body === undefined ? undefined : JSON.stringify(body),
-		}, retryOpts());
+		}, Object.assign({ service: "Claude" }, body === undefined ? {} : { timeout: TRANSFER_TIMEOUT_MS }, retryOpts()));
 		if (!res.ok) throw llm.httpError("Claude 批次 API", res, json, retries);
 		return json;
 	}
@@ -311,7 +315,7 @@
 		let { res, json, retries } = await llm.postWithRetry(fetch, url, {
 			method: "GET",
 			headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-		}, retryOpts());
+		}, Object.assign({ service: "Claude", timeout: TRANSFER_TIMEOUT_MS }, retryOpts()));
 		if (!res.ok) throw llm.httpError("Claude 批次結果", res, json, retries);
 		return text;
 	}
@@ -324,7 +328,8 @@
 	}
 
 	function needsAI(item, action) {
-		return action.ai === "regenerate" || (action.ai === "missing" && !scope.ZB.adapter.getAINote(item));
+		let ai = scope.ZB.main.aiFor(action, scope.ZB.main.itemRef(item));
+		return ai === "regenerate" || (ai === "missing" && !scope.ZB.adapter.getAINote(item));
 	}
 
 	/**
@@ -402,7 +407,8 @@
 					createdAt: created.created_at || runtime.now().toISOString(),
 					expiresAt: created.expires_at || "",
 					model: settings.llm.model,
-					action: { targets: [...action.targets], ai: action.ai },
+					action: Object.assign({ targets: [...action.targets], ai: action.ai },
+						Object.keys(action.aiOf || {}).length ? { aiOf: action.aiOf } : {}),
 					status: created.processing_status || "in_progress",
 					counts: created.request_counts || null,
 					checkedAt: runtime.now().toISOString(),
@@ -555,7 +561,7 @@
 		// its own stop/resume record)
 		if (outcome.ok.length) {
 			try {
-				await ZB.main.run(outcome.ok, { targets: batch.action.targets, ai: "reuse" });
+				await ZB.main.run(outcome.ok, { targets: batch.action.targets, ai: "reuse", unasked: true });
 			}
 			catch (e) {
 				Zotero.logError(e);

@@ -780,7 +780,7 @@
 		let dir = PathUtils.join(settings.vaultPath, ...parts);
 		let date = localDate(now);
 		let path = PathUtils.join(dir, `${date}.md`);
-		await IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true });
+		await scope.ZB.main.makeNotesDir(dir);
 		let existing = (await IOUtils.exists(path)) ? await IOUtils.readUTF8(path) : null;
 		let text = buildDigestNote(existing, date, groups, { layout: core.layoutPref() });
 		if (text !== existing) await IOUtils.writeUTF8(path, text);
@@ -861,7 +861,9 @@
 		if (imported.length && cfg.digest) {
 			try {
 				let settings = await ZB.main.readSettings();
-				digest = await writeDigest(settings, results, runtime.now());
+				// Gone (moved, a drive not connected): not created again; the papers are in Zotero
+				if (await ZB.main.folderMissing(settings.vaultPath)) notes.push(`${ZB.main.folderMissingText(settings.vaultPath)}新文獻已經在 Zotero 裡，這次沒有列出清單檔。`);
+				else digest = await writeDigest(settings, results, runtime.now());
 				if (digest) notes.push(`已列在 Obsidian：${digest}`);
 			}
 			catch (e) {
@@ -875,7 +877,7 @@
 
 		let aiItems = imported.map(e => e.item);
 		if (pw) {
-			pw.addDescription(`共新匯入 ${imported.length} 篇` + (failed.length ? `，${failed.length} 個追蹤有問題（詳見 說明 → 除錯輸出記錄）` : ""));
+			pw.addDescription(`共新匯入 ${imported.length} 篇` + (failed.length ? `，${failed.length} 個追蹤有問題` : ""));
 			for (let n of [...warnings.slice(0, 5), ...notes]) pw.addDescription(n);
 			if (aiItems.length && cfg.runAI) pw.addDescription("接著為新文獻產生 AI 筆記並同步…");
 			pw.startCloseTimer(failed.length || warnings.length ? 20000 : 10000);
@@ -937,12 +939,15 @@
 		schedule(TICK_MS);
 	}
 
-	/** The auto-writer gate for an automatic check: true without a notes folder (only the digest note goes there). */
+	/**
+	 * The auto-writer gate for an automatic check: true without a notes folder, and while it is gone (only the digest note
+	 * goes there, and runAllNow leaves it out then).
+	 */
 	async function mayRunInBackground() {
 		let ZB = scope.ZB;
 		if (!ZB.autoWriter) return true;
 		let settings = await ZB.main.readSettings();
-		return !settings.vaultPath || await ZB.autoWriter.allow(settings, "pubmedWatch");
+		return !settings.vaultPath || await ZB.main.folderMissing(settings.vaultPath) || await ZB.autoWriter.allow(settings, "pubmedWatch");
 	}
 
 	function init() {

@@ -14,7 +14,7 @@ const ROOT_URI = "file://" + ROOT + "/";
 const PARENT_PAGE = "https://www.notion.so/ws/Reviews-22222222222222222222222222222222";
 
 // The parts of Zotero, Gecko and the plugin scope that screening touches
-function makeEnv({ prefs, fetch, confirm = () => true }) {
+function makeEnv({ prefs, fetch, confirm = () => true, confirmEx = () => 0 }) {
 	let items = new Map();
 	let nextID = 100;
 	let menus = [];
@@ -24,6 +24,7 @@ function makeEnv({ prefs, fetch, confirm = () => true }) {
 	let errors = [];
 	let saves = [];
 	let confirms = [];
+	let asked = [];
 	let knownTags = new Set();
 
 	class MockItem {
@@ -169,7 +170,14 @@ function makeEnv({ prefs, fetch, confirm = () => true }) {
 					vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
 				},
 			},
-			prompt: { confirm: (win, title, text) => { confirms.push(text); return confirm(text); } },
+			prompt: {
+				confirm: (win, title, text) => { confirms.push(text); return confirm(text); },
+				BUTTON_POS_0: 1, BUTTON_POS_1: 256, BUTTON_POS_2: 65536, BUTTON_TITLE_IS_STRING: 127, BUTTON_POS_0_DEFAULT: 0, BUTTON_POS_1_DEFAULT: 16777216,
+				confirmEx: (win, title, text, flags, b0, b1) => {
+					asked.push({ title, text, flags, buttons: [b0, b1] });
+					return confirmEx(text);
+				},
+			},
 			logins: {
 				searchLoginsAsync: async m => logins.filter(l => Object.entries(m).every(([k, v]) => l[k] === v)),
 				addLoginAsync: async (l) => { logins.push(l); return l; },
@@ -180,7 +188,7 @@ function makeEnv({ prefs, fetch, confirm = () => true }) {
 	});
 	vm.runInContext(fs.readFileSync(path.join(ROOT, "bootstrap.js"), "utf8"), context, { filename: "bootstrap.js" });
 	return {
-		context, MockItem, items, menus, panes, progressLines, descriptions, errors, saves, confirms, prefStore, addCollection,
+		context, MockItem, items, menus, panes, progressLines, descriptions, errors, saves, confirms, asked, prefStore, addCollection,
 		setActiveCollection: (c) => { activeCollection = c; },
 	};
 }
@@ -243,6 +251,7 @@ async function setup(opts = {}) {
 	let env = makeEnv({
 		fetch: notion.fetch,
 		confirm: opts.confirm,
+		confirmEx: opts.confirmEx,
 		prefs: Object.assign({
 			"extensions.zotero-bridge.obsidian.vaultPath": vault,
 			"extensions.zotero-bridge.obsidian.folder": "Zotero",
@@ -359,6 +368,51 @@ test("item menu and item pane set screening decisions as tags; batch selections 
 	assert.deepEqual(env.errors, []);
 });
 
+test("a decision for more than one paper asks once: how many, what, how many decided ones change; 取消 is the default and changes nothing", async () => {
+	let answer = 1;
+	let env = await setup({ confirmEx: () => answer });
+	let ZB = env.context.ZB;
+	let [a, b, c] = [paper(env, 1), paper(env, 2, { tags: ["篩選/標題摘要/納入", "篩選/全文/納入", "keep"] }), paper(env, 3, { tags: ["篩選/標題摘要/排除"] })];
+	let tags = () => [a, b, c].map(i => i.tags.slice());
+	let before = tags();
+	let exclude = { stage: "ta", decision: "exclude" };
+	// Cancelled (also Enter and closing the window): nothing changes, nothing is reported
+	let notes = env.descriptions.length;
+	assert.equal(await ZB.screening.setDecision([a, b, c], exclude), 0);
+	assert.deepEqual(tags(), before);
+	assert.equal(env.descriptions.length, notes);
+	assert.equal(env.asked.length, 1);
+	assert.deepEqual([...env.asked[0].buttons], ["全部套用", "取消"]);
+	assert.ok(env.asked[0].flags & 16777216, "取消 is the default button");
+	assert.equal(env.asked[0].text, "選了 3 篇。要一次全部「標題摘要：排除」嗎？\n\n其中 1 篇已經有決定，會被改掉。\n\n想一篇一篇決定，請按「取消」，再點其中一篇。");
+	// The reason is named; clearing says so; no decided paper, no line about them
+	await ZB.screening.setDecision([a, c], { stage: "ft", decision: "exclude", reason: "族群不符" });
+	assert.match(env.asked.at(-1).text, /「全文：排除（族群不符）」嗎？\n\n其中 1 篇已經有決定，會被改掉。/);
+	await ZB.screening.setDecision([a, b, c], { clear: true });
+	assert.match(env.asked.at(-1).text, /^選了 3 篇。要一次全部「清除篩選決定」嗎？\n\n其中 2 篇已經有決定，會被清掉。/);
+	await ZB.screening.setDecision([a, paper(env, 4)], { duplicate: true });
+	assert.equal(env.asked.at(-1).text, "選了 2 篇。要一次全部「標記為重複」嗎？\n\n想一篇一篇決定，請按「取消」，再點其中一篇。");
+	// 重複 overrides a decision without removing its tag: the decided ones are counted, one already marked is not
+	await ZB.screening.setDecision([a, b, c, paper(env, 5, { tags: ["篩選/標題摘要/納入", "篩選/重複"] })], { duplicate: true });
+	assert.equal(env.asked.at(-1).text, "選了 4 篇。要一次全部「標記為重複」嗎？\n\n其中 2 篇已經有決定，標記後會算成重複，不再算納入或排除。\n\n想一篇一篇決定，請按「取消」，再點其中一篇。");
+	assert.deepEqual(tags(), before);
+	// Yes: all of them, once
+	answer = 0;
+	assert.equal(await ZB.screening.setDecision([a, b, c], exclude), 2);
+	assert.deepEqual(tags(), [["篩選/標題摘要/排除"], ["keep", "篩選/標題摘要/排除"], ["篩選/標題摘要/排除"]]);
+	assert.match(env.descriptions.at(-1), /標題摘要：排除：已更新 2 篇（1 篇原本就是）/);
+	// Never for one paper, for nothing to change, or for the plugin's own calls
+	let asked = env.asked.length;
+	answer = 1;
+	await ZB.screening.setDecision([a, b, c], exclude);
+	await ZB.screening.setDecision([a], { clear: true });
+	assert.deepEqual(a.tags, []);
+	await ZB.screening.setDecision([a, b], { duplicate: true }, { silent: true });
+	assert.ok(a.tags.includes("篩選/重複"));
+	assert.equal(env.asked.length, asked);
+	assert.deepEqual(env.errors, []);
+});
+
 test("item pane has no screening row before any screening", async () => {
 	let env = await setup();
 	let item = paper(env, 1);
@@ -439,6 +493,11 @@ test("PRISMA note, CSV and Notion page for a collection; a rerun keeps the user'
 		intervention: "Tai chi, balance", comparison: "常規照護", outcomes: "跌倒發生率", measures: ["Morse Fall Scale"],
 		evidence_level: "2", jbi_level: "1.c", appraisal_tool: "JBI Checklist for RCTs", appraisal_overall: "納入",
 	});
+	// inc1's appraisal form, verified by the student (the same verdict)
+	let form = new env.MockItem("note", { tags: [ZB.appraisalForm.NOTE_TAG] });
+	form.parentID = inc1.id;
+	inc1.children.push(form.id);
+	form.setNote(ZB.appraisalForm.noteHTML({ tool: "casp-rct", answers: { 1: { answer: "是" } }, overall: "納入", verified: true, verifiedAt: "2026-10-02" }));
 	// inc1 already has a literature note in the vault: the evidence table links to it
 	let litDir = path.join(env.vault, "Zotero", "碩論");
 	fs.mkdirSync(litDir, { recursive: true });
@@ -466,7 +525,8 @@ test("PRISMA note, CSV and Notion page for a collection; a rerun keeps the user'
 	assert.match(note, /evidence_csv: "Zotero\/Reviews\/跌倒預防 SR 證據表\.csv"\n/);
 	assert.match(note, /notion: "https:\/\/www\.notion\.so\/rev-1"\n/);
 	assert.match(note, /Records identified from databases and registers<br\/>\(n = 7\)<br\/>PubMed \(n = 5\)<br\/>CINAHL \(n = 1\)<br\/>未標示來源 \(n = 1\)/);
-	assert.ok(note.includes("| [[Zotero/碩論/author12024\\|Author1, 2024]] | RCT | 120 | 內科病房；Taiwan | 65 歲以上住院病人 | Tai chi, balance；對照：常規照護 | 跌倒發生率 | CEBM 2；JBI 1.c | 納入（JBI Checklist for RCTs） |"));
+	assert.ok(note.includes("| [[Zotero/碩論/author12024\\|Author1, 2024]] | RCT | 120 | 內科病房；Taiwan | 65 歲以上住院病人 | Tai chi, balance；對照：常規照護 | 跌倒發生率 | CEBM 2；JBI 1.c | 納入（CASP Checklist: For Randomised Controlled Trials (RCTs) (2024)） ［已核對］ |"));
+	assert.ok(note.includes(ZB.pico.SOURCE_NOTE));
 	assert.ok(note.includes("| Author2, 2024 | （無結構化資料） |"));
 	assert.match(note, /⚠️ 有全文決定，但標題摘要不是「納入」.*（1 筆）：\[Study 7 of fall prevention in hospitals\]\(zotero:\/\/select\/library\/items\/PAPER007\)/);
 	assert.match(note, /ℹ️ 納入研究還沒有 AI 筆記的結構化資料.*（1 筆）：\[Study 2/);

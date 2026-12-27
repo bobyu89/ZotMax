@@ -306,9 +306,9 @@ test("evidence table, CSV and the counts table", () => {
 	assert.deepEqual(rows.map(r => r.citation), ["Chen, 2021", "Wang & Lee, 2023"]);
 	let md = s.evidenceTable(rows, { links: true });
 	let lines = md.split("\n");
-	assert.equal(lines[0], "| 文獻 | 研究設計 | 樣本數 | 場域／國家 | 族群 | 介入／對照 | 結果指標 | 證據等級 | JBI 評讀 |");
+	assert.equal(lines[0], "| 文獻 | 研究設計 | 樣本數 | 場域／國家 | 族群 | 介入／對照 | 結果指標 | 證據等級 | 評讀 |");
 	assert.equal(lines[2], "| Chen, 2021 | （無結構化資料） |  |  |  |  |  |  |  |");
-	assert.equal(lines[3], "| [[Zotero/wang2023taichi\\|Wang & Lee, 2023]] | RCT | 120 | 醫學中心內科病房；Taiwan | 65 歲以上住院病人 | Tai chi；對照：常規照護 | 跌倒發生率 平衡 | CEBM 2；JBI 1.c | 納入（JBI Checklist for RCTs） |");
+	assert.equal(lines[3], "| [[Zotero/wang2023taichi\\|Wang & Lee, 2023]] | RCT | 120 | 醫學中心內科病房；Taiwan | 65 歲以上住院病人 | Tai chi；對照：常規照護 | 跌倒發生率 平衡 | CEBM 2；JBI 1.c | 納入（JBI Checklist for RCTs） ［AI 初評］ |");
 	assert.ok(s.evidenceTable(rows, { links: false }).includes("| Wang & Lee, 2023 | RCT |"));
 	assert.equal(s.evidenceTable([], {}), "（還沒有全文納入的研究）");
 
@@ -330,6 +330,31 @@ test("evidence table, CSV and the counts table", () => {
 	assert.ok(table.includes(`|  | └ ${POP} | 2 |`));
 	assert.ok(table.includes("| 標題摘要 | Records awaiting screening（尚未篩選／待定） | 3 |"));
 	assert.ok(table.includes("| 納入 | Studies included in review | 2 |"));
+});
+
+test("evidence table: whose appraisal it is (已核對／評讀中／AI 初評), as in the PICO 表, whose note on the source is under it in every layout; the CSV gets 評讀狀態 and 撤稿 at the end", () => {
+	const pico = require("../content/pico.js");
+	nextID = 320;
+	let study = { study_design: "RCT", appraisal_tool: "CASP", appraisal_overall: "納入" };
+	let r = rec([], { title: "One", year: "2020", retracted: true });
+	let status = [[study, { verified: true, status: "verified" }], [study, { verified: false, status: "human" }], [study, { verified: false, status: "ai" }], [study, null], [null, null], [null, { verified: true, status: "verified" }]];
+	let rows = status.map(([st, appraisal]) => s.evidenceRow(r, st, "", appraisal));
+	assert.deepEqual(rows.map(x => x.appraisalStatus), ["已核對", "評讀中", "AI 初評", "AI 初評", "", "已核對"]);
+	assert.deepEqual(rows.map(x => x.appraisalStatus), status.map(([st, appraisal]) => pico.tableRow({ record: r, study: st, appraisal }).appraisalStatus), "the PICO 表's rule");
+	assert.deepEqual(s.evidenceTable(rows).split("\n").slice(2).map(l => l.split(" | ").at(-1)),
+		["納入（CASP） ［已核對］ |", "納入（CASP） ［評讀中］ |", "納入（CASP） ［AI 初評］ |", "納入（CASP） ［AI 初評］ |", " |", "［已核對］ |"]);
+	let { result } = review();
+	let meta = { name: "R", generatedAt: "2026-10-08", links: true };
+	for (let [layout, source] of [[undefined, pico.SOURCE_NOTE], ["board", `> ${pico.SOURCE_NOTE}`]]) {
+		let lines = s.buildReviewSection(result, rows, Object.assign({ layout }, meta)).split("\n");
+		let at = lines.indexOf(source);
+		assert.ok(at > 0 && /［已核對］ \|$/.test(lines[at - 2]), "right under the table");
+		assert.ok(!s.buildReviewSection(result, [], Object.assign({ layout }, meta)).includes(pico.SOURCE_NOTE), "no table, no note");
+	}
+	let csv = s.buildCSV([rows[1], s.evidenceRow(rec([], { title: "Two" }), null, "")]).slice(1).split("\r\n");
+	assert.ok(csv[0].endsWith(",評讀工具,評讀結果,Zotero,評讀狀態,撤稿"), csv[0]);
+	assert.ok(csv[1].endsWith(",評讀中,已撤稿"), csv[1]);
+	assert.ok(csv[2].endsWith(",,"), csv[2]);
 });
 
 test("review note (看板): the stages as number cards, 篩選進度 with the checks, the flow open, the tables folded; the classes", () => {
@@ -801,7 +826,7 @@ test("retractedIncluded: first in the catalog; raised only for full-text include
 	for (let w of ["不要引用", "請刪除", "已排除", "必須排除"]) assert.ok(!md.includes(w), w);
 });
 
-test("evidence table: ⛔ before a retracted study's citation, linked or not; CSV unchanged", () => {
+test("evidence table: ⛔ before a retracted study's citation, linked or not; in the CSV in its own column", () => {
 	nextID = 600;
 	let r1 = rec([], { title: "Retracted", year: "2020", retracted: true });
 	let r2 = rec([], { title: "Fine", year: "2021" });
@@ -812,4 +837,5 @@ test("evidence table: ⛔ before a retracted study's citation, linked or not; CS
 	assert.equal(lines[3], "| Chen, 2021 | （無結構化資料） |  |  |  |  |  |  |  |");
 	assert.match(s.evidenceTable(rows, { links: false }), /^\| ⛔ Chen, 2020 \|/m);
 	assert.doesNotMatch(s.buildCSV(rows), /⛔/);
+	assert.deepEqual(s.buildCSV(rows).trim().split("\r\n").map(l => l.split(",").at(-1)), ["撤稿", "已撤稿", ""]);
 });

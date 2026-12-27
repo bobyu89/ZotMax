@@ -51,7 +51,6 @@
 	"Obsidian 新文獻清單寫入失敗：{0}": "Couldn't write the list of new papers to Obsidian: {0}",
 	"建議在設定填入 Email：NCBI 要求程式附上聯絡信箱，遇到問題時才會先通知而不是直接封鎖。": "Suggestions: add your email in the settings. NCBI asks programs to give a contact address, so that it can write to you about a problem before it blocks access.",
 	"共新匯入 {0} 篇": "{0} new {0:paper|papers} imported in all",
-	"，{0} 個追蹤有問題（詳見 說明 → 除錯輸出記錄）": ", {0} {0:watch|watches} had problems (see Help → Debug Output Logging)",
 	"接著為新文獻產生 AI 筆記並同步…": "Next: making AI notes for the new papers and syncing them…",
 	"請先輸入 PubMed 檢索式": "Enter a PubMed search string first",
 	"✅ 符合 {0} 篇；最近 {1} 天加入 PubMed 的有 {2} 篇（第一次檢查會匯入這些，每次最多 {3} 篇）": "✅ {0} {0:paper matches|papers match}; {2} added to PubMed in the last {1} {1:day|days} (the first check imports these, at most {3} each time)",
@@ -68,5 +67,7 @@
 	"第一次檢查回溯天數：": "Days to look back at the first check:",
 	"只要出版日期在此之後（選填）：": "Only papers published from this date on (optional):",
 	"例如：2020 或 2023/01/01": "e.g. 2020 or 2023/01/01",
-	"/沒有名稱/": "/no name/"
+	"/沒有名稱/": "/no name/",
+	"{0}新文獻已經在 Zotero 裡，這次沒有列出清單檔。": "{0}The new papers are in Zotero; no list was written this time.",
+	"，{0} 個追蹤有問題": ", {0} {0:watch|watches} had problems"
 }

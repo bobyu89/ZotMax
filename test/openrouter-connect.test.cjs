@@ -104,3 +104,16 @@ test("the paste box: code, address, key, nonsense", () => {
 	for (let x of ["", "sk-ant-api03-aaaaaaaaaaaa", "my code", "https://openrouter.ai/auth"]) assert.equal(OC.readPasted(x, "s").kind, "bad", x);
 });
 
+
+test("a web page instead of OpenRouter's answer (a school or hospital network): the key is not called expired or refused", async () => {
+	let page = status => ({ ok: status < 300, status, text: async () => "<html><title>Your session has expired</title></html>" });
+	for (let status of [200, 401, 403]) {
+		assert.deepEqual(await OC.inspectKey({ fetch: async () => page(status), setTimeout, clearTimeout }, KEY), { ok: null, reason: "blocked" }, String(status));
+	}
+	assert.equal((await OC.inspectKey({ fetch: async () => page(503), setTimeout, clearTimeout }, KEY)).reason, "busy");
+	let r = rig();
+	await r.c.start();
+	r.replies = [page(403), res(200, { key: KEY })];
+	assert.equal((await r.c.paste("auth_code_1")).reason, "network");
+	assert.equal((await r.c.retry()).ok, true, "the code is still good");
+});

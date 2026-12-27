@@ -247,6 +247,8 @@ test("口試問題庫：更新「口試準備」: questions from the project wit
 	await ZB.main.run([item], { targets: ["obsidian"], ai: "reuse" });
 	env.prefStore[P + "grade.tables"] = JSON.stringify({ "library/collections/COLL0001": { outcomes: [
 		{ id: "o1", name: "跌倒率", design: "rct", domains: { rob: { level: 1, reason: "未盲化" }, imprecision: { level: 1, reason: "" } } },
+		// Not rated yet: an observational outcome starts at 低, which is no rating to ask about
+		{ id: "o2", name: "疼痛", design: "obs", studies: ["PAPER001"] },
 	] } });
 	assert.deepEqual(env.errors, []);
 
@@ -261,6 +263,7 @@ test("口試問題庫：更新「口試準備」: questions from the project wit
 	assert.match(note, /重複的 6 筆怎麼找出來/);
 	assert.match(note, /兩位評讀者不一致時怎麼處理？κ = /);
 	assert.match(note, /「跌倒率」的證據確定性是「低」/);
+	assert.doesNotMatch(note, /疼痛/);
 	assert.match(note, /「跌倒率」在偏誤風險、不精確性降級的理由是什麼？/);
 	assert.match(note, / — GRADE Risk of bias／Imprecision/);
 	assert.match(note, /^type: "defense-prep"$/m);

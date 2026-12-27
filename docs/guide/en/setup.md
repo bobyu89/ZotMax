@@ -8,7 +8,7 @@ On this page: [Install](#install) · [Your first note](#your-first-note) · [Lan
 
 ## Install
 
-The steps, and help if you get stuck, are on the [website](https://bobyu89.github.io/ZotMax/?lang=en#install). The [75-second video](https://bobyu89.github.io/ZotMax/?lang=en#video) goes from the installation to the first note. For a picture of every step, or a slower video to follow, see [Step by step](https://bobyu89.github.io/ZotMax/start.html?lang=en#install). You need Zotero 10 or 11. Zotero then updates ZotMax by itself.
+The steps, and help if you get stuck, are on the [website](https://bobyu89.github.io/ZotMax/?lang=en#install). The [75-second video](https://bobyu89.github.io/ZotMax/?lang=en#video) goes from the installation to the first note. For a picture of every step, or a slower video to follow, see [Step by step](https://bobyu89.github.io/ZotMax/start.html?lang=en#install). You need Zotero 10 or 11. To see your version, choose Help → About Zotero (Mac: Zotero → About Zotero, at the top left). If it is older, download the new one and install it over the old one; your papers stay. Zotero then updates ZotMax by itself.
 
 Installing with a class? See the [page for teachers](https://bobyu89.github.io/ZotMax/teach.html?lang=en).
 
@@ -55,6 +55,7 @@ ZotMax has a complete English edition and a complete Chinese edition. One settin
 
 - **At first**, your notes go to “ZotMax notes” in your Documents folder. The folder is created when you make your first note. If ZotMax finds exactly one Obsidian vault on your computer, it uses the “Zotero” folder in that vault. The window says which one it is, and you can change it before you start.
 - **To change it**: in the window “Get started with ZotMax”, choose **Change**, then **Change folder…**. Existing notes stay in the old folder. The next sync writes new copies in the new one; text you typed into a note does not move with it.
+- **If the folder is gone** (moved, renamed, or on a USB drive or cloud drive that isn't connected), a sync first asks whether to “Choose the folder again” or “Don't sync now”. See [Questions and troubleshooting](faq.md#questions-and-troubleshooting).
 - **More settings**: Settings → ZotMax → Sync → “Notes folder (Obsidian or a plain folder)”. Choose “Obsidian vault” or “Plain folder (no Obsidian)”, then set the folder location.
 - **Two computers**: you can sync the notes folder through your own private GitHub repository. See [Sync your notes with GitHub](sync-github.md).
 - **If you haven't set a folder, ZotMax asks once.** The first time a feature needs to write a file (for example PRISMA, a progress report or the search log note), it says: “…: this is saved as Markdown in a folder on your computer, and you haven't chosen a place for your notes yet. Use the plain folder “…/ZotMax notes”?” You can press “Use This Folder”, “Choose Another Folder…” or “Cancel”. If the other folder you choose is already an Obsidian vault (it has a `.obsidian` folder), ZotMax sets it as “Obsidian vault”, not as a plain folder.
@@ -173,6 +174,9 @@ The key is shown only once, so copy it straight away and keep it somewhere safe,
 - You can change the default model in the settings.
 - **Most characters of full text to send**: 150,000 by default. Longer texts are cut off; the frontmatter then says `fulltext_truncated: true`, and the AI is told that the rest is missing. With 0, only the abstract and your annotations are sent, which is cheapest.
 - **Automatic retries**: when the API is busy or the network fails (HTTP 408, 409, 429, 500, 502, 503, 504, and Claude's 529), ZotMax tries again up to 4 times. It waits longer each time and respects `retry-after`. It doesn't retry when the key is wrong (401), the request is wrong (400) or the model refuses.
+- **5 minutes at most**: if a request has no answer after 5 minutes, ZotMax stops waiting and doesn't try again.
+- **When the AI can't be used**: the network is down, the key doesn't work, the credit or quota is used up, or two requests in one sync took too long. ZotMax then doesn't call the AI for the rest of the papers. Your highlights and notes are still saved, and the reason is given once. Fix the problem and sync again to add the drafts.
+- **A school or hospital network** may block the AI. ZotMax then says that a web page came back instead. Try another network, such as a phone hotspot. The key can stay.
 - **Note template**: under “AI literature notes”, you can change the note template (system prompt) to fit your course or your advisor's requirements. Press “Load the Built-in Template to Edit” to start from the built-in one. Whatever you change, ZotMax still asks the AI to add the structured data.
 
 ### OpenRouter's free models

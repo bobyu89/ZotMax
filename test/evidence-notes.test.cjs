@@ -82,6 +82,7 @@ function zotero(prefs = {}) {
 		adapter: { libraryInfo: () => ({ path: "library" }) }, languages: { language: "zh-TW" },
 		project: { collectionForKey: key => collections.find(c => `library/collections/${c.key}` === key) || null },
 		retraction: { isRetracted: () => false },
+		main: { makeNotesDir: dir => IOUtils.makeDirectory(dir, { createAncestors: true, ignoreExisting: true }) },
 	};
 	return { collections, prefs, logged, reads };
 }

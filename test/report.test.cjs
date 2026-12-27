@@ -547,3 +547,33 @@ test("the site links both forms (without environment details)", () => {
 	assert.ok(html.includes("https://github.com/bobyu89/ZotMax/issues/new?template=bug.yml\""));
 	assert.ok(html.includes("https://github.com/bobyu89/ZotMax/issues/new?template=feedback.yml\""));
 });
+
+test("resultText: what was saved first, ten reasons at most, then what to do", () => {
+	let failed = n => Array.from({ length: n }, (_, i) => ({ title: `P${i + 1}`, reason: "Notion：連不上 Notion。", written: i === 0, ai: false }));
+	let none = { ok: 0, failed: 0, aiMissing: 0, aiSkipped: 0, left: 0, resumable: false, trouble: [] };
+	let t = R.resultText({ ...none, ok: 3, aiMissing: 3, aiSkipped: 2, resumable: true, trouble: [{ title: "A", reason: "連不上 Claude", written: true, ai: true }] });
+	assert.equal(t.heading, "筆記存好了，3 篇還沒有 AI 初稿");
+	assert.deepEqual(t.groups, [{
+		title: "畫線和筆記存好了，還沒有 AI 初稿（3 篇）", papers: [{ title: "A", reason: "連不上 Claude。" }], notes: ["另外 2 篇沒有再呼叫 AI，原因一樣。"],
+	}]);
+	assert.deepEqual(t.lines, ["照上面的原因處理好，再按「再試一次」。已經存好的不會重做。晚一點再做也可以：工具 → 繼續未完成的 ZotMax 同步。"]);
+
+	t = R.resultText({ ...none, ok: 5, failed: 12, aiMissing: 1, left: 4, trouble: [...failed(12), { title: "Z", reason: "x", written: true, ai: true }] });
+	assert.equal(t.heading, "5 篇存好了，12 篇沒有同步成功");
+	assert.equal(t.groups[0].papers.length, 10);
+	assert.equal(t.groups[0].papers[0].reason, "Notion：連不上 Notion。電腦裡的筆記已經寫好了。");
+	assert.equal(t.groups[0].papers[1].reason, "Notion：連不上 Notion。");
+	assert.deepEqual(t.groups[0].notes, ["還有 2 篇沒有列在這裡。"]);
+	assert.deepEqual([t.groups[1].papers, t.groups[1].notes], [[], ["還有 1 篇沒有列在這裡。"]]);
+	assert.deepEqual(t.lines.slice(0, 2), ["其他 4 篇都存好了。", "還有 4 篇這次沒有處理。"]);
+	// A failed 「重新產生」: the AI note from before is still there
+	t = R.resultText({ ...none, ok: 2, aiMissing: 2, aiKept: 2, aiSkipped: 1, trouble: [{ title: "A", reason: "x", written: true, ai: true, kept: true }] });
+	assert.equal(t.heading, "筆記存好了，2 篇的 AI 筆記沒有重寫");
+	assert.deepEqual(t.groups, [{ title: "畫線和筆記存好了，AI 筆記沒有重寫，原本的還在（2 篇）", papers: [{ title: "A", reason: "x。" }], notes: ["另外 1 篇沒有再呼叫 AI，原因一樣。"] }]);
+	// One with, two without a note from before; the third wasn't tried any more
+	t = R.resultText({ ...none, ok: 3, aiMissing: 3, aiKept: 1, aiSkipped: 2, trouble: [{ title: "A", reason: "x", written: true, ai: true, kept: true }] });
+	assert.equal(t.heading, "筆記存好了，3 篇沒有新的 AI 筆記");
+	assert.deepEqual(t.groups.map(g => g.title), ["畫線和筆記存好了，還沒有 AI 初稿（2 篇）", "畫線和筆記存好了，AI 筆記沒有重寫，原本的還在（1 篇）"]);
+	assert.equal(R.resultText({ ...none, failed: 1, trouble: failed(1) }).heading, "1 篇沒有同步成功");
+	assert.doesNotMatch(JSON.stringify(t), /undefined|null|除錯/);
+});

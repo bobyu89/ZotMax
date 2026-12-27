@@ -19,5 +19,8 @@
 	"這個 Notion database 沒有 data source": "This Notion database has no data source",
 	"無法從「{0}」解析出 Notion 頁面 ID": "No Notion page ID could be read from “{0}”",
 	"新的 Notion 資料庫沒有 data source": "The new Notion database has no data source",
-	"，": ";"
+	"，": ";",
+	"連不上 Notion。看電腦有沒有連上網路，再試一次。學校或醫院的網路可能擋掉了，換一個網路試試。": "Notion can't be reached. Check that this computer is online, then try again. A school or hospital network may block it: try another one.",
+	"連不上 Notion：收到的是一個網頁，多半是學校或醫院的網路擋住了。換一個網路（例如手機熱點）再試一次，token 不用換。": "Notion can't be reached: a web page came back instead, most likely because the school's or hospital's network blocks it. Try again on another network, such as a phone hotspot. The token can stay.",
+	"對方的伺服器暫時沒有回應，晚一點再試": "the service isn't responding right now, try again later"
 }

@@ -361,6 +361,14 @@ test("主張鷹架: the gap asks why it matters (problematization), every island
 	assert.equal(claimed[0], P.CLAIM_PROMPT);
 	assert.match(P.CLAIM_PROMPT, /^這一段你的主張是什麼？.*「✍️ 我的筆記」/);
 	assert.deepEqual(P.writingPrompts({ papers: 0 }, null, { claim: true }), []);
+	// 多數「無差異」 asks what the studies could have missed, never where 「the effect」 holds; by the counts, whatever the label's words
+	for (let label of ["多數無差異", "多數未達統計顯著"]) {
+		let none = P.writingPrompts({ papers: 4, best: "2" }, { verdict: { label }, directions: { 有效: 1, 無差異: 3, 有害: 0, 不一致: 0, judged: 4 }, steps: [] }).join("\n");
+		assert.match(none, /不等於證明沒有效：樣本夠不夠大？信賴區間多寬？有沒有可能漏掉真的效果？/);
+		assert.doesNotMatch(none, /大多數研究|成立/);
+	}
+	let works = P.writingPrompts({ papers: 4, best: "2" }, { verdict: { label: "多數有效" }, directions: { 有效: 3, 無差異: 1, 有害: 0, 不一致: 0, judged: 4 }, steps: [] }).join("\n");
+	assert.match(works, /大多數研究有效：效果在哪些族群/);
 	// The page's 「✍️ 我的筆記」 is the one topics.js keeps below the managed block: the outline links to it, has no field of its own
 	let { pl, data } = dataFor(scaffolded());
 	assert.ok(data.islands.every(is => is.prompts[0] === P.CLAIM_PROMPT));
@@ -532,7 +540,7 @@ test("gradeForPath / scaffoldOn: the planet collection's GRADE table as ratings 
 		table.outcomes.push({ name: "平衡能力", design: "rct", studies: ["K1"] }, { name: "住院天數", design: "obs" }, { name: "自我效能", design: "obs", studies: ["K2"], upgrades: { large: { level: 1, reason: "效果大" } } });
 		assert.deepEqual(P.gradeForPath("碩論/跌倒"), [
 			{ outcome: "跌倒發生率", rating: "⊕⊕◯◯ 低" },
-			{ outcome: "平衡能力", rating: "⊕⊕⊕⊕ 高（起始等級，尚未評升降級）" },
+			{ outcome: "平衡能力", rating: "尚未評升降級（起始：高）" },
 			{ outcome: "住院天數", rating: "尚未評等（還沒勾選研究）" },
 			{ outcome: "自我效能", rating: "⊕⊕⊕◯ 中" },
 		]);

@@ -218,7 +218,15 @@
 		return [...out.values()].slice(0, MAX_SUGGESTIONS);
 	}
 
-	/** The rating: { start, down, up, score, level (LEVELS entry), steps: [{ id, label, delta, reason }] }. */
+	/**
+	 * Has the user rated this outcome? A level or a reason in any domain. An untouched domain and a chosen 「不降級」 are
+	 * stored the same way (level 0), so 「nothing to rate down」 counts once a reason says so.
+	 */
+	function isJudged(o) {
+		return Object.values(o.domains).concat(o.design === "obs" ? Object.values(o.upgrades) : []).some(v => v.level || v.reason);
+	}
+
+	/** The rating: { start, down, up, score, level (LEVELS entry), steps: [{ id, label, delta, reason }], judged (isJudged) }. */
 	function certainty(outcome) {
 		let o = normalizeOutcome(outcome);
 		let start = o.design === "obs" ? 2 : 4;
@@ -237,11 +245,12 @@
 		let down = -steps.filter(s => s.delta < 0).reduce((n, s) => n + s.delta, 0);
 		let up = steps.filter(s => s.delta > 0).reduce((n, s) => n + s.delta, 0);
 		let score = Math.min(4, Math.max(1, start - down + up));
-		return { start, down, up, score, level: LEVELS.find(l => l.score === score), steps };
+		return { start, down, up, score, level: LEVELS.find(l => l.score === score), steps, judged: isJudged(o) };
 	}
 
-	/** "⊕⊕◯◯ 低" */
+	/** "⊕⊕◯◯ 低"; without a judgement only where it starts, never the start as a rating. */
 	function ratingText(c) {
+		if (!c.judged) return `尚未評升降級（起始：${c.level.label}）`;
 		return `${c.level.symbol} ${c.level.label}`;
 	}
 
@@ -367,6 +376,8 @@
 		let out = [];
 		if (!o.name) out.push({ level: "warn", text: "還沒寫結果指標名稱。" });
 		if (!o.studies.length) out.push({ level: "warn", text: "還沒勾選研究。" });
+		// unrated: the footer counts these outcomes by themselves
+		if (!isJudged(o)) out.push({ level: "warn", unrated: true, text: "還沒評升降級：每個面向看過後，要降級就選等級並寫理由。確定都不降級，也寫一句理由，例如「看過了，沒有問題」。" });
 		for (let d of DOMAINS) {
 			if (o.domains[d.id].level && !o.domains[d.id].reason) out.push({ level: "warn", text: `${d.label}降級了，寫一句理由（會成為表下的註腳）。` });
 		}
@@ -443,12 +454,17 @@
 		return out.join("\n\n");
 	}
 
+	/** A domain's cell: the chosen step; 「尚未評」 while nothing is judged, so five untouched domains don't read as five judgements. */
+	function downLabel(o, d, c) {
+		return c.judged ? (DOWN.find(x => x.value === o.domains[d.id].level) || DOWN[0]).label : "尚未評";
+	}
+
 	const PROFILE_HEAD = ["結果指標", "研究數", "起始", ...DOMAINS.map(d => d.label), "升級", "確定性"];
 
 	function profileCells(o, studies) {
 		let c = certainty(o);
 		let picked = studiesOf(o, studies);
-		let down = d => (DOWN.find(x => x.value === o.domains[d.id].level) || DOWN[0]).label;
+		let down = d => downLabel(o, d, c);
 		let ups = o.design === "obs" ? UPGRADES.filter(u => o.upgrades[u.id].level).map(u => `${u.label} +${o.upgrades[u.id].level}`).join("、") : "";
 		return [o.name, String(picked.length), o.design === "obs" ? "低（觀察性）" : "高（隨機）", ...DOMAINS.map(down), ups || "—", ratingText(c)];
 	}
@@ -490,9 +506,9 @@
 			lines.push([
 				o.name, importanceLabel(o.importance), picked.length, designCount(picked), participants(o, studies).text, o.effect, o.absolute,
 				o.design === "obs" ? "低（觀察性）" : "高（隨機）",
-				...DOMAINS.flatMap(d => [(DOWN.find(x => x.value === o.domains[d.id].level) || DOWN[0]).label, o.domains[d.id].reason]),
+				...DOMAINS.flatMap(d => [downLabel(o, d, c), o.domains[d.id].reason]),
 				o.design === "obs" ? UPGRADES.filter(u => o.upgrades[u.id].level).map(u => `${u.label} +${o.upgrades[u.id].level}（${o.upgrades[u.id].reason}）`).join("；") : "",
-				withEnglish(c.level), o.notes,
+				c.judged ? withEnglish(c.level) : ratingText(c), o.notes,
 			]);
 		}
 		return "﻿" + lines.map(l => l.map(screening.csvCell).join(",")).join("\r\n") + "\r\n";
@@ -580,8 +596,10 @@
 		])];
 		if (s.rows.length) {
 			let cards = s.rows.map(r => core.kpiCard(cell(r.outcome), r.rating, `${r.importance} · ${r.studies}`, r.effect ? cell(r.effect) : "效果未填"));
-			let counts = LEVELS.map(l => [`${l.symbol} ${l.label}`, s.rows.filter(r => r.certainty.score === l.score).length]);
-			cards.push(core.chartCard("證據確定性分布", core.barRows(counts, 4, 8)));
+			let judged = s.rows.filter(r => r.certainty.judged);
+			let counts = LEVELS.map(l => [`${l.symbol} ${l.label}`, judged.filter(r => r.certainty.score === l.score).length]);
+			counts.push(["尚未評升降級", s.rows.length - judged.length]);
+			cards.push(core.chartCard("證據確定性分布", core.barRows(counts, 5, 8)));
 			parts.push(core.boardBlock("證據確定性", cards, t.question ? `研究問題：${cell(t.question)}` : ""));
 		}
 		else {
@@ -606,7 +624,7 @@
 			collection_path: meta.path || meta.scopeName,
 			zotero: meta.uri || "",
 			outcomes: s.rows.length,
-			certainty: s.rows.map(r => `${r.outcome}：${r.certainty.level.label}`),
+			certainty: s.rows.map(r => `${r.outcome}：${r.certainty.judged ? r.certainty.level.label : r.rating}`),
 			grade_csv: meta.csvPath || "",
 			grade_word: meta.htmlPath || "",
 			last_generated: meta.generatedAt || "",
@@ -623,9 +641,10 @@
 		return { base, note: `${base}.md`, csv: `${base}.csv`, html: `${base}.html` };
 	}
 
-	/** The dialog text after an export. r: { dir, files, outcomes, unrated } */
+	/** The dialog text after an export. r: { dir, files, outcomes, unrated, missingReasons } */
 	function doneText(r) {
 		let lines = [`已把 ${r.outcomes} 個結果指標的 GRADE 評等整理成證據摘要表，寫到：`, r.dir, "", `檔案：${r.files.join("、")}`];
+		if (r.unrated) lines.push(`⚠ 有 ${r.unrated} 個結果指標還沒評升降級，表裡寫「尚未評升降級」。評完後再匯出一次。`);
 		if (r.missingReasons) lines.push(`⚠ 有 ${r.missingReasons} 個升降級還沒寫理由，表下的註腳會標「未寫理由」。`);
 		lines.push("", "「複製成表格」會把證據摘要表放到剪貼簿，直接貼進 Word。");
 		return lines.join("\n");
@@ -642,13 +661,16 @@
 
 	/**
 	 * Draw the GRADE window into `root`. info: { scopeName, table, studies (rows), card (PICO card or null),
-	 * question (the card's question) }. handlers: { onSave(table, { exportNow }), onCancel() }.
+	 * question (the card's question) }. handlers: { onSave(table, { exportNow }), onCancel(), ask() → "save" | "discard" |
+	 * "keep" (with unsaved changes, before 取消, Esc and the window's X) }.
 	 */
 	function renderWindow(doc, root, info, handlers) {
 		root.replaceChildren();
 		let decided = false;
 		let table = normalizeTable(info.table);
 		if (!table.question && info.question) table.question = info.question;
+		let opened = JSON.stringify(normalizeTable(table));
+		let asking = false;
 		let studies = info.studies || [];
 
 		let head = el(doc, "header", { class: "zb-cl-head" });
@@ -712,13 +734,14 @@
 				addOutcome(addInput.value);
 			}
 		});
-		cancel.addEventListener("click", () => finish(null));
+		cancel.addEventListener("click", () => requestClose());
 		save.addEventListener("click", () => finish({ exportNow: false }));
 		exportButton.addEventListener("click", () => finish({ exportNow: true }));
 		root.addEventListener("keydown", (ev) => {
-			if (ev.key === "Escape") {
+			// An Esc that cancels an input method's composition is not for the window
+			if (ev.key === "Escape" && !ev.isComposing && ev.keyCode !== 229) {
 				ev.preventDefault();
-				finish(null);
+				requestClose();
 			}
 		});
 
@@ -910,20 +933,23 @@
 
 		function update() {
 			let warns = 0;
+			let unrated = 0;
 			for (let o of table.outcomes) {
 				let v = views.get(o.id);
 				if (!v) continue;
 				let c = certainty(o);
-				v.rating.textContent = `${ratingText(c)}（${stepsText(c)}）`;
+				v.rating.textContent = c.judged ? `${ratingText(c)}（${stepsText(c)}）` : ratingText(c);
+				if (o.name && !c.judged) unrated++;
 				v.checks.replaceChildren();
 				for (let f of checkOutcome(o)) {
-					if (f.level === "warn") warns++;
+					if (f.level === "warn" && !f.unrated) warns++;
 					v.checks.append(el(doc, "li", { class: f.level === "warn" ? "zb-pc-warn" : "zb-pc-info" }, f.text));
 				}
 			}
 			drawSuggestions();
 			let named = table.outcomes.filter(o => o.name).length;
 			summaryLine.textContent = !named ? "先加入一個結果指標。"
+				: unrated ? `${named} 個結果指標，還有 ${unrated} 個沒評升降級${warns ? `、${warns} 項要補` : ""}；也可以先存，之後再改。`
 				: warns ? `${named} 個結果指標，還有 ${warns} 項要補；也可以先存，之後再改。` : `${named} 個結果指標都評好了。`;
 			save.disabled = decided;
 			exportButton.disabled = decided || !named;
@@ -937,13 +963,36 @@
 			else handlers.onCancel();
 		}
 
+		/** The table when it differs from the one the window opened with, else null. */
+		function unsaved() {
+			let now = normalizeTable(table);
+			return JSON.stringify(now) === opened ? null : now;
+		}
+
+		/** 取消, Esc and the window's X: unchanged closes at once, else the user says what happens to the changes. */
+		function requestClose() {
+			if (decided || asking) return;
+			let answer = "discard";
+			if (handlers.ask && unsaved()) {
+				asking = true;
+				try {
+					answer = handlers.ask();
+				}
+				finally {
+					asking = false;
+				}
+			}
+			if (answer === "save") finish({ exportNow: false });
+			else if (answer === "discard") finish(null);
+		}
+
 		drawOutcomes();
 		update();
 		try {
 			(table.outcomes.length ? question : addInput).focus();
 		}
 		catch (e) {}
-		return { update, finish, table: () => normalizeTable(table), buttons: { save, cancel, exportButton, add: addButton }, addInput };
+		return { update, finish, requestClose, unsaved, table: () => normalizeTable(table), buttons: { save, cancel, exportButton, add: addButton }, addInput };
 	}
 
 	// ---------- Zotero ----------
@@ -1018,7 +1067,7 @@
 		}).sort((a, b) => a.citation.localeCompare(b.citation, "en"));
 	}
 
-	/** The window: resolves { table, exportNow } or null. */
+	/** The window: resolves { table, exportNow, closing? } or null. closing: it went away with changes (Zotero quits). */
 	async function dialog(info, opts = {}) {
 		if (runtime.dialog) return runtime.dialog(info);
 		let P = ZB().pico;
@@ -1036,10 +1085,26 @@
 				}
 				catch (e) {}
 			};
-			win.addEventListener("unload", () => finish(null));
-			renderWindow(win.document, rootEl, info, {
+			let ui = null;
+			// The window's X can wait for an answer; a window that is already going away can't, so its changes are kept
+			win.addEventListener("close", (ev) => {
+				if (ui) ui.requestClose();
+				if (ui && !done) ev.preventDefault();
+			});
+			win.addEventListener("unload", () => {
+				let table = null;
+				try {
+					table = !done && ui ? ui.unsaved() : null;
+				}
+				catch (e) {
+					Zotero.logError(e);
+				}
+				finish(table && { table, exportNow: false, closing: true });
+			});
+			ui = renderWindow(win.document, rootEl, info, {
 				onSave: (table, choice) => finish({ table, exportNow: !!choice.exportNow }),
 				onCancel: () => finish(null),
+				ask: () => P.askUnsaved(win, TITLE),
 			});
 			if (opts.onOpen) opts.onOpen(win);
 		});
@@ -1077,7 +1142,7 @@
 		return Zotero.launchFile(path);
 	}
 
-	/** Write the note, CSV and HTML. o: { folder, dirParts, scopeName, scope, table, studies } → { dir, files, outcomes, missingReasons } */
+	/** Write the note, CSV and HTML. o: { folder, dirParts, scopeName, scope, table, studies } → { dir, files, outcomes, unrated, missingReasons } */
 	async function writeFiles(o) {
 		let z = ZB();
 		let names = fileNames(o.scopeName);
@@ -1094,7 +1159,7 @@
 			htmlPath: o.dirParts ? [...o.dirParts, names.html].join("/") : names.html,
 			links: !!o.dirParts,
 		};
-		await IOUtils.makeDirectory(o.folder, { createAncestors: true, ignoreExisting: true });
+		await z.main.makeNotesDir(o.folder);
 		let notePath = PathUtils.join(o.folder, names.note);
 		let existing = (await IOUtils.exists(notePath)) ? await IOUtils.readUTF8(notePath) : null;
 		let layout = core.layoutPref();
@@ -1105,6 +1170,7 @@
 		let s = summary(o.table, o.studies);
 		return {
 			dir: o.folder, files: [names.note, names.csv, names.html], outcomes: s.rows.length,
+			unrated: s.rows.filter(r => !r.certainty.judged).length,
 			missingReasons: s.rows.reduce((n, r) => n + r.certainty.steps.filter(x => !x.reason).length, 0),
 		};
 	}
@@ -1134,6 +1200,8 @@
 				z.main.notify("ZotMax 設定有誤", String(e.message || e));
 				return null;
 			}
+			// The notes folder is gone: rating and saving go on without it, only the export needs it
+			settings = await z.main.findFolder(settings, { title: "ZotMax：GRADE", decline: "先不用", more: "\n\n按「先不用」也能評等和儲存，找到資料夾以後再匯出表格。" }) || settings;
 			let P = z.pico;
 			let sc = P.scopeOf(collection);
 			let card = P.cardFor(collection);
@@ -1154,6 +1222,8 @@
 			}
 			if (!choice) return { cancelled: true };
 			let saved = saveTable(collection, choice.table);
+			// Zotero is quitting: nothing more to show
+			if (choice.closing) return { saved };
 			if (!choice.exportNow) {
 				notify(`已儲存「${sc.name}」的 GRADE 評等。之後隨時回來改，或按「儲存並匯出證據摘要表」產生表格。`);
 				return { saved };

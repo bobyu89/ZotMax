@@ -73,6 +73,7 @@ async function setup(t, { libraries = [], version, obsidian = true, parentName =
 		ZB: {
 			records: Records,
 			adapter: { libraryInfo: id => ({ path: id === 1 ? "library" : `groups/${id}` }) },
+			main: { makeNotesDir: async p => fs.mkdirSync(p, { recursive: true }) },
 			classify: { readOptions: () => ({ parentName }), sameName: classify.sameName },
 		},
 	};
