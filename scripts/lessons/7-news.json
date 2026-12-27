@@ -115,14 +115,14 @@
     "title": "填 P、I、O",
     "do": "在 P、I、O 各寫一個詞，中文後面加英文。按「**儲存**」。",
     "see": "表格關起來。",
-    "aside": "PubMed 用英文找，所以英文不能省。對照（C）先空著，或只寫中文：C 的英文也會變成搜尋條件，結果會變少。",
+    "aside": "PubMed 用英文找，所以英文不能省。對照（C）可以空著：ZotMax 只用 P、I、O 去找，因為加上 C 常常找不到文獻。",
     "alt": "PICO 問題卡。P 寫護理系學生 nursing students，I 寫 AI 提示 artificial intelligence，O 寫臨床評估 patient assessment。"
    },
    "en": {
     "title": "Fill in P, I and O",
     "do": "Write one term each in P, I and O. Press **Save**.",
     "see": "The form closes.",
-    "aside": "Leave Comparison (C) empty for now. Its words become a search condition too, and you’d find fewer papers.",
+    "aside": "You can leave Comparison (C) empty. ZotMax searches with P, I and O only, because adding C often finds nothing.",
     "alt": "The PICO question card: P nursing students, I artificial intelligence, O patient assessment. C is empty."
    },
    "pictures": [

@@ -188,5 +188,6 @@
 	"「{0}」的檢索日誌檔案壞了，已從備份還原 {1} 筆。壞掉的檔案留在：{2}": "The search log file of “{0}” was damaged. {1} {1:entry was|entries were} restored from a backup copy. The damaged file is kept: {2}",
 	"{0}\n你打的檢索式已經複製，可以先貼到別的地方。": "{0}\nYour search string has been copied, so you can paste it somewhere safe.",
 	"沒有完成：{0}": "Not done: {0}",
-	"「{0}」的檢索日誌檔案是空的，已重新開始記。原來的檔案留在：{1}": "The search log file of “{0}” was empty, so the log starts again. The old file is kept: {1}"
+	"「{0}」的檢索日誌檔案是空的，已重新開始記。原來的檔案留在：{1}": "The search log file of “{0}” was empty, so the log starts again. The old file is kept: {1}",
+	"資料庫": "Database"
 }

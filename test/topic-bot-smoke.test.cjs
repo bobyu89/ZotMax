@@ -634,6 +634,47 @@ test("檢索式體檢 in the setup dialog: a bot saved with the card's query sta
 	assert.notEqual(inits[2].generated[0], cardQuery, "the card's query changed");
 	assert.equal(ZB.queryCheck.isUserQuery(inits[2].query, inits[2].generated), false);
 
+	// Up to 1.5.0 the card's C was in the string: the dialog offers the one without it, and nothing changes until it is saved
+	ZB.pico.saveCard(collection, { type: "intervention", p: "older adults", i: "exercise", c: "usual care", o: "falls" });
+	let withC = '"older adults" AND exercise AND "usual care" AND falls';
+	let stored = JSON.parse(env.prefStore["extensions.zotero-bridge.topicBot.bots"]);
+	for (let b of Object.values(stored)) b.query = b.generated = withC;
+	env.prefStore["extensions.zotero-bridge.topicBot.bots"] = JSON.stringify(stored);
+	await ZB.topicBot.setup(collection);
+	same([inits.at(-1).query, inits.at(-1).oldQuery], ['"older adults" AND exercise AND falls', withC]);
+	same(bots().map(b => b.query), [withC], "cancelled: the old string stays");
+	// The card was edited since: still ZotMax's own string with C
+	ZB.pico.saveCard(collection, { type: "intervention", p: "older adults, aged", i: "exercise", c: "usual care", o: "falls" });
+	await ZB.topicBot.setup(collection);
+	same(inits.at(-1).oldQuery, withC);
+	ZB.pico.saveCard(collection, { type: "intervention", p: "older adults", i: "exercise", c: "usual care", o: "falls" });
+	// Saved with the string offered: ZotMax's own again, and it looks back like a new bot
+	let kept = env.prefStore["extensions.zotero-bridge.topicBot.bots"];
+	let ran = JSON.parse(kept);
+	for (let b of Object.values(ran)) b.lastPubmed = "2026-10-24T00:00:00.000Z";
+	env.prefStore["extensions.zotero-bridge.topicBot.bots"] = JSON.stringify(ran);
+	answer = {};
+	await ZB.topicBot.setup(collection);
+	let switched = '"older adults" AND exercise AND falls';
+	same(bots().map(b => [b.query, b.generated, b.lastPubmed || ""]), [[switched, switched, ""]]);
+	await ZB.topicBot.setup(collection);
+	same([inits.at(-1).oldQuery, inits.at(-1).cardQuery], ["", true]);
+	env.prefStore["extensions.zotero-bridge.topicBot.bots"] = kept;
+	// Pasted back on purpose: the user's own from now on, not offered again
+	answer = { query: withC };
+	await ZB.topicBot.setup(collection);
+	same(bots().map(b => [b.query, b.generated]), [[withC, ""]]);
+	answer = null;
+	await ZB.topicBot.setup(collection);
+	same([inits.at(-1).query, inits.at(-1).oldQuery], [withC, ""]);
+	same([inits.at(-1).hasCard, inits.at(-1).cardQuery], [true, false], "not 「還沒有 PICO 問題卡」, and not taken from the card");
+	// With 「PICO 檢索式包含對照組」 on, C belongs in the string
+	env.prefStore["extensions.zotero-bridge.searchLinks.picoComparison"] = true;
+	ZB.topicBot.deleteBot(collection);
+	await ZB.topicBot.setup(collection);
+	same([inits.at(-1).query, inits.at(-1).oldQuery], [withC, ""]);
+	delete env.prefStore["extensions.zotero-bridge.searchLinks.picoComparison"];
+
 	// The user's own query: nothing kept as ZotMax's
 	answer = { query: "older adults AND exercise" };
 	await ZB.topicBot.setup(collection);

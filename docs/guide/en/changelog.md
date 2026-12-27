@@ -4,6 +4,22 @@
 
 This page starts with 1.3.0, the first version that is fully in English. Downloads and complete notes are on [GitHub Releases](https://github.com/bobyu89/ZotMax/releases); older versions are in the [Chinese changelog](../changelog.md). Zotero updates ZotMax by itself.
 
+## 1.5.1
+
+**Fixes for small problems we met while making the seven lessons.** Your switches, menu, notes and keys stay as they are.
+
+- **Topic search bot**: the search string no longer requires C (the comparison). Before, if your question card had English words for C, every paper had to mention the comparison group, and the bot often found nothing.
+  - **A bot you already have doesn't change by itself.** If it uses the old string that ZotMax made, the bot reminds you each time it searches, until you change it. Open “Topic Search Bot: Set Up or Edit (Selected Collection)…”: the new string is already there, so just press “Save”. The old one is shown next to it, in case you want to paste it back. With a new string, the bot looks back over the last 30 days and never lists a paper twice.
+  - A string you wrote or changed yourself stays as it is. If you turned on “Include the comparison in PICO search strings”, C is still included.
+  - Papers that mention C still rank higher in the list of candidates.
+- **Search log** and **Check my draft**: you can now see which round option is chosen. Before, chosen and not chosen looked the same.
+- **Check my draft**: when it is done, it asks whether to open the result. It also recognizes “prove”, “proves” and “proved”, and leaves out wording such as “cannot prove” or “may prove”. For citations it can't match, it now says that papers you haven't synced are listed there too.
+- **Appraisal form**: the fields no longer run over the edge when the panel on the right is narrow.
+- **Research project page**: windows opened from this page now come to the front. If no AI is connected, the next step in “5 Reading and appraisal” is to select the papers you haven't read. Before, it told you to make AI notes, which you couldn't do.
+- **First sync to Obsidian**: once the colours and layout are installed, ZotMax reminds you to close Obsidian and open it again. This happens only once.
+- **Quick medical literature search**: if you type “falls, older adults”, Cochrane and CINAHL now look for papers with both terms. Before, one term was enough for Cochrane, and CINAHL looked for the whole phrase.
+- **English edition**: a few translations are corrected, and the Word styles are shown with the names you see in Zotero, so you can find them.
+
 ## 1.5.0
 
 **The first time, you decide one thing only: which paper.** [Install in three steps](https://bobyu89.github.io/ZotMax/?lang=en#install), then make your first note.

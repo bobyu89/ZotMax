@@ -161,6 +161,9 @@ async function setup(opts = {}) {
 	// Loaded by bootstrap.js once its SCRIPTS list has it; load it here otherwise
 	if (!ZB.draftCheck) env.context.Services.scriptloader.loadSubScript(ROOT_URI + "content/draft-check.js");
 	ZB.draftCheck.runtime.now = () => new Date(2026, 11, 2, 9, 30);
+	// The question after a check from the form: 「打開結果」 with opts.openResult, else 「關閉」
+	let offers = [];
+	ZB.draftCheck.runtime.offerOpen = message => offers.push(message) && !!opts.openResult;
 	let write = (rel, text, mtime) => {
 		let file = path.join(vault, ...rel.split("/"));
 		fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -168,7 +171,7 @@ async function setup(opts = {}) {
 		if (mtime) fs.utimesSync(file, mtime, mtime);
 		return file;
 	};
-	return Object.assign(env, { vault, ZB, dc: ZB.draftCheck, write });
+	return Object.assign(env, { vault, ZB, dc: ZB.draftCheck, write, offers });
 }
 
 // Literature notes as a sync writes them (only the keys the check reads)
@@ -240,7 +243,7 @@ test("organized vault: the drafts in 40 寫作, only the user's paragraphs, the 
 	assert.match(note, /^citations: 6$/m);
 	assert.ok(note.includes("### 第 1–3 段 · 連續單篇引用"));
 	assert.ok(!note.includes("用語可能比證據強"), "證實 in 4: Lin 2021 is CEBM 1 and verified; 然而 there too");
-	assert.equal(env.descriptions.at(-1), "草稿健檢：4 段、6 個引用，待看 1 項（已忽略 0 項）。\n已存到 Zotero/40 寫作/草稿健檢/第二章 健檢.md");
+	assert.equal(env.offers.at(-1), "草稿健檢：4 段、6 個引用，待看 1 項（已忽略 0 項）。\n已存到 Zotero/40 寫作/草稿健檢/第二章 健檢.md");
 	assert.deepEqual(env.errors, []);
 
 	// The user ticks 忽略 on the run and reruns: it stays ignored, the user's notes stay
@@ -253,7 +256,7 @@ test("organized vault: the drafts in 40 寫作, only the user's paragraphs, the 
 	assert.ok(note2.includes("> [!note]- 已忽略（1）"));
 	assert.ok(note2.includes("下週問老師"));
 	assert.deepEqual(fs.readFileSync(chapter), before);
-	assert.match(env.descriptions.at(-1), /待看 \d+ 項（已忽略 1 項）/);
+	assert.match(env.offers.at(-1), /待看 \d+ 項（已忽略 1 項）/);
 
 	// The draft with an AI region: only the user's two paragraphs are numbered
 	choose = info2 => ({ source: "vault", draft: info2.drafts.find(d => d.name === "草稿"), review: null });
@@ -306,11 +309,11 @@ test("pasted APA text without a vault: the note is copied, no file; evidence che
 	assert.equal(out.relPath, "");
 	assert.equal(env.clipboard.length, 1);
 	assert.match(env.clipboard[0], /^---\ntype: "draft-check"\ndraft_name: "貼上的文字 2026-12-02"\ndraft_link: ""/);
-	assert.ok(env.clipboard[0].includes("沒有 Obsidian vault，無法對照文獻的證據等級和納入清單。"));
+	assert.ok(env.clipboard[0].includes("沒有筆記資料夾，無法對照文獻的證據等級和納入清單。"));
 	assert.ok(env.clipboard[0].includes("### 第 1–3 段 · 連續單篇引用"));
 	assert.ok(env.clipboard[0].includes("### 第 1–2 段 · 段落以作者開頭"));
 	assert.ok(!env.clipboard[0].includes("用語可能比證據強"));
-	assert.equal(env.descriptions.at(-1), "草稿健檢：3 段、3 個引用，待看 2 項（已忽略 0 項）。\n沒有設定 Obsidian vault：健檢結果已複製成 Markdown。");
+	assert.equal(env.descriptions.at(-1), "草稿健檢：3 段、3 個引用，待看 2 項（已忽略 0 項）。\n沒有筆記資料夾：健檢結果已複製成 Markdown。");
 	assert.deepEqual(env.errors, []);
 });
 
@@ -377,8 +380,8 @@ test("the dialog: strings, defaults, the run length saved to the pref, 開始檢
 	let text = dialog.textContent;
 	assert.ok(text.startsWith("草稿綜整健檢"));
 	assert.ok(text.includes("ZotMax 只看寫法的形狀：連續幾段各只引用一篇、多篇引用卻沒有比較、用語比證據強、引用不在納入清單。每一項只問一個問題，不改你的草稿，也不判斷內容對錯。不呼叫 AI，也不連網。"));
-	assert.ok(text.includes("vault 裡的草稿"));
-	assert.ok(text.includes("沒有設定 Obsidian vault，或 40 寫作 裡還沒有草稿。"));
+	assert.ok(text.includes("筆記資料夾裡的草稿"));
+	assert.ok(text.includes("「40 寫作」裡還沒有草稿。"));
 	assert.ok(text.includes("貼上文字（例如從 Word 複製）"));
 	assert.ok(text.includes("對照的納入清單"));
 	assert.ok(text.includes("選了回顧專案，會列出引用了、但不在它全文納入清單裡的文獻。"));
@@ -430,4 +433,23 @@ test("feature off: notifyFeatureOff, no dialog", async () => {
 	assert.equal(await env.dc.open(env.window), null);
 	assert.deepEqual(off, ["draftCheck"]);
 	assert.equal(env.window.document.querySelector("dialog"), null);
+});
+
+test("after a check from the form: 「打開結果」 opens the saved note; 「關閉」 and pasted text without a folder don't", async () => {
+	for (let openResult of [true, false]) {
+		let env = await setup({ openResult });
+		literature(env, "Zotero/10 文獻");
+		env.write("Zotero/40 寫作/第二章.md", CHAPTER, new Date(2026, 10, 30));
+		let opened = [];
+		env.ZB.main.openNote = (settings, relPath) => opened.push(relPath);
+		env.dc.runtime.dialog = info => ({ source: "vault", draft: info.drafts[0], review: null });
+		let out = await env.dc.open(env.window);
+		assert.equal(env.offers.length, 1);
+		assert.match(env.offers[0], /^草稿健檢：4 段.*\n已存到 /);
+		assert.deepEqual(plain(opened), openResult ? [out.relPath] : []);
+	}
+	let env = await setup({ noVault: true, openResult: true });
+	env.dc.runtime.dialog = () => ({ source: "paste", text: "王小明（2021）證實運動有效。", review: null });
+	await env.dc.open(env.window);
+	assert.deepEqual(plain(env.offers), []);
 });

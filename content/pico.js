@@ -1193,7 +1193,7 @@
 		// What the 已在檢索式 marks compare with: the saved queries, else the card's own string (as it is typed)
 		function vocabQueries(c) {
 			if (info.queries && info.queries.length) return info.queries;
-			let q = cardQuery(c);
+			let q = searchQuery(c);
 			let words = q ? [q.en, q.all].filter(Boolean).join(" ") : "";
 			return words ? [{ label: CARD_QUERY_LABEL, query: words, card: true }] : [];
 		}

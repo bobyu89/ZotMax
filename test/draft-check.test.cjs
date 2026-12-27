@@ -249,6 +249,12 @@ test("overclaim: 證實 with CEBM 3 at best → flagged; L1 verified → not; L1
 	assert.equal(found[2].question, "第 7 段用了「證明」：引用的研究最強只到 CEBM 4，也還沒有核對過的評讀。這個用語和證據強度相符嗎？這個結果在 GRADE 表的確定性是多少？");
 	// Careful wording is not a claim
 	assert.deepEqual(dc.overclaim(dc.draftParagraphs("目前尚未證實有效 [@wang2020]。\n\n仍無法證明 [@wang2020]。\n\nIt is not proven [@wang2020].\n\nThere is no strong evidence [@wang2020]."), INDEX), []);
+	// prove, proves, proved count like proven, and their negations don't
+	assert.deepEqual(["This proves that it works", "We proved the effect", "The trials prove it"].map(t => dc.overclaim(dc.draftParagraphs(`${t} [@wang2020].`), INDEX).length), [1, 1, 1]);
+	assert.deepEqual(dc.overclaim(dc.draftParagraphs("One trial cannot prove this [@wang2020].\n\nIt doesn't prove much [@wang2020].\n\nIt did not prove anything [@wang2020].\n\nThey improved care [@wang2020]."), INDEX), []);
+	assert.deepEqual(["It failed to prove an effect", "It did not conclusively prove it", "Neither trial proved a benefit", "None of the trials proved it", "This may prove useful", "Recruitment proved difficult", "We aimed to prove it"]
+		.filter(t => dc.overclaim(dc.draftParagraphs(`${t} [@wang2020].`), INDEX).length), []);
+	assert.deepEqual(["Exercise proved to be effective", "There is no doubt that it proved effective", "This leads to strong evidence"].filter(t => !dc.overclaim(dc.draftParagraphs(`${t} [@wang2020].`), INDEX).length), []);
 	let noLevel = dc.overclaim(dc.draftParagraphs("衛福部的報告證實了 (衛生福利部, 2020)。"), INDEX);
 	assert.match(noLevel[0].question, /用了「證實」：引用的研究還沒有證據等級，也還沒有核對過的評讀。/);
 	let verifiedWeak = dc.overclaim(dc.draftParagraphs("證實有效 [@chen2019]。"), dc.citeIndex([rec("chen2019", { authors: ["Chen, Mei"], year: "2019", citekey: "chen2019", evidence_level: "3", appraisal_verified: "true" })]));
@@ -316,7 +322,7 @@ test("healthNote: frontmatter, info lines, questions, the ignore checklist carri
 	assert.ok(note.includes("\n## ✍️ 我的筆記\n"));
 	assert.match(note, /^%% zotmax-draftcheck \{"v":1,"ignored":\[\]\} %%$/m);
 	assert.ok(!note.includes("已忽略（"));
-	assert.ok(!note.includes("沒有 Obsidian vault"));
+	assert.ok(!note.includes("沒有筆記資料夾"));
 
 	// The user ticks 忽略 on the run, writes a note and a frontmatter key; the next run keeps all three
 	let id = result.findings.find(f => f.kind === "single").id;
@@ -350,9 +356,9 @@ test("healthNote: nothing to look at, unmatched citations, no vault, ignored ids
 	let none = dc.healthNote(null, dc.checkDraft("一段 [@wang2020; @chen2019]，然而不同。", { records: RECORDS }), { draftName: "短稿", draftLink: "Zotero/40 寫作/短稿", checkedAt: "2026-12-02T01:00:00.000Z" });
 	assert.ok(none.includes("## 待看（0）\n這次沒有要看的地方。"));
 	let unmatched = dc.healthNote(null, dc.checkDraft("跌倒 [@ghost1999] 與（王大同，2015）。", { records: RECORDS }), { draftName: "x", checkedAt: "2026-12-02T01:00:00.000Z" });
-	assert.ok(unmatched.includes("> [!note]- 對不到 Zotero 文獻的引用（2）\n> 對不到 Zotero 文獻的引用：@ghost1999（第 1 段）、王大同，2015（第 1 段）。寫法和 Zotero 的第一作者、年份一樣嗎？還是還沒收進 Zotero？"));
+	assert.ok(unmatched.includes("> [!note]- 對不到文獻筆記的引用（2）\n> 對不到文獻筆記的引用：@ghost1999（第 1 段）、王大同，2015（第 1 段）。寫法和 Zotero 的第一作者、年份一樣嗎？還沒收進 Zotero，或收了還沒同步，也會列在這裡。"));
 	let pasted = dc.healthNote(null, dc.checkDraft("證實有效 (Wang, 2020)", { pasted: true }), { draftName: "貼上的文字 2026-12-02", draftLink: "", checkedAt: "2026-12-02T01:00:00.000Z" });
-	assert.ok(pasted.includes("> 沒有 Obsidian vault，無法對照文獻的證據等級和納入清單。"));
+	assert.ok(pasted.includes("> 沒有筆記資料夾，無法對照文獻的證據等級和納入清單。"));
 	assert.match(pasted, /^draft_link: ""$/m);
 	assert.ok(!pasted.includes("對不到 Zotero"));
 	clean(pasted);

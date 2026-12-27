@@ -170,7 +170,7 @@ A common problem in literature reviews is going paper by paper: one paragraph ea
 
 **How to start.** ZotMax button or Quick Commands → **Check my draft…**, then choose a source and click “Start Check”.
 
-- **A draft in the vault**: Markdown files under `40 Writing/` and its sub-folders, most recently changed first. Progress reports, draft checks, the decision log and the defense prep don't count as drafts.
+- **A draft in the notes folder**: Markdown files under `40 Writing/` and its sub-folders, most recently changed first. Progress reports, draft checks, the decision log and the defense prep don't count as drafts.
 - **Pasted text**, e.g. from Word: each line counts as one paragraph. Word files (.docx) can't be read directly yet.
 - **Included list to compare with**: choose a review project (if you have only one, it is already selected) to add the check “Not on the included list”.
 - **How many paragraphs in a row**, each citing only one paper, trigger a reminder: 3 by default (2–10). ZotMax remembers your choice; you can also change it in Settings → ZotMax → AI → Draft synthesis check.
@@ -192,7 +192,7 @@ A common problem in literature reviews is going paper by paper: one paragraph ea
 | Paragraphs in a row with one citation each | 3 paragraphs in a row (you can change this) each cite only one paper | What do these papers agree on, or how do they differ? Could you open with a claim of your own and combine them into one paragraph? |
 | Paragraphs open with the author | 2 or more of those paragraphs open with the author in the first sentence. A single paragraph that opens with the author is normal APA 7 and isn't flagged | What claim do you want readers to remember from each paragraph? |
 | Several citations without comparison | A paragraph cites 3 or more papers but has no comparison word, such as however, whereas, in contrast, consistent or inconsistent | Do these papers agree? Where do they differ? |
-| Wording may be stronger than the evidence | You wrote “proven”, “strong evidence” or “Level 1”, but the studies you cite reach CEBM 3 at best (or have no level yet), or none has a verified appraisal. Negated wording such as “not proven” doesn't count | Does this wording match the strength of the evidence? What is the certainty of this outcome in your GRADE table? |
+| Wording may be stronger than the evidence | You wrote “prove”, “proven”, “strong evidence” or “Level 1”, but the studies you cite reach CEBM 3 at best (or have no level yet), or none has a verified appraisal. Negated wording such as “not proven” doesn't count | Does this wording match the strength of the evidence? What is the certainty of this outcome in your GRADE table? |
 | Not on the included list | You chose a review project and the paper isn't on its full-text included list | Is it background here, or used as evidence? |
 
 **The result is a separate note:** `40 Writing/Draft checks/<draft name> check.md` (for pasted text, `Pasted text <date> check.md`).

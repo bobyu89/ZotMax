@@ -299,7 +299,7 @@ test("nothing set: 同步但不呼叫 AI asks once; 用這個資料夾 creates i
 	assert.equal(env.prompts.length, 1);
 	let [prompt] = env.prompts;
 	assert.equal(prompt.text, `文獻筆記要存成 Markdown 檔，放在電腦裡的一個資料夾。你還沒有設定筆記位置：要用一般資料夾「${DEFAULT_FOLDER(env)}」嗎？`
-		+ "之後裝了 Obsidian，把這個資料夾當 vault 開啟就好（設定 → ZotMax → 同步）。");
+		+ "之後裝了 Obsidian，用「開啟資料夾為儲存庫」打開這個資料夾就好（設定 → ZotMax → 同步）。");
 	assert.equal(env.prefStore[P + "obsidian.vaultPath"], DEFAULT_FOLDER(env));
 	assert.equal(env.prefStore[P + "notes.app"], "folder");
 	assert.ok(fs.statSync(DEFAULT_FOLDER(env)).isDirectory());

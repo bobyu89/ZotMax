@@ -61,6 +61,7 @@
 	// opens), "login" the subscription login page (expected), "blocked" the site turns away cloud
 	// servers (inconclusive; works in a normal browser); none yet for a source added after CI_DATE
 	// find: how "find this paper" searches here ("pubmed", "europepmc", "cinahl", "title"; false = not offered)
+	// commas: the site reads a comma as something else than AND (commasToAnd)
 	// lang: "en", "zh" or "any" — Chinese queries list the "zh" sources first
 	const BUILTIN = [
 		{ id: "pubmed", name: "PubMed", desc: "MEDLINE 生物醫學文獻（預設 Best Match 排序）", url: "https://pubmed.ncbi.nlm.nih.gov/?term={q}", lang: "en", find: "pubmed", check: "verified", ci: "ok" },
@@ -68,8 +69,8 @@
 		// PubMed limited to systematic reviews (the systematic[sb] subset): the 系統性回顧 layer of the PICO 問題卡's 6S order
 		{ id: "pubmed-sr", name: "PubMed 系統性回顧", desc: "PubMed 只看系統性回顧（systematic[sb] 過濾）", url: "https://pubmed.ncbi.nlm.nih.gov/?term={q}", query: "({q}) AND systematic[sb]", lang: "en", check: "verified" },
 		{ id: "mesh", name: "MeSH Database", desc: "查醫學主題詞（MeSH）的定義、同義詞與樹狀結構", url: "https://www.ncbi.nlm.nih.gov/mesh/?term={q}", lang: "en", check: "verified", ci: "ok" },
-		{ id: "cochrane", name: "Cochrane Library", desc: "Cochrane 系統性回顧與臨床試驗（CENTRAL）", url: "https://www.cochranelibrary.com/search?p_p_id=scolarissearchresultsportlet_WAR_scolarissearchresults&p_p_lifecycle=0&_scolarissearchresultsportlet_WAR_scolarissearchresults_searchType=basic&_scolarissearchresultsportlet_WAR_scolarissearchresults_searchBy=6&_scolarissearchresultsportlet_WAR_scolarissearchresults_searchText={q}", lang: "en", find: "title", check: "verified", ci: "ok" },
-		{ id: "cinahl", name: "CINAHL", desc: "護理與健康相關文獻（EBSCOhost；預設 CINAHL Plus with Full Text，資料庫代碼 rzh）", url: "https://search.ebscohost.com/login.aspx?direct=true&db=rzh&bquery={q}&type=1&searchMode=And&site=ehost-live", needsAccess: true, lang: "en", find: "cinahl", check: "guide", ci: "login" },
+		{ id: "cochrane", name: "Cochrane Library", desc: "Cochrane 系統性回顧與臨床試驗（CENTRAL）", url: "https://www.cochranelibrary.com/search?p_p_id=scolarissearchresultsportlet_WAR_scolarissearchresults&p_p_lifecycle=0&_scolarissearchresultsportlet_WAR_scolarissearchresults_searchType=basic&_scolarissearchresultsportlet_WAR_scolarissearchresults_searchBy=6&_scolarissearchresultsportlet_WAR_scolarissearchresults_searchText={q}", lang: "en", commas: true, find: "title", check: "verified", ci: "ok" },
+		{ id: "cinahl", name: "CINAHL", desc: "護理與健康相關文獻（EBSCOhost；預設 CINAHL Plus with Full Text，資料庫代碼 rzh）", url: "https://search.ebscohost.com/login.aspx?direct=true&db=rzh&bquery={q}&type=1&searchMode=And&site=ehost-live", needsAccess: true, lang: "en", commas: true, find: "cinahl", check: "guide", ci: "login" },
 		{ id: "embase", name: "Embase", desc: "Elsevier 生物醫學與藥學文獻", home: "https://www.embase.com/", needsAccess: true, lang: "en", find: "title", check: "copy", ci: "login" },
 		{ id: "scholar", name: "Google Scholar", desc: "跨學科學術搜尋（中英文皆可）", url: "https://scholar.google.com/scholar?hl=" + (languages.language === languages.EN ? "en" : "zh-TW") + "&q={q}", lang: "any", find: "title", check: "verified", ci: "ok" },
 		{ id: "europepmc", name: "Europe PMC", desc: "PubMed 加上 PMC 全文、預印本與專利", url: "https://europepmc.org/search?query={q}", lang: "en", find: "europepmc", check: "common", ci: "blocked" },
@@ -122,6 +123,30 @@
 
 	function fillTemplate(template, q) {
 		return String(template).split("{q}").join(encodeQuery(q));
+	}
+
+	/**
+	 * 「falls, older adults」 → 「falls AND older adults」, for the databases that read a comma otherwise (Cochrane Library:
+	 * OR; CINAHL: part of the phrase). A comma inside quotes, brackets, a field tag or a name (1,25-dihydroxyvitamin D) stays.
+	 * 「a, b, OR c」 is a list with OR.
+	 */
+	function commasToAnd(q) {
+		let parts = [""];
+		let quote = false;
+		let depth = 0;
+		let chars = [...String(q || "")];
+		for (let [i, c] of chars.entries()) {
+			if (/["“”]/.test(c)) quote = c === "\"" ? !quote : c === "“";
+			else if (/[([]/.test(c)) depth++;
+			else if (/[)\]]/.test(c)) depth = Math.max(0, depth - 1);
+			if (/[,，、;；]/.test(c) && !quote && !depth && !(c === "," && /\d/.test(chars[i - 1] || "") && /\d/.test(chars[i + 1] || ""))) parts.push("");
+			else parts[parts.length - 1] += c;
+		}
+		let or = parts.some((p, i) => i && /^\s*OR\s/.test(p));
+		parts = parts.map(p => p.replace(/^\s*(?:AND|OR)\s+|\s+(?:AND|OR)\s*$/g, "").trim()).filter(p => p && !/^(?:AND|OR)$/.test(p));
+		if (parts.length < 2) return parts.join("");
+		let hasOr = p => /\sOR\s/.test(p.replace(/"[^"]*"|\([^()]*\)/g, "x"));
+		return parts.map(p => (!or && hasOr(p) ? `(${p})` : p)).reduce((all, p) => `${all} ${/^NOT\s/.test(p) ? "" : or ? "OR " : "AND "}${p}`);
 	}
 
 	function isChinese(text) {
@@ -586,7 +611,7 @@
 			entries.push({ kind: "open", label: `PubMed（MeSH 檢索式）：${meshQuery.length > 90 ? meshQuery.slice(0, 89) + "…" : meshQuery}`, target: buildTarget(pubmed, meshQuery, cfg) });
 		}
 		for (let s of routeSources(cfg.sources, q)) {
-			let t = buildTarget(s, q, cfg);
+			let t = buildTarget(s, s.commas ? commasToAnd(q) : q, cfg);
 			entries.push({ kind: "open", label: sourceLabel(t), target: t });
 		}
 		if (meshQuery) entries.push({ kind: "copy", label: "📋 複製 PubMed 檢索式（MeSH）", text: meshQuery });
@@ -883,7 +908,7 @@
 			notify("這篇文獻沒有標題、DOI 或 PMID，無法搜尋。");
 			return Promise.resolve([]);
 		}
-		return pickLoop(`在醫學資料庫搜尋：${info.title || info.doi || info.pmid}\n選一個開啟；開啟後會回到這個清單，按取消結束。`, entries);
+		return pickLoop(`在醫學資料庫搜尋：${info.title || info.doi || info.pmid}\n選一個開啟；開啟後會回到這個清單，看完關掉清單就好。`, entries);
 	}
 
 	/**
@@ -973,7 +998,7 @@
 			}
 		}
 		if (chinese) lines.push("中文關鍵字：中文資料庫排在前面；英文資料庫建議改用英文關鍵字。");
-		lines.push("選一個開啟；開啟後會回到這個清單，按取消結束。");
+		lines.push("選一個開啟；開啟後會回到這個清單，看完關掉清單就好。");
 		// 「存成 PubMed 新文獻追蹤」 only while that feature is on
 		// After a database ZotMax can't count opens, the next list starts with 「📝 記一筆」 for it (until used or another opens)
 		let opened = null;
@@ -1021,7 +1046,7 @@
 
 	return {
 		BUILTIN, CHECK_LABELS, CI_LABELS, CI_DATE, MENU_SLOTS, PANE_COUNT, PICO_FIELDS,
-		encodeQuery, fillTemplate, isChinese, titleWords, wrapProxy, validProxy, parseIDList, parseCustom, normalizeConfig, findSource,
+		encodeQuery, fillTemplate, commasToAnd, isChinese, titleWords, wrapProxy, validProxy, parseIDList, parseCustom, normalizeConfig, findSource,
 		buildTarget, routeSources, sourceLabel, itemInfo, cleanTitle, findQuery, itemTargets, relatedURL,
 		MESH_STOP, meshTerms, meshLookupURL, picoTerms, englishPhrases, picoQuery, meshConcepts, parseMeshSummary, buildMeshQuery, meshMapped, meshIds,
 		quickEntries, noteCallout, describeSources,

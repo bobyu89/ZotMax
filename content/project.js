@@ -192,13 +192,17 @@
 			let read = num(f.read);
 			let verified = num(f.verified);
 			let grade = num(f.grade);
-			let lines = [`${n} 篇要讀：AI 筆記 ${Math.max(0, n - missing.length)}/${n}、已讀 ${read}/${n}、評讀已核對 ${verified}/${n}`];
+			let withAI = Math.max(0, n - missing.length);
+			let lines = [f.ai === false && !withAI ? `${n} 篇要讀：已讀 ${read}/${n}、評讀已核對 ${verified}/${n}`
+				: `${n} 篇要讀：AI 筆記 ${withAI}/${n}、已讀 ${read}/${n}、評讀已核對 ${verified}/${n}`];
 			if (on("grade")) lines.push(grade ? `GRADE：${grade} 個結果指標` : "還沒有 GRADE");
 			let started = n - missing.length > 0 || num(f.status) > 0 || num(f.appraised) > 0;
 			let state = !n || !started ? "todo"
 				: read === n && (!on("appraisalForm") || verified === n) && (!on("grade") || grade > 0) ? "done" : "doing";
 			let steps = [];
-			if (missing.length) steps.push({ command: "sync", feature: "aiNotes", label: `替 ${missing.length} 篇產生 AI 筆記`, select: missing });
+			// Without AI there is nothing to make them with (f.ai is false; undefined: not looked up)
+			if (missing.length && f.ai !== false) steps.push({ command: "sync", feature: "aiNotes", label: `替 ${missing.length} 篇產生 AI 筆記`, select: missing });
+			else if (f.ai === false && ids(f.unread).length) steps.push({ command: null, feature: "sync", label: `選出還沒讀的 ${ids(f.unread).length} 篇`, select: ids(f.unread) });
 			if (unverified.length) steps.push({ command: null, feature: "appraisalForm", label: `選出評讀還沒核對的 ${unverified.length} 篇`, select: unverified });
 			if (!grade && n) steps.push({ command: "grade", label: "為主要結果指標評 GRADE 證據確定性" });
 			let links = [{ label: "評讀總表", kind: "command", target: "appraisal-summary" }];
@@ -631,10 +635,13 @@
 			let papers = screened || included.length ? items.filter(i => included.includes(i.id)) : items;
 			let statusCfg = Z.status ? Z.status.config() : null;
 			let out = { total: papers.length, aiMissing: [], read: 0, status: 0, appraised: 0, verified: 0, unverified: [], grade: 0, gradeLink: "" };
+			if (Z.setup && Z.setup.connectedAI) out.ai = await attempt("the AI service", async () => !!(await Z.setup.connectedAI()), true);
+			if (out.ai === false) out.unread = [];
 			for (let item of papers) {
 				if (!(await attempt("an AI note", () => !!A.getAINote(item), false))) out.aiMissing.push(item.id);
 				let status = statusCfg ? await attempt("a reading status", () => Z.status.zoteroStatus(tagsOf(item), statusCfg), "") : "";
 				if (READ_STATUSES.includes(status)) out.read++;
+				else if (out.ai === false) out.unread.push(item.id);
 				if (status && status !== "待讀") out.status++;
 				let record = Z.appraisalForm ? await attempt("an appraisal", () => Z.appraisalForm.loadRecord(item), null) : null;
 				if (record) {
@@ -1043,7 +1050,30 @@
 				say(a.reason === "off" ? TEXT.off : TEXT.needs);
 				return Promise.resolve(null);
 			}
-			return settle(C.execute(entry || cmd, sel));
+			let running = C.execute(entry || cmd, sel);
+			bringForward(running);
+			return settle(running);
+		};
+
+		/** A command's dialog opens in the main window, which this page can cover: the main window comes to the front. */
+		let bringForward = (running) => {
+			let main = ctx.mainWin;
+			let open = () => (main.document.querySelectorAll ? [...main.document.querySelectorAll("dialog")].filter(d => d.open).length : 0);
+			let done = false;
+			Promise.resolve(running).catch(() => null).then(() => {
+				done = true;
+			});
+			let look = (left) => {
+				try {
+					if (main.closed || win.closed) return;
+					if (open()) main.focus();
+					else if (left && !done) win.setTimeout(look, 100, left - 1);
+				}
+				catch (e) {
+					debug(`main window not brought forward: ${e}`);
+				}
+			};
+			look(50);
 		};
 
 		let selectPapers = async (ids) => {

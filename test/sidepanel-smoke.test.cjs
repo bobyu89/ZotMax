@@ -1058,7 +1058,10 @@ test("證據摘記 off: the panel's HTML is 1.3.1's to the byte", async () => {
 	let { item } = richPaper(env);
 	let { doc, body } = dom();
 	env.section.onRender({ doc, body, item, setSectionSummary: () => {} });
-	assert.equal(body.innerHTML + "\n", fs.readFileSync(path.join(__dirname, "fixtures", "panel-1.3.1.html"), "utf8"));
+	// 1.5.1: the 評讀表's row is as wide as the pane (appraisal-form.js); the rest is the same
+	let width = " contain: inline-size;";
+	assert.equal(body.innerHTML.split(width).length, 2);
+	assert.equal(body.innerHTML.replace(width, "") + "\n", fs.readFileSync(path.join(__dirname, "fixtures", "panel-1.3.1.html"), "utf8"));
 	assert.deepEqual(env.errors, []);
 });
 

@@ -540,6 +540,8 @@ test("connect AI: a link to the page that shows how to get a key, in the window'
 
 test("a PDF becomes the first note: two presses, each step shown, then the PDF opens and the window is gone", async () => {
 	let env = await setup({ prefs: { [FIRST]: "waiting" } });
+	// The first note brings the colours to an Obsidian vault without a window of its own (main.js)
+	env.prefStore[P + "obsidian.styleNews"] = true;
 	let w = await openStart(env);
 	assert.equal(titleOf(w.doc), "開始使用 ZotMax");
 	assert.deepEqual(w.main(), ["pick"]);
@@ -562,6 +564,8 @@ test("a PDF becomes the first note: two presses, each step shown, then the PDF o
 	await w.until("ready");
 	assert.deepEqual(env.fp.made.map(s => ({ ...s })), [{ path: "/pdf/paper.pdf" }]);
 	assert.equal(w.heading(), "✓ 第一份筆記做好了");
+	assert.match(w.text(), /筆記的顏色和版面裝好了。Obsidian 開著的話，請關掉再打開，一次就好。/);
+	assert.equal(env.prefStore[P + "obsidian.styleNews"], false, "said once");
 	assert.equal(w.doc.activeElement, w.$("heading"));
 	assert.match(w.$("note").textContent, new RegExp(`${PAPER}.*Lin et al., 2026.*摘要 Sixty students.*你的劃線 還沒有`));
 	assert.equal(env.prefStore[FIRST], "5", "the next readers open with the panel in view");
@@ -590,6 +594,7 @@ test("the paper at hand is offered, follows Zotero's list when the window is use
 	await w.until("ready");
 	assert.equal(env.fp.made[0].item, other);
 	assert.equal(w.heading(), "✓ 筆記做好了");
+	assert.doesNotMatch(w.text(), /關掉再打開/);
 	await w.view.go("start");
 	// Cancelled in the file window: still here
 	env.fp.pdf = null;
@@ -814,7 +819,7 @@ test("筆記放在哪裡: another folder (one with .obsidian is a vault) says wh
 test("筆記放在哪裡 before the first note: Obsidian can't open a folder that isn't there yet, and the window says so", async () => {
 	let env = await setup({ prefs: { [FIRST]: "waiting" } });
 	let w = await openStart(env, { screen: "place" });
-	assert.match(w.$("obsidian").textContent, /先做第一份筆記，資料夾就會出現。在 Obsidian 選/);
+	assert.match(w.$("obsidian").textContent, /先做第一份筆記，資料夾就會出現。在 Obsidian 的「開啟資料夾為儲存庫」按「開啟」，選/);
 	// A Notion database that only a rule names is connected, too
 	let ruled = await setup({ prefs: { [P + "routing.rules"]: JSON.stringify([{ name: "碩論", notionDatabase: NOTION_DB }]) }, logins: [saved("notionToken", NOTION_TOKEN)] });
 	let r = await openStart(ruled, { screen: "ready" });

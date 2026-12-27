@@ -234,6 +234,13 @@ test("Chinese titles and queries go to Chinese sources first", () => {
 	let zhEntries = sl.quickEntries(cfg, "壓力性損傷", null);
 	assert.equal(zhEntries[0].label, "華藝線上圖書館（開首頁＋複製檢索詞）");
 	assert.ok(!zhEntries.some(e => e.kind === "watch"), "no PubMed watch for a Chinese query");
+	// A comma means OR for the Cochrane Library and a phrase for CINAHL: there it becomes AND; elsewhere the words stay
+	let byID = Object.fromEntries(sl.quickEntries(cfg, "falls, older adults", null).filter(e => e.target).map(e => [e.target.id, e.target.query]));
+	assert.deepEqual([byID.cochrane, byID.cinahl, byID.pubmed], ["falls AND older adults", "falls AND older adults", "falls, older adults"]);
+	assert.deepEqual(['"Aged, 80 and over"[Mesh], falls', "(a, b) OR c", "falls,", "falls, AND exercise", "跌倒，運動", "falls",
+		"falls, fractures OR injuries", "falls OR fractures, older adults", "1,25-dihydroxyvitamin D, falls", "falls, fractures, OR injuries", "falls, NOT children", ""].map(sl.commasToAnd),
+		['"Aged, 80 and over"[Mesh] AND falls', "(a, b) OR c", "falls", "falls AND exercise", "跌倒 AND 運動", "falls",
+			"falls AND (fractures OR injuries)", "(falls OR fractures) AND older adults", "1,25-dihydroxyvitamin D AND falls", "falls OR fractures OR injuries", "falls NOT children", ""]);
 	let enEntries = sl.quickEntries(cfg, "pressure injury", { query: '("Pressure Ulcer"[Mesh] OR "pressure injury"[tiab])' });
 	assert.equal(enEntries[0].label, 'PubMed（MeSH 檢索式）：("Pressure Ulcer"[Mesh] OR "pressure injury"[tiab])');
 	assert.equal(enEntries[0].target.url, "https://pubmed.ncbi.nlm.nih.gov/?term=%28%22Pressure%20Ulcer%22%5BMesh%5D%20OR%20%22pressure%20injury%22%5Btiab%5D%29");

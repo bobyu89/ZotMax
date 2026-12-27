@@ -23,6 +23,8 @@
 	let runtime = { retry: {}, prompt: placePrompt, pickFolder: placePickFolder, askObsidian };
 	// The plain folder offered when no notes place is set (main.defaultNotesFolder), under Documents
 	const DEFAULT_NOTES_FOLDER = "ZotMax 筆記";
+	// After the first note that brings the colours (obsidian-style.js) to a vault
+	const STYLE_LINE = "筆記的顏色和版面裝好了。Obsidian 開著的話，請關掉再打開，一次就好。";
 	// The progress window's last line after 「同步」 without an AI key
 	const NO_AI_LINE = "AI 還沒接上，這次先整理書目、摘要和你的劃線。";
 	// … and after an AI-notes-only 同步 (no notes place set)
@@ -949,6 +951,13 @@
 	const BATCH_PREF = "batch.pending";
 	let currentBatch = null;
 
+	/** 「請關掉再打開 Obsidian」 while nobody has read it yet, else "". Asking counts as read. */
+	function takeStyleNews() {
+		if (pref("obsidian.styleNews") !== true) return "";
+		Zotero.Prefs.set(PREF + "obsidian.styleNews", false, true);
+		return STYLE_LINE;
+	}
+
 	function itemRef(item) {
 		return `${item.libraryID}/${item.key}`;
 	}
@@ -1163,7 +1172,7 @@
 		}
 		let folder = defaultNotesFolder();
 		let text = `${purpose}要存成 Markdown 檔，放在電腦裡的一個資料夾。你還沒有設定筆記位置：要用一般資料夾「${folder}」嗎？`
-			+ "之後裝了 Obsidian，把這個資料夾當 vault 開啟就好（設定 → ZotMax → 同步）。";
+			+ "之後裝了 Obsidian，用「開啟資料夾為儲存庫」打開這個資料夾就好（設定 → ZotMax → 同步）。";
 		if (settings.notionToken) text += "\n\n之後同步時，文獻筆記也會在這裡存一份 Markdown。";
 		if (opts.readsNotes) text += `\n\n${purpose}讀的是資料夾裡的文獻筆記：先同步這個分類（同步但不呼叫 AI）再回來。`;
 		let choice = await runtime.prompt(win, headline || "ZotMax", text);
@@ -1525,7 +1534,13 @@
 			}
 		}
 		// The 看板 CSS snippet in the vault (obsidian-style.js): installed once, refreshed when outdated; never throws
-		if (ok && settings.vaultPath && !folderGated && ZB.obsidianStyle) await ZB.obsidianStyle.afterSync(settings);
+		if (ok && settings.vaultPath && !folderGated && ZB.obsidianStyle) {
+			let style = await ZB.obsidianStyle.afterSync(settings);
+			// Obsidian reads the list of snippets only when it starts. A run without windows leaves the line to the start window or the next run
+			if (style && style.status === "written" && style.enabled) Zotero.Prefs.set(PREF + "obsidian.styleNews", true, true);
+			let news = !action.silent && !action.quiet && takeStyleNews();
+			if (news) notify("ZotMax", news);
+		}
 		// The collections for the ZotMax plugin in Obsidian (companion.js): not waited for; never throws
 		if (ok && settings.vaultPath && !folderGated && action.targets.has("obsidian")) ZB.companion.shareProjects(settings);
 		// 研究儀表板 after manual runs (dashboard.js); must never fail the sync
@@ -2291,7 +2306,7 @@
 		// for sidepanel.js
 		noteLinks, vaultSettings,
 		// the notes place (design 1.0.0 §2.2): a folder for commands that write files, opening a note, the default folder
-		notesPlace, openNote, defaultNotesFolder, useNotesFolder, noReferenceLine,
+		notesPlace, openNote, takeStyleNews, defaultNotesFolder, useNotesFolder, noReferenceLine,
 		// for stats-explainer.js (「存到筆記」)
 		literatureNote,
 		// for the modules whose features can be switched off (features.js)

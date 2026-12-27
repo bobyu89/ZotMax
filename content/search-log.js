@@ -1257,7 +1257,8 @@
 			let radios = {};
 			for (let s of STATUSES) {
 				let row = el("label", "");
-				let r = el("input");
+				// Zotero's main window takes the look of radio buttons away: chosen or not would look the same
+				let r = el("input", "appearance: auto; width: 13px; height: 13px; margin: 0 2px 0 0; vertical-align: -2px;");
 				r.setAttribute("type", "radio");
 				r.setAttribute("name", `zb-log-status-${listID}`);
 				r.checked = start.status === s;

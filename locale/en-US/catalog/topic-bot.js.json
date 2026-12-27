@@ -118,5 +118,8 @@
 	"/[/:：#]|^新文獻$|^(humans?|animals?|female|male|adult|aged|middle aged|aged, 80 and over|young adult|adolescent|child|infant)$/i": "/[/:：#]|^新文獻$|^New papers$|^(humans?|animals?|female|male|adult|aged|middle aged|aged, 80 and over|young adult|adolescent|child|infant)$/i",
 	"/🏝\\uFE0F?\\s*(?:建議放[：:]\\s*)?([^｜|（(\\n]+)/u": "/🏝\\uFE0F?\\s*(?:(?:Suggested|建議放)[：:]\\s*)?([^｜|（(\\n]+)/u",
 	"/｜(\\d{1,3}) 分：/": "/｜(\\d{1,3}) (?:points?: |分：)/",
-	"/｜來源 [^｜]*PubMed/": "/｜(?:Source: |來源 )[^｜]*PubMed/"
+	"/｜來源 [^｜]*PubMed/": "/｜(?:Source: |來源 )[^｜]*PubMed/",
+	"這個檢索式把 C（對照）也當成條件，常常找不到文獻。打開「主題搜尋機器人：建立或修改」，按儲存就會換成不含 C 的。": "This search string also requires C (the comparison), so it often finds nothing. Open “Topic Search Bot: Set Up or Edit” and press Save to switch to one without C.",
+	"這裡換成了不含 C（對照）的檢索式，因為加上 C 常常找不到文獻。按儲存才會換。想保留原來的，就貼回這一串：{0}": "The string here no longer has C (the comparison), because with C it often finds nothing. It changes only when you save. To keep the old one, paste this back: {0}",
+	"PICO 問題卡還沒有英文詞，PubMed 要用英文找：先在問題卡補上英文，或直接在這裡貼上檢索式。": "Your PICO question card has no English words yet, and PubMed searches in English. Add English words to the card first, or paste a search string here."
 }
