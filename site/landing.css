@@ -64,9 +64,9 @@ nav .i { width: 15px; height: 15px; }
 .compact .i { width: 17px; height: 17px; }
 
 /* The story scrolls naturally. Only the illustration stays in place. */
-.story { position: relative; isolation: isolate; background: #030305; }
+.story { position: relative; overflow: clip; isolation: isolate; background: #030305; }
 .sky {
-  position: sticky; top: 0; width: 100%; height: var(--vh); margin-bottom: calc(-1 * var(--vh));
+  position: sticky; top: 0; width: 100%; height: var(--vh);
   background: radial-gradient(ellipse at 74% 52%, #7550ff0e, transparent 46%), #030305;
   pointer-events: none;
 }
@@ -79,6 +79,8 @@ nav .i { width: 15px; height: 15px; }
 .ready .poster { visibility: hidden; }
 @media (min-width: 801px) {
   .sky:not(.ready), .sky.still { position: absolute; }
+  /* Overlap the hero here. A negative margin on the sticky canvas would cover the video below. */
+  .sky.ready:not(.still) + .hero { margin-top: calc(-1 * var(--vh)); }
   .sky:not(.ready) ~ .example::before, .sky.still ~ .example::before {
     content: ""; position: absolute; left: -2%; width: 50%; height: 100%;
     background: url("img/insights.webp") center / contain no-repeat; opacity: .64;
@@ -116,7 +118,7 @@ span#install, span#video { display: block; }
 .example { justify-content: flex-end; padding-block: 90px; }
 .example-in { width: 46%; max-width: 565px; }
 .example h2 { font-size: clamp(38px, 3.5vw, 62px); }
-.intro, .block-head p:not(.kick) { margin-top: 18px; font-size: 17px; color: #bcbac9; }
+.intro, .block-head p:not(.kick) { text-wrap: pretty; margin-top: 18px; font-size: 17px; color: #bcbac9; }
 .handover { margin: 22px 0 16px; }
 .note-sheet {
   border: 1px solid #ffffff28; border-radius: 16px; background: linear-gradient(130deg,#1e1c2af5,#100f18fb);
