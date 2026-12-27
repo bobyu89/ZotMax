@@ -70,6 +70,54 @@ test("phone users can try the classroom exercise, open navigation and close it w
 	}
 });
 
+test("the buttons say what the walkthrough and the films tell the student to press, and lead to the three steps", () => {
+	const start = new JSDOM(read("start.html")).window.document;
+	for (const lang of ["zh", "en"]) {
+		const win = load(lang);
+		const doc = win.document;
+		const main = doc.querySelector(".go .pill");
+		const step = start.getElementById(lang).querySelector(".walk > li .do b").textContent;
+		assert.equal(main.textContent, step);
+		// Downloading from the header would leave a beginner without Zotero and without the three steps.
+		const header = doc.querySelector(".compact");
+		assert.equal(header.hash, main.hash);
+		assert.equal(header.hasAttribute("download"), false);
+		win.close();
+	}
+});
+
+test("a tap in Safari, which moves the focus nowhere, does not close the menu before the link works", () => {
+	const win = load("zh", true);
+	const doc = win.document;
+	doc.querySelector(".menu").click();
+	const link = doc.querySelector("nav a");
+	const leave = to => link.dispatchEvent(new win.FocusEvent("focusout", {bubbles: true, relatedTarget: to}));
+	const open = () => doc.querySelector(".mast").classList.contains("expanded");
+	leave(null);
+	assert.equal(open(), true);
+	leave(doc.querySelector(".go .pill"));
+	assert.equal(open(), false);
+	win.close();
+});
+
+test("every lesson in tutorials.js is shown, and its page and #place exist", () => {
+	const entries = load("zh").zotmaxTutorials;
+	for (const lang of ["zh", "en"]) {
+		const shown = [...load(lang).document.querySelectorAll(".lessons a")].map(a => a.href);
+		for (const entry of entries) {
+			if (!entry[lang]) continue;
+			const url = new URL(entry[lang].href, "https://bobyu89.github.io/ZotMax/");
+			assert.ok(shown.includes(url.href), `not shown: ${entry[lang].title}`);
+			const own = url.href.startsWith("https://bobyu89.github.io/ZotMax/");
+			const repo = /^\/bobyu89\/ZotMax\/blob\/main\/(.+)$/.exec(url.pathname);
+			if (!own && !repo) continue;
+			const file = own ? site(url.pathname.replace("/ZotMax/", "") || "index.html") : path.join(__dirname, "..", repo[1]);
+			assert.ok(fs.existsSync(file), `no such file: ${entry[lang].href}`);
+			if (own && url.hash) assert.ok(new JSDOM(fs.readFileSync(file, "utf8")).window.document.getElementById(url.hash.slice(1)), `no such place: ${entry[lang].href}`);
+		}
+	}
+});
+
 test("the landing page ships its own 10,000 points and static fallback", () => {
 	const data = fs.readFileSync(site("img/insights.bin"));
 	assert.equal(data.length, 10000 * 8);

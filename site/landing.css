@@ -39,7 +39,7 @@ html:not(.js) .mac, .on-mac .mac, html:not(.js) .win, .on-win .win, .on-phone .p
 /* Navigation */
 .mast { position: relative; z-index: 10; inset: 0 0 auto; transition: background .22s; }
 html.js .mast { position: fixed; }
-.mast.solid, .mast.expanded { background: #07070bef; border-bottom: 1px solid var(--line); backdrop-filter: blur(18px); }
+.mast.solid, .mast.expanded { background: #07070b; border-bottom: 1px solid var(--line); }
 .mast-in { margin: 0 auto; width: min(92vw, 1680px); display: flex; min-height: var(--nav); align-items: center; gap: clamp(30px, 4vw, 70px); }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: white; font-size: 26px; font-weight: 650; letter-spacing: -.048em; }
 .brand img { display: block; }
@@ -222,17 +222,17 @@ details .body p + p { margin-top: 12px; }
   html:not(.js) .mast { position: relative; }
 }
 @media (max-width: 800px) {
-  :root { --nav: 66px; --gutter: 6vw; }
+  :root { --nav: 66px; --gutter: 6vw; --brain: clamp(165px, min(39svh, 100svh - 470px), 445px); }
   .mast-in { width: 90%; }
   .brand { font-size: 22px; gap: 6px; }
   .brand img { width: 28px; height: auto; }
   .compact { display: none; }
   .lang { font-size: 13px; gap: 5px; }
   .story { background: #040406; }
-  .sky { position: absolute; top: var(--nav); height: clamp(255px, 39svh, 445px); margin: 0; }
+  .sky { position: absolute; top: var(--nav); height: var(--brain); margin: 0; }
   .poster { background-position: center; background-size: auto 116%; }
   .motion { right: var(--gutter); bottom: 3%; height: 38px; width: 38px; }
-  .hero { min-height: auto; padding: calc(var(--nav) + clamp(255px,39svh,445px) + 23px) 0 60px; text-align: center; }
+  .hero { min-height: auto; padding: calc(var(--nav) + var(--brain) + 23px) 0 60px; text-align: center; }
   .pitch { width: 100%; }
   .kick { font-size: 11px; }
   .hero .kick { justify-content: center; }

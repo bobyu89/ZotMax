@@ -20,7 +20,8 @@
     }
   });
   header.addEventListener('focusout', event => {
-    if (!header.contains(event.relatedTarget)) open(false);
+    // Safari does not focus tapped links and buttons, so relatedTarget is null. Closing now would cancel that tap.
+    if (event.relatedTarget && !header.contains(event.relatedTarget)) open(false);
   });
   function colorHeader() {
     header.classList.toggle('solid', scrollY > 36);
@@ -39,8 +40,8 @@
     // Keep a real anchor. A blocked play request leaves the player controls available.
     video.play().catch(() => {});
   });
-  if ('IntersectionObserver' in window) new IntersectionObserver(([entry]) => {
-    if (!entry.isIntersecting && !video.paused) video.pause();
+  if ('IntersectionObserver' in window) new IntersectionObserver(entries => {
+    if (!entries.at(-1).isIntersecting && !video.paused) video.pause();
   }).observe(video);
 
   const list = document.querySelector('.lessons');

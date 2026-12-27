@@ -65,24 +65,35 @@
   let cloud, atlas, running = false, visible = true;
   let paused = reduce.matches, frame = 0, last = 0, elapsed = 0, yaw = 0, pitch = 0;
   let w, h, pixelRatio, mobile, range, progress = 0, target = 0;
+  // Slower computers get a coarser canvas, then fewer and slightly larger particles. BUDGET is script time per drawing in ms.
+  const BUDGET = 12, FEWEST = 1500;
+  let still = false, count = Infinity, sharpest = 1.6, samples = [], settled = false;
   const mouse = { x: -2000, y: -2000, active: false };
   function resize() {
+    const before = [w, h, pixelRatio, mobile].join();
     mobile = narrow.matches;
     w = stage.clientWidth;
     h = stage.clientHeight;
     range = scene.querySelector('.hero').offsetHeight;
-    pixelRatio = Math.min(devicePixelRatio || 1, mobile ? 1.6 : 1.5);
+    pixelRatio = Math.min(devicePixelRatio || 1, mobile ? 1.6 : 1.5, sharpest);
+    // A phone's address bar fires resize while scrolling. Clear the canvas only when its size changes.
+    if (before === [w, h, pixelRatio, mobile].join()) return scroll();
     canvas.width = Math.round(w * pixelRatio);
     canvas.height = Math.round(h * pixelRatio);
     ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     ctx.globalCompositeOperation = 'lighter';
     scroll();
-    progress = paused ? 0 : target;
+    progress = still ? 0 : target;
     if (cloud) draw();
   }
   function scroll() {
     const offset = -scene.getBoundingClientRect().top;
     target = clamp(offset / Math.max(1, range)) + clamp((offset - range) / h);
+    // Paused: time stands still, but the brain keeps clear of the note as the reader scrolls.
+    if (paused && !still && visible && cloud && progress !== target) {
+      progress = target;
+      draw();
+    }
   }
 
   function draw() {
@@ -98,8 +109,9 @@
     const cx = w * (mobile ? .5 : .728 - turn * .464);
     const cy = h * (mobile ? .53 : .535) + Math.sin(t * .8) * scale * .007;
     // Perspective projection with an eased entrance, depth-dependent light and local pointer repulsion.
-    const count = mobile ? 7000 : cloud.length;
-    for (let i = 0; i < count; i++) {
+    const full = mobile ? 7000 : cloud.length;
+    const shown = Math.min(count, full), grow = Math.min(1.6, Math.sqrt(full / shown));
+    for (let i = 0; i < shown; i++) {
       const p = cloud[i];
       const x = p.x * ca - p.z * sa;
       const z0 = p.x * sa + p.z * ca;
@@ -118,7 +130,7 @@
         u += dx * push * 1.5;
         v += dy * push * 1.5;
       }
-      const size = (.005 + p.size * .019) * depth * scale * (1 + push * 1.35 + burst * p.delay);
+      const size = (.005 + p.size * .019) * depth * scale * grow * (1 + push * 1.35 + burst * p.delay);
       const alpha = clamp((.32 + z * 1.39) * (.89 + .14 * wave) + push * .41);
       if (alpha < .02 || u < -size || v < -size || u > w + size || v > h + size) continue;
       ctx.globalAlpha = alpha * (.5 + reveal * .5) * (1 - burst * .88);
@@ -127,16 +139,38 @@
     }
     ctx.globalAlpha = 1;
   }
+  // Every nine drawings, compare the medians with the budget. Late frames count too: script time leaves out the painting.
+  const middle = key => samples.map(a => a[key]).sort((a, b) => a - b)[4];
+  function adapt(spent, gap) {
+    samples.push({ script: spent / BUDGET, late: gap / (mobile ? 64 : 42) });
+    if (samples.length < 9) return;
+    const late = middle('late'), load = Math.max(late, middle('script'));
+    samples = [];
+    if (load < 1.15) return;
+    if (late >= 1.15 && pixelRatio > 1) {
+      sharpest = 1;
+      resize();
+    }
+    const now = Math.min(count, mobile ? 7000 : cloud.length);
+    if (now > FEWEST) count = Math.max(FEWEST, Math.round(now / load));
+    else if (load > 3 && !settled) {
+      settled = true;
+      setPaused(true);
+    }
+  }
   function animate(now) {
     if (!running) return;
     frame = requestAnimationFrame(animate);
-    if (now - last < (mobile ? 40 : 30)) return;
-    elapsed += Math.min(.09, (now - last) / 1000);
+    const gap = now - last;
+    if (gap < (mobile ? 40 : 30)) return;
+    elapsed += Math.min(.09, gap / 1000);
     last = now;
     yaw += ((mouse.active ? (mouse.x / w - .5) * .38 : 0) - yaw) * .075;
     pitch += ((mouse.active ? (mouse.y / h - .5) * .17 : 0) - pitch) * .075;
     progress += (target - progress) * .15;
+    const begun = performance.now();
     draw();
+    adapt(performance.now() - begun, gap);
   }
   function play() {
     const active = visible && !paused && !document.hidden && !!cloud;
@@ -145,17 +179,19 @@
     cancelAnimationFrame(frame);
     if (running) {
       last = performance.now();
+      samples = [];
       frame = requestAnimationFrame(animate);
     }
   }
-  function setPaused(value) {
+  // The button freezes the scene where it is. Only the reduced-motion setting uses the still layout.
+  function setPaused(value, asPicture = false) {
     paused = value;
+    still = asPicture;
     control.dataset.paused = String(value);
     control.setAttribute('aria-label', value ? control.dataset.play : control.dataset.stop);
-    stage.classList.toggle('still', value);
+    stage.classList.toggle('still', still);
     elapsed = Math.max(elapsed, paused ? 1.5 : 0);
-    yaw = pitch = 0;
-    progress = paused ? 0 : target;
+    if (still) yaw = pitch = progress = 0;
     draw();
     play();
   }
@@ -182,7 +218,7 @@
     resize();
     control.hidden = false;
     control.addEventListener('click', () => setPaused(!paused));
-    reduce.addEventListener('change', () => setPaused(reduce.matches));
+    reduce.addEventListener('change', () => setPaused(reduce.matches, reduce.matches));
     scene.addEventListener('pointermove', e => {
       if (mobile || paused || e.pointerType === 'touch') return;
       const rect = canvas.getBoundingClientRect();
@@ -192,12 +228,12 @@
     addEventListener('resize', resize);
     addEventListener('scroll', scroll, { passive: true });
     document.addEventListener('visibilitychange', play);
-    new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
+    new IntersectionObserver(entries => {
+      visible = entries.at(-1).isIntersecting;
       play();
     }).observe(stage);
     stage.classList.add('ready');
-    setPaused(paused);
+    setPaused(paused, paused);
   }
   init().catch(() => { /* The pre-rendered poster remains visible offline. */ });
 })();

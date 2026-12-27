@@ -14,14 +14,14 @@
    }
    ```
 
-3. 打開 `?lang=zh#video` 和 `?lang=en#video` 確認順序與連結。編號自動產生。外站教材要點擊後才會開啟。
+3. 打開 `?lang=zh#video` 和 `?lang=en#video` 確認順序與連結。編號自動產生。外站教材要點擊後才會開啟。`test/landing.test.cjs` 會檢查每一堂都出現，站內和本專案的檔案都存在。
 4. 合併到 `main` 後，現有 Pages 工作流程會更新網站。前三堂基本教學直接放在 `index.html`，停用 JavaScript 時也可用。
 
 ## 首頁視覺及互動
 
-依 MotionSites Nously（`nously-brain`）改作。深色背景、金色小標、白色主標、紫色主按鈕只用在首頁。主按鈕在電腦前往三步安裝，在手機前往課堂練習。示範影片由訪客按下播放，文字稿在影片下方。
+依 MotionSites Nously（`nously-brain`）改作。深色背景、金色小標、白色主標、紫色主按鈕只用在首頁。主按鈕在電腦前往三步安裝，在手機前往課堂練習。主按鈕的字（「開始安裝」、Install ZotMax）和逐步頁、影片教學生按的一樣，不能只改一邊。頁首的「安裝 ZotMax」也前往三步安裝，不直接下載，因為還沒裝 Zotero 的人拿到檔案也不會用。示範影片由訪客按下播放，文字稿在影片下方。
 
-`brain.js` 用 Canvas 繪製粒子。`img/insights.bin` 是從設計的腦部模型轉成的一萬筆頂點，每筆 8 bytes。每筆依序存放三個 16 位元小端序座標、粒子大小及色號。動畫可暫停，離開畫面時停止繪製，系統要求減少動態效果時預設靜止。未啟用 JavaScript 或讀取失敗時顯示 `img/insights.webp`。字型、動畫與示範影片都在站內。
+`brain.js` 用 Canvas 繪製粒子。`img/insights.bin` 是從設計的腦部模型轉成的一萬筆頂點，每筆 8 bytes。每筆依序存放三個 16 位元小端序座標、粒子大小及色號。動畫每畫九張量一次時間：太慢就先降低畫布解析度，再減少粒子（最少 1500 個，畫大一點），還是太慢就自己暫停。`BUDGET` 是每張可用的毫秒數。動畫可暫停，大腦停在原地。離開畫面時停止繪製，系統要求減少動態效果時預設靜止。未啟用 JavaScript 或讀取失敗時顯示 `img/insights.webp`。字型、動畫與示範影片都在站內。
 
 ## 世界：交班單與印章
 
@@ -128,7 +128,7 @@
 - **安裝那一段在 Linux 錄**，選單在視窗裡，和 Windows 一樣；Mac 用一句話說明，選檔案的視窗在字幕註明「你的電腦上，這個視窗長得不一樣」。按「開啟」到 ZotMax 的視窗打開，中間沒有剪接。有了真的 Windows 或 Mac 錄影再換。
 - **字幕**在畫面上方的深色列，最多兩行，不蓋到畫面，也不會被播放器的控制列遮住；關掉聲音也看得懂。
 - **`intro` 放在三個地方**：首頁的按鈕和播放器（`#video`、`#video-en`；`home.js` 在英文頁補上 `#video`）、老師頁的 USB 清單和課堂流程 0–2 分、外掛的開始視窗（`content/setup.js` 的 `VIDEO_URL`；空著就沒有這顆按鈕）。
-- **播放器**用 `controls preload="none"`，不自動播放，按了才下載。下面的文字稿和旁白一樣；旁白改了，文字稿跟著改。
+- **播放器**用 `controls preload="none"`，不自動播放，按了才下載。下面的文字稿和旁白一樣；旁白改了，文字稿跟著改。首頁改版時，`intro` 和 `install` 裡網站的鏡頭、`img/start/` 的 `install-1-site`、`install-2-zotero`、`install-5-zotmax` 要一起重拍。
 - 影片不放進 xpi。Zotero 的選單、開始視窗的按鈕或網站的三步改了字，就要重錄。
 - **跟著做的兩支影片**在逐步頁：`install-zh/en.mp4`（從安裝到第一份筆記）和 `key-zh/en.mp4`（申請 key，接上 AI），步驟的號碼和字跟逐步頁一樣。老師頁的 USB 清單和 15–35 分也用到。外掛的「接上 AI」畫面連到 `start.html#key`（`content/setup.js` 的 `KEY_STEPS_URL`；`SIGN_IN_READY` 變成 true 就不出現，那時 `#key` 也要改寫）。
 
