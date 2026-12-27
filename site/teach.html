@@ -42,7 +42,7 @@
 /* 印出來剛好一張 A4：黑字白底，按鈕不印 */
 @media print {
   @page { size: A4; margin: 13mm 14mm; }
-  :root { --paper: #fff; --surface: #fff; --panel: #eee; --ink: #000; --ink-2: #333; --line: #999; --line-strong: #666; --pen: #000; --yes: #000; --yes-soft: #eee; color-scheme: light; }
+  :root:root:root { --paper: #fff; --surface: #fff; --panel: #eee; --ink: #000; --ink-2: #333; --line: #999; --line-strong: #666; --pen: #000; --yes: #000; --yes-soft: #eee; color-scheme: light; }
   body { font-size: 10.5pt; line-height: 1.5; background: #fff; }
   .mast-in, main.teach { padding: 0; max-width: none; }
   .mast .brand::after { content: "bobyu89.github.io/ZotMax"; font-weight: 400; font-size: 10pt; }
@@ -95,7 +95,7 @@
           <li><a href="https://www.zotero.org/download/client/dl?channel=release&amp;platform=win-x64">Zotero（Windows）</a></li>
           <li><a href="https://www.zotero.org/download/client/dl?channel=release&amp;platform=mac">Zotero（Mac）</a></li>
           <li><a href="ZotMax.xpi" download="ZotMax.xpi">ZotMax.xpi</a></li>
-          <li><a href="video/intro-zh.mp4" download>75 秒影片</a></li>
+          <li><a href="video/intro-zh.mp4" download>75 秒影片</a>、<a href="video/install-zh.mp4" download>安裝影片</a>、<a href="video/key-zh.mp4" download>申請 key 影片</a></li>
       </ul>
       <p>沒帶 PDF 的人，ZotMax 裡就有一篇練習論文，不用另外準備。</p>
     </section>
@@ -112,11 +112,11 @@
           <tr><th scope="row">2–7</th><td data-h="老師">投影<a href="./?lang=zh#install">第 3 步</a>，做一次</td><td data-h="學生">下載、安裝</td><td data-h="做到這樣才往下">每個人都看到 ZotMax 的視窗</td></tr>
           <tr class="goal"><th scope="row">7–10</th><td data-h="老師">「選一篇 PDF…」；沒帶的用練習論文</td><td data-h="學生">按一顆按鈕</td><td data-h="做到這樣才往下"><strong><span class="tick" aria-hidden="true">✓</span> 每個螢幕都有綠色的勾</strong></td></tr>
           <tr><th scope="row">10–15</th><td data-h="老師">走一圈；先做好的人幫隔壁</td><td data-h="學生">打開 PDF，劃一句，按「同步」</td><td data-h="做到這樣才往下">右側「我的劃線」看得到那一句</td></tr>
-          <tr><th scope="row">15–25 <br><small>選做</small></th><td data-h="老師">示範「接上 AI」</td><td data-h="學生">連接，寫一篇初稿</td><td data-h="做到這樣才往下">超過 3 分鐘連不上的人，改用網頁版</td></tr>
-          <tr><th scope="row">25–30 <br><small>選做</small></th><td data-h="老師">「挑一句，回原文找」</td><td data-h="學生">核對一句</td><td data-h="做到這樣才往下">每個人說得出一句對或不對</td></tr>
+          <tr><th scope="row">15–35 <br><small>選做</small></th><td data-h="老師">放「申請 key」影片，再投影<a href="start.html?lang=zh#key">步驟</a>，一起做</td><td data-h="學生">申請 key，貼上，寫一篇初稿</td><td data-h="做到這樣才往下">15 分鐘還沒接上的人，改用<a href="start.html?lang=zh#without-key">網頁版</a></td></tr>
+          <tr><th scope="row">35–40 <br><small>選做</small></th><td data-h="老師">「挑一句，回原文找」</td><td data-h="學生">核對一句</td><td data-h="做到這樣才往下">每個人說得出一句對或不對</td></tr>
       </tbody>
     </table>
-    <p class="aside">卡住的人看<a href="./?lang=zh#install">安裝頁</a>的「卡住了？」。想練習評讀，用<a href="classroom.html?lang=zh">課堂練習</a>，不用安裝，手機也能做（<a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/classroom.md">怎麼帶</a>）。</p>
+    <p class="aside">卡住的人看<a href="start.html?lang=zh">一步一步做</a>，每一步都有圖。時間不夠，申請 key 可以當回家功課。想練習評讀，用<a href="classroom.html?lang=zh">課堂練習</a>，不用安裝，手機也能做（<a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/classroom.md">怎麼帶</a>）。</p>
   </section>
 </main>
 </div>
@@ -152,7 +152,7 @@
           <li><a href="https://www.zotero.org/download/client/dl?channel=release&amp;platform=win-x64">Zotero (Windows)</a></li>
           <li><a href="https://www.zotero.org/download/client/dl?channel=release&amp;platform=mac">Zotero (Mac)</a></li>
           <li><a href="ZotMax.xpi" download="ZotMax.xpi">ZotMax.xpi</a></li>
-          <li><a href="video/intro-en.mp4" download>75-second video</a></li>
+          <li>Videos: <a href="video/intro-en.mp4" download>75 seconds</a>, <a href="video/install-en.mp4" download>installation</a>, <a href="video/key-en.mp4" download>get a key</a></li>
       </ul>
       <p>A practice paper is built into ZotMax for anyone who has no PDF.</p>
     </section>
@@ -169,11 +169,11 @@
           <tr><th scope="row">2–7</th><td data-h="Teacher">Show <a href="./?lang=en#install">step 3</a> once on the projector</td><td data-h="Students">Download, install</td><td data-h="Go on when">Everyone sees the ZotMax window</td></tr>
           <tr class="goal"><th scope="row">7–10</th><td data-h="Teacher">“Choose a PDF…”; no PDF: the practice paper</td><td data-h="Students">Press one button</td><td data-h="Go on when"><strong><span class="tick" aria-hidden="true">✓</span> A green check on every screen</strong></td></tr>
           <tr><th scope="row">10–15</th><td data-h="Teacher">Walk round; those who are done help a neighbour</td><td data-h="Students">Open the PDF, highlight, press Sync</td><td data-h="Go on when">The sentence is under “My highlights”</td></tr>
-          <tr><th scope="row">15–25 <br><small>optional</small></th><td data-h="Teacher">Show “Connect AI”</td><td data-h="Students">Connect, draft one note</td><td data-h="Go on when">Not connected after 3 minutes: use the website instead</td></tr>
-          <tr><th scope="row">25–30 <br><small>optional</small></th><td data-h="Teacher">“Pick one sentence, find it in the paper”</td><td data-h="Students">Check one sentence</td><td data-h="Go on when">Everyone can say whether it was right</td></tr>
+          <tr><th scope="row">15–35 <br><small>optional</small></th><td data-h="Teacher">Play the video “Get a key”, then show the <a href="start.html?lang=en#key">steps</a> and do them together</td><td data-h="Students">Get a key, paste it, draft one note</td><td data-h="Go on when">Not connected after 15 minutes: use an <a href="start.html?lang=en#without-key">AI website</a> instead</td></tr>
+          <tr><th scope="row">35–40 <br><small>optional</small></th><td data-h="Teacher">“Pick one sentence, find it in the paper”</td><td data-h="Students">Check one sentence</td><td data-h="Go on when">Everyone can say whether it was right</td></tr>
       </tbody>
     </table>
-    <p class="aside">If someone is stuck, see “Stuck?” on the <a href="./?lang=en#install">install page</a>. To practise appraisal, use the <a href="classroom.html?lang=en">practice exercise</a>: nothing to install, and it works on a phone (<a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/classroom.md">how to teach with it</a>).</p>
+    <p class="aside">If someone is stuck, use <a href="start.html?lang=en">Step by step</a>: a picture for every step. Short of time? Getting a key can be homework. To practise appraisal, use the <a href="classroom.html?lang=en">practice exercise</a>: nothing to install, and it works on a phone (<a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/classroom.md">how to teach with it</a>).</p>
   </section>
 </main>
 </div>

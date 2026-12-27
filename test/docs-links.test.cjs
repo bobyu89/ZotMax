@@ -111,6 +111,24 @@ test("links into the repository's docs from the site, the plugin and the issue f
 	assert.deepEqual(bad, []);
 });
 
+test("links to the website's pages resolve: the file, and the place in it, from the README, the guide and the plugin", () => {
+	let bad = [];
+	let count = 0;
+	let made = new Set(["ZotMax.xpi"]);
+	let code = fs.readdirSync(path.join(ROOT, "content")).filter(f => f.endsWith(".js")).map(f => `content/${f}`);
+	for (let rel of [...DOCS, ...code]) {
+		for (let m of fs.readFileSync(path.join(ROOT, rel), "utf8").matchAll(/https:\/\/bobyu89\.github\.io\/ZotMax\/([\w./-]*)(?:\?[\w={}&-]*)?(?:#([\w-]+))?/g)) {
+			let file = path.join(ROOT, "site", m[1] || "index.html");
+			count++;
+			if (made.has(m[1])) continue;
+			if (!fs.existsSync(file)) bad.push(`${rel}: ${m[0]} (no such page)`);
+			else if (m[2] && !fs.readFileSync(file, "utf8").includes(` id="${m[2]}"`)) bad.push(`${rel}: ${m[0]} (no such place)`);
+		}
+	}
+	assert.ok(count > 20, `checked ${count} links`);
+	assert.deepEqual(bad, []);
+});
+
 test("the guide describes the OpenRouter button as it works now: a key to paste, or Authorize (SIGN_IN_READY in setup.js)", () => {
 	let ready = /\bSIGN_IN_READY: (true|false)/.exec(fs.readFileSync(path.join(ROOT, "content/setup.js"), "utf8"))[1] === "true";
 	for (let [file, start] of [["docs/guide/setup.md", "**免費的一種：OpenRouter。**"], ["docs/guide/en/setup.md", "**The free way: OpenRouter.**"]]) {

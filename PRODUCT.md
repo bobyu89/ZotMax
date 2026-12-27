@@ -6,7 +6,7 @@
 
 web
 
-ZotMax 是 Zotero 10／11 的外掛（bootstrap plugin），介面跑在 Zotero 內建的 Gecko（Zotero 10 是 Firefox 140，Zotero 11 是 Firefox 153）裡：設定頁（preferences.xhtml）、項目窗格區塊（Item Pane section）、右鍵／工具選單與對話框。另有一個 GitHub Pages 靜態網站（`site/`：首頁、課堂練習、醫學文獻快速搜尋、文獻評讀表），可在一般瀏覽器與手機上使用。選用的 Obsidian 外掛（`obsidian/`）讀寫同一批證據摘記、主張和下一步，不裝也能用 ZotMax。
+ZotMax 是 Zotero 10／11 的外掛（bootstrap plugin），介面跑在 Zotero 內建的 Gecko（Zotero 10 是 Firefox 140，Zotero 11 是 Firefox 153）裡：設定頁（preferences.xhtml）、項目窗格區塊（Item Pane section）、右鍵／工具選單與對話框。另有一個 GitHub Pages 靜態網站（`site/`：首頁、一步一步做、給老師的一頁、課堂練習、醫學文獻快速搜尋、文獻評讀表），可在一般瀏覽器與手機上使用。選用的 Obsidian 外掛（`obsidian/`）讀寫同一批證據摘記、主張和下一步，不裝也能用 ZotMax。
 
 ## Users
 

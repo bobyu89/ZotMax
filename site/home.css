@@ -1,6 +1,6 @@
-/* 首頁和老師頁共用的版面。色彩、按鈕、頁首在 zb.css；規則見 site/DESIGN.md */
+/* 首頁、逐步頁和老師頁共用的版面。色彩、按鈕、頁首在 zb.css；規則見 site/DESIGN.md */
 
-/* 手寫字只含這兩頁標題和手寫句用到的字（site/fonts/hand.txt），不連外部網站 */
+/* 手寫字只含這幾頁標題和手寫句用到的字（site/fonts/hand.txt），不連外部網站 */
 @font-face {
   font-family: "ZotMax Hand"; src: url("fonts/hand.woff2") format("woff2");
   font-weight: 400 700; font-display: swap;
@@ -81,6 +81,8 @@ html:not(.js) .mac, .on-mac .mac, html:not(.js) .win, .on-win .win { display: bl
 .path img { width: 100%; max-width: 440px; height: auto; border: 1px solid var(--line-strong); border-radius: var(--r-s); display: block; }
 .aside { font-size: 14px; color: var(--ink-2); margin-top: 6px; }
 .finish { margin-top: 20px; font-size: 17px; }
+/* ZotMax 的圖示，跟 Zotero 裡那顆按鈕一樣（上面沒有字） */
+.ico { width: 1.25em; height: 1.25em; vertical-align: -.25em; fill: currentColor; }
 @media (max-width: 560px) {
   .steps > li { padding: 20px 16px 24px; }
   .steps > li::before { left: 14px; top: 15px; }
@@ -128,4 +130,6 @@ footer.foot > :first-child { border-top: 1px solid var(--line); padding-top: 18p
 @media print {
   .mast nav, .mast .lang, .skip, .go { display: none; }
   .mast { background: none; color: #000; } .mast a { color: #000; }
+  /* 收起來的問題，印出來要有答案（文字稿不印） */
+  .qa details::details-content { content-visibility: visible; block-size: auto; }
 }

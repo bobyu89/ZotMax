@@ -1,5 +1,5 @@
-// site/index.html (three installation steps) and site/teach.html (one sheet for teachers), loaded in jsdom:
-// language choice, #install in both languages, the right Zotero file, copying, what is left without JavaScript,
+// site/index.html (three installation steps), site/start.html (every step with a picture) and site/teach.html (one sheet
+// for teachers), loaded in jsdom: language choice, #install, #note and #key in both languages, the right Zotero file, copying, what is left without JavaScript,
 // local links, and that the pages need no other website.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -11,7 +11,7 @@ const ROOT = path.join(__dirname, "..");
 const SITE = path.join(ROOT, "site");
 const URL_ = "https://bobyu89.github.io/ZotMax/";
 const read = f => fs.readFileSync(path.join(SITE, f), "utf8");
-const PAGES = ["index.html", "teach.html"];
+const PAGES = ["index.html", "start.html", "teach.html"];
 const UA = {
 	windows: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140 Safari/537.36",
 	mac: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18 Safari/605.1.15",
@@ -204,13 +204,129 @@ test("the film: one player per language, loaded only when asked, with a transcri
 	}
 });
 
+test("start.html: #install, #note and #key in both languages, and a step's own place, whichever language the link was made in", () => {
+	const count = { install: 10, note: 9, key: 18 };
+	for (const lang of ["zh", "en"]) {
+		const end = lang === "en" ? "-en" : "";
+		for (const [id, steps] of Object.entries(count)) {
+			const { win, doc } = load("start.html", { search: `?lang=${lang}#${id}` });
+			assert.equal(win.scrolledTo, id);
+			assert.equal(doc.querySelectorAll(`#${id}`).length, 1);
+			const at = doc.getElementById(id);
+			const section = at.matches("section") ? at : at.nextElementSibling;
+			assert.equal(section.id, id + end);
+			const list = [...section.querySelectorAll(".walk > li")];
+			assert.deepEqual(list.map(li => li.id), Array.from({ length: steps }, (_, i) => `${id}-${i + 1}${end}`));
+			for (const [i, li] of list.entries()) {
+				assert.equal(li.querySelector("h3 .n").textContent, String(i + 1));
+				assert.ok(li.querySelector(".do").textContent && li.querySelector(".see").textContent, li.id);
+				assert.ok(li.querySelector(`img[src$="-${lang}.webp"]`), `${li.id}: a picture in this language`);
+			}
+		}
+		for (const hash of ["key-7", "key-7-en"]) assert.equal(load("start.html", { search: `?lang=${lang}#${hash}` }).win.scrolledTo, `key-7${end}`);
+	}
+	// Changing the language keeps the place
+	const { doc } = load("start.html", { search: "?lang=zh#key-7" });
+	const other = doc.querySelector(".mast .lang");
+	other.addEventListener("click", e => e.preventDefault());
+	other.click();
+	assert.equal(new URL(other.href).hash, "#key-7");
+});
+
+test("start.html: pages of OpenRouter are drawings and say so; no key but sk-or-v1-••••; links to OpenRouter keep this page open", () => {
+	const doc = still("start.html");
+	for (const [lang, end, word] of [["zh", "", "示意圖"], ["en", "-en", "Drawing"]]) {
+		for (let n = 3; n <= 11; n++) {
+			const li = doc.getElementById(`key-${n}${end}`);
+			assert.ok(li.querySelector("figcaption").textContent.startsWith(word), li.id);
+			assert.ok(li.querySelector("img").alt.startsWith(word), li.id);
+		}
+		for (const n of [16, 17]) assert.match(doc.getElementById(`key-${n}${end}`).querySelector("figcaption").textContent, /示範內容|Example text/);
+		assert.match(doc.getElementById(lang).textContent, /••••|sk-or-v1-/);
+	}
+	const html = read("start.html");
+	for (const m of html.matchAll(/sk-or-v1-(.{0,4})/g)) assert.doesNotMatch(m[1], /^[0-9a-z]/i);
+	for (const a of doc.querySelectorAll('a[href*="openrouter.ai"]')) {
+		assert.ok(["https://openrouter.ai/keys", "https://openrouter.ai/settings/privacy"].includes(a.href), a.href);
+		assert.equal(a.target, "_blank");
+	}
+	for (const f of fs.readdirSync(path.join(SITE, "img", "start"))) {
+		assert.ok(html.includes(`img/start/${f}"`), `${f} is used`);
+		assert.ok(fs.statSync(path.join(SITE, "img", "start", f)).size < 60 * 1024, `${f}: under 60 KB`);
+	}
+});
+
+test("start.html: the buttons and the messages under 卡住了？ are the program's own, in both languages", () => {
+	const dir = path.join(ROOT, "locale", "en-US", "catalog");
+	const all = fs.readdirSync(dir).flatMap(f => Object.entries(JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")))).filter(([, v]) => typeof v === "string");
+	// The panel on the right has its texts in Fluent
+	const ftl = l => Object.fromEntries([...fs.readFileSync(path.join(ROOT, "locale", l, "zotero-bridge.ftl"), "utf8").matchAll(/^(\S+) = (.+)$/gm)].map(m => [m[1], m[2]]));
+	const panel = ftl("en-US");
+	for (const [id, zh] of Object.entries(ftl("zh-TW"))) if (panel[id]) all.push([zh, panel[id]]);
+	// Texts with a blank for the kind of model or the service, filled in as for OpenRouter's free models
+	for (const [k, v] of all.filter(([k]) => k.includes("{0}"))) for (const [zh, en] of [["免費", "free"], ["OpenRouter", "OpenRouter"]]) all.push([k.replace("{0}", zh), v.replace("{0}", en)]);
+	const plain = s => s.replace(/’/g, "'");
+	const doc = still("start.html");
+	const text = lang => plain(doc.getElementById(lang).querySelector("main").textContent);
+	for (const zh of ["選一篇 PDF…", "打開 PDF", "接上 AI…", "連接 OpenRouter（免費）", "接上", "幫剛才那篇寫初稿", "用 ChatGPT、Claude 或 Gemini 的網頁", "接上 AI（可以不接）",
+		"選一篇論文，做成第一份筆記", "第一份筆記做好了", "接好了", "AI 初稿寫好了", "複製提示詞（含全文）", "儲存 AI 筆記並同步", "開啟筆記檔", "完整 AI 筆記", "主要發現"]) {
+		const names = all.filter(([k]) => k === zh).map(([, v]) => plain(v));
+		assert.ok(names.length, `${zh}: in the program`);
+		assert.ok(text("zh").includes(zh), zh);
+		assert.ok(names.some(n => text("en").includes(n)), `${zh}: ${names}`);
+	}
+	const messages = lang => [...doc.querySelectorAll(`#stuck${lang === "en" ? "-en" : ""} summary`)].map(s => plain(s.textContent)).filter(s => /^[「“]/.test(s)).map(s => s.slice(1, -1).replace(/…$/, "").trim());
+	const [zh, en] = [messages("zh"), messages("en")];
+	assert.equal(zh.length, 13);
+	zh.forEach((m, i) => assert.ok(all.some(([k, v]) => k.includes(m) && plain(v).includes(en[i])), `${m} / ${en[i]}`));
+});
+
+test("start.html: what is sent to the AI company is said where it happens: the first draft, a later sync, the website; and how to leave a shared computer", () => {
+	const doc = still("start.html");
+	const say = (id, end) => doc.getElementById(id + end).textContent.replace(/\s+/g, " ");
+	for (const id of ["key-14", "without-key"]) {
+		assert.match(say(id, ""), /病人資料/, id);
+		assert.match(say(id, "-en"), /patient data/, id);
+	}
+	// Sync asks for the draft that is missing (ai: "missing"), so the page names the command that doesn't
+	assert.match(say("key", ""), /按「同步」就會把論文送給 AI 公司.*「動作」裡的「同步，不呼叫 AI」/);
+	assert.match(say("key", "-en"), /Sync sends it to the AI company.*press Sync without AI, under Actions/);
+	assert.match(say("keep-safe", ""), /公用電腦或學校電腦.*清空/);
+	assert.match(say("keep-safe", "-en"), /shared or school computer.*empty the box/);
+	// From the front page to the same list
+	for (const lang of ["zh", "en"]) assert.ok(still("index.html").getElementById(lang).querySelector(`#stuck${lang === "en" ? "-en" : ""} a[href="start.html?lang=${lang}#stuck"], details a[href="start.html?lang=${lang}#stuck"]`), lang);
+});
+
+test("start.html: one film for the installation and one for the key, in each language, with its transcript", () => {
+	const doc = still("start.html");
+	for (const lang of ["zh", "en"]) {
+		const players = [...doc.getElementById(lang).querySelectorAll("video")];
+		assert.deepEqual(players.map(v => v.querySelector("source").getAttribute("src")), ["install", "key"].map(n => `video/${n}-${lang}.mp4`));
+		for (const [i, name] of ["install", "key"].entries()) {
+			const v = players[i];
+			assert.ok(v.closest("section").id.startsWith(name));
+			assert.ok(v.controls && !v.autoplay);
+			assert.equal(v.getAttribute("preload"), "none");
+			assert.equal(v.getAttribute("poster"), `video/${name}-${lang}.webp`);
+			assert.ok(doc.getElementById(v.getAttribute("aria-labelledby")).textContent);
+			const script = doc.getElementById(`transcript-${name}-${lang}`);
+			assert.ok(!script.hasAttribute("data-waiting") && script.textContent.length > 300, `${name}-${lang}: the transcript is in the page`);
+			assert.ok(still("teach.html").getElementById(lang).querySelector(`a[download][href="video/${name}-${lang}.mp4"]`), "for the USB stick");
+			assert.ok(fs.existsSync(path.join(SITE, "video", `${name}-${lang}.webp`)));
+			const mp4 = fs.readFileSync(path.join(SITE, "video", `${name}-${lang}.mp4`));
+			assert.ok(mp4.length <= 8 * 1024 * 1024, "at most 8 MB");
+			assert.ok(mp4.indexOf("moov") < mp4.indexOf("mdat"), "plays before it is all there");
+		}
+	}
+});
+
 test("the handwriting font has every character that is set in it", () => {
 	const have = new Set(read("fonts/hand.txt"));
 	const missing = new Set();
 	for (const page of PAGES) {
 		const doc = still(page);
-		// English headings use the ordinary font (home.css)
-		for (const el of doc.querySelectorAll(".zh main h1, .zh main h2, .zh main h3, .hand"))
+		// English headings use the ordinary font (home.css), and so do the steps of start.html
+		for (const el of doc.querySelectorAll(".zh main h1, .zh main h2, .zh main h3:not(.walk h3), .hand"))
 			for (const c of el.textContent.replace(/\s/g, "")) if (!have.has(c)) missing.add(c);
 	}
 	for (const c of "0123456789") if (!have.has(c)) missing.add(c);

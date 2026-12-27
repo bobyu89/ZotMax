@@ -8,7 +8,7 @@
 
 ## 安裝
 
-安裝步驟和「卡住了？」都在[網站](https://bobyu89.github.io/ZotMax/?lang=zh#install)。[75 秒影片](https://bobyu89.github.io/ZotMax/?lang=zh#video)從安裝做到第一份筆記。需要 Zotero 10 或 11。之後 Zotero 會自動更新 ZotMax。
+安裝步驟和「卡住了？」都在[網站](https://bobyu89.github.io/ZotMax/?lang=zh#install)。[75 秒影片](https://bobyu89.github.io/ZotMax/?lang=zh#video)從安裝做到第一份筆記。想要每一步的圖，或跟著影片慢慢做，看[一步一步做](https://bobyu89.github.io/ZotMax/start.html?lang=zh#install)。需要 Zotero 10 或 11。之後 Zotero 會自動更新 ZotMax。
 
 要帶一班學生裝，看[給老師的一頁](https://bobyu89.github.io/ZotMax/teach.html?lang=zh)。
 
@@ -128,7 +128,7 @@ ZotMax 有完整的中文版和英文版：視窗、設定頁、右側面板、�
 <!-- 只有下一段會跟著程式改。content/setup.js 的 SIGN_IN_READY 變成 true 時，把它換成：
 **免費的一種：OpenRouter。** 按 **連接 OpenRouter（免費）**，瀏覽器會打開。登入，按 **Authorize**，就會回到 ZotMax。不用複製 key，不用信用卡，每天約 50 次。瀏覽器沒有回來時，打開「沒有成功？」照著做。
 -->
-**免費的一種：OpenRouter。** 按 **連接 OpenRouter（免費）**，瀏覽器會打開 OpenRouter 的 key 頁面。登入（可以用 Google 帳號），建立一組 key，複製它，回到 ZotMax 貼上，按 **接上**。不用信用卡，每天約 50 次。
+**免費的一種：OpenRouter。** 按 **連接 OpenRouter（免費）**，瀏覽器會打開 OpenRouter 的 key 頁面。登入（可以用 Google 帳號），建立一組 key，複製它，回到 ZotMax 貼上，按 **接上**。不用信用卡，每天約 50 次。**[怎麼申請 key，每一步都有圖和影片](https://bobyu89.github.io/ZotMax/start.html?lang=zh#key)**。
 
 **不想註冊：用你平常的 AI 網頁。** 按 **用 ChatGPT、Claude 或 Gemini 的網頁**，複製提示詞貼過去，再把回答貼回來。只能做 AI 文獻筆記。見[網頁版 AI](#網頁版-ai免-api-key)。
 

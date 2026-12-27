@@ -7,7 +7,7 @@
 - [開始使用](setup.md)：第一份筆記、筆記放哪裡（文件資料夾、Obsidian、Notion）、接上 AI、網頁版 AI、標準設定與 39 個功能開關、工具列與右鍵選單、側邊面板、快速指令
 - [研究專案頁與總覽頁](project-page.md)：研究專案頁（六個階段走到哪、下一步）、首頁與主題頁、研究儀表板、Obsidian 資料夾結構、🪐 星球與島嶼、同義詞表與概念卡片
 
-老師要帶一班學生安裝，看[給老師的一頁](https://bobyu89.github.io/ZotMax/teach.html?lang=zh)；要帶學生練習，看[課堂練習](classroom.md)。
+要看圖安裝，或申請 API key，看[一步一步做](https://bobyu89.github.io/ZotMax/start.html?lang=zh)。老師要帶一班學生安裝，看[給老師的一頁](https://bobyu89.github.io/ZotMax/teach.html?lang=zh)；要帶學生練習，看[課堂練習](classroom.md)。
 
 ## 研究的六個階段
 

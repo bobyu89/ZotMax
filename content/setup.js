@@ -379,7 +379,7 @@
 			Zotero.launchURL(url);
 		}
 
-		let video = (text, url) => url && button("video", text, ev => openPage(url.replace("{lang}", english() ? "en" : "zh"), ev.target), "link");
+		let website = (id, text, url) => url && button(id, text, ev => openPage(url.replace("{lang}", english() ? "en" : "zh"), ev.target), "link");
 
 		// ---------- the frame ----------
 
@@ -542,7 +542,7 @@
 				p("where", `筆記放在：${whereText}`, " ", button("change-place", "換地方", () => go("place", { back: "start" }), "link")),
 				Zotero.isMac && !where.stored && where.kind === "folder" && p("hint", "Mac 問能不能使用「文件」時，請按「允許」。"),
 			], [
-				video("看 75 秒影片", api.VIDEO_URL),
+				website("video", "看 75 秒影片", api.VIDEO_URL),
 				space(),
 				button("later", "以後再說", () => opts.onClose()),
 			]);
@@ -732,7 +732,8 @@
 				log(e);
 				return here() ? refuse(input, say, `key 沒有存成：${because(e)}`) : null;
 			}
-			return go("connected", { provider: got.provider, known });
+			// Offline, or a network that blocks it: the key is kept, but nobody has said that it works
+			return go("connected", { provider: got.provider, known, unasked: got.provider === "openrouter" && !(known && known.ok) });
 		}
 
 		const net = () => ({ fetch: (url, init) => fetch(url, init), setTimeout, clearTimeout });
@@ -766,7 +767,7 @@
 				privacy(),
 				signIn && more("own-key", "我已經有 API key", ...key),
 			], [
-				video("看 60 秒影片", api.AI_VIDEO_URL),
+				!signIn && website("key-steps", "申請 key，一步一步看", api.KEY_STEPS_URL),
 				space(),
 				button("not-now", "先不接", () => leave()),
 			]);
@@ -829,7 +830,7 @@
 				if (now === "connected") {
 					connector = null;
 					let said = await known;
-					if (mine === turn) await go("connected", { provider: "openrouter", known: said });
+					if (mine === turn) await go("connected", { provider: "openrouter", known: said, unasked: false });
 					return;
 				}
 				if (now === "idle") {
@@ -854,7 +855,7 @@
 
 		/** Connected. The first draft needs a press of its own: the paper leaves the computer then. */
 		async function connected() {
-			let { item, provider, known } = state;
+			let { item, provider, known, unasked } = state;
 			let error = message("draft-error");
 			let free = known && known.ok && known.free ? known.free.remaining : null;
 			let blocked = !!(known && known.ok && (known.noFreeTraining || known.zdr));
@@ -863,7 +864,8 @@
 			let canDraft = !!item && state.purpose !== "other";
 			let website = button("web", "用 ChatGPT、Claude 或 Gemini 的網頁", () => work(() => useWebsite(error.say)));
 			website.hidden = !blocked || !canDraft;
-			draw("connected", "接好了", [
+			draw("connected", unasked ? "key 存好了" : "接好了", [
+				unasked && p("lead", "沒有問到 OpenRouter，還不知道這組 key 能不能用。先看電腦有沒有連上網路。"),
 				typeof free === "number" && p("lead", `今天還能用 ${free} 次免費模型。`),
 				!known && provider !== "openrouter" && p("lead", `用的是 ${ZB().llm.providerInfo(provider).short}。key 能不能用，第一次用的時候才知道。`),
 				ends && p("hint", `這個連接到 ${ends}，到時按一次「重新連接」就好。`),
@@ -879,12 +881,14 @@
 						await go("drafted");
 						return;
 					}
+					// The browser engine's own words for no connection, in English on every computer
+					if (/NetworkError/.test(reason)) reason = "連不上 AI 公司。看電腦有沒有連上網路，再按一次。學校網路可能擋掉了，換一個網路試試。";
 					error.say(`初稿沒有寫成：${reason}`, true);
 					website.hidden = false;
 				}), blocked ? "" : "primary"), website),
 				error.el,
 				canDraft && !blocked && privacy(),
-			], [space(), button("not-now", canDraft ? "先不用" : "完成", () => leave(), canDraft || blocked ? "" : "primary")], true);
+			], [space(), button("not-now", canDraft ? "先不用" : "完成", () => leave(), canDraft || blocked ? "" : "primary")], !unasked);
 		}
 
 		/** The AI note for the paper at hand, through the normal sync. Resolves to "" or the reason there is none. */
@@ -1181,9 +1185,10 @@
 		// Signing in at OpenRouter instead of copying a key (openrouter-connect.js). True once that has been tried with
 		// a real account; until then the same button opens the page with the keys, and the box for the key is open
 		SIGN_IN_READY: false,
-		// The videos, "…?lang={lang}#video" ({lang}: zh or en); a link shows once there is a film (site/DESIGN.md 「影片」)
+		// Pages of the website ({lang}: zh or en): the film, and how to get a key (site/start.html; pictures and a film).
+		// The second one is for pasting a key: with SIGN_IN_READY its link is not shown
 		VIDEO_URL: "https://bobyu89.github.io/ZotMax/?lang={lang}#video",
-		AI_VIDEO_URL: "",
+		KEY_STEPS_URL: "https://bobyu89.github.io/ZotMax/start.html?lang={lang}#key",
 		init, shutdown, open, close, needAI, waiting, noteWritten, readerOpened, decide, evidence, readKey,
 		get isOpen() { return isOpen(); },
 	};
