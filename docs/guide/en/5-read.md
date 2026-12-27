@@ -196,6 +196,9 @@ With “Compact” in the settings, “Key points” is one block:
 - **Zotero closed or crashed**: the next time you open it, ZotMax tells you how many papers are not synced yet. Continue from the Tools menu, or choose **Discard Unfinished ZotMax Sync**.
 - A new sync of several papers replaces the record of the last unfinished one. Syncs of one paper and automatic syncs are not recorded.
 - If you sync to both places but set up only one, the other is skipped. If one step fails (for example the AI times out), the other steps still finish.
+- **No AI draft was written**: your highlights and notes are saved all the same, and the paper counts as synced. Sync again later to add the draft.
+- **Some papers didn't work**: after a sync that you started yourself, the window “ZotMax: Sync results” lists them with the reasons (up to 10 papers). Fix what it names, then press “Try again”. What is saved already isn't done again. With “Copy” you can send the text to a teacher or classmate.
+- **The notes folder can't be found**: see [Questions and troubleshooting](faq.md#questions-and-troubleshooting).
 
 ### Image annotations
 
@@ -312,7 +315,7 @@ For mixed methods use MMAT, and for clinical guidelines AGREE II (neither is bui
 **5. Where it goes**
 - **Obsidian**: a folded section “Appraisal form” with the status (green “Verified (date)” or yellow “AI first pass, not verified yet”), the tool and its source, a table with Appraisal item, Appraisal result and Basis for the answer, the overall appraisal and κ. The frontmatter has `appraisal_verified`; once verified, `appraisal_tool` and `appraisal_overall` take your values.
 - **Notion**: the same content in a toggle, as a real Notion table. Once verified, `Appraisal tool` and `Appraisal result` take your values, and the checkbox `Appraisal verified` is ticked. If your database has no such column, click “Test the Connection and Add Missing Columns”.
-- **PRISMA evidence table**: your verified appraisal replaces the AI's.
+- **PRISMA evidence table**: your verified appraisal replaces the AI's. The “Appraisal” column says “Verified”, “In progress” or “AI first pass”.
 
 **6. Appraisal summary**: right-click a collection → **ZotMax ▸ Export appraisal summary (current collection)** (also in the ZotMax button and Quick Commands). If the collection has screening tags, only studies included at full text are used. The files are saved in `Zotero/30 Appraisal and Synthesis/`:
 - `<collection> Appraisal summary.md`: the appraisal overview, the **traffic-light table** (one per checklist: ✅ Yes ❌ No ❓ Unclear ➖ Not applicable ⬜ not answered), the appraisal form for each paper, the agreement in dual appraisal, and the papers not appraised yet.
@@ -352,7 +355,7 @@ GRADE doesn't rate a single paper. It rates how certain **the whole body of evid
 
 **3. Starting level**: randomised controlled trials start at “High” ⊕⊕⊕⊕, observational studies at “Low” ⊕⊕◯◯. ZotMax warns you if you mix randomised trials with observational studies, or if there are qualitative studies (use GRADE-CERQual for them).
 
-**4. Five domains for rating down**: for each domain choose “Not rated down”, “Rated down 1 level (serious)” or “Rated down 2 levels (very serious)” and write the reason. It becomes a footnote to the Summary of Findings. Under each domain are GRADE's question and a hint that ZotMax takes from your data:
+**4. Five domains for rating down**: for each domain choose “Not rated down”, “Rated down 1 level (serious)” or “Rated down 2 levels (very serious)” and write the reason. It becomes a footnote to the Summary of Findings. If you looked at all five domains and nothing needs rating down, write one reason too, for example “Checked, no concerns”. Only then does the outcome count as rated. Under each domain are GRADE's question and a hint that ZotMax takes from your data:
 
 | Domain | Where the hint comes from |
 |---|---|
@@ -366,7 +369,9 @@ GRADE doesn't rate a single paper. It rates how certain **the whole body of evid
 
 **6. Effect and participants**: copy the relative effect (e.g. RR 0.70 (95% CI 0.55–0.89), or an SMD) and the absolute effect (e.g. 45 fewer per 1000) from the paper or the meta-analysis. The number of participants is the sum of the sample sizes in the AI notes by default; you can change it.
 
-The rating is shown as you work, for example “⊕⊕◯◯ Low (starts at “High” (randomised controlled trials); Risk of bias −1, Imprecision −1)”. Below it you see what is still missing (no reason for rating down, no effect). **Save** stores the ratings with this collection, so you can come back when you add studies. **Save and Export Summary of Findings** also makes:
+The rating is shown as you work, for example “⊕⊕◯◯ Low (starts at “High” (randomised controlled trials); Risk of bias −1, Imprecision −1)”. Below it you see what is still missing (no reason for rating down, no effect). An outcome without a chosen level or a written reason says “Not yet rated down or up (starts at: High)” or “(starts at: Low)”, and the bottom of the window says how many are left. **Save** stores the ratings with this collection, so you can come back when you add studies. **Save and Export Summary of Findings** also makes the files below. You can save and export before you have rated everything: the table then says “Not yet rated down or up”, and a message tells you how many outcomes are left.
+
+If you press Cancel, Esc or the window's close button and nothing has changed, the window just closes. If something has, ZotMax asks “Your changes are not saved yet. Save them?”, and you choose “Save”, “Keep Editing” or “Don't Save”.
 
 - `<collection> GRADE Summary of Findings.md`: in `30 Appraisal and Synthesis/` with an Obsidian vault, next to the PRISMA note and the PICO table; without a vault, in the folder of the PICO table or in Downloads. It contains the Summary of Findings (outcome, importance, number of studies and design, participants, effect, certainty of evidence with footnotes), the evidence profile (the judgement for each outcome on the five domains), the appraisal of the included studies and your notes. Exporting again only overwrites the ZotMax block. The board layout (default) starts with one card per outcome (⊕⊕⊕◯ Moderate, importance and number of studies, effect) and “Certainty of evidence by outcome”; the tables are folded.
 - `.csv` (one column for each domain and each reason; opens in Excel) and `.html` (open it in Word to get a table). After the export, click **Copy as Table** to paste the Summary of Findings into Word.

@@ -113,13 +113,18 @@
 		return t;
 	}
 
+	// 無差異 in a conclusion: only what was found, never "no effect" (the stored value and the tables keep 無差異)
+	const NOT_SIGNIFICANT = "未達統計顯著";
+	const COUNT_WARNING = "未達統計顯著，不等於證明沒有效；篇數多寡也不是結論";
+
 	/** What the evidence says, from a tally: { label: "多數有效", text } (AI's first reading, not a GRADE rating). */
 	function verdict(t) {
 		if (!t.judged) return { label: "尚無判斷", text: "還沒有可判斷結論方向的研究：需要有比較組的研究，和新版 AI 筆記（會寫出 effect_direction）。" };
 		let [top, n] = topDirection(t);
 		let label;
-		if (t.judged === 1) label = `僅 1 篇：${top}`;
-		else if (n / t.judged >= 2 / 3) label = top === "不一致" ? "多數結果不一致" : `多數${top}`;
+		let word = top === "無差異" ? NOT_SIGNIFICANT : top;
+		if (t.judged === 1) label = `僅 1 篇：${word}`;
+		else if (n / t.judged >= 2 / 3) label = top === "不一致" ? "多數結果不一致" : `多數${word}`;
 		else label = "結論分歧";
 		let parts = DIRECTIONS.filter(d => t[d]).map(d => `${d} ${t[d]}`).join("、");
 		return { label, text: `${t.judged} 篇可判斷方向的研究：${parts}${t[UNJUDGED] ? `；另有 ${t[UNJUDGED]} 篇未判定` : ""}。` };
@@ -322,7 +327,7 @@
 				...rows.map(g => `| ${cell(g.name)} | ${g.records.length} | ${DIRECTIONS.map(k => g.tally[k] || "").join(" | ")} | ${g.tally[UNJUDGED] || ""} | ${g.best ? `L${g.best}` : ""} |`),
 			].join("\n"));
 		}
-		parts.push("> [!warning] 結論方向是 AI 初判，不是 GRADE\n> 「有效」只代表主要結果有統計上顯著的差異，不等於臨床上有意義，也不代表證據確定性高。寫進報告前請回原文核對，再用 GRADE 判斷整體證據確定性。");
+		parts.push("> [!warning] 結論方向是 AI 初判，不是 GRADE\n> 「有效」只代表主要結果有統計上顯著的差異，不等於臨床上有意義，也不代表證據確定性高。「無差異」是未達統計顯著，不等於證明沒有效；篇數多寡也不是結論。寫進報告前請回原文核對，再用 GRADE 判斷整體證據確定性。");
 		return parts.join("\n\n");
 	}
 
@@ -402,6 +407,7 @@
 				directionSquares(d, all > TOPIC_SQUARES ? TOPIC_SQUARES / all : 1),
 				directionLegend(d),
 				d.judged ? "AI 初判，不是 GRADE" : "等新版 AI 筆記判斷結論方向",
+				d.judged ? COUNT_WARNING : "",
 			]));
 		}
 		let rows = s.interventions.slice(0, TOP_TERMS).filter(g => g.records.length);

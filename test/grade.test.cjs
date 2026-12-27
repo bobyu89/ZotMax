@@ -70,7 +70,7 @@ test("certainty: trials start high, observational studies low; one or two levels
 	assert.equal(G.certainty(rated({ upgrades: up })).steps.length, 0);
 	c = G.certainty(rated({ design: "obs", upgrades: up }));
 	assert.deepEqual([c.start, c.up, c.score], [2, 3, 4], "ceiling: 高");
-	c = G.certainty(rated({ design: "obs" }));
+	c = G.certainty(rated({ design: "obs", domains: { rob: { level: 0, reason: "看過了，沒有問題" } } }));
 	assert.equal(G.ratingText(c), "⊕⊕◯◯ 低");
 	assert.equal(G.stepsText(c), "從「低」開始（觀察性研究），沒有升降級");
 	assert.deepEqual(G.LEVELS.map(l => l.symbol), ["⊕⊕⊕⊕", "⊕⊕⊕◯", "⊕⊕◯◯", "⊕◯◯◯"]);
@@ -110,12 +110,42 @@ test("hints: appraisals for risk of bias, effect directions for inconsistency, t
 });
 
 test("checkOutcome: a name, ticked studies, a reason for every step, and the effect", () => {
-	assert.deepEqual(G.checkOutcome(rated({ effect: "RR 0.70" })), []);
+	assert.deepEqual(G.checkOutcome(rated({ effect: "RR 0.70", domains: { rob: { level: 0, reason: "看過了，沒有問題" } } })), []);
+	let untouched = G.checkOutcome(rated({ effect: "RR 0.70" }));
+	assert.deepEqual(untouched.map(f => [f.level, f.unrated]), [["warn", true]]);
+	assert.match(untouched[0].text, /^還沒評升降級.*確定都不降級，也寫一句理由/);
 	let found = G.checkOutcome(G.normalizeOutcome({ design: "obs", domains: { rob: { level: 1 } }, upgrades: { large: { level: 1 } } }));
 	assert.deepEqual(found.map(f => [f.level, f.text]), [
 		["warn", "還沒寫結果指標名稱。"], ["warn", "還沒勾選研究。"], ["warn", "偏誤風險降級了，寫一句理由（會成為表下的註腳）。"],
 		["warn", "「效果很大」升級了，寫一句理由。"], ["info", "效果還沒填：從原文或統合分析抄寫，例如「RR 0.70（95% CI 0.55–0.89）」或「SMD −0.35（−0.60 to −0.10）」。"],
 	]);
+});
+
+test("an outcome nobody rated: 尚未評升降級 with its start in the SoF, the profile, the CSV, the HTML, the clipboard and the note, never ⊕⊕⊕⊕; one level or one reason is a rating", () => {
+	let c = G.certainty(rated());
+	assert.equal(c.judged, false);
+	assert.equal(G.ratingText(c), "尚未評升降級（起始：高）");
+	assert.equal(G.ratingText(G.certainty(rated({ design: "obs" }))), "尚未評升降級（起始：低）");
+	assert.equal(G.ratingText(G.certainty(rated({ domains: { publication: { level: 0, reason: "有查試驗登錄" } } }))), "⊕⊕⊕⊕ 高", "不降級 with a reason");
+	assert.equal(G.ratingText(G.certainty(rated({ domains: { rob: { level: 1 } } }))), "⊕⊕⊕◯ 中", "a level without a reason");
+	assert.equal(G.certainty(rated({ upgrades: { dose: { level: 1, reason: "x" } } })).judged, false, "rating up is not used for trials");
+	assert.equal(G.certainty(rated({ design: "obs", upgrades: { dose: { level: 1 } } })).judged, true);
+
+	let t = { question: "", outcomes: [rated()] };
+	assert.equal(G.summary(t, STUDIES).rows[0].rating, "尚未評升降級（起始：高）");
+	assert.match(G.sofMarkdown(t, STUDIES), /\| 跌倒發生率 \| .* \| 尚未評升降級（起始：高） \|\n/);
+	assert.match(G.profileMarkdown(t, STUDIES), /\| 跌倒發生率 \| 2 \| 高（隨機） \| 尚未評 \| 尚未評 \| 尚未評 \| 尚未評 \| 尚未評 \| — \| 尚未評升降級（起始：高） \|/);
+	assert.match(G.sofCSV(t, STUDIES), /,高（隨機）,尚未評,,尚未評,,尚未評,,尚未評,,尚未評,,,尚未評升降級（起始：高）,\r\n/);
+	assert.match(G.sofFragment(t, STUDIES), /<td>尚未評升降級（起始：高）<\/td>/);
+	assert.match(G.sofTSV(t, STUDIES), /\t尚未評升降級（起始：高）$/);
+	let html = G.sofHTML(t, STUDIES, { title: "x", scopeName: "x", date: "2026-10-14" });
+	assert.equal(html.split("<td>尚未評升降級（起始：高）</td>").length, 3, "the SoF table and the profile");
+	assert.doesNotMatch(html, /不降級|<td>⊕/);
+	assert.deepEqual(G.noteFrontmatter(t, STUDIES, { title: "x" }).certainty, ["跌倒發生率：尚未評升降級（起始：高）"]);
+	let board = G.noteSection(t, STUDIES, { scopeName: "x", layout: "board" });
+	assert.match(board, /> > \*\*尚未評升降級（起始：高）\*\*/);
+	assert.match(board, /證據確定性分布\n> > 尚未評升降級 ▰{8} 1\n/, "not counted as 高");
+	assert.match(G.doneText({ dir: "/x", files: ["a.md"], outcomes: 1, unrated: 1 }), /\n⚠ 有 1 個結果指標還沒評升降級/);
 });
 
 function sampleTable() {

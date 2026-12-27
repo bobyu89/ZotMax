@@ -130,6 +130,30 @@ test("the plugin is saved as ZotMax.xpi: the page asks for it, the deployment ma
 	for (const page of PAGES) for (const a of still(page).querySelectorAll('a[href$=".xpi"]')) assert.equal(a.getAttribute("href"), "ZotMax.xpi");
 });
 
+test("which Zotero is new enough, and where to see it: the same on the front page, in the message before class and in the walkthrough", () => {
+	const app = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8")).applications.zotero;
+	const [min, max] = [app.strict_min_version, app.strict_max_version].map(v => parseInt(v));
+	const plain = el => el.textContent.replace(/\s+/g, " ").trim();
+	const of = (page, lang, sel) => plain(still(page).getElementById(lang).querySelector(sel));
+	for (const [lang, range, where, keep] of [
+		["zh", `${min} 或 ${max}`, "「說明」→「關於 Zotero」（Mac：左上角「Zotero」→「關於 Zotero」）", "原來的論文都會留著"],
+		["en", `${min} or ${max}`, "Help → About Zotero (Mac: Zotero → About Zotero)", "Your papers stay"]
+	]) {
+		const front = of("index.html", lang, ".steps > li"), message = of("teach.html", lang, ".msg"), walk = of("start.html", lang, "main");
+		for (const [name, text] of Object.entries({ front, message, walk })) for (const part of [range, where, keep]) assert.ok(text.includes(part), `${lang} ${name}: ${part}`);
+		assert.match(message, lang === "zh" ? /上課請帶：裝好 Zotero 的那台電腦、充電器、/ : /Bring to class: the computer you installed Zotero on, its charger,/);
+		assert.ok(of("teach.html", lang, ".plan tbody tr").includes(range), "the first row of the plan checks it");
+	}
+});
+
+test("teacher page: on a school computer the key is removed and OpenRouter signed out before leaving", () => {
+	for (const [lang, words] of [["zh", /下課前.*學校電腦.*清空 ZotMax 設定裡的 key.*登出 OpenRouter/], ["en", /Before leaving.*school computer.*Empty the key box in ZotMax’s settings.*sign out of OpenRouter/]]) {
+		const last = [...still("teach.html").getElementById(lang).querySelectorAll(".plan tbody tr")].at(-1);
+		assert.match(last.textContent.replace(/\s+/g, " "), words);
+		assert.ok(last.querySelector(`a[href="start.html?lang=${lang}#keep-safe"]`), "how to do it, with the menus");
+	}
+});
+
 test("teacher page: copies the message as one line, says so, and selects it when the browser refuses", async () => {
 	let copied;
 	const ok = load("teach.html", { copy: async t => { copied = t; } });

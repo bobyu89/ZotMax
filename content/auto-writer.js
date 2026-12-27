@@ -398,18 +398,33 @@
 			+ "到 設定 → ZotMax → 同步 → 筆記資料夾 按「改由這台電腦負責」就會修好。");
 	}
 
+	let missingShown = false;
+
+	/** The notes folder is set but gone: said once per session, however many background jobs meet it. */
+	function noticeMissing(vaultPath) {
+		if (missingShown || !canNotify()) return;
+		missingShown = true;
+		runtime.notify("ZotMax：自動更新暫停",
+			scope.ZB.main.folderMissingText(vaultPath) + "接上以後會自己繼續。要換資料夾：設定 → ZotMax → 同步 → 筆記資料夾。");
+	}
+
 	/**
-	 * The gate (§2.4): may this background job write into settings.vaultPath? true when the escape hatch is off, no folder
-	 * is set or it doesn't exist (nothing is created), the marker is this computer's, or there is none (then it is
-	 * claimed; a failed claim still lets the job write). false for another computer's or an unreadable marker: logged
-	 * once per job and folder per session, and the notice of §2.5. job: "autoSync" | "retraction" | "topicBot" |
+	 * The gate (§2.4): may this background job write into settings.vaultPath? true when no folder is set, the escape hatch
+	 * is off, the marker is this computer's, or there is none (then it is claimed; a failed claim still lets the job
+	 * write). false for another computer's or an unreadable marker: logged once per job and folder per session, and the
+	 * notice of §2.5. false, too, while the folder is gone (moved, a drive not connected): a job would create it again and
+	 * start from nothing. job: "autoSync" | "retraction" | "topicBot" |
 	 * "pubmedWatch" (logging only). Never throws.
 	 */
 	async function allow(settings, job) {
 		try {
 			let vaultPath = String((settings && settings.vaultPath) || "").trim();
-			if (!enabled() || !vaultPath) return true;
-			if (!(await exists(vaultPath))) return true;
+			if (!vaultPath) return true;
+			if (!(await exists(vaultPath))) {
+				noticeMissing(vaultPath);
+				return false;
+			}
+			if (!enabled()) return true;
 			let { decision, marker } = await resolve(vaultPath);
 			if (decision === "mine") return true;
 			job = JOBS.includes(job) ? job : String(job || "background");
@@ -465,6 +480,6 @@
 		// pure
 		parseMarker, buildMarker, decide, mergeGitignore,
 		// Zotero
-		runtime, deviceId, deviceName, hostName, state, allow, claim, rename, gitRoot, gitignoreStatus, writeGitignore,
+		runtime, deviceId, deviceName, hostName, state, allow, noticeMissing, claim, rename, gitRoot, gitignoreStatus, writeGitignore,
 	};
 });

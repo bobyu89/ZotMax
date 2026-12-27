@@ -172,14 +172,17 @@
 			return key;
 		}
 		if (res.status === 429 || res.status >= 500) throw fail("busy", true);
-		let msg = String((json && json.error && json.error.message) || "");
+		// A web page: the network answered, not OpenRouter; the code is still good
+		if (!json) throw fail("network", true);
+		let msg = String((json.error && json.error.message) || "");
 		throw fail(/expired/i.test(msg) ? "codeExpired" : "codeRefused");
 	}
 
 	/**
 	 * Does the key work, and what will stop a free model? GET /key costs nothing and uses none of the 50 daily
 	 * free requests. { ok: true|false|null, message?, free: { used, limit, remaining }|null, noFreeTraining,
-	 * zdr, expiresAt }; ok null = OpenRouter did not say (offline, or too many asked from one classroom network).
+	 * zdr, expiresAt }; ok null = OpenRouter did not say: reason "network" (offline), "busy" (too many asked from one
+	 * classroom network) or "blocked" (the school's or hospital's network answered instead).
 	 */
 	async function inspectKey(deps, key) {
 		let got;
@@ -190,7 +193,9 @@
 			return { ok: null, reason: e.reason };
 		}
 		let { res, json } = got;
-		if (res.status === 401 || res.status === 403) return { ok: false, reason: /expired/i.test(JSON.stringify(json || "")) ? "keyExpired" : "keyRefused" };
+		// Not OpenRouter's own answer (it is always JSON): a web page of the school's or hospital's network
+		if (!json && res.status < 500 && res.status !== 429) return { ok: null, reason: "blocked" };
+		if (json && (res.status === 401 || res.status === 403)) return { ok: false, reason: /expired/i.test(JSON.stringify(json)) ? "keyExpired" : "keyRefused" };
 		let d = json && json.data;
 		if (!res.ok || !d) return { ok: null, reason: "busy" };
 		let policy = d.data_policy || {};

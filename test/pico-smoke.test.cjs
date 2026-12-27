@@ -748,7 +748,14 @@ test("GRADE window: suggested outcomes, the studies that measured one pre-ticked
 	let ticked = [...sec.querySelectorAll("[data-zb-study]")].filter(b => b.checked).map(b => b.value);
 	assert.deepEqual(ticked, [env.lee.key], "only the paper whose AI note measured it");
 	let rating = () => sec.querySelector("[data-zb-rating]").textContent;
+	assert.equal(rating(), "尚未評升降級（起始：高）");
+	assert.equal(root.querySelector(".zb-cl-summary").textContent, "1 個結果指標，還有 1 個沒評升降級；也可以先存，之後再改。", "never 都評好了 for an untouched outcome");
+	assert.equal(root.querySelector(".zb-gr-save").disabled, false, "saving is not blocked");
+	assert.match(sec.querySelector("[data-zb-checks]").textContent, /確定都不降級，也寫一句理由/);
+	type(doc.getElementById(`zb-gr-${id}-rob-reason`), "看過了，沒有問題");
 	assert.equal(rating(), "⊕⊕⊕⊕ 高（從「高」開始（隨機對照試驗），沒有升降級）");
+	assert.equal(root.querySelector(".zb-cl-summary").textContent, "1 個結果指標都評好了。");
+	type(doc.getElementById(`zb-gr-${id}-rob-reason`), "");
 	assert.match(sec.querySelector('[data-zb-hint="imprecision"]').textContent, /^提示：總樣本數約 120 人，少於 GRADE 的經驗法則/);
 	assert.match(sec.querySelector('[data-zb-hint="rob"]').textContent, /1／1 篇有評讀結果/);
 	assert.match(sec.querySelector('[data-zb-hint="inconsistency"]').textContent, /只有 1 篇研究/);
@@ -839,12 +846,143 @@ test("GRADE into the vault: the Reviews folder; switched off it says so", async 
 	assert.match(note, /CSV：`Reviews\/跌倒預防 GRADE 證據摘要\.csv`/);
 	// The 看板 layout: one card per outcome, the tables folded, the snippet's classes
 	assert.match(note, /\ncssclasses:\n {2}- "zotmax-note"\n {2}- "zm-review"\n/);
-	assert.match(note, /> \[!zm-board\] 證據確定性\n(?:>.*\n)*> > \[!zm-kpi\] 跌倒發生率\n> > \*\*⊕/);
+	assert.match(note, /> \[!zm-board\] 證據確定性\n(?:>.*\n)*> > \[!zm-kpi\] 跌倒發生率\n> > \*\*尚未評升降級（起始：高）\*\*/);
 	assert.match(note, /> \[!zm-ref\]- 證據摘要表（Summary of Findings，可複製到報告）\n/);
 	ZB.features.setEnabled("grade", false);
 	assert.equal(ZB.commands.isVisible(ZB.commands.get("grade")), false);
 	assert.equal(await ZB.grade.open(env.collection), null);
 	assert.match(env.descriptions.join("\n"), /「GRADE 證據確定性」目前關閉/);
+	assert.deepEqual(env.errors, []);
+});
+
+// ---------- 1.5.2: closing with unsaved changes ----------
+
+const ASK = { text: "這次改的內容還沒儲存。要儲存嗎？", buttons: ["儲存", "繼續編輯", "不儲存"] };
+
+function escape(root, init = {}) {
+	root.dispatchEvent(new root.ownerDocument.defaultView.KeyboardEvent("keydown", Object.assign({ key: "Escape", bubbles: true, cancelable: true }, init)));
+}
+
+/** The window's own X: true when the window may close by itself. */
+function pressX(win) {
+	return win.dispatchEvent(new win.Event("close", { cancelable: true }));
+}
+
+const CLOSERS = {
+	grade: {
+		id: "zb-grade", title: "GRADE 證據確定性", pref: P + "grade.tables",
+		open: env => env.ZB.grade.open(env.collection),
+		edit: (doc, value) => type(doc.getElementById("zb-gr-question"), value),
+		stored: entry => entry.question,
+	},
+	pico: {
+		id: "zb-pico-card", title: "PICO 問題卡", pref: P + "pico.cards",
+		open: env => env.ZB.pico.openCard(env.collection),
+		edit: (doc, value) => type(doc.getElementById("zb-pc-p"), value),
+		stored: entry => entry.p,
+	},
+};
+
+for (let [name, W] of Object.entries(CLOSERS)) {
+	test(`${name} window: unchanged, Esc, 取消 and the X close at once; with changes each asks 儲存／繼續編輯／不儲存`, async () => {
+		let env = await setup();
+		let count = 0;
+		let stored = () => (env.prefStore[W.pref] ? W.stored(JSON.parse(env.prefStore[W.pref])[CARD_KEY]) : undefined);
+		let begin = async () => {
+			let running = W.open(env);
+			let root = await openedDialog(env, W.id, ++count);
+			return { running, root, doc: root.ownerDocument, win: env.dialogs[count - 1] };
+		};
+		let ways = {
+			esc: w => escape(w.root),
+			cancel: w => w.root.querySelector(".zb-cl-cancel").click(),
+			x: w => pressX(w.win),
+		};
+		for (let [way, close] of Object.entries(ways)) {
+			let w = await begin();
+			close(w);
+			assert.equal(JSON.stringify(await w.running), '{"cancelled":true}', way);
+			assert.ok(w.win.closed);
+			assert.equal(env.confirms.length, 0, `${way}: nothing changed, nothing asked`);
+
+			w = await begin();
+			W.edit(w.doc, "x");
+			W.edit(w.doc, stored() || "");
+			close(w);
+			await w.running;
+			assert.equal(env.confirms.length, 0, `${way}: typed and taken back is not a change`);
+
+			w = await begin();
+			let before = stored();
+			W.edit(w.doc, `改過 ${way}`);
+			env.answer = 1;
+			close(w);
+			assert.deepEqual(env.confirms.pop(), Object.assign({ title: W.title }, ASK));
+			assert.equal(w.win.closed, false, `${way}: 繼續編輯 keeps the window`);
+			assert.equal(w.root.querySelector(".zb-cl-cancel").disabled, false);
+			env.answer = 2;
+			close(w);
+			assert.equal(JSON.stringify(await w.running), '{"cancelled":true}');
+			assert.equal(stored(), before, `${way}: 不儲存`);
+
+			w = await begin();
+			W.edit(w.doc, `改過 ${way}`);
+			env.answer = 0;
+			close(w);
+			assert.ok((await w.running).saved);
+			assert.equal(stored(), `改過 ${way}`, `${way}: 儲存`);
+			assert.ok(w.win.closed);
+			env.confirms.length = 0;
+		}
+		assert.deepEqual(env.errors, []);
+	});
+
+	test(`${name} window: the X is held back while the user keeps editing; an Esc of the input method is left alone; a window that goes away keeps its changes without a question`, async () => {
+		let env = await setup();
+		let running = W.open(env);
+		let root = await openedDialog(env, W.id);
+		let win = env.dialogs[0];
+		W.edit(root.ownerDocument, "護理師");
+		escape(root, { isComposing: true });
+		escape(root, { keyCode: 229 });
+		assert.equal(env.confirms.length, 0);
+		env.answer = 1;
+		assert.equal(pressX(win), false, "the close is cancelled");
+		assert.equal(env.confirms.length, 1);
+		let shown = env.descriptions.length;
+		win.dispatchEvent(new win.Event("unload"));
+		assert.ok((await running).saved);
+		assert.equal(W.stored(JSON.parse(env.prefStore[W.pref])[CARD_KEY]), "護理師");
+		assert.equal(env.confirms.length, 1, "no question while Zotero quits");
+		assert.equal(env.descriptions.length, shown, "and no message window");
+
+		running = W.open(env);
+		await openedDialog(env, W.id, 2);
+		let prefBefore = env.prefStore[W.pref];
+		env.dialogs[1].dispatchEvent(new env.dialogs[1].Event("unload"));
+		assert.equal(JSON.stringify(await running), '{"cancelled":true}');
+		assert.equal(env.prefStore[W.pref], prefBefore, "unchanged: nothing is written");
+		assert.deepEqual(env.errors, []);
+	});
+}
+
+test("PICO card: a second command while the window is open goes back to it instead of loading over the edits", async () => {
+	let env = await setup();
+	let running = env.ZB.pico.openCard(env.collection);
+	let root = await openedDialog(env, "zb-pico-card");
+	let focused = 0;
+	env.dialogs[0].focus = () => { focused++; };
+	type(root.ownerDocument.getElementById("zb-pc-p"), "住院病人");
+	assert.equal(await env.ZB.pico.openCard(env.collection), null);
+	assert.deepEqual([env.dialogs.length, focused], [1, 1]);
+	assert.match(env.descriptions.at(-1), /上一張問題卡還開著/);
+	root.querySelector(".zb-cl-apply").click();
+	assert.equal((await running).saved.p, "住院病人");
+	running = env.ZB.pico.openCard(env.collection);
+	root = await openedDialog(env, "zb-pico-card", 2);
+	root.querySelector(".zb-pc-delete").click();
+	assert.equal(JSON.stringify(await running), '{"deleted":true}');
+	assert.equal(env.confirms.length, 0);
 	assert.deepEqual(env.errors, []);
 });
 
@@ -1095,6 +1233,29 @@ test("檢索詞表: a stored heading fetches its Entry Terms once on first open;
 	assert.equal(after.question, "改過的問題？");
 	assert.deepEqual(after.vocab, before);
 	assert.deepEqual(noVocab.errors, []);
+});
+
+test("檢索詞表: only looking at a heading's Entry Terms is not a change; unticking the heading is", async () => {
+	let env = await setup();
+	env.ZB.pico.saveCard(env.collection, Object.assign({}, VOCAB_CARD, { vocab: { o: { zh: [], en: [], cinahl: [],
+		mesh: [{ heading: "Accidental Falls", ui: "D000058", uid: "68000058", on: true, entryCount: 1, entry: [] }] } } }));
+	let { running, root } = await openVocab(env);
+	let entry = vocabBlock(root, "o").querySelector(".zb-vc-entry");
+	entry.open = true;
+	entry.dispatchEvent(new root.ownerDocument.defaultView.Event("toggle"));
+	await until(() => entry.querySelectorAll("li").length === 3, "the full list");
+	escape(root);
+	assert.equal(JSON.stringify(await running), '{"cancelled":true}');
+	assert.equal(env.confirms.length, 0);
+
+	let again = await openVocab(env, 2);
+	let box = vocabBlock(again.root, "o").querySelector(".zb-vc-heading input");
+	box.checked = false;
+	box.dispatchEvent(new again.root.ownerDocument.defaultView.Event("change"));
+	escape(again.root);
+	await again.running;
+	assert.equal(env.confirms.length, 1);
+	assert.deepEqual(env.errors, []);
 });
 
 test("檢索詞表: 「把勾選的詞加進概念卡別名…」 opens with nothing checked and writes only the checked words to 同義詞合併; Esc closes only the dialog", async () => {

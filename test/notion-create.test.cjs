@@ -204,3 +204,34 @@ test("friendlyError leaves other errors alone", () => {
 	assert.equal(notion.friendlyError(other, "database"), other);
 	assert.match(notion.friendlyError(new notion.NotionError(403, "restricted_resource", "x"), "search").message, /^integration 沒有權限/);
 });
+
+test("Notion out of reach: plain words, no code of the browser engine, never a page's HTML", async () => {
+	let page = "<html><body>Blocked by the hospital</body></html>";
+	let raw = (status, text) => ({ status, ok: status < 300, headers: { get: () => null }, text: async () => text });
+	let said = async (reply) => {
+		let c = new notion.NotionClient({ token: "t", fetch: async () => reply(), sleep: async () => {} });
+		let error = null;
+		await assert.rejects(c.createLiteratureDatabase({ parentPageId: PAGE_ID }), (e) => {
+			error = e;
+			return true;
+		});
+		return error;
+	};
+	let e = await said(() => { throw new TypeError("NetworkError when attempting to fetch resource."); });
+	assert.equal(e.reason, "network");
+	assert.equal(e.message, "連不上 Notion。看電腦有沒有連上網路，再試一次。學校或醫院的網路可能擋掉了，換一個網路試試。");
+	for (let status of [200, 403]) {
+		e = await said(() => raw(status, page));
+		assert.equal(e.reason, "blocked");
+		assert.match(e.message, /^連不上 Notion：收到的是一個網頁.*token 不用換。$/);
+	}
+	e = await said(() => raw(502, page));
+	assert.doesNotMatch(e.message, /html|Blocked/);
+	assert.match(e.message, /對方的伺服器暫時沒有回應，晚一點再試/);
+});
+
+test("buildProperties: while the notes folder is gone, the page keeps its Obsidian link", () => {
+	let schema = { titleName: "Name", props: { Name: "title", Obsidian: "url" } };
+	assert.equal("Obsidian" in notion.buildProperties(schema, { title: "t", keepObsidian: true }), false);
+	assert.deepEqual(notion.buildProperties(schema, { title: "t", obsidian: "obsidian://x" }).Obsidian, { url: "obsidian://x" });
+});

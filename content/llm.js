@@ -285,6 +285,11 @@
 		}
 	}
 
+	/** A web page where the AI's answer should be: a sign-in or block page of the network, or a broken server's own page. */
+	function isPage(text) {
+		return typeof text === "string" && /^\s*</.test(text);
+	}
+
 	// ---------- HTTP: retries ----------
 
 	// Transient statuses worth retrying (529 = Anthropic "overloaded"). 400/401/403/404 and refusals are final.
@@ -294,6 +299,8 @@
 	const BACKOFF_MAX_MS = 30000;
 	// A server-requested delay longer than this is ignored in favor of normal backoff
 	const MAX_RETRY_AFTER_MS = 60000;
+	// One request, its answer included, waits this long at most
+	const REQUEST_TIMEOUT_MS = 5 * 60 * 1000;
 
 	function defaultSleep(ms) {
 		return new Promise(resolve => setTimeout(resolve, ms));
@@ -332,31 +339,77 @@
 		return Math.round(base * (1 - 0.25 * random()));
 	}
 
+	function codedError(code, message, more) {
+		return Object.assign(new Error(message), { code }, more);
+	}
+
 	/**
-	 * POST with retries on transient HTTP statuses and network errors.
+	 * One request and its body, given up after `ms` (err.code "timeout"). The sandbox has no AbortController in Zotero 10
+	 * and 11: there the timer alone ends the wait and the late answer is dropped.
+	 */
+	async function requestOnce(fetch, url, init, ms, service) {
+		let controller = typeof AbortController === "function" ? new AbortController() : null;
+		let started = Date.now();
+		let timer = null;
+		let late = () => codedError("timeout", `等了 ${Math.max(1, Math.round(ms / 60000))} 分鐘，${service} 還沒有回答。對方可能正忙，晚一點再試。`);
+		let request = (async () => {
+			let res = await fetch(url, controller ? Object.assign({}, init, { signal: controller.signal }) : init);
+			return { res, json: await readJSON(res) };
+		})();
+		try {
+			return await Promise.race([request, new Promise((resolve, reject) => {
+				timer = setTimeout(() => {
+					reject(late());
+					if (controller) controller.abort();
+				}, ms);
+			})]);
+		}
+		catch (e) {
+			// Zotero's own limit is five minutes too: its network error at that moment is the same wait
+			if (e && e.code !== "timeout" && Date.now() - started >= ms * 0.95) throw late();
+			throw e;
+		}
+		finally {
+			clearTimeout(timer);
+			request.catch(() => {});
+		}
+	}
+
+	/**
+	 * POST with retries on transient HTTP statuses and network errors. A timeout is not retried.
 	 * @param {object} opts { sleep, maxRetries, random, onRetry({ attempt, maxRetries, delay, status, error }),
-	 *   final(res, json) → true for an error status that retrying cannot fix (OpenRouter's daily limit) }
-	 * @returns {Promise<{ res, json, retries }>} the final response (which may still be an error status)
+	 *   final(res, json) → true for an error status that retrying cannot fix (OpenRouter's daily limit),
+	 *   timeout: ms for one request, service: its name in the error texts }
+	 * @returns {Promise<{ res, json, retries }>} the final response (which may still be an error status). Rejects with
+	 *   err.code "timeout", "network" (nothing came back) or "blocked" (a web page came back)
 	 */
 	async function postWithRetry(fetch, url, init, opts = {}) {
 		let sleep = opts.sleep || defaultSleep;
 		let maxRetries = opts.maxRetries === undefined ? MAX_RETRIES : opts.maxRetries;
 		let random = opts.random || Math.random;
+		let service = opts.service || "AI";
 		for (let attempt = 0; ; attempt++) {
 			let res = null;
 			let json = null;
 			let error = null;
 			try {
-				res = await fetch(url, init);
-				json = await readJSON(res);
+				({ res, json } = await requestOnce(fetch, url, init, opts.timeout || REQUEST_TIMEOUT_MS, service));
 			}
 			catch (e) {
+				if (e && e.code === "timeout") throw e;
 				// fetch rejects (TypeError) when the network fails or the connection drops mid-body
 				error = e;
 			}
+			if (!error && isPage(json && json.raw) && !RETRY_STATUSES.has(res.status) && (res.status < 500 || res.status === 511)) {
+				throw codedError("blocked", `連不上 ${service}：收到的是一個網頁，多半是學校或醫院的網路擋住了。`
+					+ "換一個網路（例如手機熱點）再試一次，key 不用換。");
+			}
 			let retryable = error ? true : RETRY_STATUSES.has(res.status) && !(opts.final && opts.final(res, json));
 			if (!retryable || attempt >= maxRetries) {
-				if (error) throw error;
+				if (error) {
+					throw codedError("network", `連不上 ${service}。看電腦有沒有連上網路，再試一次。`
+						+ "學校或醫院的網路可能擋掉了，換一個網路試試。", { cause: error });
+				}
 				return { res, json, retries: attempt };
 			}
 			let requested = error ? null : retryAfterMs(res);
@@ -372,10 +425,29 @@
 	}
 
 	function httpError(label, res, json, retries) {
-		let msg = (json.error && json.error.message) || json.raw || res.statusText;
+		let msg = String((json.error && json.error.message) || json.raw || res.statusText || "");
+		msg = isPage(msg) ? "對方的伺服器暫時沒有回應，晚一點再試" : msg.slice(0, 500);
 		let err = new Error(`${label} ${res.status}: ${msg}${retries ? `（已重試 ${retries} 次）` : ""}`);
 		err.status = res.status;
 		return err;
+	}
+
+	/** Claude and OpenAI: the account has nothing left to pay with (retrying can't fix it). */
+	function isNoCredit(res, json) {
+		let e = (json && json.error) || {};
+		return res.status === 402 || (res.status === 400 && /credit balance is too low/i.test(e.message || ""))
+			|| (res.status === 429 && (e.code === "insufficient_quota" || e.type === "insufficient_quota"));
+	}
+
+	/** The Claude and OpenAI errors only the user can fix, said plainly: err.code "key" or "credit". Else httpError. */
+	function serviceError(service, res, json, retries) {
+		if (res.status === 401) {
+			return codedError("key", `${service} 不接受這組 key（401）。到 設定 → ZotMax → AI 按「接上 AI…」，重新貼一次 key，筆記都還在。`, { status: 401 });
+		}
+		if (isNoCredit(res, json)) {
+			return codedError("credit", `${service} 帳戶的餘額不足（${res.status}）。到 ${service} 的網站儲值，或到 設定 → ZotMax → AI 改用 OpenRouter 的免費模型。`, { status: 402 });
+		}
+		return httpError(`${service} API`, res, json, retries);
 	}
 
 	// ---------- HTTP: token usage ----------
@@ -522,8 +594,8 @@
 			method: "POST",
 			headers: anthropicHeaders(apiKey),
 			body: JSON.stringify(anthropicBody({ model, effort, system, user, pdf })),
-		}, retry);
-		if (!res.ok) throw httpError("Claude API", res, json, retries);
+		}, Object.assign({}, retry, { service: "Claude" }));
+		if (!res.ok) throw serviceError("Claude", res, json, retries);
 		return Object.assign(readAnthropicMessage(json, model), { retries });
 	}
 
@@ -540,8 +612,8 @@
 				instructions: Array.isArray(system) ? system.filter(Boolean).join("\n\n") : system,
 				input: openaiInput(user, pdf),
 			}),
-		}, retry);
-		if (!res.ok) throw httpError("OpenAI API", res, json, retries);
+		}, Object.assign({}, retry, { service: "OpenAI", final: isNoCredit }));
+		if (!res.ok) throw serviceError("OpenAI", res, json, retries);
 		let text = typeof json.output_text === "string" ? json.output_text : "";
 		if (!text) {
 			for (let item of json.output || []) {
@@ -607,7 +679,8 @@
 
 	/**
 	 * The OpenRouter errors a student hits, said plainly: the daily free limit (err.code "daily-limit"),
-	 * a busy free model, no credits for a paid model. Anything else: the usual httpError.
+	 * a busy free model, no credits for a paid model ("credit"), a key that no longer works ("key"). Anything else: the
+	 * usual httpError.
 	 */
 	function openRouterError(res, json, retries, model) {
 		let err = null;
@@ -630,6 +703,11 @@
 		else if (res.status === 402) {
 			err = new Error("OpenRouter 帳戶餘額不足（402）：付費模型要先到 openrouter.ai/settings/credits 儲值；"
 				+ "或把模型改回免費的 openrouter/free（名稱有 :free 的都免費）。");
+			err.code = "credit";
+		}
+		else if (res.status === 403 && /key limit/i.test((json && json.error && json.error.message) || "")) {
+			err = new Error("這組 OpenRouter key 的花費上限用完了（403）。到 openrouter.ai/keys 調高上限，或把模型改回免費的 openrouter/free。");
+			err.code = "credit";
 		}
 		else if (res.status === 404 && /data policy|privacy|guardrail|zero data retention|\bZDR\b/i.test((json && json.error && json.error.message) || "")) {
 			err = new Error(PRIVACY_MESSAGE);
@@ -657,7 +735,7 @@
 				messages: chatMessages(system, user, pdf),
 				...(provider === "openrouter" ? { usage: { include: true } } : {}),
 			}),
-		}, provider === "openrouter" ? Object.assign({}, retry, { final: isDailyLimit }) : retry);
+		}, Object.assign({}, retry, { service: label }, provider === "openrouter" ? { final: isDailyLimit } : {}));
 		let fail = (r) => provider === "openrouter" ? openRouterError(r, json, retries, model) : httpError(`${label} API`, r, json, retries);
 		if (!res.ok) throw fail(res);
 		// OpenRouter can answer 200 with an error from the model's provider
@@ -674,7 +752,7 @@
 
 	/**
 	 * Run one system + user prompt on the configured provider.
-	 * @param {object} [opts] retry options for postWithRetry: { sleep, maxRetries, random, onRetry },
+	 * @param {object} [opts] retry options for postWithRetry: { sleep, maxRetries, random, onRetry, timeout },
 	 *   plus `pdf` ({ data: base64, filename }) to send a PDF file along with the prompt
 	 * @returns {Promise<{ text, model, provider, usage: { input, output, cacheRead, cacheWrite }, retries }>}
 	 */
@@ -996,7 +1074,7 @@
 		DEFAULT_SYSTEM_PROMPT, USER_PDF_NOTE, buildPrompt, formatAnnotationsForPrompt, PDF_ATTACHED_NOTE,
 		anthropicContent, openaiInput, callAnthropic, callOpenAI, generateText, generateNote, imageContent, extractSummary,
 		anthropicSystem, anthropicBody, anthropicHeaders, readAnthropicMessage, notePrompt, noteRequestBody,
-		RETRY_STATUSES, MAX_RETRIES, postWithRetry, retryAfterMs, backoffDelay, parseUsage, httpError,
+		RETRY_STATUSES, MAX_RETRIES, REQUEST_TIMEOUT_MS, isPage, postWithRetry, retryAfterMs, backoffDelay, parseUsage, httpError,
 		STUDY_FIELDS, STUDY_DESIGNS, APPRAISAL_VERDICTS, EFFECT_DIRECTIONS, STUDY_DATA_HEADING, STUDY_DATA_PROMPT, APPRAISAL_HEADING,
 		normalizeStudyData, extractStudyData, hasStudyData, studyDataBlock,
 		AI_HIGHLIGHTS_PROMPT, MAX_AI_HIGHLIGHTS, normalizeHighlights,

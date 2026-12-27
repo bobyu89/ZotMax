@@ -51,7 +51,7 @@ function makeEnv({ prefs = {}, logins = [], console: consoleMessages = [], answe
 	win.MozXULElement = { insertFTLIfNeeded: () => {} };
 	win.ZoteroPane = { getSelectedItems: () => [], getSelectedCollections: () => [], getSortedItems: () => [], getSelectedLibraryID: () => 1 };
 	win.openDialog = (url, name) => {
-		let file = { "chrome://zotero-bridge/content/palette.xhtml": "palette.xhtml", "chrome://zotero-bridge/content/setup.xhtml": "setup.xhtml" }[url];
+		let file = { "chrome://zotero-bridge/content/palette.xhtml": "palette.xhtml", "chrome://zotero-bridge/content/setup.xhtml": "setup.xhtml", "chrome://zotero-bridge/content/sync-result.xhtml": "sync-result.xhtml" }[url];
 		assert.ok(file, `unexpected window ${url}`);
 		let d = new JSDOM(fs.readFileSync(path.join(ROOT, "content", file), "utf8"), { contentType: "application/xml" });
 		let closed = false;
@@ -463,4 +463,48 @@ test("a failure is reported in words, not thrown; after shutdown nothing runs, a
 	assert.equal(await report.trialFeedback(late.win), null);
 	assert.equal(late.prompts.length, 1);
 	assert.deepEqual(late.errors, []);
+});
+
+test("after a sync with failures: a window that stays, with 再試一次, 複製 and 關閉; Esc closes it; a later one takes its place; shutdown closes it", async () => {
+	let env = await setup();
+	let retried = 0;
+	let info = {
+		ok: 2, failed: 1, aiMissing: 1, aiSkipped: 0, left: 0, resumable: true,
+		trouble: [
+			{ title: "Falls in elders", reason: "Notion：連不上 Notion。", written: true, ai: false },
+			{ title: "<b>Sleep</b>", reason: "Claude 不接受這組 key（401）", written: true, ai: true },
+		],
+		retry: async () => { retried++; },
+	};
+	let show = () => env.ZB.main.runtime.showResult(info);
+	let win = await show();
+	let doc = win.document;
+	let root = doc.getElementById("zb-sync-result");
+	assert.equal(doc.documentElement.getAttribute("title"), "ZotMax：同步結果");
+	assert.equal(root.querySelector("h1").textContent, "2 篇存好了，1 篇沒有同步成功");
+	assert.equal(doc.activeElement.id, "zb-sr-heading", "read out first");
+	assert.deepEqual([...root.querySelectorAll("li")].map(li => [...li.children].map(c => c.textContent).join(" | ")), [
+		"Falls in elders | Notion：連不上 Notion。電腦裡的筆記已經寫好了。",
+		"<b>Sleep</b> | Claude 不接受這組 key（401）。",
+	]);
+	assert.deepEqual([...root.querySelectorAll("button")].map(b => b.textContent), ["關閉", "複製", "再試一次"]);
+	doc.getElementById("zb-sr-copy").click();
+	assert.match(env.copied.at(-1), /^2 篇存好了，1 篇沒有同步成功\n\n沒有同步成功（1 篇）\n- Falls in elders\n {2}Notion：連不上 Notion。/);
+	assert.equal(root.querySelector("[role=status]").textContent, "複製好了。");
+	assert.equal(win.closed, false);
+	doc.getElementById("zb-sr-retry").click();
+	assert.deepEqual([retried, win.closed], [1, true]);
+
+	win = await show();
+	win.document.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+	assert.equal(win.closed, true);
+	win = await show();
+	let next = await show();
+	assert.notEqual(next.zbName, win.zbName);
+	assert.deepEqual([win.closed, next.closed], [true, false]);
+	await vm.runInContext("shutdown()", env.context);
+	assert.equal(next.closed, true);
+	next.document.getElementById("zb-sr-retry").click();
+	assert.equal(retried, 1, "nothing runs after shutdown");
+	assert.deepEqual(env.errors, []);
 });

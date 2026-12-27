@@ -19,8 +19,13 @@
 	let selfModified = new Set();
 	let running = Promise.resolve();
 	// Test hooks: extra options for LLM calls (e.g. { sleep } to skip retry delays); the notes-place dialog
-	// ("use" | "pick" | "cancel") and its folder picker (a path or null)
-	let runtime = { retry: {}, prompt: placePrompt, pickFolder: placePickFolder, askObsidian };
+	// ("use" | "pick" | "cancel") and its folder picker (a path or null); the question about a notes folder that is gone
+	// (true = pick again); the window a manual sync with failures leaves open (report.js)
+	let runtime = { retry: {}, prompt: placePrompt, pickFolder: placePickFolder, askObsidian, askFolder,
+		showResult: info => ZB.report.syncResult(info) };
+	// AI errors that would meet every other paper of the run too: after one of these it calls no AI any more (llm.js).
+	// A second timeout counts as one
+	const AI_STOP_CODES = new Set(["daily-limit", "network", "blocked", "key", "credit", "privacy", "timeouts"]);
 	// The plain folder offered when no notes place is set (main.defaultNotesFolder), under Documents
 	const DEFAULT_NOTES_FOLDER = "ZotMax 筆記";
 	// After the first note that brings the colours (obsidian-style.js) to a vault
@@ -88,7 +93,7 @@
 		let info = ZB.llm.providerInfo(provider);
 		let vault = vaultSettings();
 		// First run with a vault: keep a vault that already has the flat layout flat until 整理 vault
-		if (!pref("obsidian.structure") && vault.vaultPath) vault.structure = await ZB.vaultLayout.detect(vault);
+		if (!pref("obsidian.structure") && vault.vaultPath) vault.structure = await detectLayout(vault);
 		// Secrets live in the login manager (secrets.js), not in prefs
 		let notionToken = await ZB.secrets.get("notionToken");
 		let apiKey = info.secret ? await ZB.secrets.get(info.secret) : "";
@@ -184,9 +189,18 @@
 		return month ? ZB.usage.describeRun(month, readPrices().prices) : "";
 	}
 
-	function retryStatus(status) {
+	/** The layout of a vault nothing is stored for yet. Not while the folder is gone: it would be taken for an empty one, for good. */
+	async function detectLayout(vault) {
+		return await folderMissing(vault.vaultPath) ? vault.structure : ZB.vaultLayout.detect(vault);
+	}
+
+	/** onRetry for an AI call: the line for each of the given status functions (undefined ones are left out). */
+	function retryStatus(...shown) {
 		return ({ attempt, maxRetries, delay, status: code }) => {
-			status(`AI 服務暫時無法使用（${code || "連線錯誤"}），${Math.max(1, Math.round(delay / 1000))} 秒後重試（${attempt}/${maxRetries}）…`);
+			let text = `AI 服務暫時無法使用（${code || "連線錯誤"}），${Math.max(1, Math.round(delay / 1000))} 秒後重試（${attempt}/${maxRetries}）…`;
+			for (let show of shown) {
+				if (show) show(text);
+			}
 		};
 	}
 
@@ -328,8 +342,8 @@
 			let settings = await readSettings();
 			let targets = [settings.vaultPath ? "obsidian" : "", settings.notionToken ? "notion" : ""].filter(Boolean);
 			if (targets.length) {
-				await run([item], { targets, ai: "missing" });
-				synced = true;
+				let out = await run([item], { targets, ai: "missing" });
+				synced = !!(out && (out.ok || out.written));
 			}
 		}
 		return { messages: processed.messages, check: processed.check, synced };
@@ -344,9 +358,9 @@
 			let existing = ZB.adapter.getAINote(item);
 			needAI = action.ai === "regenerate" || (action.ai === "missing" && !existing);
 		}
-		// OpenRouter's daily free limit hit earlier in this run: the rest sync without a new AI note
-		let limitSkipped = needAI && !!ctx.aiLimit;
-		if (limitSkipped) needAI = false;
+		// The AI can't be used any more in this run (AI_STOP_CODES): the rest sync without a new AI note
+		let aiSkipped = needAI && !!ctx.aiStop;
+		if (aiSkipped) needAI = false;
 		let data = await ZB.adapter.extractItemData(item, {
 			fullTextLimit: needAI ? settings.llm.fullTextLimit : 0,
 			// Always judged, for the frontmatter full_text and the Notion "Full Text" column
@@ -370,6 +384,8 @@
 		// A failing step doesn't stop the others; errors are reported together at the end
 		let errors = [];
 		let messages = [];
+		// Why there is no AI note although one was asked for
+		let aiError = "";
 		let quoteCheck = null;
 		let ai = null;
 		// The full text as Markdown: the AI reads it (References and the like cut) and it becomes the full-text note.
@@ -392,7 +408,7 @@
 				let promptImages = await ZB.images.forPrompt(images, settings.llm, ctx, messages);
 				let result = await ZB.scanned.generateWithPDF(aiInput, data, notesMarkdown, pdf => ZB.llm.generateNote(settings.llm, data,
 					noteOptions(settings, data, notesMarkdown, promptImages, pdf),
-					(url, init) => fetch(url, init), Object.assign({ onRetry: retryStatus(ctx.status) }, ctx.retry)), messages);
+					(url, init) => fetch(url, init), Object.assign({ onRetry: retryStatus(ctx.status, action.onRetry) }, ctx.retry)), messages);
 				recordAIUsage(result, ctx.usage);
 				let at = nowISO();
 				let processed = processGeneratedNote(result.text.trim(), data);
@@ -402,11 +418,17 @@
 				await saveGeneratedNote(item, ai, processed);
 			}
 			catch (e) {
-				if (e && e.code === "daily-limit") ctx.aiLimit = e.message;
-				errors.push(`AI 筆記：${e.message || e}`);
+				aiError = String((e && e.message) || e).trim().replace(/。$/, "");
+				let code = e && e.code === "timeout" && ++ctx.aiTimeouts > 1 ? "timeouts" : e && e.code;
+				if (AI_STOP_CODES.has(code)) ctx.aiStop = { code, message: aiError };
 			}
 		}
-		if (limitSkipped) messages.push("今天的 AI 免費額度已用完，這篇先不產生 AI 筆記");
+		if (aiSkipped) {
+			aiError = ctx.aiStop.code === "daily-limit" ? "今天的 AI 免費額度已用完，這篇先不產生 AI 筆記" : "AI 這次用不了，這篇先不產生 AI 筆記";
+			if (action.targets.size) messages.push(aiError);
+		}
+		// Nowhere to write but the AI note: without it nothing was done
+		if (aiError && !action.targets.size) errors.push(aiSkipped ? aiError : `AI 筆記：${aiError}`);
 		if (!ai && data.aiNote && action.ai !== "none") {
 			ai = readAINote(data.aiNote.html);
 			if (ai.dataError) messages.push(`⚠️ AI 子筆記的結構化資料無法讀取：${ai.dataError}`);
@@ -460,7 +482,7 @@
 			try {
 				if (!route.notionDatabase) throw new Error(`沒有對應的資料庫（規則：${route.ruleName || "預設"}）`);
 				notionUrl = await syncNotion(ctx.notion(settings.notionToken), route.notionDatabase, data, {
-					ai, notesMarkdown, obsidianURI: obsidian && obsidian.uri, messages, images, status, appraisal, aiHighlights, fullText: fullTextInfo,
+					ai, notesMarkdown, obsidianURI: obsidian && obsidian.uri, keepObsidian: !!settings.folderMissing, messages, images, status, appraisal, aiHighlights, fullText: fullTextInfo,
 				}, ctx);
 			}
 			catch (e) {
@@ -481,8 +503,17 @@
 				errors.push(`Obsidian：${e.message || e}`);
 			}
 		}
-		if (errors.length) throw Object.assign(new Error([...errors, ...messages].join("；")), { written });
+		if (errors.length) {
+			if (aiError && !aiSkipped && action.targets.size) errors.unshift(`AI 筆記：${aiError}`);
+			throw Object.assign(new Error([...errors, ...messages].join("；")), { written, aiError });
+		}
+		if (aiError && !aiSkipped) {
+			messages.unshift(data.aiNote
+				? `畫線和筆記存好了。AI 筆記沒有重寫，原本的還在：${aiError}`
+				: `畫線和筆記存好了。AI 初稿沒寫成：${aiError}。之後再同步一次就會補上`);
+		}
 		return {
+			aiError, aiSkipped,
 			route, notionUrl, obsidianPath: obsidian && obsidian.relPath, generated: !!ai && needAI, messages, quoteCheck,
 			fullTextStats: needAI && fullText ? fullText.stats : null,
 		};
@@ -751,6 +782,8 @@
 	}
 
 	async function writeObsidian(obsidian, data, opts) {
+		// The drive or the synced folder went away during the run: a new, empty folder in its place would hide that
+		if (opts.settings && await folderMissing(opts.settings.vaultPath)) throw new Error(folderMissingText(opts.settings.vaultPath));
 		await IOUtils.makeDirectory(obsidian.dir, { createAncestors: true, ignoreExisting: true });
 		let existing = (await IOUtils.exists(obsidian.path)) ? await IOUtils.readUTF8(obsidian.path) : null;
 		let notionUrl = opts.notionUrl;
@@ -876,6 +909,7 @@
 			dateAdded: data.dateAdded,
 			zotero: ZB.core.zoteroSelectURI(data),
 			obsidian: opts.obsidianURI,
+			keepObsidian: opts.keepObsidian,
 			tags: data.tags,
 			collections: data.collections,
 			library: data.libraryName,
@@ -1016,6 +1050,17 @@
 		return true;
 	}
 
+	/** The items of "libraryID/KEY" refs that are still there. */
+	function itemsOf(refs) {
+		let items = [];
+		for (let ref of refs) {
+			let slash = ref.indexOf("/");
+			let item = Zotero.Items.getByLibraryAndKey(Number(ref.slice(0, slash)), ref.slice(slash + 1));
+			if (item && !item.deleted) items.push(item);
+		}
+		return items;
+	}
+
 	/** Tools menu: sync the items a stopped, interrupted or partly failed batch left over. */
 	function resumeBatch() {
 		let batch = readPendingBatch();
@@ -1023,12 +1068,7 @@
 			notify("ZotMax", "沒有未完成的同步。");
 			return Promise.resolve();
 		}
-		let items = [];
-		for (let ref of [...batch.remaining, ...batch.failed]) {
-			let slash = ref.indexOf("/");
-			let item = Zotero.Items.getByLibraryAndKey(Number(ref.slice(0, slash)), ref.slice(slash + 1));
-			if (item && !item.deleted) items.push(item);
-		}
+		let items = itemsOf([...batch.remaining, ...batch.failed]);
 		if (!items.length) {
 			writePendingBatch(null);
 			notify("ZotMax", "未完成的文獻都已刪除，已清除這筆紀錄。");
@@ -1099,6 +1139,59 @@
 		return fp.file;
 	}
 
+	// ---------- a notes folder that is set but gone ----------
+
+	/**
+	 * Is the notes folder of the settings gone (moved, renamed, a drive or a synced folder that isn't connected)? Nothing
+	 * may create it then: the notes would start again from nothing. No folder set yet is not a missing one.
+	 */
+	async function folderMissing(path) {
+		if (!path) return false;
+		try {
+			return !(await IOUtils.exists(path));
+		}
+		catch (e) {
+			return true;
+		}
+	}
+
+	function folderMissingText(path) {
+		return `找不到筆記資料夾：${path}。可能搬走、改名，或隨身碟、雲端硬碟還沒接上。`;
+	}
+
+	/** The dialog about a folder that is gone: true to pick again. decline: the other button's words (closing it declines). */
+	function askFolder(win, title, text, decline) {
+		let p = Services.prompt;
+		let flags = p.BUTTON_POS_0 * p.BUTTON_TITLE_IS_STRING + p.BUTTON_POS_1 * p.BUTTON_TITLE_IS_STRING + p.BUTTON_POS_0_DEFAULT;
+		return p.confirmEx(win, title, text, flags, "重新選資料夾", decline, null, null, {}) === 0;
+	}
+
+	/**
+	 * For a command the user pressed: the settings as they are while the folder is there (or none is set); when it is gone,
+	 * the question, then the settings with the folder picked, or null when the user declined.
+	 * opts: win, title, decline (the button's words), more (a sentence added to the question).
+	 */
+	async function findFolder(settings, { win = null, title = "ZotMax", decline = "先不同步", more = "" } = {}) {
+		if (!(await folderMissing(settings.vaultPath))) return settings;
+		try {
+			if (!win) win = Zotero.getMainWindow();
+		}
+		catch (e) {
+			win = null;
+		}
+		if (!(await runtime.askFolder(win, title, folderMissingText(settings.vaultPath) + more, decline))) return null;
+		let folder = await runtime.pickFolder(win, settings.vaultPath);
+		if (!folder) return null;
+		try {
+			await useNotesFolder(folder);
+		}
+		catch (e) {
+			notify(title, String(e.message || e));
+			return null;
+		}
+		return readSettings();
+	}
+
 	/**
 	 * Notes go into this folder from now on; it is created when it isn't there. One that is already an Obsidian vault
 	 * (it has .obsidian) is used as a vault. Throws, and stores nothing, when it can't be created or refuses files.
@@ -1156,12 +1249,15 @@
 	 * (default 文件／ZotMax 筆記, or one the user picks); accepted, the folder is created, obsidian.vaultPath and
 	 * notes.app = "folder" are set and the settings are returned; cancelled, null (the caller returns quietly).
 	 * opts: purpose (「進度報告」…, starts the dialog's text), win, ask, readsNotes (the feature reads the literature
-	 * notes: say to sync first).
+	 * notes: say to sync first). A folder that is set but gone: the question about that one, so nothing creates it again.
 	 */
 	async function notesPlace(headline, opts = {}) {
 		let purpose = opts.purpose || "這個功能的結果";
 		let settings = await readSettings();
-		if (settings.vaultPath) return settings;
+		if (settings.vaultPath) {
+			if (opts.ask === false) return (await folderMissing(settings.vaultPath)) ? null : settings;
+			return findFolder(settings, { win: opts.win, title: headline || "ZotMax", decline: "先不用" });
+		}
 		if (opts.ask === false) return null;
 		let win = opts.win || null;
 		try {
@@ -1221,10 +1317,13 @@
 	 * @param {object} action { targets: ["notion","obsidian"], ai: "missing"|"regenerate"|"reuse"|"none", silent, existingOnly,
 	 *   quiet (the start window's sync: no progress window and no messages, its caller shows what happened),
 	 *   background (no user command started it: auto-sync, 撤稿提醒; the notes folder is written only by the computer that
-	 *   does its automatic updates, auto-writer.js), job (the background job's name for the log: "autoSync" | "retraction") }
-	 * Resolves to { ok, failed: ["libraryID/KEY"], errors: [why, one per failed item], written (failed items whose file
-	 * was written) } once the items were tried (undefined when nothing ran; with the folder gated and nothing else to
-	 * write: { ok: 0, failed: every item, gated: true }).
+	 *   does its automatic updates, auto-writer.js), job (the background job's name for the log: "autoSync" | "retraction"),
+	 *   unasked (nobody pressed anything just now: an AI batch that ended; no question about a folder that is gone),
+	 *   ownResult (its caller says what went wrong: no window about it), onRetry(text) (a second place for 「…秒後重試」) }
+	 * Resolves to { ok, failed: ["libraryID/KEY"], errors: [why: per failed item, and per item whose AI note failed],
+	 * written (failed items whose file was written), aiMissing: [refs of items in ok that lack the AI note they were to
+	 * get] } once the items were tried (undefined when nothing ran; with the folder gated and nothing else to
+	 * write: { ok: 0, failed: every item, gated: true }; the same with folderMissing: true and errors when it is gone).
 	 */
 	function run(items, action) {
 		// Serialize runs so manual and automatic syncs never interleave
@@ -1296,6 +1395,34 @@
 		if (action.targets.has("obsidian") && !settings.vaultPath) {
 			action.targets.delete("obsidian");
 			missing.push("Obsidian vault 路徑");
+		}
+		// The notes folder is set but gone: asked about, or left alone. Before the AI is called, and nothing creates it
+		let folderGone = "";
+		if (await folderMissing(settings.vaultPath)) {
+			let gone = settings.vaultPath;
+			let writes = action.targets.has("obsidian");
+			let found = null;
+			if (writes && !action.silent && !action.quiet && !action.unasked) {
+				found = await findFolder(settings, { more: action.targets.has("notion") ? "\n\n按「先不同步」的話，這次只同步到 Notion。" : "" });
+			}
+			else if (writes && !action.quiet) {
+				ZB.autoWriter.noticeMissing(gone);
+			}
+			if (found) {
+				settings = found;
+			}
+			else {
+				folderGone = folderMissingText(gone);
+				// From here on as if none were set: no index, no page, no link into it
+				settings.vaultPath = "";
+				settings.folderMissing = true;
+				action.targets.delete("obsidian");
+				if (writes && !action.targets.size) {
+					let refs = items.map(itemRef);
+					if (action.unasked) addPendingFailures(refs, { targets: ["obsidian"], ai: action.ai });
+					return { ok: 0, failed: refs, errors: refs.map(() => folderGone), written: 0, aiMissing: [], folderMissing: true };
+				}
+			}
 		}
 		// A background run (auto-sync, 撤稿提醒) on a computer that doesn't do the folder's automatic updates: the notes
 		// folder is left to that computer (auto-writer.js); Notion still updates. A user command is never gated
@@ -1408,6 +1535,9 @@
 			status: () => {},
 			usage: { ledger: {} },
 			retry: runtime.retry,
+			// { code, message } of the error after which this run calls no AI any more (AI_STOP_CODES)
+			aiStop: null,
+			aiTimeouts: 0,
 		};
 		let ok = 0;
 		let written = 0;
@@ -1415,6 +1545,13 @@
 		let errors = [];
 		// "libraryID/KEY" of the failed items (refreshNotes hands them back to retraction.js)
 		let failedRefs = [];
+		// The same for the synced items whose AI note is still missing, those not tried after ctx.aiStop included
+		let aiMissing = [];
+		let aiSkipped = 0;
+		// [{ title, reason, written, ai }] for the window at the end: ai = the note is there, only the AI note isn't
+		let trouble = [];
+		// What a retry asks of the AI: 「重新產生」 again only when an AI note failed
+		let aiFailed = false;
 		let quotes = { total: 0, verified: 0, notFound: 0, unchecked: 0 };
 		// Full text sent to the AI as trimmed Markdown (fulltext.js): characters before and after
 		let trimmed = { items: 0, raw: 0, sent: 0, cut: [] };
@@ -1447,6 +1584,20 @@
 					obsidianPath: result.obsidianPath || known.obsidianPath || "",
 					notionUrl: result.notionUrl || known.notionUrl || "",
 				});
+				if (result.aiError) {
+					aiFailed = true;
+					aiMissing.push(itemRef(item));
+					// Still in 「繼續未完成的同步」, which writes the AI note when it can
+					if (batch) batch.failed.push(itemRef(item));
+					if (result.aiSkipped) {
+						aiSkipped++;
+					}
+					else {
+						Zotero.logError(new Error(`AI 筆記：${result.aiError}`));
+						errors.push(result.aiError);
+						trouble.push({ title, reason: result.aiError, written: true, ai: true });
+					}
+				}
 				if (result.quoteCheck) {
 					for (let k of Object.keys(quotes)) quotes[k] += result.quoteCheck[k];
 				}
@@ -1465,6 +1616,8 @@
 				Zotero.logError(e);
 				failures.push(`${title}：${e.message || e}`);
 				errors.push(String(e.message || e));
+				trouble.push({ title, reason: String(e.message || e), written: !!e.written, ai: false });
+				if (e.aiError) aiFailed = true;
 				if (e.written) written++;
 				failedRefs.push(itemRef(item));
 				if (batch) batch.failed.push(itemRef(item));
@@ -1489,6 +1642,8 @@
 			batch.running = stoppedByShutdown;
 			writePendingBatch(pendingCount(batch) ? batch : null);
 		}
+		// Gone during the run: nothing below may create it again
+		if (settings.vaultPath && await folderMissing(settings.vaultPath)) settings = Object.assign({}, settings, { vaultPath: "", folderMissing: true });
 		if (action.targets.has("obsidian") && ok) {
 			try {
 				await ensureBaseFile(settings);
@@ -1501,24 +1656,37 @@
 		if (ctx.moves.size) await ZB.vaultLayout.afterMoves(settings, ctx.moves);
 		if (pw) {
 			let quoteSummary = items.length > 1 ? ZB.verify.summarize(quotes) : "";
-			pw.addDescription(`完成 ${ok} 筆${failures.length ? `，失敗 ${failures.length} 筆（詳見 說明 → 除錯輸出記錄）` : ""}`
+			pw.addDescription(`完成 ${ok} 筆${failures.length ? `，失敗 ${failures.length} 筆` : ""}`
+				+ (aiMissing.length ? `，${aiMissing.length} 筆還沒有 AI 初稿` : "")
 				+ (cancelled ? `，未處理 ${batch.remaining.length} 筆` : "")
 				+ (quoteSummary ? `；${quoteSummary}` : ""));
 			if (batch && pendingCount(batch)) {
-				pw.addDescription(`要接續：工具 → 繼續未完成的 ZotMax 同步（${pendingCount(batch)} 筆${batch.failed.length ? `，含失敗 ${batch.failed.length} 筆` : ""}）`);
+				pw.addDescription(`要接續：工具 → 繼續未完成的 ZotMax 同步（${pendingCount(batch)} 筆${failures.length ? `，含失敗 ${failures.length} 筆` : ""}）`);
 			}
 			let trimLine = fullTextLine(trimmed);
 			if (trimLine) pw.addDescription(trimLine);
-			if (ctx.aiLimit) pw.addDescription("⚠️ OpenRouter 今天的免費額度用完了，後面的文獻只同步、沒有產生 AI 筆記。額度重置後再同步一次就會補上；急的話改用「網頁版 AI（複製貼上）」。");
+			if (folderGone) pw.addDescription(`⚠️ ${folderGone}${action.targets.has("notion") ? "這次只同步到 Notion。" : ""}`);
+			if (ctx.aiStop && ctx.aiStop.code !== "daily-limit" && aiSkipped) pw.addDescription(`⚠️ ${ctx.aiStop.message}。後面 ${aiSkipped} 篇就沒有再呼叫 AI。之後再同步一次就會補上。`);
+			if (ctx.aiStop && ctx.aiStop.code === "daily-limit") pw.addDescription("⚠️ OpenRouter 今天的免費額度用完了，後面的文獻只同步、沒有產生 AI 筆記。額度重置後再同步一次就會補上；急的話改用「網頁版 AI（複製貼上）」。");
 			let usageLine = runUsageLine(ctx.usage);
 			if (usageLine) pw.addDescription(usageLine);
 			if (zoteroOnly) pw.addDescription(ZOTERO_ONLY_LINE);
 			if (withoutAI && ok) pw.addDescription(NO_AI_LINE);
 			if (noReference) pw.addDescription(noReference);
-			pw.startCloseTimer(failures.length || cancelled || zoteroOnly || noReference ? 15000 : 5000);
+			pw.startCloseTimer(failures.length || aiMissing.length || cancelled || zoteroOnly || noReference || folderGone ? 15000 : 5000);
 		}
 		else if (failures.length && !action.quiet) {
 			notify("ZotMax 自動同步失敗", failures.slice(0, 3).join("\n"));
+		}
+		// The progress window closes by itself; what failed stays on screen. Not waited for: the next sync goes on
+		if (pw && !action.ownResult && !stoppedByShutdown && (failures.length || aiMissing.length)) {
+			let refs = [...failedRefs, ...aiMissing];
+			let retry = { targets: [...action.targets], ai: action.ai === "regenerate" && !aiFailed ? "missing" : action.ai };
+			Promise.resolve(runtime.showResult({
+				ok, failed: failures.length, aiMissing: aiMissing.length, aiSkipped, trouble,
+				left: cancelled ? batch.remaining.length : 0, resumable: !!(batch && pendingCount(batch)),
+				retry: () => retryRun(refs, retry),
+			})).catch(e => Zotero.logError(e));
 		}
 		// A note is there: the start window no longer waits for the first one (setup.js)
 		if ((ok || written) && action.targets.size && ZB.setup.noteWritten) ZB.setup.noteWritten();
@@ -1553,7 +1721,15 @@
 			}
 		}
 		if (ok && settings.vaultPath && !action.silent && !action.quiet) offerObsidian(settings).catch(e => Zotero.logError(e));
-		return { ok, failed: failedRefs, errors, written };
+		return { ok, failed: failedRefs, errors, written, aiMissing };
+	}
+
+	/** 「再試一次」 of the window about failures: 「繼續未完成的同步」 while it still lists them, else these items again. */
+	function retryRun(refs, action) {
+		let pending = readPendingBatch();
+		let listed = pending ? [...pending.remaining, ...pending.failed] : [];
+		if (refs.every(ref => listed.includes(ref))) return resumeBatch();
+		return run(itemsOf(refs), action);
 	}
 
 	/** 「全文：送出 38,900 字（原本 52,300 字，省下 26%：References、Funding）」, or "" when nothing was trimmed. */
@@ -1809,6 +1985,9 @@
 			ZB.setup.needAI(Zotero.getMainWindow(), { purpose: "other" });
 			return;
 		}
+		// The table is written into the notes folder: gone, asked about before the AI is paid
+		settings = await findFolder(settings, { title: "ZotMax：文獻比較表", decline: "先不用" });
+		if (!settings) return;
 		let extra = items.length > MAX_SYNTHESIS_ITEMS ? `（超過 ${MAX_SYNTHESIS_ITEMS} 篇，只會使用前 ${MAX_SYNTHESIS_ITEMS} 篇）` : "";
 		items = items.slice(0, MAX_SYNTHESIS_ITEMS);
 		let ok = Services.prompt.confirm(Zotero.getMainWindow(), "ZotMax",
@@ -2253,7 +2432,7 @@
 		// The ZotMax plugin for Obsidian (companion.js): its files are in the add-on
 		ZB.companion.init({ rootURI, chrome: !!opts.chrome });
 		// The vault layout (vault-layout.js): picked once, so the item pane finds notes before the first sync
-		if (!pref("obsidian.structure")) ZB.vaultLayout.detect(vaultSettings()).catch(e => Zotero.logError(e));
+		if (!pref("obsidian.structure")) detectLayout(vaultSettings()).catch(e => Zotero.logError(e));
 	}
 
 	// A batch still marked running at startup was cut off by Zotero quitting or crashing
@@ -2288,6 +2467,7 @@
 		ZB.searchLog.shutdown();
 		ZB.retraction.shutdown();
 		ZB.aiBatch.shutdown();
+		ZB.report.closeResult();
 	}
 
 	ZB.main = { init, shutdown, run, runSynthesis, archiveItems, cancelBatch, resumeBatch, discardBatch, readPendingBatch, batchStatus, renderPane, testNotion, readSettings, readAINote, usageReport, resetUsage, runtime,
@@ -2305,6 +2485,8 @@
 		handOver, findNotionPage,
 		// for sidepanel.js
 		noteLinks, vaultSettings,
+		// a notes folder that is set but gone (auto-writer.js, status.js, pubmed-watch.js, first-paper.js)
+		folderMissing, folderMissingText, findFolder,
 		// the notes place (design 1.0.0 §2.2): a folder for commands that write files, opening a note, the default folder
 		notesPlace, openNote, takeStyleNews, defaultNotesFolder, useNotesFolder, noReferenceLine,
 		// for stats-explainer.js (「存到筆記」)

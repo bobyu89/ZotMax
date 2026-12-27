@@ -20,6 +20,6 @@
 	"{0} {1} 筆": "{0}: {1}",
 	"三邊都一致": "everything agrees",
 	"；衝突 {0} 筆（依 Obsidian > Zotero > Notion 採用）": "; {0} {0:conflict|conflicts} (Obsidian > Zotero > Notion decides)",
-	"；失敗 {0} 筆（詳見 說明 → 除錯輸出記錄）": "; {0} failed (see Help → Debug Output Logging)",
-	"{0}：Notion：{1}": "{0}: Notion: {1}"
+	"{0}：Notion：{1}": "{0}: Notion: {1}",
+	"；失敗 {0} 筆": "; {0} failed"
 }

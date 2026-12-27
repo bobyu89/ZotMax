@@ -46,7 +46,6 @@
 	"正在停止…（處理中的這篇完成後停止）": "Stopping… (after the current item)",
 	"已停止": "Stopped",
 	"完成 {0} 筆{1}": "Done: {0} {0:item|items}{1}",
-	"，失敗 {0} 筆（詳見 說明 → 除錯輸出記錄）": ", {0} failed (see Help → Debug Output Logging)",
 	"，未處理 {0} 筆": ", {0} not processed",
 	"要接續：工具 → 繼續未完成的 ZotMax 同步（{0} 筆{1}）": "To continue: Tools → Resume Unfinished ZotMax Sync ({0} {0:item|items}{1})",
 	"，含失敗 {0} 筆": ", {0} failed",
@@ -109,5 +108,18 @@
 	"這個 PDF 還沒有書目。按右鍵 →「{0}」，再同步一次。": "This PDF has no reference yet. Right-click it, choose {0}, then sync again.",
 	"有 {0} 個 PDF 還沒有書目。選取它們，按右鍵 →「{1}」，再同步一次。": "{0} PDFs have no reference yet. Select them, right-click, choose {1}, then sync again.",
 	"AI 還沒接上，這次先整理書目、摘要和你的劃線。": "No AI is connected, so this note has the details, the abstract and your highlights.",
-	"筆記的顏色和版面裝好了。Obsidian 開著的話，請關掉再打開，一次就好。": "The colours and layout for your notes are installed. If Obsidian is open, close it and open it again, just this once."
+	"筆記的顏色和版面裝好了。Obsidian 開著的話，請關掉再打開，一次就好。": "The colours and layout for your notes are installed. If Obsidian is open, close it and open it again, just this once.",
+	"/。$/": "/\\.$/",
+	"AI 這次用不了，這篇先不產生 AI 筆記": "the AI can't be used this time, no AI note for this item yet",
+	"畫線和筆記存好了。AI 筆記沒有重寫，原本的還在：{0}": "Your highlights and notes are saved. The AI note was not rewritten and the earlier one is still there: {0}",
+	"畫線和筆記存好了。AI 初稿沒寫成：{0}。之後再同步一次就會補上": "Your highlights and notes are saved. No AI draft: {0}. Sync again later to add it",
+	"找不到筆記資料夾：{0}。可能搬走、改名，或隨身碟、雲端硬碟還沒接上。": "The notes folder can't be found: {0}. It may have been moved or renamed, or a USB drive or cloud drive isn't connected yet. ",
+	"重新選資料夾": "Choose the folder again",
+	"先不同步": "Don't sync now",
+	"先不用": "Not now",
+	"\n\n按「先不同步」的話，這次只同步到 Notion。": "\n\nWith “Don't sync now”, this time only Notion is synced.",
+	"，失敗 {0} 筆": ", {0} failed",
+	"，{0} 筆還沒有 AI 初稿": ", {0} without an AI draft yet",
+	"這次只同步到 Notion。": "Only Notion was synced this time.",
+	"⚠️ {0}。後面 {1} 篇就沒有再呼叫 AI。之後再同步一次就會補上。": "⚠️ {0}. The AI was not called for the {1} {1:item|items} after that. Sync again later to add {1:its draft|their drafts}."
 }

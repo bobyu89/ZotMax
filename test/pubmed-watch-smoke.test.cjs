@@ -751,3 +751,17 @@ async function nonWriterChecks(env) {
 	for (let i = 0; i < 200 && state(env).falls.lastCheck !== later.toISOString(); i++) await new Promise(r => setTimeout(r, 5));
 	assert.equal(state(env).falls.lastCheck, later.toISOString());
 }
+
+test("the notes folder is gone: the papers are imported, no list is written into a new folder, and that is said", async () => {
+	let env = await setup({
+		prefs: { [P + "pubmedWatch.watches"]: JSON.stringify([{ id: "falls", name: "跌倒預防", query: FALLS }]) },
+		searches: { [FALLS]: ["1001"] },
+	});
+	fs.rmSync(env.vault, { recursive: true, force: true });
+	let { results, digest } = await env.watch.runAll();
+	assert.equal(results[0].imported.length, 1);
+	assert.equal(digest, "");
+	assert.equal(fs.existsSync(env.vault), false);
+	assert.ok(env.descriptions.some(d => d.startsWith(`找不到筆記資料夾：${env.vault}。`) && d.endsWith("新文獻已經在 Zotero 裡，這次沒有列出清單檔。")), env.descriptions.join("\n"));
+	vm.runInContext("shutdown()", env.context);
+});

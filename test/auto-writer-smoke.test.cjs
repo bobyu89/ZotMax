@@ -131,18 +131,26 @@ test("SCRIPTS: auto-writer.js loads right after secrets.js; ZB.autoWriter has th
 	await vm.runInContext("shutdown()", env.context);
 });
 
-test("no folder set → true; a missing folder → true and nothing is created", async () => {
+test("no folder set → true; a missing folder → false, nothing is created and it is said once", async () => {
 	let env = await boot();
 	assert.equal(await env.AW.allow({ vaultPath: "" }, "autoSync"), true);
 	assert.equal(await env.AW.allow({}, "autoSync"), true);
 	assert.equal(await env.AW.allow(null, "autoSync"), true);
 	let gone = path.join(await tmp("zb-aw-"), "not-there");
-	assert.equal(await env.AW.allow({ vaultPath: gone }, "autoSync"), true);
+	assert.equal(await env.AW.allow({ vaultPath: gone }, "autoSync"), false);
+	assert.equal(await env.AW.allow({ vaultPath: gone }, "topicBot"), false);
+	// Also with 「只由一台電腦自動更新」 switched off
+	env.prefStore[P + "autoWriter.enabled"] = false;
+	assert.equal(await env.AW.allow({ vaultPath: gone }, "retraction"), false);
+	delete env.prefStore[P + "autoWriter.enabled"];
 	assert.equal(fs.existsSync(gone), false, "the folder is never created");
 	assert.equal((await env.AW.state(gone)).decision, "none");
 	assert.equal((await env.AW.state("")).decision, "none");
 	assert.deepEqual(env.writes, []);
-	assert.deepEqual(env.notices, []);
+	assert.deepEqual(plain(env.notices).map(n => ({ headline: n.headline, text: n.text })), [{
+		headline: "ZotMax：自動更新暫停",
+		text: `找不到筆記資料夾：${gone}。可能搬走、改名，或隨身碟、雲端硬碟還沒接上。接上以後會自己繼續。要換資料夾：設定 → ZotMax → 同步 → 筆記資料夾。`,
+	}]);
 	assert.deepEqual(env.errors, []);
 });
 

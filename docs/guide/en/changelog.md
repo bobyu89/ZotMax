@@ -4,6 +4,28 @@
 
 This page starts with 1.3.0, the first version that is fully in English. Downloads and complete notes are on [GitHub Releases](https://github.com/bobyu89/ZotMax/releases); older versions are in the [Chinese changelog](../changelog.md). Zotero updates ZotMax by itself.
 
+## 1.5.2
+
+**You don't lose work you haven't saved, and ZotMax says plainly what didn't work.** There are no new switches. Your settings, menu, notes and keys stay as they are.
+
+- **GRADE and the PICO question card**: if you press Cancel, Esc or the window's close button with unsaved changes, ZotMax asks first: “Save”, “Keep Editing” or “Don't Save”. Before, the window closed and the changes were gone. If nothing has changed, it just closes.
+- **GRADE**: an outcome you haven't rated says “Not yet rated down or up (starts at: High)”. Before, it said “⊕⊕⊕⊕ High”, as if you had rated it. If you looked at all five domains and nothing needs rating down, write one reason too. Only then does it count as rated.
+  - **Tables you saved earlier change too**: an outcome without a chosen level or a written reason says “Not yet rated down or up” when you open or export the table. Add one reason to fix it.
+- **When the notes folder is gone** (moved, renamed, or on a USB drive or cloud drive that isn't connected), a sync first asks whether to “Choose the folder again” or “Don't sync now”. Before, it made a new, empty folder and started over. Automatic updates in the background write no notes in the meantime and tell you once.
+- **When no AI draft was written**: your highlights and notes are saved all the same, the paper counts as synced, and the next sync adds the draft. Before, the paper was reported as failed.
+  - ZotMax stops waiting if there is no answer after 5 minutes.
+  - If the problem is the network, the key or the credit, one plain sentence says why and what to do. The AI isn't called for the rest of the papers in that sync.
+  - If a school or hospital network blocks the AI, ZotMax says so and doesn't ask you to change the key. The same goes for Notion.
+- **Sync results**: if some papers didn't work, a window opens at the end and says which ones and why. “Try again” does only what is left. Before, you had to look in the Debug Output Logging.
+- **Your first note**: while the AI writes the draft, ZotMax says when the service is busy and when it will try again. You can also press “Not now”; the draft is still finished and saved in the note.
+- **Screening**: if you decide on several papers at once, ZotMax asks first and says how many already have a decision that will be replaced. It doesn't ask for a single paper.
+- **Research project page**:
+  - After “Select the n papers waiting to be screened”, it tells you how to screen them one by one.
+  - The next steps in “5 Reading and appraisal” have a new order: AI notes, reading, appraising, verifying the appraisals, and GRADE last. Before, it could suggest GRADE when you hadn't finished reading.
+- **PRISMA evidence table**: the column “JBI appraisal” is now “Appraisal” and says “Verified”, “In progress” or “AI first pass”. A line under the table says what an AI filled in. The CSV has two new columns at the end, “Appraisal status” and “Retraction”; the others stay where they were.
+- **Topic pages**: “Mostly “No difference”” is now “Mostly “not statistically significant””. A line next to it reminds you that this doesn't prove there is no effect, and that the number of papers isn't a conclusion either. You see it the next time the home page and topic pages are updated.
+- **Website**: the [home page](https://bobyu89.github.io/ZotMax/?lang=en#install) tells you how to see your version of Zotero. On the [page for teachers](https://bobyu89.github.io/ZotMax/teach.html?lang=en), the message before class asks students to check for 10 or 11, and the class plan reminds people on a school computer to clear their key before they leave.
+
 ## 1.5.1
 
 **Fixes for small problems we met while making the seven lessons.** Your switches, menu, notes and keys stay as they are.

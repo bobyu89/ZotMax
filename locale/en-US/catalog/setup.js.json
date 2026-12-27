@@ -148,5 +148,12 @@
 	"用這個資料庫": "Use this database",
 	"看詳細步驟": "See the detailed steps",
 	"視窗沒有打開": "The window didn't open",
-	"「開始使用 ZotMax」沒有打開：{0}": "\"Get started with ZotMax\" didn't open: {0}"
+	"「開始使用 ZotMax」沒有打開：{0}": "\"Get started with ZotMax\" didn't open: {0}",
+	"初稿還在寫，寫好會存進筆記。Zotero 角落看得到進度。": "The draft is still being written and will be saved in the note. Its progress is in the corner of Zotero.",
+	"收到的是一個網頁，多半是學校或醫院的網路擋住了 OpenRouter，還不知道這組 key 能不能用。換一個網路（例如手機熱點）再用。": "A web page came back: most likely the school's or hospital's network blocks OpenRouter, so this key hasn't been checked yet. Use another network, such as a phone hotspot.",
+	"OpenRouter 現在很忙，還不知道這組 key 能不能用。等幾分鐘再用。": "OpenRouter is busy right now, so this key hasn't been checked yet. Wait a few minutes before using it.",
+	"寫初稿中。{0}": "Writing the draft. {0}",
+	"初稿沒有寫成：{0}。": "No draft was written: {0}.",
+	"/。$/": "/\\.$/",
+	"AI 初稿寫好了：{0}": "The AI draft is written: {0}"
 }

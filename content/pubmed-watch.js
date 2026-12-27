@@ -861,7 +861,9 @@
 		if (imported.length && cfg.digest) {
 			try {
 				let settings = await ZB.main.readSettings();
-				digest = await writeDigest(settings, results, runtime.now());
+				// Gone (moved, a drive not connected): not created again; the papers are in Zotero
+				if (await ZB.main.folderMissing(settings.vaultPath)) notes.push(`${ZB.main.folderMissingText(settings.vaultPath)}新文獻已經在 Zotero 裡，這次沒有列出清單檔。`);
+				else digest = await writeDigest(settings, results, runtime.now());
 				if (digest) notes.push(`已列在 Obsidian：${digest}`);
 			}
 			catch (e) {
@@ -875,7 +877,7 @@
 
 		let aiItems = imported.map(e => e.item);
 		if (pw) {
-			pw.addDescription(`共新匯入 ${imported.length} 篇` + (failed.length ? `，${failed.length} 個追蹤有問題（詳見 說明 → 除錯輸出記錄）` : ""));
+			pw.addDescription(`共新匯入 ${imported.length} 篇` + (failed.length ? `，${failed.length} 個追蹤有問題` : ""));
 			for (let n of [...warnings.slice(0, 5), ...notes]) pw.addDescription(n);
 			if (aiItems.length && cfg.runAI) pw.addDescription("接著為新文獻產生 AI 筆記並同步…");
 			pw.startCloseTimer(failed.length || warnings.length ? 20000 : 10000);

@@ -217,6 +217,11 @@
 		let cfg = config();
 		if (!cfg.enabled) return null;
 		let { settings, action, route, obsidian, ctx, messages } = opts;
+		// The notes folder is gone for now (main.js): its notes hold the last synced value, so the status waits for them
+		if (settings.folderMissing) {
+			data.tags = (data.tags || []).filter(t => !isStatusTag(t, cfg.prefix));
+			return null;
+		}
 		let key = `${data.libraryPath}/${data.key}`;
 		let tags = data.tags || [];
 		data.tags = tags.filter(t => !isStatusTag(t, cfg.prefix));
@@ -409,12 +414,15 @@
 			ZB.main.notify("ZotMax", "閱讀狀態已經記在 Zotero（標籤）；沒有 Obsidian 或 Notion 時不需要同步。");
 			return null;
 		}
+		settings = await ZB.main.findFolder(settings, { title: "ZotMax：同步閱讀狀態" });
+		if (!settings) return null;
 		let pw = new Zotero.ProgressWindow({ closeOnClick: true });
 		pw.changeHeadline("ZotMax：同步閱讀狀態");
 		pw.show();
 		let line = new pw.ItemProgress("", "讀取文獻…");
 		let counts = { checked: 0, zotero: 0, notion: 0, obsidian: 0, conflicts: 0 };
 		let errors = [];
+		let fatal = "";
 		let conflictLines = 0;
 		let databases = new Map();
 		try {
@@ -458,6 +466,7 @@
 		}
 		catch (e) {
 			errors.push(String(e.message || e));
+			fatal = String(e.message || e);
 			line.setText(`失敗：${e.message || e}`);
 			line.setError();
 		}
@@ -466,7 +475,9 @@
 		pw.addDescription(`閱讀狀態：檢查 ${counts.checked} 筆，`
 			+ (updated.length ? `更新 ${updated.map(([s, c]) => `${s} ${c} 筆`).join("、")}` : "三邊都一致")
 			+ (counts.conflicts ? `；衝突 ${counts.conflicts} 筆（依 Obsidian > Zotero > Notion 採用）` : "")
-			+ (errors.length ? `；失敗 ${errors.length} 筆（詳見 說明 → 除錯輸出記錄）` : ""));
+			+ (errors.length ? `；失敗 ${errors.length} 筆` : ""));
+		// fatal is on the first line already
+		for (let e of errors.filter(x => x !== fatal).slice(0, 3)) pw.addDescription(`⚠️ ${e}`);
 		errors.forEach(e => Zotero.logError(new Error(e)));
 		pw.startCloseTimer(errors.length || counts.conflicts ? 15000 : 5000);
 		return counts;

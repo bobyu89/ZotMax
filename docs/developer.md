@@ -20,12 +20,13 @@ npm run build    # 產生 dist/zotero-bridge-<version>.xpi 和 site/ 的三個 .
 |---|---|
 | `bootstrap.js` | 外掛生命週期、載入腳本、註冊設定頁 |
 | `content/languages.js` | 語言：啟動時選中文版或英文版、切換並重新啟動外掛、兩種語言的狀態與標籤互讀、問一次要不要換英文；`scripts/english.mjs` 建置英文版 |
-| `content/main.js` | 同步流程、自動同步；筆記位置（`notes.app` = `obsidian`／`folder`，路徑在 `obsidian.vaultPath`）：`notesPlace` 沒有筆記資料夾時問一次、`openNote` 依模式開筆記、`defaultNotesFolder`（文件／ZotMax 筆記）；沒有筆記位置時的「只在 Zotero」同步 |
+| `content/main.js` | 同步流程、自動同步；筆記位置（`notes.app` = `obsidian`／`folder`，路徑在 `obsidian.vaultPath`）：`notesPlace` 沒有筆記資料夾時問一次、`openNote` 依模式開筆記、`defaultNotesFolder`（文件／ZotMax 筆記）；設過的資料夾不見了，`findFolder` 會問要不要重新選，背景工作什麼都不寫；沒有筆記位置時的「只在 Zotero」同步 |
 | `content/sidepanel.js`、`sidepanel.css` | 右側 ZotMax 面板（項目窗格與 PDF 閱讀器的側欄），含「我的劃線」每一列的「存證據」和表單 |
 | `content/commands.js` | 指令目錄（另有不屬於任何階段的 `PROJECT`「研究專案頁…」，在工具列、分類右鍵、快速指令的第一項）：每個指令的階段（六個研究階段）、開關、作用對象、搜尋關鍵字；工具列、右鍵選單、快速指令都由它產生 |
 | `content/menus.js` | 條目與分類右鍵的「ZotMax ▸」子選單、工具選單（設定、快速指令、批次項目） |
 | `content/palette.js`／`palette.xhtml`／`.css` | 快速指令視窗：搜尋、鍵盤操作、不能用的原因、快捷鍵 |
-| `content/setup.js`／`setup.xhtml`／`.css` | 「開始使用 ZotMax」視窗：選一篇論文、筆記做好了、接上 AI、筆記放在哪裡；第一次安裝時自動開啟一次。`SIGN_IN_READY` 決定 OpenRouter 用登入還是貼上 key；改成 true 時，`docs/guide/setup.md` 和 `en/setup.md` 各有一段要換（文字在那一段前面的註解裡） |
+| `content/setup.js`／`setup.xhtml`／`.css` | 「開始使用 ZotMax」視窗：選一篇論文、筆記做好了、接上 AI、筆記放在哪裡；第一次安裝時自動開啟一次。`SIGN_IN_READY` 決定 OpenRouter 用登入還是貼上 key；改成 true 時，`docs/guide/setup.md` 和 `en/setup.md` 各有一段要換（文字在那一段前面的註解裡）。先用真的帳號試登入：[隱藏開關](#試用-openrouter-登入隱藏開關) |
+| `content/report.js`／`sync-result.xhtml` | 回報問題、試用回饋；手動同步有失敗或 AI 初稿沒寫成時，結束後留在畫面上的視窗（樣式用 `setup.css`） |
 | `content/first-paper.js` | 從 PDF 到第一份筆記：決定筆記位置、匯入、查書目（最多 30 秒）、寫筆記；`content/practice/` 是虛構的練習論文 |
 | `content/stages.js` | 工具列選單的版面（純函式；標準的一套，加上 1.5.0 以前選過「臨床 EBP 報告」「完整」的人保留的兩套）：每個階段最上層的指令與小子選單（每階段 ≤ 3、整個選單 ≤ 18）、需要時才出現的項目、復原跟著原指令、「更多…」；`VIA_PROJECT`（更新研究儀表板、開啟群島地圖）在「研究專案頁」開著時不放進「更多…」，由研究專案頁的按鈕取代（關掉時回到「更多…」） |
 | `content/project.js`／`project.xhtml`／`.css` | 研究專案頁：一個分類（含子分類）的六階段模型（純函式 `model`：狀態、你現在在、下一步、做好的東西）、唯讀的資料收集（`gather`，不連網、不呼叫 AI、不寫檔）、視窗（只有「我的下一步」的「儲存」和「做完了」會寫，經由 evidence-notes.js），以及主題頁的「🧭 研究專案：六個階段」區塊（`markdownBlock`／`blockFor`） |
@@ -38,7 +39,7 @@ npm run build    # 產生 dist/zotero-bridge-<version>.xpi 和 site/ 的三個 .
 | `content/features.js` | 功能開關目錄（六個階段、附屬與選用標記）、標準設定（內部名稱 `graduate`）與以前的兩種身分（開關值、差異、套用與復原）、一次性升級遷移（`features.version` 15：既有設定檔的 `feature.evidenceNotes` 寫成關閉；14：寫入 `feature.projectPage`，有 vault 時寫入 `notes.app` = `obsidian`）、依開關隱藏選單 |
 | `content/preferences.xhtml`／`.js`／`.css` | 設定頁（「功能」的開關與「回到標準設定…」、依開關收合的區段；「同步」的筆記資料夾：Obsidian vault 或一般資料夾） |
 | `content/zotero-adapter.js` | 讀取條目、註記、全文、APA；存 AI 筆記 |
-| `content/llm.js` | 筆記模板、評讀與結構化資料的提示詞、JSON 解析、服務商表、Claude／OpenAI／OpenRouter API（重試、用量、OpenRouter 免費額度） |
+| `content/llm.js` | 筆記模板、評讀與結構化資料的提示詞、JSON 解析、服務商表、Claude／OpenAI／OpenRouter API（重試、每個請求最多等 5 分鐘、用量、OpenRouter 免費額度）。連不上、逾時、被學校網路擋住、key、額度的錯誤都有 `code` 和一句白話，main.js 照 `code` 決定這次還要不要再呼叫 AI |
 | `content/manual-ai.js`／`manual-ai.xhtml`／`.css` | 網頁版 AI（複製貼上）：提示詞、整理與檢查貼回的回答（純函式）、視窗、存成 AI 筆記 |
 | `content/verify.js` | 可引用句查證 |
 | `content/scanned.js` | 掃描版 PDF：全文狀態、傳 PDF 給 AI、沒有內容時略過 AI |
@@ -87,6 +88,25 @@ npm run build    # 產生 dist/zotero-bridge-<version>.xpi 和 site/ 的三個 .
 | `site/` | GitHub Pages：首頁（安裝三步）、一步一步做（`start.html`，每一步的圖在 `img/start/`）、給老師的一頁（`teach.html`）、課堂練習（`classroom.html`、`lesson.js`，中英文同一頁）、快速搜尋、評讀表；`ZotMax-Obsidian.zip`、`ZotMax-Class.zip`、`ZotMax-Class-en.zip` 由 `npm run build` 產生，要進版控（部署時把 `dist/` 的 .xpi 複製成 `site/ZotMax.xpi`，把 `content/appraisal-tools.js` 和 `content/query-check.js` 複製進去，複本不進版控） |
 | `research-brain/` | Claude Code／Codex CLI 研究大腦設定檔 |
 | `test/` | `*.test.cjs`（`npm test`）、`e2e/`（真實 Zotero）、`live/check-links.mjs`（外部連線檢查，不在 `npm test` 內） |
+
+## 試用 OpenRouter 登入（隱藏開關）
+
+`setup.js` 的 `SIGN_IN_READY` 還是 `false`，大家用的是貼上 key。要用真的帳號試登入，不用改程式：
+
+1. Zotero 設定 → 進階 → 設定編輯器，按「我接受風險」。
+2. 搜尋 `extensions.zotero-bridge.setup.openrouterSignIn`，點兩下改成 `true`。
+3. ZotMax 圖示 → 開始使用 ZotMax… → 接上 AI…，按「連接 OpenRouter（免費）」。試完改回 `false`。
+
+設定頁沒有這個開關。試的時候看四件事：
+
+| 看什麼 | 怎樣算對 |
+|---|---|
+| 同意頁 | 瀏覽器打開 OpenRouter 的授權頁，寫著 `localhost` 和一串數字，有 Authorize 可以按；沒登入時會先請你登入，登入後回到同一頁 |
+| 隱私預設 | 新帳號的 [Privacy 設定](https://openrouter.ai/settings/privacy)有沒有擋住免費模型。擋住時，「接好了」那一頁會說，還有按鈕打開設定 |
+| key 到期日 | [Keys](https://openrouter.ai/keys) 裡新的那組 key 有沒有到期日和花費上限；快到期時，「接好了」那一頁會寫日期 |
+| 回到 Zotero | 按 Authorize 後，瀏覽器說可以回 Zotero，視窗自己到前面，顯示「接好了」；再試一次按取消、一次關掉瀏覽器用「顯示授權碼」 |
+
+四件都對，再把 `SIGN_IN_READY` 改成 `true`，並換掉使用說明的那兩段。
 
 ## Obsidian 外掛和課堂資料夾怎麼打包
 

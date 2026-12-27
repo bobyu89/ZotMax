@@ -266,6 +266,8 @@
 		page: "這個頁面還沒分享給 integration，或 integration 沒有「Insert content」權限：在 Notion 打開頁面，右上角 ⋯ → Connections → 選你的 integration；integration 的 Capabilities 要勾 Insert content。",
 		database: `找不到這個 Notion 資料庫：可能被刪除、移到垃圾桶，或沒有分享給 integration（資料庫右上角 ⋯ → Connections → 選你的 integration）。${RECREATE_HINT}`,
 		permission: "integration 沒有權限做這件事：到 notion.so/profile/integrations 打開你的 integration，確認 Capabilities 有勾 Read content 和 Insert content。",
+		network: "連不上 Notion。看電腦有沒有連上網路，再試一次。學校或醫院的網路可能擋掉了，換一個網路試試。",
+		blocked: "連不上 Notion：收到的是一個網頁，多半是學校或醫院的網路擋住了。換一個網路（例如手機熱點）再試一次，token 不用換。",
 		trash: `這個 Notion 資料庫在垃圾桶裡：到 Notion 的垃圾桶還原它。${RECREATE_HINT}`,
 	};
 
@@ -288,7 +290,8 @@
 	 * configured database). Errors that are not about the token, access or a missing object pass through.
 	 */
 	function friendlyError(e, what) {
-		if (!(e instanceof NotionError)) return e;
+		// Not reached at all: not about the token or access, whatever status a school's block page came with
+		if (!(e instanceof NotionError) || e.reason === "network" || e.reason === "blocked") return e;
 		let say = reason => new NotionError(e.status, e.code, ERROR_WORDS[reason], { plain: true, reason });
 		if (e.status === 401 || e.code === "unauthorized") {
 			return say("token");
@@ -361,26 +364,44 @@
 			let wait = this.lastRequest + MIN_INTERVAL_MS - Date.now();
 			if (wait > 0) await this.sleep(wait);
 			this.lastRequest = Date.now();
-			let res = await this.fetch(BASE + path, {
-				method,
-				headers: {
-					"Authorization": `Bearer ${this.token}`,
-					"Notion-Version": NOTION_VERSION,
-					"Content-Type": "application/json",
-				},
-				body: body === undefined ? undefined : JSON.stringify(body),
-			});
+			let unreachable = reason => new NotionError(0, reason, ERROR_WORDS[reason], { plain: true, reason });
+			let res;
+			try {
+				res = await this.fetch(BASE + path, {
+					method,
+					headers: {
+						"Authorization": `Bearer ${this.token}`,
+						"Notion-Version": NOTION_VERSION,
+						"Content-Type": "application/json",
+					},
+					body: body === undefined ? undefined : JSON.stringify(body),
+				});
+			}
+			catch (e) {
+				throw unreachable("network");
+			}
 			if ((res.status === 429 || res.status >= 500) && attempt < 4) {
 				let retryAfter = Number(res.headers && res.headers.get && res.headers.get("Retry-After"));
 				await this.sleep((retryAfter > 0 ? retryAfter * 1000 : 1000 * 2 ** attempt));
 				return this.request(method, path, body, attempt + 1);
 			}
-			let text = await res.text();
+			let text;
+			try {
+				text = await res.text();
+			}
+			catch (e) {
+				throw unreachable("network");
+			}
 			let json = null;
 			try {
 				json = text ? JSON.parse(text) : null;
 			}
 			catch (e) {}
+			// A web page instead of Notion's answer: the network's block page, or Notion's own server down
+			if (!json && /^\s*</.test(text)) {
+				if (res.status < 500 || res.status === 511) throw unreachable("blocked");
+				text = "對方的伺服器暫時沒有回應，晚一點再試";
+			}
 			if (!res.ok) {
 				throw new NotionError(res.status, json && json.code, (json && json.message) || text || res.statusText);
 			}
@@ -753,7 +774,8 @@
 		set("Item Type", "select", { select: v.itemType ? { name: optionName(v.itemType) } : null });
 		set("DOI", "url", { url: v.doi ? `https://doi.org/${v.doi}` : null });
 		set("Zotero", "url", { url: v.zotero || null });
-		set("Obsidian", "url", { url: v.obsidian || null });
+		// The notes folder is gone for now: the link of an earlier sync stays
+		if (!v.keepObsidian) set("Obsidian", "url", { url: v.obsidian || null });
 		let uniq = arr => [...new Set((arr || []).map(optionName).filter(Boolean))].slice(0, 100).map(name => ({ name }));
 		set("Tags", "multi_select", { multi_select: uniq(v.tags) });
 		set("Collections", "multi_select", { multi_select: uniq(v.collections) });

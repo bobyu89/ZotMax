@@ -15,5 +15,6 @@
 	"要改由這台電腦負責：設定 → ZotMax → 同步 → 筆記資料夾。": "To let this computer do it: Settings → ZotMax → Sync → Notes folder.",
 	"ZotMax：自動更新暫停": "ZotMax: automatic updates paused",
 	"筆記資料夾裡的 .zotmax/auto-writer.json 讀不懂（多半是兩台電腦同時寫入造成的同步衝突），所以先不做自動更新。": ".zotmax/auto-writer.json in the notes folder can't be read (most likely a sync conflict: two computers wrote it at the same time), so automatic updates are on hold.",
-	"到 設定 → ZotMax → 同步 → 筆記資料夾 按「改由這台電腦負責」就會修好。": "Go to Settings → ZotMax → Sync → Notes folder and click “Let this computer do it” to fix it."
+	"到 設定 → ZotMax → 同步 → 筆記資料夾 按「改由這台電腦負責」就會修好。": "Go to Settings → ZotMax → Sync → Notes folder and click “Let this computer do it” to fix it.",
+	"接上以後會自己繼續。要換資料夾：設定 → ZotMax → 同步 → 筆記資料夾。": "Automatic updates go on once it is back. To use another folder: Settings → ZotMax → Sync → Notes folder."
 }

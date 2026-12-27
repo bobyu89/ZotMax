@@ -424,7 +424,7 @@ test("the six cards of the fixture library: states, fact lines, next steps, link
 	assert.deepEqual(got[4].lines, ["1 篇要讀：AI 筆記 1/1、已讀 0/1、評讀已核對 0/1", "還沒有 GRADE"]);
 	assert.deepEqual(got[5].lines, ["還沒有進度報告", "缺口論證卡 0 張", "依島文獻探討大綱：在主題頁"], "two sub-collections: the outline");
 	assert.deepEqual(got.map(c => c.next), [null, "引文追蹤：從納入的研究往前往後找", "選筆記資料夾，讓機器人開始列清單",
-		"選出待篩的 2 篇", "為主要結果指標評 GRADE 證據確定性", "寫這兩週的進度報告"]);
+		"選出待篩的 2 篇", "選出還沒讀的 1 篇", "寫這兩週的進度報告"]);
 	assert.deepEqual(got[0].links, ["PICO 問題卡"]);
 	assert.deepEqual(got.map(c => c.current), [false, false, false, true, false, false]);
 	// Each card is a section named by its caption; an ordered list of six
@@ -574,7 +574,9 @@ test("next steps: 「選出待篩的 2 篇」 selects exactly those papers in th
 	assert.deepEqual(JSON.parse(JSON.stringify(env.selected[0])), { ids: [p4.id, p5.id], root: false, collection: 7 });
 	assert.equal(env.selection.collection, falls, "the project's collection shown in the main window");
 	assert.ok(env.mainFocus() >= 1, "the main window comes to the front");
-	assert.equal(root.querySelector("#zb-pj-message").textContent, "已在主視窗選出 2 篇。");
+	let told = "已在主視窗選出 2 篇。接下來一篇一篇看：點其中一篇，讀右邊的摘要（待全文篩選的讀全文），再按右鍵，選「ZotMax → 篩選所選文獻」。";
+	assert.equal(root.querySelector("#zb-pj-message").textContent, told);
+	assert.equal(env.descriptions.at(-1), told, "also in the main window, which now covers this page");
 	assert.deepEqual(calls, []);
 	// Stage 3 without a notes folder: 立即搜尋 (it asks for a folder) on this collection, then the page reads again
 	let inboxStep = root.querySelector('[data-zb-step="inbox"]');
@@ -844,7 +846,10 @@ test("證據摘記與下一步 off: the window, 「複製成 Markdown」 and the
 		board: await env.ZB.project.blockFor(falls, { settings, layout: "board" }),
 		classic: await env.ZB.project.blockFor(falls, { settings, layout: "classic" }),
 	};
-	assert.deepEqual(got, JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "project-1.3.1.json"), "utf8")));
+	let old = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "project-1.3.1.json"), "utf8"));
+	// 1.5.2: reading comes before GRADE, with AI too
+	old.window = old.window.replace('data-zb-step="read" data-zb-command="grade" data-zb-focus="step:read">為主要結果指標評 GRADE 證據確定性<', 'data-zb-step="read" data-zb-focus="step:read">選出還沒讀的 1 篇<');
+	assert.deepEqual(got, old);
 	assert.deepEqual(env.writes, []);
 	env.ZB.project.close();
 	assert.deepEqual(env.errors, []);

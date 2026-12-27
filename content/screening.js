@@ -72,6 +72,12 @@
 		return typeof module === "object" && module.exports ? require("./search-log.js") : null;
 	}
 
+	// pico.js loads after this file in Zotero too (and requires this one in Node)
+	function pico() {
+		if (scope.ZB && scope.ZB.pico) return scope.ZB.pico;
+		return typeof module === "object" && module.exports ? require("./pico.js") : null;
+	}
+
 	/** 「檢索紀錄對帳」 (plain), or the line that there's no log yet; "" while the log is off. */
 	function searchLogSection(meta) {
 		let s = meta.searchLog;
@@ -968,10 +974,17 @@
 		}).join("\n");
 	}
 
-	/** One evidence-table row from a record and its AI note's structured data (null when none). */
-	function evidenceRow(record, study, link) {
+	/**
+	 * One evidence-table row from a record and its AI note's structured data (null when none). appraisal: the item's
+	 * 文獻評讀表 { verified, status } or null (as pico.js tableRow).
+	 */
+	function evidenceRow(record, study, link, appraisal) {
 		let s = study || {};
 		let text = v => (v === null || v === undefined ? "" : String(v));
+		let status = "";
+		if (appraisal && appraisal.verified) status = "已核對";
+		else if (appraisal && appraisal.status === "human") status = "評讀中";
+		else if (text(s.appraisal_overall)) status = "AI 初評";
 		return {
 			citation: synthesis.shortCitation({ creators: record.creators, title: record.title, year: yearOf(record) }),
 			authors: core.authorNames({ creators: record.creators || [] }).join("; "),
@@ -997,6 +1010,7 @@
 			jbiLevel: text(s.jbi_level),
 			appraisalTool: text(s.appraisal_tool),
 			appraisalOverall: text(s.appraisal_overall),
+			appraisalStatus: status,
 		};
 	}
 
@@ -1007,7 +1021,7 @@
 	/** Markdown evidence table; with `links`, the first column links to the literature note. */
 	function evidenceTable(rows, opts = {}) {
 		if (!rows.length) return "（還沒有全文納入的研究）";
-		let head = ["文獻", "研究設計", "樣本數", "場域／國家", "族群", "介入／對照", "結果指標", "證據等級", "JBI 評讀"];
+		let head = ["文獻", "研究設計", "樣本數", "場域／國家", "族群", "介入／對照", "結果指標", "證據等級", "評讀"];
 		let lines = [`| ${head.join(" | ")} |`, `|${head.map(() => "---").join("|")}|`];
 		for (let r of rows) {
 			let citation = (r.retracted ? "⛔ " : "") + r.citation;
@@ -1022,10 +1036,16 @@
 				cell(both(r.intervention, r.comparison ? `對照：${r.comparison}` : "", "；")),
 				cell(r.outcomes),
 				cell(both(r.evidenceLevel ? `CEBM ${r.evidenceLevel}` : "", r.jbiLevel ? `JBI ${r.jbiLevel}` : "", "；")),
-				cell(both(r.appraisalOverall, r.appraisalTool ? `（${r.appraisalTool}）` : "", "")),
+				cell(both(both(r.appraisalOverall, r.appraisalTool ? `（${r.appraisalTool}）` : "", ""), r.appraisalStatus ? `［${r.appraisalStatus}］` : "", " ")),
 			].join(" | ") + " |");
 		}
 		return lines.join("\n");
+	}
+
+	/** The evidence table as the note and the Notion page have it: under it, where the cells come from (as under the PICO 表). */
+	function evidenceSection(rows, opts) {
+		let P = rows.length ? pico() : null;
+		return [evidenceTable(rows, opts), P ? P.SOURCE_NOTE : ""].filter(Boolean).join("\n\n");
 	}
 
 	const CSV_COLUMNS = [
@@ -1034,6 +1054,8 @@
 		["介入", "intervention"], ["對照", "comparison"], ["結果指標", "outcomes"], ["測量工具", "measures"],
 		["CEBM 證據等級", "evidenceLevel"], ["JBI 證據等級", "jbiLevel"], ["評讀工具", "appraisalTool"], ["評讀結果", "appraisalOverall"],
 		["Zotero", "uri"],
+		// New columns go last, so the ones before keep their places
+		["評讀狀態", "appraisalStatus"], ["撤稿", r => (r.retracted ? "已撤稿" : "")],
 	];
 
 	function csvCell(v) {
@@ -1045,7 +1067,8 @@
 
 	/** CSV with a UTF-8 BOM and CRLF line ends, so Excel opens the Chinese text correctly. */
 	function buildCSV(rows) {
-		let lines = [CSV_COLUMNS.map(([h]) => h), ...rows.map(r => CSV_COLUMNS.map(([, k]) => r[k]))];
+		let value = (r, k) => (typeof k === "function" ? k(r) : r[k]);
+		let lines = [CSV_COLUMNS.map(([h]) => h), ...rows.map(r => CSV_COLUMNS.map(([, k]) => value(r, k)))];
 		return "﻿" + lines.map(l => l.map(csvCell).join(",")).join("\r\n") + "\r\n";
 	}
 
@@ -1071,7 +1094,7 @@
 			searchLogSection(meta),
 			meta.health ? healthMarkdown(meta.health, { notion: meta.healthNotion, vault: meta.healthVault }) : "",
 			`## 證據表（納入研究 ${rows.length} 篇）`,
-			evidenceTable(rows, { links: meta.links }),
+			evidenceSection(rows, { links: meta.links }),
 		].filter(Boolean).join("\n\n");
 	}
 
@@ -1126,7 +1149,7 @@
 		if (searchCards.length) parts.push(core.boardBlock("檢索", searchCards));
 		parts.push("## PRISMA 2020 流程圖", "```mermaid\n" + buildMermaid(result) + "\n```");
 		parts.push(core.foldBlock("PRISMA 2020 計數表", countsTable(result)));
-		parts.push(core.foldBlock(`證據表（納入研究 ${rows.length} 篇）`, evidenceTable(rows, { links: meta.links })));
+		parts.push(core.foldBlock(`證據表（納入研究 ${rows.length} 篇）`, evidenceSection(rows, { links: meta.links })));
 		return parts.join("\n\n");
 	}
 
@@ -1290,12 +1313,34 @@
 		return `${scope.ZB.adapter.libraryInfo(collection.libraryID).path}/collections/${collection.key}`;
 	}
 
-	/** Apply a change to the items' tags. Saved quietly: auto-sync doesn't push every click to Notion. */
+	/**
+	 * A decision for several items at once: ask first, with how many already have a decision this changes. True without
+	 * asking when nothing would change. 取消 is the default button (Enter, Esc and closing the window all cancel).
+	 */
+	function confirmBatch(items, change, cfg) {
+		let plans = items.map(item => planChange(item.getTags().map(t => t.tag), change, cfg));
+		if (!plans.some(p => p.add.length || p.remove.length)) return true;
+		let replaced = plans.filter(p => p.remove.length).length;
+		let text = [
+			`選了 ${items.length} 篇。要一次全部「${describeChange(change)}」嗎？`,
+			replaced ? (change.clear ? `其中 ${replaced} 篇已經有決定，會被清掉。` : `其中 ${replaced} 篇已經有決定，會被改掉。`) : "",
+			"想一篇一篇決定，請按「取消」，再點其中一篇。",
+		].filter(Boolean).join("\n\n");
+		let p = Services.prompt;
+		let flags = p.BUTTON_POS_0 * p.BUTTON_TITLE_IS_STRING + p.BUTTON_POS_1 * p.BUTTON_TITLE_IS_STRING + p.BUTTON_POS_1_DEFAULT;
+		return p.confirmEx(Zotero.getMainWindow(), "ZotMax：篩選", text, flags, "全部套用", "取消", null, null, {}) === 0;
+	}
+
+	/**
+	 * Apply a change to the items' tags. Saved quietly: auto-sync doesn't push every click to Notion. More than one item
+	 * asks first (confirmBatch); opts.silent (the plugin's own calls, which asked already) neither asks nor notifies.
+	 */
 	async function setDecision(items, change, opts = {}) {
 		let ZB = scope.ZB;
 		items = ZB.adapter.toRegularItems(items);
 		if (!items.length) return 0;
 		let cfg = config();
+		if (!opts.silent && items.length > 1 && !confirmBatch(items, change, cfg)) return 0;
 		let changed = 0;
 		let errors = [];
 		for (let item of items) {
@@ -1689,9 +1734,16 @@
 				if (!study) noData.push(r);
 				// A verified 文獻評讀表 overrides the AI note's tool and verdict (appraisal-form.js)
 				if (study && ZB.appraisalForm) study = ZB.appraisalForm.overrideStudyForItem(byID.get(r.id), study);
+				let record = null;
+				try {
+					record = ZB.appraisalForm ? ZB.appraisalForm.loadRecord(byID.get(r.id)) : null;
+				}
+				catch (e) {
+					Zotero.logError(e);
+				}
 				let entries = index ? index.get(`${r.libraryPath}/${r.key}`) || [] : [];
 				let link = entries.length ? entries[0].relParts.join("/").replace(/\.md$/i, "") : "";
-				rows.push(evidenceRow(r, study, link));
+				rows.push(evidenceRow(r, study, link, record ? { verified: record.verified, status: ZB.appraisalForm.statusOf(record) } : null));
 			}
 			rows = sortRows(rows);
 			if (noData.length) {

@@ -288,6 +288,8 @@
 		let state = { screen: "", item: null };
 		let busy = false;
 		let closed = false;
+		// Counts work(): a job that was left to itself must not end the one after it
+		let job = 0;
 		// Goes up with every screen: what a slow answer wanted to draw is dropped when the user has moved on
 		let turn = 0;
 		let connector = null;
@@ -354,14 +356,24 @@
 		async function work(fn) {
 			if (busy || !here()) return null;
 			busy = true;
+			let mine = ++job;
 			dim();
 			try {
 				return await fn();
 			}
 			finally {
-				busy = false;
-				if (here()) dim();
+				if (mine === job) {
+					busy = false;
+					if (here()) dim();
+				}
 			}
+		}
+
+		/** What runs goes on by itself; the window can be used again. */
+		function release() {
+			job++;
+			busy = false;
+			dim();
 		}
 
 		/** b does nothing for a moment: a browser takes a while to show that it heard the first press. */
@@ -602,7 +614,7 @@
 				catch (e) {
 					log(e);
 					let reason = because(e);
-					let text = e.code === "place" ? `這個資料夾不能寫入：${reason}`
+					let text = e.missing ? reason : e.code === "place" ? `這個資料夾不能寫入：${reason}`
 						: e.code === "import" ? `PDF 沒有放進 Zotero：${reason}` : `筆記沒有寫成：${reason}`;
 					if (!here()) {
 						if (alive()) ZB().main.notify("ZotMax", text);
@@ -747,7 +759,8 @@
 		async function ai(mine) {
 			let service = await connectedAI();
 			if (mine !== turn || !here()) return;
-			let signIn = api.SIGN_IN_READY;
+			// The hidden switch is for trying the sign-in on a real account (docs/developer.md)
+			let signIn = api.SIGN_IN_READY || pref("setup.openrouterSignIn") === true;
 			let error = message("ai-error");
 			let again = service && service.id === "openrouter";
 			let other = service && service.id !== "openrouter" && service.id !== "manual" ? service.name : "";
@@ -862,6 +875,7 @@
 		async function connected() {
 			let { item, provider, known, unasked } = state;
 			let error = message("draft-error");
+			let why = unasked && known ? known.reason : "";
 			let free = known && known.ok && known.free ? known.free.remaining : null;
 			let blocked = !!(known && known.ok && (known.noFreeTraining || known.zdr));
 			let until = known && known.expiresAt ? new Date(known.expiresAt) : null;
@@ -869,8 +883,17 @@
 			let canDraft = !!item && state.purpose !== "other";
 			let website = button("web", "用 ChatGPT、Claude 或 Gemini 的網頁", () => work(() => useWebsite(error.say)));
 			website.hidden = !blocked || !canDraft;
+			// While the draft is written: leaves it to Zotero's corner, and says here how it ended
+			let notNow = button("not-now", canDraft ? "先不用" : "完成", async () => {
+				let writing = busy;
+				if (writing) release();
+				await leave();
+				if (writing && here()) status.say("初稿還在寫，寫好會存進筆記。Zotero 角落看得到進度。");
+			}, canDraft || blocked ? "" : "primary");
 			draw("connected", unasked ? "key 存好了" : "接好了", [
-				unasked && p("lead", "沒有問到 OpenRouter，還不知道這組 key 能不能用。先看電腦有沒有連上網路。"),
+				unasked && p("lead", why === "blocked" ? "收到的是一個網頁，多半是學校或醫院的網路擋住了 OpenRouter，還不知道這組 key 能不能用。換一個網路（例如手機熱點）再用。"
+					: why === "busy" ? "OpenRouter 現在很忙，還不知道這組 key 能不能用。等幾分鐘再用。"
+						: "沒有問到 OpenRouter，還不知道這組 key 能不能用。先看電腦有沒有連上網路。"),
 				typeof free === "number" && p("lead", `今天還能用 ${free} 次免費模型。`),
 				!known && provider !== "openrouter" && p("lead", `用的是 ${ZB().llm.providerInfo(provider).short}。key 能不能用，第一次用的時候才知道。`),
 				ends && p("hint", `這個連接到 ${ends}，到時按一次「重新連接」就好。`),
@@ -879,31 +902,43 @@
 				state.asked && !canDraft && p("lead", "回到 Zotero，再按一次剛才的指令。"),
 				canDraft && p("paper", h("strong", {}, item.getDisplayTitle())),
 				canDraft && row(button("draft", "幫剛才那篇寫初稿", () => work(async () => {
+					let mine = turn;
+					let still = () => here() && mine === turn;
+					notNow.setAttribute("data-zb-free", "");
+					dim();
 					error.say("寫初稿中。免費模型有時要等幾分鐘…");
-					let reason = await draft();
-					if (!here()) return;
-					if (!reason) {
+					let reason = await draft(text => still() && error.say(`寫初稿中。${text}`));
+					notNow.removeAttribute("data-zb-free");
+					// The browser engine's own words for no connection, in English on every computer
+					if (/NetworkError/.test(reason)) reason = "連不上 AI 公司。看電腦有沒有連上網路，再按一次。學校網路可能擋掉了，換一個網路試試。";
+					let failed = reason ? `初稿沒有寫成：${reason.trim().replace(/。$/, "")}。` : "";
+					if (!still()) {
+						let text = failed || `AI 初稿寫好了：${item.getDisplayTitle()}`;
+						if (here()) status.say(text, !!failed);
+						else if (alive() && !quitting()) ZB().main.notify("ZotMax", text);
+						return;
+					}
+					if (!failed) {
 						await go("drafted");
 						return;
 					}
-					// The browser engine's own words for no connection, in English on every computer
-					if (/NetworkError/.test(reason)) reason = "連不上 AI 公司。看電腦有沒有連上網路，再按一次。學校網路可能擋掉了，換一個網路試試。";
-					error.say(`初稿沒有寫成：${reason}`, true);
+					error.say(failed, true);
 					website.hidden = false;
 				}), blocked ? "" : "primary"), website),
 				error.el,
 				canDraft && !blocked && privacy(),
-			], [space(), button("not-now", canDraft ? "先不用" : "完成", () => leave(), canDraft || blocked ? "" : "primary")], !unasked);
+			], [space(), notNow], !unasked);
 		}
 
 		/** The AI note for the paper at hand, through the normal sync. Resolves to "" or the reason there is none. */
-		async function draft() {
+		async function draft(onRetry) {
 			let item = paper();
 			let before = ZB().adapter.getAINote(item);
 			try {
 				// 「重新產生」 brought the student here, or the paper has no draft yet
-				let out = await ZB().main.run([item], { targets: BOTH, ai: before && state.asked ? "regenerate" : "missing" });
-				if (out && out.ok && (ZB().adapter.getAINote(item) || ZB().adapter.getAINote(paper()))) return "";
+				let out = await ZB().main.run([item], { targets: BOTH, ai: before && state.asked ? "regenerate" : "missing", ownResult: true, onRetry });
+				// Written again or not: a note from before is no answer to 「重新產生」
+				if (out && out.ok && !(out.aiMissing || []).length && (ZB().adapter.getAINote(item) || ZB().adapter.getAINote(paper()))) return "";
 				return (out && out.errors && out.errors[0]) || "看 Zotero 角落的同步視窗寫了什麼，再試一次。";
 			}
 			catch (e) {

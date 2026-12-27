@@ -4,7 +4,8 @@
  * 開始使用 ZotMax, the start window (setup.js). Colors are Zotero's theme variables with a fallback, sizes are in em.
  * One main button per screen, filled; everything else is a plain button or a text link.
  */
-#zotero-bridge-setup-window {
+#zotero-bridge-setup-window,
+#zotero-bridge-sync-result-window {
 	background: var(--material-background, Canvas);
 	color: var(--fill-primary, CanvasText);
 }
@@ -378,4 +379,33 @@ html|li[data-zb-state="done"] > .zb-su-mark {
 	gap: var(--zb-space-1);
 	max-height: 9em;
 	overflow-y: auto;
+}
+
+/* ---------- the window after a sync with failures (report.js, sync-result.xhtml) ---------- */
+
+.zb-sr-group {
+	margin: var(--zb-space-4) 0 var(--zb-space-1);
+	font-size: 1em;
+	font-weight: 600;
+}
+
+.zb-sr-list {
+	margin: 0 0 var(--zb-space-3);
+	padding: 0;
+	list-style: none;
+	border-top: 1px solid var(--zb-line);
+}
+
+.zb-sr-list > html|li {
+	padding: var(--zb-space-2) 0;
+	border-bottom: 1px solid var(--zb-line);
+}
+
+.zb-sr-title,
+.zb-sr-reason {
+	display: block;
+}
+
+.zb-sr-reason {
+	color: var(--zb-text-muted);
 }

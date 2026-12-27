@@ -16,8 +16,10 @@
  * feedbackURL, pickErrors, identityDiff) are exported for the Node tests; the rest touches Zotero only
  * when a command runs.
  *
- * Lifecycle: nothing to set up. A late callback after shutdown (bootstrap.js drops ZB) does nothing
- * (alive()).
+ * Also the window after a manual sync that left something undone (syncResult(), sync-result.xhtml).
+ *
+ * Lifecycle: nothing to set up; main.js shutdown() closes that window. A late callback after shutdown (bootstrap.js
+ * drops ZB) does nothing (alive()).
  */
 (function (root, factory) {
 	const api = factory(root);
@@ -637,10 +639,145 @@
 		}
 	}
 
+	// ---------- after a manual sync with failures ----------
+
+	const RESULT_URL = "chrome://zotero-bridge/content/sync-result.xhtml";
+	const RESULT_ROOT = "zb-sync-result";
+	const MAX_REASONS = 10;
+	let resultWindow = null;
+	let resultCount = 0;
+
+	/**
+	 * What the window says, as text only: { heading, groups: [{ title, papers: [{ title, reason }] }], lines }.
+	 * info: main.js runNow(): ok, failed, aiMissing, aiSkipped, left (papers not tried), resumable,
+	 * trouble: [{ title, reason, written, ai }].
+	 */
+	function resultText(info) {
+		let failed = info.trouble.filter(t => !t.ai);
+		let noAI = info.trouble.filter(t => t.ai);
+		let end = s => String(s).trim().replace(/。$/, "");
+		let groups = [];
+		let room = MAX_REASONS;
+		let add = (title, list) => {
+			if (!list.length) return;
+			let papers = list.slice(0, room);
+			room -= papers.length;
+			groups.push({ title, papers, more: list.length - papers.length });
+		};
+		add(`沒有同步成功（${info.failed} 篇）`, failed.map(t => ({ title: t.title, reason: `${end(t.reason)}。${t.written ? "電腦裡的筆記已經寫好了。" : ""}` })));
+		add(`畫線和筆記存好了，還沒有 AI 初稿（${info.aiMissing} 篇）`, noAI.map(t => ({ title: t.title, reason: `${end(t.reason)}。` })));
+		for (let g of groups) {
+			g.notes = g.more ? [`還有 ${g.more} 篇沒有列在這裡。`] : [];
+			delete g.more;
+		}
+		// Not tried after an error that would have met them, too: the same reason, not said again for each
+		if (info.aiSkipped) groups[groups.length - 1].notes.push(`另外 ${info.aiSkipped} 篇沒有再呼叫 AI，原因一樣。`);
+		let good = info.ok - info.aiMissing;
+		let lines = [];
+		if (good > 0) lines.push(`其他 ${good} 篇都存好了。`);
+		if (info.left) lines.push(`還有 ${info.left} 篇這次沒有處理。`);
+		lines.push(`照上面的原因處理好，再按「再試一次」。已經存好的不會重做。${info.resumable ? "晚一點再做也可以：工具 → 繼續未完成的 ZotMax 同步。" : ""}`);
+		return {
+			heading: !info.failed ? `筆記存好了，${info.aiMissing} 篇還沒有 AI 初稿`
+				: info.ok ? `${info.ok} 篇存好了，${info.failed} 篇沒有同步成功` : `${info.failed} 篇沒有同步成功`,
+			groups, lines,
+		};
+	}
+
+	/** The window's text for the clipboard. */
+	function resultCopy(text) {
+		return [text.heading,
+			...text.groups.map(g => [g.title, ...g.papers.map(p => `- ${p.title}\n  ${p.reason}`), ...g.notes].join("\n")),
+			text.lines.join("\n"), `ZotMax ${ZB().version || ""} · Zotero ${Zotero.version || ""}`].join("\n\n");
+	}
+
+	/** Fill the window. on: { retry, copy, close }. */
+	function renderResult(doc, root, text, on) {
+		let el = (tag, cls, content, parent) => {
+			let e = doc.createElementNS("http://www.w3.org/1999/xhtml", tag);
+			if (cls) e.className = cls;
+			if (content) e.textContent = content;
+			if (parent) parent.append(e);
+			return e;
+		};
+		doc.documentElement.setAttribute("title", "ZotMax：同步結果");
+		root.textContent = "";
+		root.setAttribute("role", "main");
+		let body = el("div", "zb-su-body", "", root);
+		let heading = el("h1", "zb-su-heading", text.heading, body);
+		heading.id = "zb-sr-heading";
+		heading.tabIndex = -1;
+		for (let g of text.groups) {
+			el("h2", "zb-sr-group", g.title, body);
+			let list = el("ul", "zb-sr-list", "", body);
+			for (let p of g.papers) {
+				let li = el("li", "", "", list);
+				el("span", "zb-sr-title", p.title, li);
+				el("span", "zb-sr-reason", p.reason, li);
+			}
+			for (let n of g.notes) el("p", "zb-su-hint", n, body);
+		}
+		for (let l of text.lines) el("p", "zb-su-lead", l, body);
+		let foot = el("div", "zb-su-foot", "", root);
+		let status = el("p", "zb-su-message", "", foot);
+		status.setAttribute("role", "status");
+		el("span", "zb-su-space", "", foot);
+		let button = (id, label, fn, main) => {
+			let b = el("button", main ? "zb-su-primary" : "", label, foot);
+			b.id = `zb-sr-${id}`;
+			b.type = "button";
+			b.addEventListener("click", fn);
+		};
+		button("close", "關閉", () => on.close());
+		button("copy", "複製", () => {
+			on.copy();
+			status.textContent = "複製好了。";
+		});
+		button("retry", "再試一次", () => on.retry(), true);
+		doc.addEventListener("keydown", (e) => {
+			if (e.key === "Escape" && !e.isComposing) on.close();
+		});
+		heading.focus();
+	}
+
+	function closeResult() {
+		let win = resultWindow;
+		resultWindow = null;
+		try {
+			if (win && !win.closed) win.close();
+		}
+		catch (e) {}
+	}
+
+	/**
+	 * What a manual sync could not do, in a window that stays until it is closed (the progress window goes by itself). It
+	 * blocks nothing; a later one takes its place. info: resultText() and retry(). Resolves to the window, or null.
+	 */
+	async function syncResult(info) {
+		let main = mainWindow();
+		if (!alive() || !main || !main.openDialog) return null;
+		closeResult();
+		// A fresh window name each time, so Gecko doesn't hand back the one that is closing
+		let win = resultWindow = main.openDialog(RESULT_URL, `zotero-bridge-sync-result-${++resultCount}`, "chrome,dialog=no,resizable,centerscreen");
+		let root = await ZB().palette.waitForDialog(win, { root: RESULT_ROOT, what: "視窗沒有打開" });
+		if (resultWindow !== win || !alive()) return null;
+		let text = resultText(info);
+		renderResult(win.document, root, text, {
+			retry: () => {
+				closeResult();
+				if (alive()) Promise.resolve(info.retry()).catch(e => Zotero.logError(e));
+			},
+			copy: () => runtime.copy(resultCopy(text)),
+			close: closeResult,
+		});
+		return win;
+	}
+
 	self = {
 		REPO_URL, ISSUE_URL, TEMPLATES, FIELDS, MAX_URL, MAX_ERRORS, STRINGS, IDENTITY_LABELS, IDENTITY_NAMES,
 		scrub, bucket, identityDiff, fileLine, pickErrors, buildEnv, issueURL, reportURL, feedbackURL,
 		gather, knownNames, reportIssue, trialFeedback, runtime,
+		resultText, syncResult, closeResult,
 	};
 	return self;
 });

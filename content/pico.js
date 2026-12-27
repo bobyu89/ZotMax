@@ -984,11 +984,13 @@
 	 * targets: [{ name, url, copy, query }] (without layers: one flat row) } | null, open(target), copy(text),
 	 * canLog(target) → whether 「📝 記一筆」 follows the opened target, logTarget(target) (檢索日誌); for the 檢索詞表:
 	 * meshLookup(terms) → Promise<blocks>, entryTerms(uid) → Promise<[t]>, copyHTML(html, plain), addAliases(anchor,
-	 * names) → Promise<result>, vocabTarget(id, query) → a search-links.js target or null }
+	 * names) → Promise<result>, vocabTarget(id, query) → a search-links.js target or null; ask() → "save" | "discard" |
+	 * "keep" (with unsaved changes, before 取消, Esc and the window's X) }
 	 */
 	function renderCard(doc, root, info, handlers) {
 		root.replaceChildren();
 		let decided = false;
+		let asking = false;
 		let card = normalizeCard(info.card);
 		let fields = {};
 
@@ -1159,7 +1161,7 @@
 		root.append(head, list, foot);
 
 		del.addEventListener("click", () => finish("delete"));
-		cancel.addEventListener("click", () => finish(null));
+		cancel.addEventListener("click", () => requestClose());
 		save.addEventListener("click", () => finish(read()));
 		typeSelect.addEventListener("change", () => {
 			relabel();
@@ -1167,9 +1169,10 @@
 			reseedVocab();
 		});
 		root.addEventListener("keydown", (ev) => {
-			if (ev.key === "Escape") {
+			// An Esc that cancels an input method's composition is not for the window
+			if (ev.key === "Escape" && !ev.isComposing && ev.keyCode !== 229) {
 				ev.preventDefault();
-				finish(null);
+				requestClose();
 			}
 		});
 
@@ -1306,13 +1309,43 @@
 			else handlers.onCancel();
 		}
 
+		// Without the times, and the Entry Terms count that only opening a heading's list fills in
+		function contentOf(c) {
+			return JSON.stringify(c, (key, value) => (key === "updatedAt" || key === "entryCount" ? undefined : value));
+		}
+
+		/** The card when it differs from the one the window opened with, else null (an empty card can't be saved). */
+		function unsaved() {
+			let c = read();
+			return cardHasContent(c) && contentOf(c) !== opened ? c : null;
+		}
+
+		/** 取消, Esc and the window's X: unchanged closes at once, else the user says what happens to the changes. */
+		function requestClose() {
+			if (decided || asking) return;
+			let c = handlers.ask ? unsaved() : null;
+			let answer = "discard";
+			if (c) {
+				asking = true;
+				try {
+					answer = handlers.ask();
+				}
+				finally {
+					asking = false;
+				}
+			}
+			if (answer === "save") finish(c);
+			else if (answer === "discard") finish(null);
+		}
+
 		relabel();
 		update();
+		let opened = contentOf(read());
 		try {
 			fields.p.focus();
 		}
 		catch (e) {}
-		return { update, finish, read, fields, buttons: { save, cancel, del, compose }, typeSelect, modeRadios, vocab: vocabUI };
+		return { update, finish, requestClose, unsaved, read, fields, buttons: { save, cancel, del, compose }, typeSelect, modeRadios, vocab: vocabUI };
 	}
 
 	// ---------- the table window (DOM) ----------
@@ -1684,28 +1717,61 @@
 		Services.clipboard.setData(tr, null, Services.clipboard.kGlobalClipboard);
 	}
 
-	/** The card window: resolves the saved card, "delete", or null (cancelled, closed). */
+	/**
+	 * Closing a window with unsaved changes (the card here, the GRADE window): "save" | "discard" | "keep". Esc and the
+	 * X of the question itself answer 1, the button that loses nothing.
+	 */
+	function askUnsaved(win, title) {
+		let p = Services.prompt;
+		let flags = p.BUTTON_POS_0 * p.BUTTON_TITLE_IS_STRING + p.BUTTON_POS_1 * p.BUTTON_TITLE_IS_STRING + p.BUTTON_POS_2 * p.BUTTON_TITLE_IS_STRING + p.BUTTON_POS_0_DEFAULT;
+		let b = p.confirmEx(win, title, "這次改的內容還沒儲存。要儲存嗎？", flags, "儲存", "繼續編輯", "不儲存", null, {});
+		return b === 0 ? "save" : b === 2 ? "discard" : "keep";
+	}
+
+	// The open card window. A second openDialog with its name would load over it, showing the card from before its edits
+	let cardWindow = null;
+
+	/** The card window: resolves the saved card, "delete", or null (cancelled, closed). Sets info.closing when it went away with changes (Zotero quits). */
 	async function cardDialog(info, opts = {}) {
 		if (runtime.cardDialog) return runtime.cardDialog(info);
 		let main = Zotero.getMainWindow();
 		let win = main.openDialog(CARD_URL, "zotero-bridge-pico-card", "chrome,dialog=no,resizable,centerscreen");
+		cardWindow = win;
 		let rootEl = await waitForDialog(win, CARD_ROOT);
 		return new Promise((resolve) => {
 			let done = false;
 			let finish = (choice) => {
 				if (done) return;
 				done = true;
+				cardWindow = null;
 				resolve(choice);
 				try {
 					if (!win.closed) win.close();
 				}
 				catch (e) {}
 			};
-			win.addEventListener("unload", () => finish(null));
-			renderCard(win.document, rootEl, info, {
+			let ui = null;
+			// The window's X can wait for an answer; a window that is already going away can't, so its changes are kept
+			win.addEventListener("close", (ev) => {
+				if (ui) ui.requestClose();
+				if (ui && !done) ev.preventDefault();
+			});
+			win.addEventListener("unload", () => {
+				let card = null;
+				try {
+					card = !done && ui ? ui.unsaved() : null;
+				}
+				catch (e) {
+					Zotero.logError(e);
+				}
+				if (card) info.closing = true;
+				finish(card);
+			});
+			ui = renderCard(win.document, rootEl, info, {
 				onSave: card => finish(card),
 				onDelete: () => finish("delete"),
 				onCancel: () => finish(null),
+				ask: () => askUnsaved(win, CARD_TITLE),
 				search: card => searchInfo(card),
 				open: (t) => {
 					try {
@@ -1748,6 +1814,11 @@
 			ZB().main.notifyFeatureOff(FEATURE);
 			return null;
 		}
+		if (cardWindow && !cardWindow.closed) {
+			cardWindow.focus();
+			notify(CARD_TITLE, "上一張問題卡還開著。先儲存或關掉它，再開這一張。");
+			return null;
+		}
 		let sc = scopeOf(collection);
 		let existing = cardFor(collection);
 		let tagLists = [];
@@ -1783,6 +1854,8 @@
 			return { deleted: true };
 		}
 		let saved = saveCard(collection, choice);
+		// Zotero is quitting: nothing more to show
+		if (info.closing) return { saved };
 		notify(CARD_TITLE, `已儲存「${sc.name}」的問題卡。匯出 PICO 表和 PRISMA 筆記時會帶上它。`);
 		return { saved };
 	}
@@ -2110,6 +2183,6 @@
 		noteSection, noteFrontmatter, buildNote, fileNames, doneText, renderCard, renderTable,
 		// Zotero
 		scopeOf, cardFor, saveCard, deleteCard, prismaSection, searchQuery, searchInfo, guidelineLinks, savedQueries, aliasGroups, addAliases, vocabTarget, openCard, destination, scopeItems, entryFor,
-		writeTable, exportTable, cardDialog, tableDialog, noticeInfo, waitForDialog,
+		writeTable, exportTable, cardDialog, tableDialog, noticeInfo, waitForDialog, askUnsaved,
 	};
 });
