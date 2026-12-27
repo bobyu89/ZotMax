@@ -155,10 +155,10 @@ details .body p + p { margin-top: 12px; }
 .lessons li { counter-increment: item; border-top: 1px solid var(--line); }
 .lessons li:last-child { border-bottom: 1px solid var(--line); }
 .lessons a { display: flex; align-items: center; gap: 14px; min-height: 66px; padding: 14px 0; }
-.lessons a::before { content: counter(item,decimal-leading-zero); font: 13px ui-monospace, monospace; color: var(--accent); }
-.lessons small { margin-left: auto; font-size: 13px; color: var(--muted); }
+.lessons a::before { content: counter(item,decimal-leading-zero); flex: none; font: 13px ui-monospace, monospace; color: var(--accent); }
+.lessons small { flex: none; margin-left: auto; font-size: 13px; color: var(--muted); }
 .lessons a:hover, .tool-grid article:hover h3 { color: var(--accent); }
-.lessons .i { width: 18px; }
+.lessons .i { flex: none; width: 18px; }
 .sec-head { margin-bottom: 46px; }
 .sec-head p:not(.kick) { font-size: 18px; color: #c2c1d0; margin-top: 15px; }
 .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; list-style: none; counter-reset: install; }

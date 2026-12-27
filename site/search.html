@@ -6,11 +6,29 @@
 <title>醫學文獻快速搜尋｜ZotMax</title>
 <meta name="description" content="一個檢索詞同時查 PubMed、CINAHL、Cochrane、華藝、臺灣博碩士論文等資料庫；PICO 檢索式產生器、EZproxy 校外連線、儲存檢索。">
 <meta name="theme-color" content="#16233F">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ZotMax">
+<meta property="og:title" content="醫學文獻快速搜尋｜ZotMax">
+<meta property="og:description" content="輸入一次檢索詞，打開 PubMed、CINAHL、華藝等資料庫，也能組出 PICO 檢索式。Search medical databases, also in English.">
+<meta property="og:url" content="https://bobyu89.github.io/ZotMax/search.html">
+<meta property="og:image" content="https://bobyu89.github.io/ZotMax/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+// 語言：網址的 ?lang= 優先，再看瀏覽器；瀏覽器不是中文就用英文。英文要等下面的程式換好文字才顯示
+(function () {
+  var asked = /[?&]lang=(zh|en)/i.exec(location.search);
+  var en = asked ? asked[1].toLowerCase() === 'en' : !/^zh/i.test((navigator.languages && navigator.languages[0]) || navigator.language || '');
+  if (en) { document.documentElement.lang = 'en'; document.documentElement.setAttribute('data-wait', ''); }
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="zb.css">
 <style>
+html[data-wait] body { visibility: hidden; }
 /* 版面：上方整寬的搜尋卡（檢索詞 → 資料庫），下方 PICO（左）＋已存檢索與校外連線（右），最後是網址狀態表 */
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
 .side { display: grid; gap: 20px; min-width: 0; }
@@ -51,6 +69,7 @@ a.db .cp .ico { width: 14px; height: 14px; display: block; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12px; color: var(--ink-2); line-height: 1.6; }
 .legend > span { display: inline-flex; gap: 4px; align-items: baseline; }
 .legend .ico { width: 12px; height: 12px; align-self: center; flex: none; }
+a.db .zhonly { color: var(--ink); font-weight: 600; }
 .legend .lock { color: var(--unclear); font-weight: 600; }
 
 .gloss { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -58,6 +77,7 @@ a.db .cp .ico { width: 14px; height: 14px; display: block; }
 .gloss span i { font-style: normal; color: var(--ink-2); }
 
 /* PICO */
+#searchCard, #picoCard { grid-template-columns: minmax(0, 1fr); }
 .pico { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .concept { border: 1px solid var(--line); border-radius: var(--r-m); padding: 12px; display: grid; gap: 8px; align-content: start; background: var(--surface); }
 .concept .ct { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 10px; align-items: center; }
@@ -126,6 +146,12 @@ details.statuscard .body { padding: 0 18px 18px; }
 .ci { display: block; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
 .ci.blocked { color: var(--unclear); }
 
+.lang { font: inherit; font-size: 14px; font-weight: 600; color: var(--mast-ink); background: none; border: 1px solid var(--mast-muted); border-radius: 6px; padding: 4px 12px; min-height: 32px; cursor: pointer; }
+.lang:hover { border-color: var(--mast-ink); }
+.mast nav { margin-left: auto; }
+@media (max-width: 640px) { .mast nav { order: 1; flex: 1 1 100%; } }
+@media (pointer: coarse) { .lang { min-height: 40px; } }
+
 @media (max-width: 900px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
 }
@@ -138,67 +164,72 @@ details.statuscard .body { padding: 0 18px 18px; }
 }
 @media (max-width: 640px) {
   #statusTable thead { display: none; }
-  #statusTable tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); align-items: baseline; }
+  #statusTable tr { display: grid; grid-template-columns: minmax(min-content, 1fr) fit-content(45%) auto; gap: 2px 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); align-items: baseline; }
   #statusTable tr:last-child { border-bottom: 0; }
-  #statusTable td { border: 0; padding: 0; white-space: normal; }
+  #statusTable td, #statusTable td:first-child { border: 0; padding: 0; white-space: normal; }
+  #statusTable td:first-child { overflow-wrap: break-word; }
+  #statusTable .ci { white-space: normal; }
   #statusTable td:nth-child(3) { font-size: 12px; color: var(--ink-2); }
   #statusTable td:nth-child(4) { grid-column: 1 / -1; }
 }
 </style>
 </head>
 <body>
+<!-- 中文就寫在這裡；英文在程式的 TEXTS.en，用同一個 key：data-t 是文字，data-h 是含連結或標籤的文字，
+     data-ph 是 placeholder，data-label 是 aria-label。data-page 是站內連結，會帶著 ?lang= -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
   <symbol id="i-device" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></symbol>
 </svg>
-<a class="skip" href="#q">跳到檢索詞</a>
+<a class="skip" href="#q" data-t="skip">跳到檢索詞</a>
 
 <header class="mast">
   <div class="mast-in">
-    <span class="home"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg><a href="./">← ZotMax</a></span>
-    <nav aria-label="網站">
-      <span class="here" aria-current="page">醫學文獻快速搜尋</span>
-      <a href="appraisal.html">📋 文獻評讀表（CASP／JBI）</a>
+    <span class="home"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg><a href="./" data-page="./">← ZotMax</a></span>
+    <nav aria-label="網站" data-label="site">
+      <span class="here" aria-current="page" data-t="h1">醫學文獻快速搜尋</span>
+      <a href="appraisal.html" data-page="appraisal.html" data-t="appraisal">📋 文獻評讀表（CASP／JBI）</a>
     </nav>
+    <button type="button" class="lang" id="lang" lang="en">English</button>
   </div>
 </header>
 
 <div class="wrap" id="app">
   <div class="pagehead">
-    <h1>醫學文獻快速搜尋</h1>
-    <span class="local"><svg class="ico" aria-hidden="true"><use href="#i-device"/></svg>設定與已存檢索只存在這台裝置</span>
-    <p>輸入一次檢索詞，點資料庫就在新分頁開啟搜尋結果；用 PICO 組出 PubMed／CINAHL 檢索式。</p>
+    <h1 data-t="h1">醫學文獻快速搜尋</h1>
+    <span class="local"><svg class="ico" aria-hidden="true"><use href="#i-device"/></svg><span data-t="local">設定與已存檢索只存在這台裝置</span></span>
+    <p data-t="intro">輸入一次檢索詞，點資料庫就在新分頁開啟搜尋結果；用 PICO 組出 PubMed／CINAHL 檢索式。</p>
   </div>
 
   <main class="shell">
   <!-- 1 搜尋 -->
   <section class="card" id="searchCard" aria-labelledby="h-search">
-    <h2 id="h-search" class="vh">檢索詞與資料庫</h2>
+    <h2 id="h-search" class="vh" data-t="hSearch">檢索詞與資料庫</h2>
     <div class="qrow">
-      <input type="search" id="q" placeholder="例：falls older adults exercise、跌倒 長者 運動" autocomplete="off" enterkeyhint="search" aria-label="檢索詞" aria-describedby="qhint">
+      <input type="search" id="q" placeholder="例：falls older adults exercise、跌倒 長者 運動" data-ph="qPh" autocomplete="off" enterkeyhint="search" aria-label="檢索詞" data-label="q" aria-describedby="qhint">
       <button class="btn" type="button" id="openAllBtn">全部開啟</button>
     </div>
     <div class="openall">
-      <label for="preset" class="small">「全部開啟」要開的組合</label>
-      <select id="preset" aria-label="一次開啟的資料庫組合"></select>
-      <span class="small" id="qhint">按 Enter 也會開啟這個組合，藍框的資料庫就是會開的分頁。瀏覽器擋下時，請允許本網站開啟彈出式視窗。</span>
+      <label for="preset" class="small" data-t="presetLbl">「全部開啟」要開的組合</label>
+      <select id="preset" aria-label="一次開啟的資料庫組合" data-label="preset"></select>
+      <span class="small" id="qhint" data-t="qHint">按 Enter 也會開啟這個組合，藍框的資料庫就是會開的分頁。瀏覽器擋下時，請允許本網站開啟彈出式視窗。</span>
     </div>
 
     <div class="note tip" id="cjkNote" hidden>
-      <p><strong>偵測到中文：</strong>中文資料庫已移到最前面。英文資料庫（PubMed、CINAHL、Cochrane…）請改用英文關鍵字，可到 <a href="https://www.ncbi.nlm.nih.gov/mesh/" target="_blank" rel="noopener">MeSH Database</a> 查標準詞。</p>
+      <p data-h="cjkNote"><strong>偵測到中文：</strong>中文資料庫已移到最前面。英文資料庫（PubMed、CINAHL、Cochrane…）請改用英文關鍵字，可到 <a href="https://www.ncbi.nlm.nih.gov/mesh/" target="_blank" rel="noopener">MeSH Database</a> 查標準詞。</p>
       <div id="glossBox" hidden>
-        <p class="small">常見護理詞對照（只是提示，不是翻譯；請依你的主題確認）：</p>
+        <p class="small" data-t="glossLead">常見護理詞對照（只是提示，不是翻譯；請依你的主題確認）：</p>
         <div class="gloss" id="gloss"></div>
-        <div class="row" style="margin-top:8px"><button class="btn small ghost" type="button" id="useEnBtn">改用英文詞搜尋</button><button class="btn small ghost" type="button" id="useZhPresetBtn">「全部開啟」改用中文文獻組合</button></div>
+        <div class="row" style="margin-top:8px"><button class="btn small ghost" type="button" id="useEnBtn" data-t="useEn">改用英文詞搜尋</button><button class="btn small ghost" type="button" id="useZhPresetBtn" data-t="useZhPreset">「全部開啟」改用中文文獻組合</button></div>
       </div>
     </div>
 
     <div class="groups" id="groups"></div>
 
     <div class="legend">
-      <span><svg class="ico" aria-hidden="true" style="color:var(--unclear)"><use href="#i-lock"/></svg><span><span class="lock">需權限</span>：學校訂閱的資料庫；校外請設定 EZproxy 前綴，或在校內網路使用</span></span>
-      <span><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span>會先複製檢索詞：這些網站沒有可靠的搜尋網址，打開後直接貼上（Ctrl／⌘＋V）</span></span>
+      <span><svg class="ico" aria-hidden="true" style="color:var(--unclear)"><use href="#i-lock"/></svg><span data-h="legendLock"><span class="lock">需權限</span>：學校訂閱的資料庫；校外請設定 EZproxy 前綴，或在校內網路使用</span></span>
+      <span><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span data-t="legendCopy">會先複製檢索詞：這些網站沒有可靠的搜尋網址，打開後直接貼上（Ctrl／⌘＋V）</span></span>
     </div>
   </section>
 
@@ -206,97 +237,97 @@ details.statuscard .body { padding: 0 18px 18px; }
     <!-- 2 PICO -->
     <section class="card" id="picoCard" aria-labelledby="h-pico">
       <div class="head">
-        <h2 id="h-pico">PICO 檢索式產生器</h2>
-        <p class="lead">每個概念填同義詞（逗號或換行分隔），MeSH 主題詞另外填。同一概念內用 OR，概念之間用 AND。片語會自動加引號；可用 <code>*</code> 截字，例如 <code>exercis*</code>。</p>
+        <h2 id="h-pico" data-t="hPico">PICO 檢索式產生器</h2>
+        <p class="lead" data-h="picoLead">每個概念填同義詞（逗號或換行分隔），MeSH 主題詞另外填。同一概念內用 OR，概念之間用 AND。片語會自動加引號；可用 <code>*</code> 截字，例如 <code>exercis*</code>。</p>
       </div>
 
       <div class="pico">
         <div class="concept" data-k="p">
-          <div class="ct"><span class="letter" aria-hidden="true">P</span><div><b>族群／問題</b><span>Population / Problem</span></div></div>
-          <textarea id="p-terms" rows="2" placeholder="older adults, elderly, aged" aria-label="P 同義詞" aria-describedby="p-hint"></textarea>
-          <div class="meshrow"><input type="text" id="p-mesh" placeholder="MeSH 主題詞（選填）例：Aged" aria-label="P 的 MeSH 主題詞"><a href="#" class="meshlink" data-k="p" target="_blank" rel="noopener">查 MeSH ↗</a></div>
+          <div class="ct"><span class="letter" aria-hidden="true">P</span><div><b data-t="pName">族群／問題</b><span>Population / Problem</span></div></div>
+          <textarea id="p-terms" rows="2" placeholder="older adults, elderly, aged" aria-label="P 同義詞" data-label="pTerms" aria-describedby="p-hint"></textarea>
+          <div class="meshrow"><input type="text" id="p-mesh" placeholder="MeSH 主題詞（選填）例：Aged" data-ph="pMeshPh" aria-label="P 的 MeSH 主題詞" data-label="pMesh"><a href="#" class="meshlink" data-k="p" target="_blank" rel="noopener" data-t="lookup">查 MeSH ↗</a></div>
           <p class="small qc-hint" id="p-hint" hidden></p>
         </div>
         <div class="concept" data-k="i">
-          <div class="ct"><span class="letter" aria-hidden="true">I</span><div><b>介入措施</b><span>Intervention</span></div></div>
-          <textarea id="i-terms" rows="2" placeholder="exercise, physical activity, balance training" aria-label="I 同義詞" aria-describedby="i-hint"></textarea>
-          <div class="meshrow"><input type="text" id="i-mesh" placeholder="MeSH 主題詞（選填）例：Exercise" aria-label="I 的 MeSH 主題詞"><a href="#" class="meshlink" data-k="i" target="_blank" rel="noopener">查 MeSH ↗</a></div>
+          <div class="ct"><span class="letter" aria-hidden="true">I</span><div><b data-t="iName">介入措施</b><span>Intervention</span></div></div>
+          <textarea id="i-terms" rows="2" placeholder="exercise, physical activity, balance training" aria-label="I 同義詞" data-label="iTerms" aria-describedby="i-hint"></textarea>
+          <div class="meshrow"><input type="text" id="i-mesh" placeholder="MeSH 主題詞（選填）例：Exercise" data-ph="iMeshPh" aria-label="I 的 MeSH 主題詞" data-label="iMesh"><a href="#" class="meshlink" data-k="i" target="_blank" rel="noopener" data-t="lookup">查 MeSH ↗</a></div>
           <p class="small qc-hint" id="i-hint" hidden></p>
         </div>
         <div class="concept" data-k="c">
-          <div class="ct"><span class="letter" aria-hidden="true">C</span><div><b>對照（選填）</b><span>Comparison</span></div></div>
-          <textarea id="c-terms" rows="2" placeholder="usual care, standard care" aria-label="C 同義詞" aria-describedby="c-hint"></textarea>
-          <div class="meshrow"><input type="text" id="c-mesh" placeholder="MeSH 主題詞（選填）" aria-label="C 的 MeSH 主題詞"><a href="#" class="meshlink" data-k="c" target="_blank" rel="noopener">查 MeSH ↗</a></div>
-          <label class="inc"><input type="checkbox" id="c-include" checked> 放進檢索式（取消會找到更多篇，對照組常寫得不一致）</label>
+          <div class="ct"><span class="letter" aria-hidden="true">C</span><div><b data-t="cName">對照（選填）</b><span>Comparison</span></div></div>
+          <textarea id="c-terms" rows="2" placeholder="usual care, standard care" aria-label="C 同義詞" data-label="cTerms" aria-describedby="c-hint"></textarea>
+          <div class="meshrow"><input type="text" id="c-mesh" placeholder="MeSH 主題詞（選填）" data-ph="cMeshPh" aria-label="C 的 MeSH 主題詞" data-label="cMesh"><a href="#" class="meshlink" data-k="c" target="_blank" rel="noopener" data-t="lookup">查 MeSH ↗</a></div>
+          <label class="inc"><input type="checkbox" id="c-include" checked> <span data-t="includeC">放進檢索式（取消會找到更多篇，對照組常寫得不一致）</span></label>
           <p class="small qc-hint" id="c-hint" hidden></p>
         </div>
         <div class="concept" data-k="o">
-          <div class="ct"><span class="letter" aria-hidden="true">O</span><div><b>結果</b><span>Outcome</span></div></div>
-          <textarea id="o-terms" rows="2" placeholder="falls, accidental falls, fall rate" aria-label="O 同義詞" aria-describedby="o-hint"></textarea>
-          <div class="meshrow"><input type="text" id="o-mesh" placeholder="MeSH 主題詞（選填）例：Accidental Falls" aria-label="O 的 MeSH 主題詞"><a href="#" class="meshlink" data-k="o" target="_blank" rel="noopener">查 MeSH ↗</a></div>
+          <div class="ct"><span class="letter" aria-hidden="true">O</span><div><b data-t="oName">結果</b><span>Outcome</span></div></div>
+          <textarea id="o-terms" rows="2" placeholder="falls, accidental falls, fall rate" aria-label="O 同義詞" data-label="oTerms" aria-describedby="o-hint"></textarea>
+          <div class="meshrow"><input type="text" id="o-mesh" placeholder="MeSH 主題詞（選填）例：Accidental Falls" data-ph="oMeshPh" aria-label="O 的 MeSH 主題詞" data-label="oMesh"><a href="#" class="meshlink" data-k="o" target="_blank" rel="noopener" data-t="lookup">查 MeSH ↗</a></div>
           <p class="small qc-hint" id="o-hint" hidden></p>
         </div>
       </div>
 
       <fieldset class="filters">
-        <legend>篩選（PubMed）</legend>
-        <div class="frow"><span>出版年</span>
-          <div class="years"><input type="number" id="y-from" inputmode="numeric" min="1800" max="3000" placeholder="2015" aria-label="起始年"> <span>到</span> <input type="number" id="y-to" inputmode="numeric" min="1800" max="3000" placeholder="今年" aria-label="結束年"></div>
+        <legend data-t="filters">篩選（PubMed）</legend>
+        <div class="frow"><span data-t="year">出版年</span>
+          <div class="years"><input type="number" id="y-from" inputmode="numeric" min="1800" max="3000" placeholder="2015" aria-label="起始年" data-label="yFrom"> <span data-t="yearTo">到</span> <input type="number" id="y-to" inputmode="numeric" min="1800" max="3000" placeholder="今年" data-ph="thisYear" aria-label="結束年" data-label="yTo"></div>
         </div>
-        <div class="frow"><span>語言</span>
-          <div class="checks"><label><input type="checkbox" id="lang-en"> 英文</label><label><input type="checkbox" id="lang-zh"> 中文</label></div>
+        <div class="frow"><span data-t="language">語言</span>
+          <div class="checks"><label><input type="checkbox" id="lang-en"> <span data-t="english">英文</span></label><label><input type="checkbox" id="lang-zh"> <span data-t="chinese">中文</span></label></div>
         </div>
-        <div class="frow"><span>研究類型</span>
-          <div class="checks"><label><input type="checkbox" id="t-rct"> RCT</label><label><input type="checkbox" id="t-sr"> 系統性回顧／統合分析</label><label><input type="checkbox" id="t-gl"> 臨床指引</label></div>
+        <div class="frow"><span data-t="studyType">研究類型</span>
+          <div class="checks"><label><input type="checkbox" id="t-rct"> RCT</label><label><input type="checkbox" id="t-sr"> <span data-t="typeSr">系統性回顧／統合分析</span></label><label><input type="checkbox" id="t-gl"> <span data-t="typeGl">臨床指引</span></label></div>
         </div>
-        <div class="frow"><span>對象</span>
-          <div class="checks"><label><input type="checkbox" id="humans"> 排除只有動物的研究</label></div>
+        <div class="frow"><span data-t="subjects">對象</span>
+          <div class="checks"><label><input type="checkbox" id="humans"> <span data-t="humans">排除只有動物的研究</span></label></div>
         </div>
       </fieldset>
 
       <div class="row">
-        <button class="btn small ghost" type="button" id="sampleBtn">載入範例（長者跌倒與運動）</button>
-        <button class="btn small ghost" type="button" id="clearPicoBtn">清空</button>
+        <button class="btn small ghost" type="button" id="sampleBtn" data-t="sample">載入範例（長者跌倒與運動）</button>
+        <button class="btn small ghost" type="button" id="clearPicoBtn" data-t="clear">清空</button>
       </div>
 
-      <div class="note warn" id="picoCjk" hidden><p><strong>PICO 裡有中文：</strong>PubMed 與 CINAHL 幾乎只收英文標題摘要，請改填英文同義詞；中文詞請用「一般版」到中文資料庫查。</p></div>
+      <div class="note warn" id="picoCjk" hidden><p data-h="picoCjk"><strong>PICO 裡有中文：</strong>PubMed 與 CINAHL 幾乎只收英文標題摘要，請改填英文同義詞；中文詞請用「一般版」到中文資料庫查。</p></div>
 
       <div class="outs">
         <div class="out">
           <div class="oh"><h3>PubMed</h3>
-            <div class="row"><button class="btn small ghost" type="button" data-copy="pubmed">複製</button><button class="btn small" type="button" id="runPubmed">在 PubMed 執行</button></div>
+            <div class="row"><button class="btn small ghost" type="button" data-copy="pubmed" data-t="copy">複製</button><button class="btn small" type="button" id="runPubmed" data-t="runPubmed">在 PubMed 執行</button></div>
           </div>
           <pre class="q empty" id="out-pubmed">填入至少一個概念後，這裡會出現檢索式。</pre>
-          <p class="small">PubMed 的 MeSH 預設會「往下展開」（包含較窄的主題詞）。<code>[tiab]</code>＝標題／摘要。</p>
+          <p class="small" data-h="pubmedNote">PubMed 的 MeSH 預設會「往下展開」（包含較窄的主題詞）。<code>[tiab]</code>＝標題／摘要。</p>
         </div>
         <div class="out">
-          <div class="oh"><h3>CINAHL（EBSCO）</h3>
-            <div class="row"><button class="btn small ghost" type="button" data-copy="cinahl">複製</button><button class="btn small ghost" type="button" id="runCinahl">在 CINAHL 執行</button></div>
+          <div class="oh"><h3 data-t="cinahlName">CINAHL（EBSCO）</h3>
+            <div class="row"><button class="btn small ghost" type="button" data-copy="cinahl" data-t="copy">複製</button><button class="btn small ghost" type="button" id="runCinahl" data-t="runCinahl">在 CINAHL 執行</button></div>
           </div>
           <pre class="q empty" id="out-cinahl">—</pre>
           <ul id="cinahlNotes"></ul>
         </div>
         <div class="out">
-          <div class="oh"><h3>一般版（Google Scholar、Europe PMC、中文資料庫）</h3>
-            <div class="row"><button class="btn small ghost" type="button" data-copy="plain">複製</button><button class="btn small ghost" type="button" id="usePlainBtn">填入上方搜尋框</button></div>
+          <div class="oh"><h3 data-t="plainName">一般版（Google Scholar、Europe PMC、中文資料庫）</h3>
+            <div class="row"><button class="btn small ghost" type="button" data-copy="plain" data-t="copy">複製</button><button class="btn small ghost" type="button" id="usePlainBtn" data-t="usePlain">填入上方搜尋框</button></div>
           </div>
           <pre class="q empty" id="out-plain">—</pre>
-          <p class="small">沒有欄位標籤，篩選條件請在各網站的介面設定。Google Scholar 會忽略大部分括號，結果僅供探索。</p>
+          <p class="small" data-t="plainNote">沒有欄位標籤，篩選條件請在各網站的介面設定。Google Scholar 會忽略大部分括號，結果僅供探索。</p>
         </div>
       </div>
 
       <details class="more" id="qcBox">
-        <summary>檢查我改過的檢索式</summary>
+        <summary data-t="hCheck">檢查我改過的檢索式</summary>
         <div class="body">
-          <p class="small">貼上你自己寫或改過的 PubMed 檢索式。這裡只看結構，不會改你的檢索式，也不連 PubMed。</p>
-          <textarea id="qc-input" rows="4" spellcheck="false" autocomplete="off" aria-label="要檢查的 PubMed 檢索式" placeholder="例：(falls[tiab] OR &quot;accidental falls&quot;[Mesh]) AND (exercis*[tiab] OR &quot;Exercise&quot;[Mesh])"></textarea>
+          <p class="small" data-t="checkLead">貼上你自己寫或改過的 PubMed 檢索式。這裡只看結構，不會改你的檢索式，也不連 PubMed。</p>
+          <textarea id="qc-input" rows="4" spellcheck="false" autocomplete="off" aria-label="要檢查的 PubMed 檢索式" data-label="checkInput" data-ph="checkPh" placeholder="例：(falls[tiab] OR &quot;accidental falls&quot;[Mesh]) AND (exercis*[tiab] OR &quot;Exercise&quot;[Mesh])"></textarea>
           <div class="row">
             <button class="btn small" type="button" id="qc-run">檢查</button>
-            <button class="btn small ghost" type="button" id="qc-pubmed">在 PubMed 執行</button>
+            <button class="btn small ghost" type="button" id="qc-pubmed" data-t="runPubmed">在 PubMed 執行</button>
           </div>
-          <div class="note warn" id="qc-missing" hidden><p>載入不到檢查工具（query-check.js），請重新整理頁面。</p></div>
+          <div class="note warn" id="qc-missing" hidden><p data-t="checkMissing">載入不到檢查工具（query-check.js），請重新整理頁面。</p></div>
           <ul id="qc-notes" aria-live="polite"></ul>
-          <p class="small">PubMed 怎麼解讀你的檢索式（哪些詞對到 MeSH、哪些被略過），在 ZotMax 外掛的「測試檢索式」看得到。</p>
+          <p class="small" data-t="checkMore">PubMed 怎麼解讀你的檢索式（哪些詞對到 MeSH、哪些被略過），在 ZotMax 外掛的「測試檢索式」看得到。</p>
         </div>
       </details>
     </section>
@@ -305,18 +336,18 @@ details.statuscard .body { padding: 0 18px 18px; }
       <!-- 3 已存檢索 -->
       <section class="card" id="savedCard" aria-labelledby="h-saved">
         <div class="head">
-          <h2 id="h-saved">已存檢索</h2>
-          <p class="lead">把上方的檢索詞和 PICO 存起來，之後一鍵載入。</p>
+          <h2 id="h-saved" data-t="hSaved">已存檢索</h2>
+          <p class="lead" data-t="savedLead">把上方的檢索詞和 PICO 存起來，之後一鍵載入。</p>
         </div>
-        <div class="note warn" id="storeWarn" hidden><p><strong>這個瀏覽器不能儲存資料</strong>（例如無痕視窗或封鎖網站資料）。已存檢索在關閉分頁後會消失，請用「匯出」保存。</p></div>
+        <div class="note warn" id="storeWarn" hidden><p data-h="storeWarn"><strong>這個瀏覽器不能儲存資料</strong>（例如無痕視窗或封鎖網站資料）。已存檢索在關閉分頁後會消失，請用「匯出」保存。</p></div>
         <div class="qrow">
-          <input type="text" id="saveName" placeholder="名稱，例如：碩論 跌倒預防" aria-label="檢索名稱">
-          <button class="btn" type="button" id="saveBtn">儲存</button>
+          <input type="text" id="saveName" placeholder="名稱，例如：碩論 跌倒預防" data-ph="saveNamePh" aria-label="檢索名稱" data-label="saveName">
+          <button class="btn" type="button" id="saveBtn" data-t="save">儲存</button>
         </div>
         <ul class="saved" id="savedList"></ul>
         <div class="row">
-          <button class="btn small ghost" type="button" id="exportBtn">匯出 JSON</button>
-          <button class="btn small ghost" type="button" id="importBtn">匯入 JSON</button>
+          <button class="btn small ghost" type="button" id="exportBtn" data-t="exportJson">匯出 JSON</button>
+          <button class="btn small ghost" type="button" id="importBtn" data-t="importJson">匯入 JSON</button>
           <input type="file" id="importFile" accept="application/json,.json" hidden>
         </div>
       </section>
@@ -324,23 +355,23 @@ details.statuscard .body { padding: 0 18px 18px; }
       <!-- 4 EZproxy -->
       <section class="card" id="proxyCard" aria-labelledby="h-proxy">
         <div class="head">
-          <h2 id="h-proxy">校外連線（EZproxy）</h2>
-          <p class="lead">填入學校圖書館的 EZproxy 前綴後，標示「需權限」的資料庫會透過學校登入開啟。留空就直接連線（在校內網路通常已有權限）。</p>
+          <h2 id="h-proxy" data-t="hProxy">校外連線（EZproxy）</h2>
+          <p class="lead" data-t="proxyLead">填入學校圖書館的 EZproxy 前綴後，標示「需權限」的資料庫會透過學校登入開啟。留空就直接連線（在校內網路通常已有權限）。</p>
         </div>
         <div>
-          <label for="proxy" class="lbl">EZproxy 前綴</label>
-          <input type="url" id="proxy" placeholder="https://ezproxy.學校網域/login?url=" autocomplete="off" spellcheck="false">
+          <label for="proxy" class="lbl" data-t="proxyLbl">EZproxy 前綴</label>
+          <input type="url" id="proxy" placeholder="https://ezproxy.學校網域/login?url=" data-ph="proxyPh" autocomplete="off" spellcheck="false">
           <p class="pstate" id="proxyState" aria-live="polite"></p>
         </div>
         <details class="more">
-          <summary>怎麼找到前綴？</summary>
+          <summary data-t="proxyHow">怎麼找到前綴？</summary>
           <div class="body">
             <ol>
-              <li>最快：問學校圖書館「校外連線資料庫的 EZproxy 前綴是什麼」。</li>
-              <li>自己看：在校外從<b>圖書館網站的資料庫清單</b>點進 CINAHL 或 UpToDate，登入後看網址列。如果長得像 <code>https://（某個網址）/login?url=https://www.uptodate.com/…</code>，就複製開頭到 <code>url=</code> 為止（含 <code>url=</code>）。</li>
-              <li>如果網址變成 <code>www-uptodate-com.（學校網域）</code> 這種改寫網域的形式，代表學校只提供這種方式，這裡的前綴不適用：請從圖書館網站進入資料庫。</li>
+              <li data-h="proxyHow1">最快：問學校圖書館「校外連線資料庫的 EZproxy 前綴是什麼」。</li>
+              <li data-h="proxyHow2">自己看：在校外從<b>圖書館網站的資料庫清單</b>點進 CINAHL 或 UpToDate，登入後看網址列。如果長得像 <code>https://（某個網址）/login?url=https://www.uptodate.com/…</code>，就複製開頭到 <code>url=</code> 為止（含 <code>url=</code>）。</li>
+              <li data-h="proxyHow3">如果網址變成 <code>www-uptodate-com.（學校網域）</code> 這種改寫網域的形式，代表學校只提供這種方式，這裡的前綴不適用：請從圖書館網站進入資料庫。</li>
             </ol>
-            <p class="small">本頁不會猜你的學校前綴，也不會把它送到任何地方；只存在這台裝置。</p>
+            <p class="small" data-t="proxyPrivacy">本頁不會猜你的學校前綴，也不會把它送到任何地方；只存在這台裝置。</p>
           </div>
         </details>
       </section>
@@ -348,23 +379,22 @@ details.statuscard .body { padding: 0 18px 18px; }
   </div>
 
   <details class="more statuscard" id="statusCard">
-    <summary>網址格式與狀態（連結壞了請回報）</summary>
+    <summary data-t="hStatus">網址格式與狀態（連結壞了請回報）</summary>
     <div class="body">
-      <p>每個網址都在 GitHub Actions 上實際連線測試（<span id="ciDate">2026-10-08</span>，之後每週自動重測）。<span class="st sure">確定</span>＝實測帶得進檢索詞的搜尋網址；<span class="st guess">推測</span>＝要先登入、無法實測到結果頁，開啟時也會複製檢索詞，沒帶入就直接貼上；<span class="st home">首頁</span>＝網站沒有可靠的搜尋網址，開首頁並複製檢索詞。「CI 實測」：OK＝有結果頁（首頁類＝首頁可開）；需登入＝轉到訂閱資料庫的登入頁（預期）；被擋＝網站擋掉雲端主機的自動連線，無法自動判斷，在一般瀏覽器通常正常。發現打不開或沒帶入檢索詞，請到 <a href="https://github.com/bobyu89/ZotMax/issues" target="_blank" rel="noopener">GitHub Issues</a> 回報。</p>
-      <div class="table-wrap"><table id="statusTable"><thead><tr><th>資料庫</th><th>狀態</th><th>權限</th><th>開啟的網址（{q}＝檢索詞）</th></tr></thead><tbody></tbody></table></div>
+      <p data-h="statusText">每個網址都在 GitHub Actions 上實際連線測試（<span id="ciDate">2026-10-08</span>，之後每週自動重測）。<span class="st sure">確定</span>＝實測帶得進檢索詞的搜尋網址；<span class="st guess">推測</span>＝要先登入、無法實測到結果頁，開啟時也會複製檢索詞，沒帶入就直接貼上；<span class="st home">首頁</span>＝網站沒有可靠的搜尋網址，開首頁並複製檢索詞。「CI 實測」：OK＝有結果頁（首頁類＝首頁可開）；需登入＝轉到訂閱資料庫的登入頁（預期）；被擋＝網站擋掉雲端主機的自動連線，無法自動判斷，在一般瀏覽器通常正常。發現打不開或沒帶入檢索詞，請到 <a href="https://github.com/bobyu89/ZotMax/issues" target="_blank" rel="noopener">GitHub Issues</a> 回報。</p>
+      <div class="table-wrap"><table id="statusTable"><thead><tr><th data-t="thDb">資料庫</th><th data-t="thStatus">狀態</th><th data-t="thAccess">權限</th><th data-t="thUrl">開啟的網址（{q}＝檢索詞）</th></tr></thead><tbody></tbody></table></div>
     </div>
   </details>
   </main>
 
   <footer class="foot">
-    <span>本頁不會把檢索詞送到任何伺服器，只是幫你開啟各資料庫的搜尋網址。各資料庫的檢索語法不同，PubMed 的欄位標籤不能直接用在其他資料庫。</span>
-    <span>ZotMax · <a href="https://github.com/bobyu89/ZotMax#readme" target="_blank" rel="noopener">說明</a></span>
+    <span data-t="footPrivacy">本頁不會把檢索詞送到任何伺服器，只是幫你開啟各資料庫的搜尋網址。各資料庫的檢索語法不同，PubMed 的欄位標籤不能直接用在其他資料庫。</span>
+    <span data-h="footLinks">ZotMax · <a href="https://github.com/bobyu89/ZotMax#readme" target="_blank" rel="noopener">說明</a></span>
   </footer>
 </div>
 
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="query-check.js"></script>
 <script>
 /*
  * 醫學文獻快速搜尋：資料庫網址格式與狀態
@@ -400,59 +430,205 @@ details.statuscard .body { padding: 0 18px 18px; }
  * EZproxy 前綴只套用到 access === 'inst'（需機構權限）的來源。
  *
  * 「檢查我改過的檢索式」和 PICO 欄位提示來自 query-check.js（window.ZBQueryCheck，與外掛共用的
- * content/query-check.js；GitHub Pages 部署時複製到 site/）。載入不到時只有這兩塊停用，其他功能照常。
+ * content/query-check.js；GitHub Pages 部署時複製到 site/）。英文頁載入 query-check.en.js（同一支程式的英文版，
+ * 部署時由 scripts/site-english.mjs 產生）。載入不到時只有這兩塊停用，其他功能照常。
  */
 (function (global) {
   'use strict';
 
   var GROUPS = [
-    { id: 'en', name: '英文資料庫', desc: '期刊文獻' },
-    { id: 'ebp', name: '實證與指引', desc: '系統性回顧、臨床指引、臨床決策' },
-    { id: 'zh', name: '中文資料庫', desc: '中文期刊與學位論文' },
-    { id: 'trials', name: '臨床試驗登錄', desc: '進行中與未發表的試驗' }
+    { id: 'en', name: '英文資料庫', desc: '期刊文獻', en: { name: 'International databases', desc: 'Journal articles' } },
+    { id: 'ebp', name: '實證與指引', desc: '系統性回顧、臨床指引、臨床決策', en: { name: 'Evidence and guidelines', desc: 'Systematic reviews, clinical guidelines, clinical decision support' } },
+    { id: 'zh', name: '中文資料庫', desc: '中文期刊與學位論文', en: { name: 'Chinese-language databases (Taiwan)', desc: 'Mostly in Chinese, so search with Chinese terms' } },
+    { id: 'trials', name: '臨床試驗登錄', desc: '進行中與未發表的試驗', en: { name: 'Clinical trial registers', desc: 'Ongoing and unpublished trials' } }
   ];
+
+  // name、desc、meta 是中文頁的字，en 是英文頁不一樣的地方；英文頁把中文資料庫排在最後
+  var GROUPS_EN = ['en', 'ebp', 'trials', 'zh'];
 
   // access: free 免費／partial 摘要免費、全文需訂閱／inst 需機構權限
   // status: sure 確定／guess 推測（開搜尋網址＋複製）／home 開首頁＋複製
   // ci: 最近一次實際連線測試（CI_DATE）的結果 ok／login（需登入，預期）／blocked（網站擋雲端主機，無法判斷）
   var SOURCES = [
     { id: 'pubmed', name: 'PubMed', group: 'en', access: 'free', status: 'sure', ci: 'ok', home: 'https://pubmed.ncbi.nlm.nih.gov/', search: 'https://pubmed.ncbi.nlm.nih.gov/?term={q}' },
-    { id: 'mesh', name: 'MeSH Database', group: 'en', access: 'free', status: 'sure', ci: 'ok', home: 'https://www.ncbi.nlm.nih.gov/mesh/', search: 'https://www.ncbi.nlm.nih.gov/mesh/?term={q}', meta: '查標準主題詞' },
-    { id: 'cinahl', name: 'CINAHL', group: 'en', access: 'inst', status: 'guess', ci: 'login', home: 'https://search.ebscohost.com/', search: 'https://search.ebscohost.com/login.aspx?direct=true&db=rzh&bquery={q}&type=1&searchMode=And&site=ehost-live', meta: 'EBSCO・CINAHL Plus' },
+    { id: 'mesh', name: 'MeSH Database', group: 'en', access: 'free', status: 'sure', ci: 'ok', home: 'https://www.ncbi.nlm.nih.gov/mesh/', search: 'https://www.ncbi.nlm.nih.gov/mesh/?term={q}', meta: '查標準主題詞', en: { meta: 'subject headings' } },
+    { id: 'cinahl', name: 'CINAHL', group: 'en', access: 'inst', status: 'guess', ci: 'login', home: 'https://search.ebscohost.com/', search: 'https://search.ebscohost.com/login.aspx?direct=true&db=rzh&bquery={q}&type=1&searchMode=And&site=ehost-live', meta: 'EBSCO・CINAHL Plus', en: { meta: 'EBSCO, CINAHL Plus' } },
     { id: 'embase', name: 'Embase', group: 'en', access: 'inst', status: 'home', ci: 'login', home: 'https://www.embase.com/' },
     { id: 'scholar', name: 'Google Scholar', group: 'en', access: 'free', status: 'sure', ci: 'ok', home: 'https://scholar.google.com/', search: 'https://scholar.google.com/scholar?q={q}' },
-    { id: 'europepmc', name: 'Europe PMC', group: 'en', access: 'free', status: 'sure', ci: 'blocked', home: 'https://europepmc.org/', search: 'https://europepmc.org/search?query={q}', meta: '含免費全文' },
+    { id: 'europepmc', name: 'Europe PMC', group: 'en', access: 'free', status: 'sure', ci: 'blocked', home: 'https://europepmc.org/', search: 'https://europepmc.org/search?query={q}', meta: '含免費全文', en: { meta: 'with free full text' } },
     { id: 'semantic', name: 'Semantic Scholar', group: 'en', access: 'free', status: 'sure', ci: 'blocked', home: 'https://www.semanticscholar.org/', search: 'https://www.semanticscholar.org/search?q={q}' },
 
-    { id: 'cochrane', name: 'Cochrane Library', group: 'ebp', access: 'partial', status: 'sure', ci: 'ok', home: 'https://www.cochranelibrary.com/', search: 'https://www.cochranelibrary.com/search?p_p_id=scolarissearchresultsportlet_WAR_scolarissearchresults&p_p_lifecycle=0&_scolarissearchresultsportlet_WAR_scolarissearchresults_searchType=basic&_scolarissearchresultsportlet_WAR_scolarissearchresults_searchBy=6&_scolarissearchresultsportlet_WAR_scolarissearchresults_searchText={q}', meta: '系統性回顧' },
+    { id: 'cochrane', name: 'Cochrane Library', group: 'ebp', access: 'partial', status: 'sure', ci: 'ok', home: 'https://www.cochranelibrary.com/', search: 'https://www.cochranelibrary.com/search?p_p_id=scolarissearchresultsportlet_WAR_scolarissearchresults&p_p_lifecycle=0&_scolarissearchresultsportlet_WAR_scolarissearchresults_searchType=basic&_scolarissearchresultsportlet_WAR_scolarissearchresults_searchBy=6&_scolarissearchresultsportlet_WAR_scolarissearchresults_searchText={q}', meta: '系統性回顧', en: { meta: 'systematic reviews' } },
     { id: 'trip', name: 'TRIP Database', group: 'ebp', access: 'free', status: 'sure', ci: 'ok', home: 'https://www.tripdatabase.com/', search: 'https://www.tripdatabase.com/Searchresult?criteria={q}' },
     { id: 'jbi', name: 'JBI EBP Database', group: 'ebp', access: 'inst', status: 'home', ci: 'login', home: 'https://ovidsp.ovid.com/', meta: 'Ovid' },
     { id: 'uptodate', name: 'UpToDate', group: 'ebp', access: 'inst', status: 'sure', ci: 'ok', home: 'https://www.uptodate.com/', search: 'https://www.uptodate.com/contents/search?search={q}' },
-    { id: 'nice', name: 'NICE', group: 'ebp', access: 'free', status: 'sure', ci: 'ok', home: 'https://www.nice.org.uk/', search: 'https://www.nice.org.uk/search?q={q}', meta: '英國臨床指引' },
-    { id: 'cdc', name: 'CDC', group: 'ebp', access: 'free', status: 'sure', ci: 'ok', home: 'https://www.cdc.gov/', search: 'https://search.cdc.gov/search/?query={q}', meta: '美國疾管署' },
-    { id: 'gguide', name: 'Google 指引 PDF', group: 'ebp', access: 'free', status: 'sure', ci: 'blocked', home: 'https://www.google.com/', search: 'https://www.google.com/search?q={q}', suffix: ' guideline filetype:pdf', meta: '加上 guideline filetype:pdf' },
+    { id: 'nice', name: 'NICE', group: 'ebp', access: 'free', status: 'sure', ci: 'ok', home: 'https://www.nice.org.uk/', search: 'https://www.nice.org.uk/search?q={q}', meta: '英國臨床指引', en: { meta: 'UK clinical guidelines' } },
+    { id: 'cdc', name: 'CDC', group: 'ebp', access: 'free', status: 'sure', ci: 'ok', home: 'https://www.cdc.gov/', search: 'https://search.cdc.gov/search/?query={q}', meta: '美國疾管署', en: { meta: 'US public health agency' } },
+    { id: 'gguide', name: 'Google 指引 PDF', group: 'ebp', access: 'free', status: 'sure', ci: 'blocked', home: 'https://www.google.com/', search: 'https://www.google.com/search?q={q}', suffix: ' guideline filetype:pdf', meta: '加上 guideline filetype:pdf', en: { name: 'Google guideline PDFs', meta: 'adds guideline filetype:pdf' } },
 
-    { id: 'airiti', name: '華藝線上圖書館', group: 'zh', access: 'partial', status: 'home', ci: 'ok', home: 'https://www.airitilibrary.com/', meta: 'Airiti Library' },
-    { id: 'ndltd', name: '臺灣博碩士論文知識加值系統', group: 'zh', access: 'free', status: 'home', ci: 'ok', home: 'https://ndltd.ncl.edu.tw/', meta: '國圖・學位論文' },
-    { id: 'tpi', name: '國家圖書館期刊文獻資訊網', group: 'zh', access: 'free', status: 'home', ci: 'blocked', home: 'https://tpl.ncl.edu.tw/', meta: '國圖・期刊索引' },
+    { id: 'airiti', name: '華藝線上圖書館', group: 'zh', access: 'partial', status: 'home', ci: 'ok', home: 'https://www.airitilibrary.com/', meta: 'Airiti Library', en: { name: 'Airiti Library', meta: 'journals, theses' } },
+    { id: 'ndltd', name: '臺灣博碩士論文知識加值系統', group: 'zh', access: 'free', status: 'home', ci: 'ok', home: 'https://ndltd.ncl.edu.tw/', meta: '國圖・學位論文', en: { name: 'NDLTD in Taiwan', meta: 'National Digital Library of Theses and Dissertations' } },
+    { id: 'tpi', name: '國家圖書館期刊文獻資訊網', group: 'zh', access: 'free', status: 'home', ci: 'blocked', home: 'https://tpl.ncl.edu.tw/', meta: '國圖・期刊索引', en: { name: 'NCL Taiwan Periodical Literature', meta: 'journal index' } },
 
     { id: 'ctgov', name: 'ClinicalTrials.gov', group: 'trials', access: 'free', status: 'sure', ci: 'ok', home: 'https://clinicaltrials.gov/', search: 'https://clinicaltrials.gov/search?term={q}' },
-    { id: 'ictrp', name: 'WHO ICTRP', group: 'trials', access: 'free', status: 'home', ci: 'ok', home: 'https://trialsearch.who.int/', meta: '各國試驗登錄' }
+    { id: 'ictrp', name: 'WHO ICTRP', group: 'trials', access: 'free', status: 'home', ci: 'ok', home: 'https://trialsearch.who.int/', meta: '各國試驗登錄', en: { meta: 'registers worldwide' } }
   ];
 
   var PRESETS = [
-    { id: 'nursing', name: '護理實證常用', ids: ['pubmed', 'cinahl', 'cochrane', 'embase', 'airiti'] },
-    { id: 'free', name: '免費資源', ids: ['pubmed', 'europepmc', 'scholar', 'semantic', 'trip'] },
-    { id: 'zh', name: '中文文獻', ids: ['airiti', 'ndltd', 'tpi', 'scholar'] },
-    { id: 'guideline', name: '臨床指引', ids: ['trip', 'nice', 'cdc', 'gguide'] },
-    { id: 'trials', name: '臨床試驗登錄', ids: ['ctgov', 'ictrp'] }
+    { id: 'nursing', name: '護理實證常用', ids: ['pubmed', 'cinahl', 'cochrane', 'embase', 'airiti'], en: { name: 'Common for nursing evidence', ids: ['pubmed', 'cinahl', 'cochrane', 'embase'] } },
+    { id: 'free', name: '免費資源', ids: ['pubmed', 'europepmc', 'scholar', 'semantic', 'trip'], en: { name: 'Free resources' } },
+    { id: 'zh', name: '中文文獻', ids: ['airiti', 'ndltd', 'tpi', 'scholar'], en: { name: 'Chinese-language papers' } },
+    { id: 'guideline', name: '臨床指引', ids: ['trip', 'nice', 'cdc', 'gguide'], en: { name: 'Clinical guidelines' } },
+    { id: 'trials', name: '臨床試驗登錄', ids: ['ctgov', 'ictrp'], en: { name: 'Trial registers' } }
   ];
 
-  var ACCESS_LABEL = { free: '免費', partial: '摘要免費・全文需訂閱', inst: '需機構權限' };
-  var CHIP_ACCESS = { free: '免費', partial: '摘要免費', inst: '需權限' };
-  var STATUS_LABEL = { sure: '確定', guess: '推測', home: '首頁' };
   var CI_DATE = '2026-10-08';
-  var CI_LABEL = { ok: 'OK', login: '需登入', blocked: '被擋' };
+
+  // 程式會用到的字。頁面上的中文寫在 HTML 裡，啟動時收進 TEXTS.zh；英文全部在 TEXTS.en。
+  var TEXTS = {
+    zh: {
+      lang: 'zh-Hant', other: 'English', otherLang: 'en', dot: '・', comma: '、', semicolon: '；',
+      count: function (name, n) { return name + '（' + n + '）'; },
+      access: { free: '免費', partial: '摘要免費', inst: '需權限' },
+      status: { sure: '確定', guess: '推測', home: '首頁' },
+      ci: { ok: 'OK', login: '需登入', blocked: '被擋' }, ciTest: 'CI 實測：',
+      plus: function (x) { return '（＋' + x + '）'; },
+      opens: { sure: '在新分頁搜尋', guess: '開啟搜尋（網址為推測），同時複製檢索詞', home: '開啟首頁並複製檢索詞' },
+      zhFirst: '偵測到中文，建議先查', inChinese: '中文', viaProxy: '經 EZproxy', openAll: '全部開啟',
+      pasteIn: function (name) { return '已複製檢索詞，在 ' + name + ' 的搜尋框貼上（Ctrl／⌘＋V）'; },
+      copyFailed: '無法自動複製，請手動複製檢索詞',
+      typeFirst: '請先輸入檢索詞',
+      tabsBlocked: function (n) { return '瀏覽器擋下了 ' + n + ' 個分頁：請在網址列允許本網站開啟彈出式視窗，再按一次。'; },
+      openedCopied: function (n) { return '已開啟 ' + n + ' 個分頁，已複製檢索詞（部分網站需要貼上）'; },
+      openedNotCopied: function (n) { return '已開啟 ' + n + ' 個分頁；無法自動複製檢索詞'; },
+      opened: function (n) { return '已開啟 ' + n + ' 個分頁'; },
+      tabBlocked: '瀏覽器擋下了新分頁，請允許彈出式視窗',
+      nowEnglish: '已改成英文關鍵字，請確認是否符合你的主題',
+      picoEmpty: '填入至少一個概念後，這裡會出現檢索式。',
+      cinahlMh: 'MH 是 CINAHL Subject Headings，不一定和 MeSH 同名，請在 CINAHL Headings 確認；「+」代表往下展開。',
+      cinahlLimits: '篩選請在 EBSCO 左側的限制條件勾選：',
+      limitDate: function (from, to) { return '出版日期：' + (from || '不限') + '–' + (to || '今'); },
+      limitLang: '語言：', limitType: '出版類型（Publication Type）：',
+      copied: '已複製檢索式', selectYourself: '無法自動複製，請手動選取',
+      cinahlCopied: '已開啟 CINAHL 並複製檢索式；登入後沒有帶入檢索式就貼上',
+      cinahlNotCopied: '已開啟 CINAHL；無法自動複製，請手動複製檢索式',
+      plainFilled: '已填入上方搜尋框，選一個資料庫開啟',
+      check: '檢查', checkAgain: '我改好了，再測一次', noNotes: '沒有發現結構上的提醒。', pasteFirst: '先貼上你的 PubMed 檢索式',
+      proxyNone: function (names) { return '未設定：直接連線。會套用的資料庫：' + names + '。'; },
+      proxyBad: '前綴要以 https:// 開頭，目前不會套用。',
+      proxyOdd: function (names) { return '已套用到：' + names + '。提醒：EZproxy 前綴通常以 url= 結尾，請再確認。'; },
+      proxyOk: function (names) { return '✓ 已套用到：' + names + '。'; },
+      blank: '（空白）', noSaved: '還沒有已存檢索。', load: '載入', del: '刪除',
+      loaded: function (name) { return '已載入「' + name + '」'; },
+      delAsk: function (name) { return '刪除「' + name + '」？'; },
+      nothingToSave: '先輸入檢索詞或 PICO 再儲存',
+      updated: function (name) { return '已更新「' + name + '」'; },
+      saved: function (name) { return '已儲存「' + name + '」'; },
+      jsonCopied: '無法下載，已改為複製 JSON', exportFailed: '無法匯出',
+      nothingToImport: '檔案裡沒有可匯入的檢索',
+      imported: function (n, added) { return '已匯入 ' + n + ' 筆（新增 ' + added + ' 筆）'; },
+      importFailed: '匯入失敗：不是有效的 JSON 檔'
+    },
+    en: {
+      lang: 'en', other: '中文', otherLang: 'zh-Hant', dot: ' · ', comma: ', ', semicolon: '; ',
+      count: function (name, n) { return name + ' (' + n + ')'; },
+      access: { free: 'free', partial: 'free abstracts', inst: 'access needed' },
+      status: { sure: 'Confirmed', guess: 'Likely', home: 'Home page' },
+      ci: { ok: 'OK', login: 'login needed', blocked: 'blocked' }, ciTest: 'Link check: ',
+      plus: function (x) { return ' (+ ' + x + ')'; },
+      opens: { sure: 'Search in a new tab', guess: 'Open the search (the URL is our best guess) and copy the search terms', home: 'Open the home page and copy the search terms' },
+      zhFirst: 'Chinese detected: try these first', inChinese: 'in Chinese', viaProxy: 'via EZproxy', openAll: 'Open all',
+      pasteIn: function (name) { return 'Search terms copied. Paste them into the search box of ' + name + ' (Ctrl/⌘+V).'; },
+      copyFailed: 'Your browser didn’t allow copying. Copy the search terms yourself.',
+      typeFirst: 'Type your search terms first',
+      tabsBlocked: function (n) { return 'Your browser blocked ' + n + (n === 1 ? ' tab' : ' tabs') + '. Allow pop-ups for this site in the address bar, then try again.'; },
+      openedCopied: function (n) { return 'Opened ' + n + ' tabs and copied the search terms (some sites need you to paste them)'; },
+      openedNotCopied: function (n) { return 'Opened ' + n + ' tabs, but your browser didn’t allow copying the search terms'; },
+      opened: function (n) { return 'Opened ' + n + ' tabs'; },
+      tabBlocked: 'Your browser blocked the new tab. Allow pop-ups for this site.',
+      nowEnglish: 'Changed to English keywords. Check that they fit your topic.',
+      picoEmpty: 'Fill in at least one concept and the search string appears here.',
+      cinahlMh: 'MH searches CINAHL Subject Headings. They don’t always have the same name as MeSH, so look them up in CINAHL Subject Headings. “+” explodes the heading (narrower headings are included).',
+      cinahlLimits: 'Set these limits in EBSCO, on the left: ',
+      limitDate: function (from, to) { return 'Publication date: ' + (from ? from + '–' + (to || 'now') : 'up to ' + to); },
+      limitLang: 'Language: ', limitType: 'Publication Type: ',
+      copied: 'Search string copied', selectYourself: 'Your browser didn’t allow copying. Select the text and copy it yourself.',
+      cinahlCopied: 'CINAHL opened and search string copied. If the search box is empty after you log in, paste it.',
+      cinahlNotCopied: 'CINAHL opened, but your browser didn’t allow copying. Copy the search string yourself.',
+      plainFilled: 'Added to the search box at the top. Choose a database to open.',
+      check: 'Check', checkAgain: 'I’ve edited it, check again', noNotes: 'No notes on the structure.', pasteFirst: 'Paste your PubMed search string first',
+      proxyNone: function (names) { return 'Not set: databases open directly. It would apply to ' + names + '.'; },
+      proxyBad: 'The prefix must start with https://. It isn’t applied for now.',
+      proxyOdd: function (names) { return 'Applied to ' + names + '. An EZproxy prefix usually ends with url=, so please check it.'; },
+      proxyOk: function (names) { return '✓ Applied to ' + names + '.'; },
+      blank: '(empty)', noSaved: 'No saved searches yet.', load: 'Load', del: 'Delete',
+      loaded: function (name) { return 'Loaded “' + name + '”'; },
+      delAsk: function (name) { return 'Delete “' + name + '”?'; },
+      nothingToSave: 'Type search terms or fill in the PICO before you save',
+      updated: function (name) { return 'Updated “' + name + '”'; },
+      saved: function (name) { return 'Saved “' + name + '”'; },
+      jsonCopied: 'The download didn’t work, so the JSON was copied instead', exportFailed: 'The export didn’t work',
+      nothingToImport: 'There are no searches to import in this file',
+      imported: function (n, added) { return 'Imported ' + n + (n === 1 ? ' search' : ' searches') + ' (' + added + ' new)'; },
+      importFailed: 'The import didn’t work: this isn’t a valid JSON file',
+
+      // 以下的中文在 HTML 裡
+      pageTitle: 'Quick literature search | ZotMax',
+      description: 'Type your search terms once and open PubMed, CINAHL, Cochrane and other databases. PICO search string builder, off-campus access with EZproxy, saved searches.',
+      skip: 'Skip to the search terms', site: 'Website', h1: 'Quick literature search', appraisal: '📋 Appraisal form (CASP/JBI)',
+      local: 'Settings and saved searches stay on this device',
+      intro: 'Type your search terms once, then click a database to open the results in a new tab. Use PICO to build a PubMed or CINAHL search string.',
+      hSearch: 'Search terms and databases', q: 'Search terms', qPh: 'e.g. falls older adults exercise',
+      presetLbl: 'What “Open all” opens', preset: 'Databases to open at once',
+      qHint: 'Pressing Enter opens this group too: the databases with a blue border, each in its own tab. If your browser blocks them, allow pop-ups for this site.',
+      cjkNote: '<strong>Chinese detected:</strong> the Chinese-language databases are now at the top. For the international databases (PubMed, CINAHL, Cochrane…), use English keywords. You can look up standard terms in the <a href="https://www.ncbi.nlm.nih.gov/mesh/" target="_blank" rel="noopener">MeSH Database</a>.',
+      glossLead: 'Common nursing terms (hints, not a translation; check that they fit your topic):',
+      useEn: 'Search with the English terms', useZhPreset: 'Set “Open all” to Chinese-language papers',
+      legendLock: '<span class="lock">access needed</span>: your university subscribes to these. Off campus, set the EZproxy prefix; or use the campus network',
+      legendCopy: 'copies your search terms first: these sites have no reliable search URL, so paste them after the page opens (Ctrl/⌘+V)',
+      hPico: 'PICO search string builder',
+      picoLead: 'For each concept, enter synonyms (separated by commas or line breaks); MeSH headings go in their own box. OR joins the terms within a concept, AND joins the concepts. Phrases get quotation marks automatically. You can truncate with <code>*</code>, for example <code>exercis*</code>.',
+      pName: 'Who', iName: 'What is done', cName: 'Compared with (optional)', oName: 'What is measured',
+      pTerms: 'Synonyms for P', iTerms: 'Synonyms for I', cTerms: 'Synonyms for C', oTerms: 'Synonyms for O',
+      pMesh: 'MeSH headings for P', iMesh: 'MeSH headings for I', cMesh: 'MeSH headings for C', oMesh: 'MeSH headings for O',
+      pMeshPh: 'MeSH (optional), e.g. Aged', iMeshPh: 'MeSH (optional), e.g. Exercise', cMeshPh: 'MeSH (optional)', oMeshPh: 'MeSH (optional), e.g. Accidental Falls',
+      lookup: 'Look up ↗',
+      includeC: 'Include in the search string (untick it to find more papers: comparison groups are often described inconsistently)',
+      filters: 'Filters (PubMed)', year: 'Published', yFrom: 'From year', yearTo: 'to', yTo: 'To year', thisYear: 'this year',
+      language: 'Language', english: 'English', chinese: 'Chinese',
+      studyType: 'Study type', typeSr: 'Systematic review/meta-analysis', typeGl: 'Clinical guideline',
+      subjects: 'Subjects', humans: 'Leave out animal-only studies',
+      sample: 'Load an example (falls in older adults)', clear: 'Clear',
+      picoCjk: '<strong>There is Chinese in your PICO:</strong> titles and abstracts in PubMed and CINAHL are almost all in English, so enter English synonyms. For Chinese terms, use the general version in the Chinese-language databases.',
+      copy: 'Copy', runPubmed: 'Run in PubMed', runCinahl: 'Run in CINAHL',
+      pubmedNote: 'PubMed “explodes” MeSH headings by default (narrower headings are included). <code>[tiab]</code> = title/abstract.',
+      cinahlName: 'CINAHL (EBSCO)', plainName: 'General version (Google Scholar, Europe PMC, Chinese-language databases)', usePlain: 'Put in the search box',
+      plainNote: 'No field tags. Set the filters on each website. Google Scholar ignores most parentheses, so use its results only to explore.',
+      hCheck: 'Check a search string you edited',
+      checkLead: 'Paste a PubMed search string you wrote or edited. This looks only at its structure. It doesn’t change your search string or connect to PubMed.',
+      checkInput: 'PubMed search string to check', checkPh: 'e.g. (falls[tiab] OR "accidental falls"[Mesh]) AND (exercis*[tiab] OR "Exercise"[Mesh])',
+      checkMissing: 'The checker (query-check.en.js) couldn’t be loaded. Please reload the page.',
+      checkMore: 'To see how PubMed reads your search string (which terms map to MeSH, which are ignored), use “Test the Search” in the ZotMax plugin.',
+      hSaved: 'Saved searches', savedLead: 'Save the search terms and PICO, and load them again with one click.',
+      storeWarn: '<strong>This browser can’t save data</strong> (for example in a private window, or when site data is blocked). Saved searches disappear when you close the tab. Use “Export JSON” to keep them.',
+      saveName: 'Name of the search', saveNamePh: 'Name, e.g. Thesis: falls', save: 'Save', exportJson: 'Export JSON', importJson: 'Import JSON',
+      hProxy: 'Off-campus access (EZproxy)',
+      proxyLead: 'Enter your university library’s EZproxy prefix, and the databases marked “access needed” open through your university’s login. Leave it empty to connect directly (on the campus network you usually have access already).',
+      proxyLbl: 'EZproxy prefix', proxyPh: 'https://ezproxy.example.edu/login?url=', proxyHow: 'How do I find the prefix?',
+      proxyHow1: 'Fastest: ask your university library, “What is the EZproxy prefix for off-campus access to databases?”',
+      proxyHow2: 'Find it yourself: off campus, open CINAHL or UpToDate from <b>the database list on the library website</b>, log in and look at the address bar. If it looks like <code>https://(some address)/login?url=https://www.uptodate.com/…</code>, copy it from the start up to and including <code>url=</code>.',
+      proxyHow3: 'If the address changes to something like <code>www-uptodate-com.(university domain)</code>, your university only offers this kind of access and the prefix here won’t work. Open the databases from the library website.',
+      proxyPrivacy: 'This page doesn’t guess your university’s prefix or send it anywhere. It stays on this device.',
+      hStatus: 'URL formats and status (please report broken links)',
+      statusText: 'Every URL is tested with a real connection on GitHub Actions (<span id="ciDate"></span>, then again every week). <span class="st sure">Confirmed</span> = the search URL was tested and takes your search terms. <span class="st guess">Likely</span> = you have to log in first, so the results page couldn’t be tested; your search terms are copied too, so paste them if the search box is empty. <span class="st home">Home page</span> = the site has no reliable search URL; its home page opens and your search terms are copied. “Link check”: OK = there is a results page (for “Home page”, the home page opens); login needed = goes to the login page of a subscription database (expected); blocked = the site blocks automatic connections from cloud servers, so this can’t be tested automatically; it usually works in a normal browser. If a link doesn’t open or your search terms are missing, please report it on <a href="https://github.com/bobyu89/ZotMax/issues" target="_blank" rel="noopener">GitHub Issues</a>.',
+      thDb: 'Database', thStatus: 'Status', thAccess: 'Access', thUrl: 'URL that opens ({q} = search terms)',
+      footPrivacy: 'This page doesn’t send your search terms to any server of its own; it only opens the search URLs of the databases. Search syntax differs between databases: PubMed field tags don’t work in the others.',
+      footLinks: 'ZotMax · <a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/README.md" target="_blank" rel="noopener">User guide</a>'
+    }
+  };
+  var lang = global.document && /^en/i.test(global.document.documentElement.lang) ? 'en' : 'zh', t = TEXTS[lang];
+  // 資料庫、分組和組合的字：英文頁用 en 裡的，沒有就用同一個
+  function local(o, key) { return lang === 'en' && o.en && o.en[key] || o[key]; }
 
   // 常見護理詞對照：只用來提示英文關鍵字，不是翻譯
   var GLOSSARY = [
@@ -589,14 +765,14 @@ details.statuscard .body { padding: 0 18px 18px; }
     res.pubmed = pm;
 
     res.cinahl = concepts.map(cinahlConcept).join(' AND ');
-    if (yr) res.cinahlLimits.push('出版日期：' + (yr.from || '不限') + '–' + (yr.to || '今'));
-    if (langs.length) res.cinahlLimits.push('語言：' + [f.lang.en ? 'English' : '', f.lang.zh ? 'Chinese' : ''].filter(Boolean).join('、'));
+    if (yr) res.cinahlLimits.push(t.limitDate(yr.from, yr.to));
+    if (langs.length) res.cinahlLimits.push(t.limitLang + [f.lang.en ? 'English' : '', f.lang.zh ? 'Chinese' : ''].filter(Boolean).join(t.comma));
     if (types.length) {
-      var t = [];
-      if (f.types.rct) t.push('Randomized Controlled Trial');
-      if (f.types.sr) t.push('Systematic Review', 'Meta Analysis');
-      if (f.types.guideline) t.push('Practice Guidelines');
-      res.cinahlLimits.push('出版類型（Publication Type）：' + t.join('、'));
+      var pt = [];
+      if (f.types.rct) pt.push('Randomized Controlled Trial');
+      if (f.types.sr) pt.push('Systematic Review', 'Meta Analysis');
+      if (f.types.guideline) pt.push('Practice Guidelines');
+      res.cinahlLimits.push(t.limitType + pt.join(t.comma));
     }
     if (f.humans) res.cinahlLimits.push('Human');
 
@@ -657,7 +833,7 @@ details.statuscard .body { padding: 0 18px 18px; }
   }
 
   var api = {
-    GROUPS: GROUPS, SOURCES: SOURCES, PRESETS: PRESETS, GLOSSARY: GLOSSARY, KEYS: KEYS, CI_DATE: CI_DATE, CI_LABEL: CI_LABEL,
+    GROUPS: GROUPS, SOURCES: SOURCES, PRESETS: PRESETS, GLOSSARY: GLOSSARY, KEYS: KEYS, CI_DATE: CI_DATE, TEXTS: TEXTS,
     hasCJK: hasCJK, getSource: getSource, needsProxy: needsProxy, wrapProxy: wrapProxy, buildUrl: buildUrl,
     splitTerms: splitTerms, buildPico: buildPico, glossaryHints: glossaryHints,
     normalizeSaved: normalizeSaved, mergeSaved: mergeSaved,
@@ -678,16 +854,16 @@ details.statuscard .body { padding: 0 18px 18px; }
   var $ = function (id) { return doc.getElementById(id); };
   var store = makeStore();
   api.store = store;
-  // 檢索式體檢（query-check.js）；載入不到時為 null
-  var QC = global.ZBQueryCheck || null;
+  // 檢索式體檢（query-check.js，英文是 query-check.en.js）；還沒載入或載入不到時為 null
+  var QC = null;
 
   var toastTimer;
   function toast(msg) {
-    var t = $('toast');
-    t.textContent = msg;
-    t.classList.add('show');
+    var el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 3200);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 3200);
   }
   api.toast = toast;
 
@@ -723,49 +899,53 @@ details.statuscard .body { padding: 0 18px 18px; }
     return svg;
   }
 
-  // 資料庫按鈕
+  // 資料庫按鈕（換語言時重畫）
   var groupEls = {};
-  GROUPS.forEach(function (g) {
-    var box = doc.createElement('div');
-    box.className = 'group'; box.dataset.group = g.id;
-    var h = doc.createElement('h3');
-    h.innerHTML = '<span></span><span class="small"></span><span class="hl-tag">偵測到中文，建議先查</span>';
-    h.children[0].textContent = g.name; h.children[1].textContent = g.desc;
-    var grid = doc.createElement('div'); grid.className = 'dbs';
-    SOURCES.filter(function (s) { return s.group === g.id; }).forEach(function (s) {
-      var a = doc.createElement('a');
-      a.className = 'db'; a.dataset.id = s.id; a.target = '_blank'; a.rel = 'noopener';
-      var b = doc.createElement('b'); b.textContent = s.name;
-      var m = doc.createElement('span'); m.className = 'm';
-      var acc = doc.createElement('span'); acc.className = 'acc ' + s.access;
-      if (s.access === 'inst') {
-        acc.appendChild(icon('i-lock'));
-        var lk = doc.createElement('span'); lk.className = 'lock'; lk.textContent = CHIP_ACCESS.inst; acc.appendChild(lk);
-      } else acc.textContent = CHIP_ACCESS[s.access];
-      m.appendChild(acc);
-      if (s.meta) m.appendChild(doc.createTextNode('・' + s.meta));
-      a.append(b, m);
-      if (s.status !== 'sure') {
-        var cp = doc.createElement('span'); cp.className = 'cp'; cp.appendChild(icon('i-copy')); cp.setAttribute('aria-hidden', 'true');
-        a.appendChild(cp);
-      }
-      a.title = s.status === 'home' ? '開啟首頁並複製檢索詞' : s.status === 'guess' ? '開啟搜尋（網址為推測），同時複製檢索詞' : '在新分頁搜尋';
-      a.addEventListener('click', function () {
-        var q = query();
-        var r = buildUrl(s, q, proxyPrefix());
-        a.href = r.url;
-        if (r.copy) {
-          copyText(q).then(function (ok) {
-            toast(ok ? '已複製檢索詞，在 ' + s.name + ' 的搜尋框貼上（Ctrl／⌘＋V）' : '無法自動複製，請手動複製檢索詞');
-          });
-        }
-      });
-      grid.appendChild(a);
+  function renderGroups() {
+    $('groups').replaceChildren();
+    GROUPS.forEach(function (g) {
+      var box = doc.createElement('div');
+      box.className = 'group'; box.dataset.group = g.id;
+      var h = doc.createElement('h3');
+      h.innerHTML = '<span></span><span class="small"></span><span class="hl-tag"></span>';
+      h.children[0].textContent = local(g, 'name'); h.children[1].textContent = local(g, 'desc'); h.children[2].textContent = t.zhFirst;
+      var grid = doc.createElement('div'); grid.className = 'dbs';
+      SOURCES.filter(function (s) { return s.group === g.id; }).forEach(function (s) { grid.appendChild(dbLink(s)); });
+      box.append(h, grid);
+      groupEls[g.id] = box;
+      $('groups').appendChild(box);
     });
-    box.append(h, grid);
-    groupEls[g.id] = box;
-    $('groups').appendChild(box);
-  });
+  }
+  function dbLink(s) {
+    var name = local(s, 'name'), meta = local(s, 'meta');
+    var a = doc.createElement('a');
+    a.className = 'db'; a.dataset.id = s.id; a.target = '_blank'; a.rel = 'noopener';
+    var b = doc.createElement('b'); b.textContent = name;
+    var m = doc.createElement('span'); m.className = 'm';
+    if (lang === 'en' && s.group === 'zh') {
+      var zh = doc.createElement('span'); zh.className = 'zhonly'; zh.textContent = t.inChinese; m.append(zh, t.dot);
+    }
+    var acc = doc.createElement('span'); acc.className = 'acc ' + s.access;
+    if (s.access === 'inst') {
+      acc.appendChild(icon('i-lock'));
+      var lk = doc.createElement('span'); lk.className = 'lock'; lk.textContent = t.access.inst; acc.appendChild(lk);
+    } else acc.textContent = t.access[s.access];
+    m.appendChild(acc);
+    if (meta) m.appendChild(doc.createTextNode(t.dot + meta));
+    a.append(b, m);
+    if (s.status !== 'sure') {
+      var cp = doc.createElement('span'); cp.className = 'cp'; cp.appendChild(icon('i-copy')); cp.setAttribute('aria-hidden', 'true');
+      a.appendChild(cp);
+    }
+    a.title = t.opens[s.status];
+    a.addEventListener('click', function () {
+      var q = query();
+      var r = buildUrl(s, q, proxyPrefix());
+      a.href = r.url;
+      if (r.copy) copyText(q).then(function (ok) { toast(ok ? t.pasteIn(name) : t.copyFailed); });
+    });
+    return a;
+  }
 
   function refreshLinks() {
     var q = query(), pre = proxyPrefix();
@@ -774,39 +954,39 @@ details.statuscard .body { padding: 0 18px 18px; }
       a.href = buildUrl(s, q, pre).url;
       var on = needsProxy(s) && !!wrapProxyActive(pre);
       a.classList.toggle('proxied', on);
-      if (needsProxy(s)) a.querySelector('.lock').textContent = on ? '經 EZproxy' : CHIP_ACCESS.inst;
+      if (needsProxy(s)) a.querySelector('.lock').textContent = on ? t.viaProxy : t.access.inst;
     });
   }
   function wrapProxyActive(pre) { return pre && /^https?:\/\//i.test(pre); }
 
   // 一次開啟的組合
   var presetSel = $('preset');
-  PRESETS.forEach(function (p) {
-    var o = doc.createElement('option'); o.value = p.id; o.textContent = p.name + '（' + p.ids.length + '）';
-    presetSel.appendChild(o);
-  });
+  PRESETS.forEach(function (p) { var o = doc.createElement('option'); o.value = p.id; presetSel.appendChild(o); });
+  function renderPresets() {
+    PRESETS.forEach(function (p, i) { presetSel.options[i].textContent = t.count(local(p, 'name'), local(p, 'ids').length); });
+  }
   var savedPreset = store.get(KEYS.preset);
   if (savedPreset && PRESETS.some(function (p) { return p.id === savedPreset; })) presetSel.value = savedPreset;
   function currentPreset() { return PRESETS.filter(function (p) { return p.id === presetSel.value; })[0] || PRESETS[0]; }
   function markPreset() {
-    var ids = currentPreset().ids;
+    var ids = local(currentPreset(), 'ids');
     doc.querySelectorAll('a.db').forEach(function (a) { a.classList.toggle('in-preset', ids.indexOf(a.dataset.id) !== -1); });
-    $('openAllBtn').textContent = '全部開啟（' + ids.length + '）';
+    $('openAllBtn').textContent = t.count(t.openAll, ids.length);
   }
   presetSel.addEventListener('change', function () { store.set(KEYS.preset, presetSel.value); markPreset(); });
 
   function openAll() {
     var q = query();
-    if (!q) { toast('請先輸入檢索詞'); qInput.focus(); return; }
-    var p = currentPreset(), pre = proxyPrefix(), needCopy = false;
-    var urls = p.ids.map(function (id) { var r = buildUrl(id, q, pre); if (r.copy) needCopy = true; return r.url; });
+    if (!q) { toast(t.typeFirst); qInput.focus(); return; }
+    var ids = local(currentPreset(), 'ids'), pre = proxyPrefix(), needCopy = false;
+    var urls = ids.map(function (id) { var r = buildUrl(id, q, pre); if (r.copy) needCopy = true; return r.url; });
     var copied = needCopy ? copyText(q) : Promise.resolve(false);
     var blocked = 0;
     urls.forEach(function (u) { if (!api.open(u)) blocked++; });
     copied.then(function (ok) {
-      if (blocked) toast('瀏覽器擋下了 ' + blocked + ' 個分頁：請在網址列允許本網站開啟彈出式視窗，再按一次。');
-      else if (needCopy) toast(ok ? '已開啟 ' + urls.length + ' 個分頁，已複製檢索詞（部分網站需要貼上）' : '已開啟 ' + urls.length + ' 個分頁；無法自動複製檢索詞');
-      else toast('已開啟 ' + urls.length + ' 個分頁');
+      if (blocked) toast(t.tabsBlocked(blocked));
+      else if (needCopy) toast(ok ? t.openedCopied(urls.length) : t.openedNotCopied(urls.length));
+      else toast(t.opened(urls.length));
     });
   }
   $('openAllBtn').addEventListener('click', openAll);
@@ -815,13 +995,13 @@ details.statuscard .body { padding: 0 18px 18px; }
   });
 
   // 中文檢索詞
-  var groupOrder = GROUPS.map(function (g) { return g.id; });
+  function groupOrder() { return lang === 'en' ? GROUPS_EN : GROUPS.map(function (g) { return g.id; }); }
   var lastCJK = null;
   function refreshCJK() {
     var q = query(), cjk = hasCJK(q);
     $('cjkNote').hidden = !cjk;
     if (cjk !== lastCJK) {
-      var order = cjk ? ['zh'].concat(groupOrder.filter(function (g) { return g !== 'zh'; })) : groupOrder;
+      var order = cjk ? ['zh'].concat(groupOrder().filter(function (g) { return g !== 'zh'; })) : groupOrder();
       order.forEach(function (g) { $('groups').appendChild(groupEls[g]); });
       groupEls.zh.classList.toggle('hl', cjk);
       lastCJK = cjk;
@@ -832,7 +1012,7 @@ details.statuscard .body { padding: 0 18px 18px; }
     hits.forEach(function (h) {
       var s = doc.createElement('span');
       s.textContent = h.zh + ' ';
-      var i = doc.createElement('i'); i.textContent = '→ ' + h.en.join('・');
+      var i = doc.createElement('i'); i.textContent = '→ ' + h.en.join(t.dot);
       s.appendChild(i); gl.appendChild(s);
     });
     $('useEnBtn').hidden = !hits.length;
@@ -844,7 +1024,7 @@ details.statuscard .body { padding: 0 18px 18px; }
     if (!hits.length) return;
     qInput.value = hits.map(function (h) { return h.en[0]; }).join(' ');
     onQuery(); qInput.focus();
-    toast('已改成英文關鍵字，請確認是否符合你的主題');
+    toast(t.nowEnglish);
   });
   $('useZhPresetBtn').addEventListener('click', function () {
     presetSel.value = 'zh'; store.set(KEYS.preset, 'zh'); markPreset(); refreshCJK();
@@ -891,22 +1071,22 @@ details.statuscard .body { padding: 0 18px 18px; }
   function renderPico() {
     var p = readPico();
     lastPico = buildPico(p);
-    setOut('out-pubmed', lastPico.pubmed, '填入至少一個概念後，這裡會出現檢索式。');
+    setOut('out-pubmed', lastPico.pubmed, t.picoEmpty);
     setOut('out-cinahl', lastPico.cinahl, '—');
     setOut('out-plain', lastPico.plain, '—');
     var notes = $('cinahlNotes'); notes.replaceChildren();
     if (lastPico.cinahl) {
-      var items = ['MH 是 CINAHL Subject Headings，不一定和 MeSH 同名，請在 CINAHL Headings 確認；「+」代表往下展開。'];
-      if (lastPico.cinahlLimits.length) items.push('篩選請在 EBSCO 左側的限制條件勾選：' + lastPico.cinahlLimits.join('；'));
-      items.forEach(function (t) { var li = doc.createElement('li'); li.textContent = t; notes.appendChild(li); });
+      var items = [t.cinahlMh];
+      if (lastPico.cinahlLimits.length) items.push(t.cinahlLimits + lastPico.cinahlLimits.join(t.semicolon));
+      items.forEach(function (x) { var li = doc.createElement('li'); li.textContent = x; notes.appendChild(li); });
     }
     var anyCJK = ['p', 'i', 'c', 'o'].some(function (k) { return hasCJK(p[k].terms) || hasCJK(p[k].mesh); });
     $('picoCjk').hidden = !anyCJK;
     ['runPubmed', 'runCinahl', 'usePlainBtn'].forEach(function (id) { $(id).disabled = !lastPico.concepts; });
     doc.querySelectorAll('[data-copy]').forEach(function (b) { b.disabled = !lastPico.concepts; });
     doc.querySelectorAll('.meshlink').forEach(function (a) {
-      var t = splitTerms(p[a.dataset.k].terms)[0];
-      a.href = buildUrl('mesh', t ? t.replace(TAG_RE, '') : '').url;
+      var first = splitTerms(p[a.dataset.k].terms)[0];
+      a.href = buildUrl('mesh', first ? first.replace(TAG_RE, '') : '').url;
     });
     renderHints(p);
   }
@@ -929,12 +1109,12 @@ details.statuscard .body { padding: 0 18px 18px; }
     b.addEventListener('click', function () {
       var text = lastPico[b.dataset.copy];
       if (!text) return;
-      copyText(text).then(function (ok) { toast(ok ? '已複製檢索式' : '無法自動複製，請手動選取'); });
+      copyText(text).then(function (ok) { toast(ok ? t.copied : t.selectYourself); });
     });
   });
   $('runPubmed').addEventListener('click', function () {
     if (!lastPico.pubmed) return;
-    if (!api.open(buildUrl('pubmed', lastPico.pubmed).url)) toast('瀏覽器擋下了新分頁，請允許彈出式視窗');
+    if (!api.open(buildUrl('pubmed', lastPico.pubmed).url)) toast(t.tabBlocked);
   });
   $('runCinahl').addEventListener('click', function () {
     if (!lastPico.cinahl) return;
@@ -942,14 +1122,14 @@ details.statuscard .body { padding: 0 18px 18px; }
     var copied = copyText(lastPico.cinahl);
     var w = api.open(r.url);
     copied.then(function (ok) {
-      toast(!w ? '瀏覽器擋下了新分頁，請允許彈出式視窗' : ok ? '已開啟 CINAHL 並複製檢索式；登入後沒有帶入檢索式就貼上' : '已開啟 CINAHL；無法自動複製，請手動複製檢索式');
+      toast(!w ? t.tabBlocked : ok ? t.cinahlCopied : t.cinahlNotCopied);
     });
   });
   $('usePlainBtn').addEventListener('click', function () {
     if (!lastPico.plain) return;
     qInput.value = lastPico.plain; onQuery();
     $('searchCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    toast('已填入上方搜尋框，選一個資料庫開啟');
+    toast(t.plainFilled);
   });
   $('sampleBtn').addEventListener('click', function () {
     writePico({
@@ -965,39 +1145,61 @@ details.statuscard .body { padding: 0 18px 18px; }
 
   // ---------- 檢查我改過的檢索式 ----------
   // 只列結構提醒（最多 3 條），不改寫、不連 PubMed；輸入框的內容只由使用者改
-  var qcInput = $('qc-input'), qcRun = $('qc-run');
+  var qcInput = $('qc-input'), qcRun = $('qc-run'), qcText = null; // qcText：上次檢查的檢索式
+  function showNotes() {
+    var ul = $('qc-notes'); ul.replaceChildren();
+    qcRun.textContent = qcText === null ? t.check : t.checkAgain;
+    if (!QC || !qcText) return [];
+    var notes = QC.lint(qcText);
+    (notes.length ? notes.map(function (n) { return n.text; }) : [t.noNotes]).forEach(function (x) {
+      var li = doc.createElement('li'); li.textContent = x; ul.appendChild(li);
+    });
+    return notes;
+  }
   function checkQuery() {
     if (!QC) return [];
-    var text = qcInput.value;
-    var ul = $('qc-notes'); ul.replaceChildren();
-    if (!text.trim()) { toast('先貼上你的 PubMed 檢索式'); qcInput.focus(); return []; }
-    var notes = QC.lint(text);
-    (notes.length ? notes.map(function (n) { return n.text; }) : ['沒有發現結構上的提醒。']).forEach(function (t) {
-      var li = doc.createElement('li'); li.textContent = t; ul.appendChild(li);
-    });
-    qcRun.textContent = '我改好了，再測一次';
-    return notes;
+    if (!qcInput.value.trim()) { $('qc-notes').replaceChildren(); if (qcText) qcText = ''; toast(t.pasteFirst); qcInput.focus(); return []; }
+    qcText = qcInput.value;
+    return showNotes();
   }
   api.checkQuery = checkQuery;
   qcRun.addEventListener('click', checkQuery);
   $('qc-pubmed').addEventListener('click', function () {
     var text = qcInput.value.trim();
-    if (!text) { toast('先貼上你的 PubMed 檢索式'); qcInput.focus(); return; }
-    if (!api.open(buildUrl('pubmed', text).url)) toast('瀏覽器擋下了新分頁，請允許彈出式視窗');
+    if (!text) { toast(t.pasteFirst); qcInput.focus(); return; }
+    if (!api.open(buildUrl('pubmed', text).url)) toast(t.tabBlocked);
   });
-  if (!QC) { $('qc-missing').hidden = false; qcRun.disabled = true; }
+  // 每種語言載入一次；載入時按鈕先停用
+  var checkers = {};
+  function loadChecker() {
+    var want = lang;
+    QC = checkers[want] || null;
+    $('qc-missing').hidden = true; qcRun.disabled = !QC;
+    if (QC) return;
+    var js = doc.createElement('script');
+    js.src = want === 'en' ? 'query-check.en.js' : 'query-check.js';
+    js.onload = function () {
+      checkers[want] = global.ZBQueryCheck || null;
+      if (want !== lang) return;
+      QC = checkers[want];
+      qcRun.disabled = !QC; $('qc-missing').hidden = !!QC;
+      renderPico(); showNotes();
+    };
+    js.onerror = function () { js.remove(); if (want === lang) $('qc-missing').hidden = false; };
+    doc.head.appendChild(js);
+  }
 
   // ---------- EZproxy ----------
   var proxyInput = $('proxy');
   proxyInput.value = store.get(KEYS.proxy) || '';
   function refreshProxy() {
     var v = proxyPrefix(), st = $('proxyState');
-    var names = SOURCES.filter(needsProxy).map(function (s) { return s.name; }).join('、');
+    var names = SOURCES.filter(needsProxy).map(function (s) { return local(s, 'name'); }).join(t.comma);
     st.className = 'pstate';
-    if (!v) { st.textContent = '未設定：直接連線。會套用的資料庫：' + names + '。'; }
-    else if (!/^https?:\/\//i.test(v)) { st.textContent = '前綴要以 https:// 開頭，目前不會套用。'; st.classList.add('bad'); }
-    else if (!/url=$/i.test(v)) { st.textContent = '已套用到：' + names + '。提醒：EZproxy 前綴通常以 url= 結尾，請再確認。'; st.classList.add('bad'); }
-    else { st.textContent = '✓ 已套用到：' + names + '。'; st.classList.add('ok'); }
+    if (!v) { st.textContent = t.proxyNone(names); }
+    else if (!/^https?:\/\//i.test(v)) { st.textContent = t.proxyBad; st.classList.add('bad'); }
+    else if (!/url=$/i.test(v)) { st.textContent = t.proxyOdd(names); st.classList.add('bad'); }
+    else { st.textContent = t.proxyOk(names); st.classList.add('ok'); }
     refreshLinks();
   }
   proxyInput.addEventListener('input', function () { store.set(KEYS.proxy, proxyPrefix()); refreshProxy(); });
@@ -1010,29 +1212,29 @@ details.statuscard .body { padding: 0 18px 18px; }
   function snippet(s) {
     if (s.query) return s.query;
     var b = s.pico ? buildPico(s.pico) : null;
-    return b && b.pubmed ? b.pubmed : '（空白）';
+    return b && b.pubmed ? b.pubmed : t.blank;
   }
   function renderSaved() {
     var ul = $('savedList'); ul.replaceChildren();
     if (!saved.length) {
       var li = doc.createElement('li'); li.className = 'empty-list'; li.style.border = '0'; li.style.padding = '0';
-      li.textContent = '還沒有已存檢索。'; ul.appendChild(li); return;
+      li.textContent = t.noSaved; ul.appendChild(li); return;
     }
     saved.forEach(function (s) {
       var li = doc.createElement('li');
       var nm = doc.createElement('span'); nm.className = 'nm'; nm.textContent = s.name;
       var sn = doc.createElement('span'); sn.className = 'sn'; sn.textContent = snippet(s);
       var row = doc.createElement('div'); row.className = 'row';
-      var load = doc.createElement('button'); load.type = 'button'; load.className = 'btn small ghost'; load.textContent = '載入';
-      var del = doc.createElement('button'); del.type = 'button'; del.className = 'btn small ghost'; del.textContent = '刪除';
+      var load = doc.createElement('button'); load.type = 'button'; load.className = 'btn small ghost'; load.textContent = t.load;
+      var del = doc.createElement('button'); del.type = 'button'; del.className = 'btn small ghost'; del.textContent = t.del;
       var when = doc.createElement('span'); when.className = 'small'; when.textContent = (s.savedAt || '').slice(0, 10);
       load.addEventListener('click', function () {
         qInput.value = s.query || ''; onQuery();
         writePico(s.pico || {});
-        toast('已載入「' + s.name + '」');
+        toast(t.loaded(s.name));
       });
       del.addEventListener('click', function () {
-        if (!global.confirm('刪除「' + s.name + '」？')) return;
+        if (!global.confirm(t.delAsk(s.name))) return;
         saved = saved.filter(function (x) { return x.id !== s.id; }); persist(); renderSaved();
       });
       row.append(load, del, when);
@@ -1041,13 +1243,13 @@ details.statuscard .body { padding: 0 18px 18px; }
   }
   $('saveBtn').addEventListener('click', function () {
     var q = query(), p = readPico(), b = buildPico(p);
-    if (!q && !b.concepts) { toast('先輸入檢索詞或 PICO 再儲存'); return; }
+    if (!q && !b.concepts) { toast(t.nothingToSave); return; }
     var name = $('saveName').value.trim() || (q || b.plain).slice(0, 40);
     var existing = saved.filter(function (s) { return s.name === name; })[0];
     var entry = { id: existing ? existing.id : 's' + Date.now().toString(36), name: name, query: q, pico: b.concepts ? p : null, savedAt: new Date().toISOString() };
     if (existing) saved = saved.map(function (s) { return s.id === existing.id ? entry : s; }); else saved.unshift(entry);
     persist(); renderSaved(); $('saveName').value = '';
-    toast(existing ? '已更新「' + name + '」' : '已儲存「' + name + '」');
+    toast(existing ? t.updated(name) : t.saved(name));
   });
   $('exportBtn').addEventListener('click', function () {
     var data = JSON.stringify({ app: 'zotero-bridge-search', version: 1, exportedAt: new Date().toISOString(), searches: saved }, null, 2);
@@ -1058,7 +1260,7 @@ details.statuscard .body { padding: 0 18px 18px; }
       doc.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     } catch (e) {
-      copyText(data).then(function (ok) { toast(ok ? '無法下載，已改為複製 JSON' : '無法匯出'); });
+      copyText(data).then(function (ok) { toast(ok ? t.jsonCopied : t.exportFailed); });
     }
   });
   $('importBtn').addEventListener('click', function () { $('importFile').click(); });
@@ -1068,35 +1270,66 @@ details.statuscard .body { padding: 0 18px 18px; }
     var input = this;
     file.text().then(function (txt) {
       var incoming = normalizeSaved(JSON.parse(txt));
-      if (!incoming.length) { toast('檔案裡沒有可匯入的檢索'); return; }
+      if (!incoming.length) { toast(t.nothingToImport); return; }
       var m = mergeSaved(saved, incoming);
       saved = m.list; persist(); renderSaved();
-      toast('已匯入 ' + incoming.length + ' 筆（新增 ' + m.added + ' 筆）');
-    }).catch(function () { toast('匯入失敗：不是有效的 JSON 檔'); })
+      toast(t.imported(incoming.length, m.added));
+    }).catch(function () { toast(t.importFailed); })
       .then(function () { input.value = ''; });
   });
 
   // ---------- 網址格式表 ----------
-  $('ciDate').textContent = CI_DATE;
-  var tb = $('statusTable').tBodies[0];
-  SOURCES.forEach(function (s) {
-    var tr = doc.createElement('tr');
-    var td1 = doc.createElement('td'); td1.textContent = s.name;
-    var td2 = doc.createElement('td'); var st = doc.createElement('span'); st.className = 'st ' + s.status; st.textContent = STATUS_LABEL[s.status]; td2.appendChild(st);
-    if (CI_LABEL[s.ci]) { var ci = doc.createElement('span'); ci.className = 'ci ' + s.ci; ci.textContent = 'CI 實測：' + CI_LABEL[s.ci]; td2.appendChild(ci); }
-    var td3 = doc.createElement('td'); td3.textContent = CHIP_ACCESS[s.access];
-    var td4 = doc.createElement('td'); var c = doc.createElement('code');
-    c.textContent = s.status === 'home' || !s.search ? s.home : s.search + (s.suffix ? '（＋' + s.suffix.trim() + '）' : '');
-    td4.appendChild(c);
-    tr.append(td1, td2, td3, td4); tb.appendChild(tr);
+  function renderStatus() {
+    $('ciDate').textContent = CI_DATE;
+    var tb = $('statusTable').tBodies[0], order = groupOrder(); tb.replaceChildren();
+    SOURCES.slice().sort(function (x, y) { return order.indexOf(x.group) - order.indexOf(y.group); }).forEach(function (s) {
+      var tr = doc.createElement('tr');
+      var td1 = doc.createElement('td'); td1.textContent = local(s, 'name');
+      var td2 = doc.createElement('td'); var st = doc.createElement('span'); st.className = 'st ' + s.status; st.textContent = t.status[s.status]; td2.appendChild(st);
+      if (t.ci[s.ci]) { var ci = doc.createElement('span'); ci.className = 'ci ' + s.ci; ci.textContent = t.ciTest + t.ci[s.ci]; td2.appendChild(ci); }
+      var td3 = doc.createElement('td'); td3.textContent = t.access[s.access];
+      var td4 = doc.createElement('td'); var c = doc.createElement('code');
+      c.textContent = s.status === 'home' || !s.search ? s.home : s.search + (s.suffix ? t.plus(s.suffix.trim()) : '');
+      td4.appendChild(c);
+      tr.append(td1, td2, td3, td4); tb.appendChild(tr);
+    });
+  }
+
+  // ---------- 語言 ----------
+  // 頁面上的中文收進 TEXTS.zh，和 TEXTS.en 同一套 key（test/search-page.test.cjs）
+  var PLACES = [
+    ['t', function (el) { return el.textContent; }, function (el, x) { el.textContent = x; }],
+    ['h', function (el) { return el.innerHTML; }, function (el, x) { el.innerHTML = x; }],
+    ['ph', function (el) { return el.placeholder; }, function (el, x) { el.placeholder = x; }],
+    ['label', function (el) { return el.getAttribute('aria-label'); }, function (el, x) { el.setAttribute('aria-label', x); }]
+  ];
+  function eachText(fn) {
+    PLACES.forEach(function (p) { doc.querySelectorAll('[data-' + p[0] + ']').forEach(function (el) { fn(el, el.dataset[p[0]], p); }); });
+  }
+  var description = doc.querySelector('meta[name="description"]');
+  eachText(function (el, key, p) { TEXTS.zh[key] = p[1](el); });
+  TEXTS.zh.pageTitle = doc.title; TEXTS.zh.description = description.content;
+
+  function render(next) {
+    lang = next; t = TEXTS[lang];
+    doc.documentElement.lang = t.lang;
+    doc.title = t.pageTitle; description.content = t.description;
+    eachText(function (el, key, p) { p[2](el, t[key]); });
+    doc.querySelectorAll('[data-page]').forEach(function (a) { a.href = a.dataset.page + '?lang=' + lang; });
+    $('lang').textContent = t.other; $('lang').lang = t.otherLang;
+    $('toast').classList.remove('show');
+    renderGroups(); renderPresets(); markPreset();
+    lastCJK = null; refreshProxy(); refreshCJK();
+    loadChecker(); renderPico(); showNotes();
+    renderSaved(); renderStatus();
+    doc.documentElement.removeAttribute('data-wait');
+  }
+  $('lang').addEventListener('click', function () {
+    render(lang === 'zh' ? 'en' : 'zh');
+    try { global.history.replaceState(null, '', '?lang=' + lang + global.location.hash); } catch (e) {}
   });
 
-  // 初始化
-  markPreset();
-  refreshProxy();
-  onQuery();
-  renderPico();
-  renderSaved();
+  render(lang);
 })(window);
 </script>
 </body>

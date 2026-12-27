@@ -1,0 +1,257 @@
+{
+ "id": "search",
+ "path": "report",
+ "minutes": 15,
+ "zh": {
+  "nav": "找文獻",
+  "title": "找到需要的文獻",
+  "result": "文獻集裡多了你從 PubMed 選的論文。檢索日誌裡有兩筆紀錄，寫著哪一天、查哪個資料庫、找到幾筆。",
+  "need": "一個文獻集（[第 1 堂](lessons.html#papers-1)）。一個你想查的問題，寫成一句話。",
+  "stuck": [
+   {
+    "q": "找到的太少，或是 0 筆。",
+    "a": "先把 O 的格子清空，再查一次。也可以在 P 和 I 多加幾個同義詞，用逗號隔開。0 筆也要記進檢索日誌。"
+   },
+   {
+    "q": "找到好幾千筆。",
+    "a": "換成更明確的詞，或在同一頁的「篩選（PubMed）」限定出版年和研究類型。用了哪些限制，記在檢索日誌的「限制條件」。"
+   },
+   {
+    "q": "按了「在 PubMed 執行」，沒有開新的分頁。",
+    "a": "瀏覽器可能擋住了。看網址列旁邊有沒有提示，選允許，再按一次。"
+   },
+   {
+    "q": "資料庫要我登入，或是看不到全文。",
+    "a": "有些資料庫和全文要用學校的權限。先從圖書館網站登入，再打開一次。在校外要怎麼連，問你們學校的圖書館。"
+   }
+  ],
+  "more": [
+   {
+    "text": "檢索日誌記什麼，怎麼匯出 PRISMA-S 草稿",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/2-search.md#檢索日誌與-prisma-s記什麼三個入口存在哪裡匯出"
+   },
+   {
+    "text": "快速搜尋的設定，和校外連線（EZproxy）",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/2-search.md#醫學文獻快速搜尋設定ezproxy自訂資料庫"
+   }
+  ]
+ },
+ "en": {
+  "nav": "Find papers",
+  "title": "Find the papers you need",
+  "result": "The papers you chose in PubMed are in your collection. Your search log has two records, with the date, the database and the number of results.",
+  "need": "A collection ([lesson 1](lessons.html#papers-1)). A question you want to look up, written as one sentence.",
+  "stuck": [
+   {
+    "q": "I find very few papers, or 0.",
+    "a": "Empty the O box and search again. You can also add more synonyms to P and I, separated by commas. Record a search with 0 results too."
+   },
+   {
+    "q": "I find thousands of papers.",
+    "a": "Use more specific words, or limit the years and the study type under **Filters (PubMed)** on the same page. Write the limits you used under **Limits** in the search log."
+   },
+   {
+    "q": "I press Run in PubMed and no new tab opens.",
+    "a": "Your browser may have blocked it. Look for a message next to the address, allow it, and press the button again."
+   },
+   {
+    "q": "The database asks me to log in, or I can’t see the full text.",
+    "a": "Some databases and full texts need your school’s access. Log in on your library’s website first, then open the database again. Ask your library how to connect from home."
+   }
+  ],
+  "more": [
+   {
+    "text": "The search log: what to record and how to export a PRISMA-S draft",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/2-search.md#search-log-and-prisma-s"
+   },
+   {
+    "text": "Quick search: settings, and access from home (EZproxy)",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/2-search.md#settings-ezproxy-and-your-own-databases"
+   }
+  ]
+ },
+ "steps": [
+  {
+   "kind": "drawing",
+   "zh": {
+    "title": "把問題拆成 P、I、O",
+    "do": "在紙上寫下三件事，每一件都換成英文：P 是誰，I 是做什麼，O 是看什麼結果。",
+    "see": "三行英文詞，每行一到三個。",
+    "aside": "PubMed 主要收英文資料，用中文詞幾乎找不到。英文詞可以從你手上論文的關鍵字找。",
+    "alt": "例子：護理系學生用 AI 提示，病人評估會做得更完整嗎？P 是 nursing students，I 是 artificial intelligence，O 是 assessment。"
+   },
+   "en": {
+    "title": "Split the question into P, I and O",
+    "do": "Write down three things in English: P is who, I is what is done, and O is what is measured.",
+    "see": "Three lines, with one to three terms each.",
+    "aside": "Add another word for the same thing if you know one. The keywords of a paper you already have can help.",
+    "alt": "An example: do AI hints help nursing students do a more complete patient assessment? P is nursing students, I is artificial intelligence, O is assessment."
+   },
+   "pictures": [
+    "search-1"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "填進檢索式產生器",
+    "do": "打開[搜尋頁的 PICO 檢索式產生器](search.html?lang=zh#picoCard)，把三行詞填進 P、I、O，用逗號隔開。",
+    "see": "往下捲，「PubMed」下面出現一串檢索式。",
+    "aside": "C（對照）先空著，摘要裡常常沒寫清楚。",
+    "alt": "P、I、O 三個格子框起來，填著英文詞。C 是空的。"
+   },
+   "en": {
+    "title": "Fill in the search string builder",
+    "do": "Open the [PICO search string builder](search.html?lang=en#picoCard) and put your terms in P, I and O, separated by commas.",
+    "see": "Scroll down. A search string is under **PubMed**.",
+    "aside": "Leave C (the comparison) empty for now. Abstracts often don’t describe it clearly.",
+    "alt": "The boxes P, I and O are framed and hold the terms. C is empty."
+   },
+   "pictures": [
+    "search-2"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "在 PubMed 執行",
+    "do": "按「**在 PubMed 執行**」。",
+    "see": "新的分頁打開 PubMed，已經查好了。",
+    "aside": "搜尋頁先不要關，第 7 步還要用。",
+    "alt": "框起來的是「在 PubMed 執行」，下面是檢索式。"
+   },
+   "en": {
+    "title": "Run in PubMed",
+    "do": "Press **Run in PubMed**.",
+    "see": "PubMed opens in a new tab, with the results.",
+    "aside": "Keep the search page open. You need it again in step 7.",
+    "alt": "Run in PubMed is framed. The search string is below it."
+   },
+   "pictures": [
+    "search-3"
+   ]
+  },
+  {
+   "kind": "drawing",
+   "zh": {
+    "title": "看結果，記下兩個數字",
+    "do": "記下找到幾筆（results）。先看題目，再打開合適的論文看摘要，記下要留的那幾篇的 PMID。",
+    "see": "你有一個筆數，和幾個 PMID。",
+    "aside": "PMID 是 PubMed 給每篇論文的編號，寫在摘要頁和結果清單裡。圖裡的論文和數字是虛構的。",
+    "alt": "示意圖：PubMed 的結果頁，框起來的是 24 results 和 PMID: 99999901。"
+   },
+   "en": {
+    "title": "Read the results and note two numbers",
+    "do": "Note how many results there are. Read the titles, open the papers that fit, read their abstracts, and note the PMID of each one you want.",
+    "see": "You have the number of results and a few PMIDs.",
+    "aside": "A PMID is PubMed’s number for a paper. You find it in the list and above the abstract. The paper and the numbers in the picture are fictional.",
+    "alt": "A drawing of a page of PubMed results. 24 results and PMID: 99999901 are framed."
+   },
+   "pictures": [
+    "search-4"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "把選好的論文放進文獻集",
+    "do": "回到 Zotero，按左邊的文獻集，按魔術棒圖示，貼上 PMID，按 Enter。",
+    "see": "論文出現在文獻集裡，題目和作者都填好了。",
+    "aside": "有幾個 PMID 就做幾次。PDF 另外放，做法跟[第 1 堂第 5 步](lessons.html#papers-5)一樣。",
+    "alt": "框起來的是魔術棒圖示，和下面填了 PMID「99999901」的格子。"
+   },
+   "en": {
+    "title": "Put the paper you chose into your collection",
+    "do": "Go back to Zotero, click your collection on the left, click the magic wand icon, paste the PMID, and press Enter (Return on a Mac).",
+    "see": "The paper is in the collection, with its title and authors filled in.",
+    "aside": "Do this for each PMID. Add the PDF the same way as in [lesson 1, step 5](lessons.html#papers-5).",
+    "alt": "The magic wand icon is framed, and below it the box with the PMID 99999901."
+   },
+   "pictures": [
+    "search-5"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "打開檢索日誌",
+    "do": "按清單上方的 ZotMax 圖示，選「**檢索**」，再選「**檢索日誌（目前分類）…**」。",
+    "see": "跳出檢索日誌，標題後面是你的文獻集名稱。",
+    "aside": "「目前分類」就是你現在選著的文獻集。",
+    "alt": "框起來的是 ZotMax 圖示、選單的「檢索」，和右邊的「檢索日誌（目前分類）…」。"
+   },
+   "en": {
+    "title": "Open the search log",
+    "do": "Click the ZotMax icon above the list of papers and choose **Searching**. Then choose **Search log (current collection)…** in the menu that opens.",
+    "see": "The search log opens, with the name of your collection.",
+    "aside": "The current collection is the one you have selected on the left.",
+    "alt": "The ZotMax icon, Searching in the menu, and Search log (current collection)… are framed."
+   },
+   "pictures": [
+    "search-6"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "記一筆",
+    "do": "按「**記一筆…**」。在「**資料庫**」填 PubMed，在「**完整檢索式**」貼上檢索式，在「**命中筆數**」填筆數，再按「**記下**」。",
+    "see": "檢索日誌多了一行，有日期、PubMed 和筆數。看完按「**關閉**」。",
+    "aside": "檢索式在搜尋頁：按 PubMed 旁邊的「**複製**」，回來按 Ctrl+V（Mac 是 ⌘V）。「命中筆數」要往下捲，其他格子不用動。系統性回顧要照 PRISMA-S 寫出每個資料庫的完整檢索式。",
+    "alt": "框起來的是資料庫「PubMed」、完整檢索式、命中筆數「24」和「記下」按鈕。"
+   },
+   "en": {
+    "title": "Record a Search",
+    "do": "Press **Record a Search…** and type PubMed under **Databases**. Paste the string under **Full search string**, type the number of results under **Number of hits**, and press **Save**.",
+    "see": "The log has a new line with the date, PubMed and the number of results. Then press **Close**.",
+    "aside": "For the string, press **Copy** next to PubMed on the search page, then Ctrl+V here (⌘V on a Mac). Scroll down for **Number of hits** and leave the other fields as they are. PRISMA-S asks systematic reviews to report the full search for every database.",
+    "alt": "Databases with PubMed, Full search string, Number of hits with 24, and the Save button are framed."
+   },
+   "pictures": [
+    "search-7"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "再查一個資料庫",
+    "do": "按 ZotMax 圖示，選「**檢索**」和「**醫學文獻快速搜尋…**」，輸入中文詞，按「**OK**」。接著選「**華藝線上圖書館（開首頁＋複製檢索詞）**」，按「**OK**」。",
+    "see": "瀏覽器打開華藝線上圖書館。詞已經複製好了，在它的搜尋框貼上，查一次，記下筆數。",
+    "aside": "每個資料庫收的期刊不一樣，所以至少查兩個。要查哪些，看老師的規定。",
+    "alt": "上面的視窗填了「護理系學生 AI 提示」。下面的清單選著華藝線上圖書館，兩個視窗的「OK」都框起來。"
+   },
+   "en": {
+    "title": "Search a second database",
+    "do": "Click the ZotMax icon, choose **Searching** and **Quick Medical Literature Search…**, type your terms with AND between them, and press **OK**. Then scroll down the list, choose **CINAHL (institutional access needed)**, and press **OK**.",
+    "see": "Your browser opens CINAHL, after your school’s login if it asks for one. Note the number of results.",
+    "aside": "The window suggests commas, but type AND in capitals: the Cochrane Library reads a comma as OR. Databases cover different journals, so search at least two. Your teacher may say which ones. No access to CINAHL? Choose **Cochrane Library**.",
+    "alt": "Above, the window with the terms nursing students AND artificial intelligence AND assessment. Below, the list with CINAHL selected. OK is framed in both."
+   },
+   "pictures": [
+    "search-8a",
+    "search-8b"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "記第二筆",
+    "do": "回到 Zotero，選「**📝 記一筆檢索日誌：華藝線上圖書館（剛開啟）**」，按「**OK**」，填「**命中筆數**」，按「**記下**」。清單又出現時，按「**Cancel**」。",
+    "see": "照第 6 步打開檢索日誌，「正式」下面有兩筆。",
+    "aside": "資料庫和檢索詞已經填好了。你在網站上改過詞的話，這裡也要改。",
+    "alt": "上面的清單第一行是「記一筆檢索日誌：華藝線上圖書館（剛開啟）」，「OK」框起來。下面的檢索日誌有兩筆：華藝線上圖書館和 PubMed。"
+   },
+   "en": {
+    "title": "Record the second search",
+    "do": "Go back to Zotero, choose **📝 Log this search: CINAHL (just opened)**, press **OK**, fill in **Number of hits**, and press **Save**. When the list comes back, press **Cancel**.",
+    "see": "Open the search log as in step 6. There are two records under **Formal**.",
+    "aside": "The database and your terms are already filled in. If you changed the terms on the website, change them here too.",
+    "alt": "Above, the first line of the list is Log this search: CINAHL (just opened), and OK is framed. Below, the search log has two records: CINAHL and PubMed."
+   },
+   "pictures": [
+    "search-9a",
+    "search-9b"
+   ]
+  }
+ ]
+}

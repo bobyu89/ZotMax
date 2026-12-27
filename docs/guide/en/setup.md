@@ -40,7 +40,7 @@ ZotMax has a complete English edition and a complete Chinese edition. One settin
   - Reading status and screening tags are understood in both languages.
   - Pages that ZotMax creates, such as the home page, topic pages, the decision log and the defense prep, have different file names in the two languages. ZotMax starts new ones and leaves the old ones where they are.
   - So choose one language before you start writing your thesis. For a clean start after a change, choose a new, empty notes folder.
-- **What is still in Chinese**: the names of Taiwan's databases, shown next to the English name, such as Airiti (華藝); the results of Chinese APA and of the Chinese record check, which only matter if you use papers in Chinese; and two pages of the ZotMax website, the quick literature search and the appraisal form.
+- **What is still in Chinese**: the names of Taiwan's databases, shown next to the English name, such as Airiti (華藝); the results of Chinese APA and of the Chinese record check, which only matter if you use papers in Chinese; and the questions in the feedback form on GitHub, which you can answer in English.
 
 ## Where notes go
 
@@ -70,6 +70,9 @@ You don't need it at the start. When you want it:
 1. Install [Obsidian](https://obsidian.md), open it and choose **Open folder as vault**.
 2. Pick “ZotMax notes” in your Documents folder. **You don't need to move anything.**
 3. At the next sync, ZotMax asks once: “Open notes in Obsidian from now on?” Choose “Yes”.
+4. Close Obsidian and open it again, once. The colours and cards of the board appear after that.
+
+Pictures of every step: [Read your notes in Obsidian](https://bobyu89.github.io/ZotMax/lessons.html?lang=en#obsidian).
 
 If you already have a vault: in the window “Get started with ZotMax”, choose **Change**, then **Change folder…**, and pick the vault. ZotMax sees that it is a vault.
 

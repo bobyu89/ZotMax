@@ -1,0 +1,259 @@
+{
+ "id": "write",
+ "path": "report",
+ "minutes": 15,
+ "zh": {
+  "nav": "寫進報告",
+  "title": "寫進報告",
+  "result": "Word 裡的一段文字。引用在句子後面，參考文獻列在最後，格式是 APA 7。用語也檢查過一次。",
+  "need": "同一個文獻集裡，兩篇論文的[證據摘記](lessons.html#read-5)，每篇至少一句。只有一篇的話，照[第 3 堂第 3 步](lessons.html#read-3)打開另一篇，用黃色劃一句，再做第 5 步和第 6 步。電腦裝好 Word，Zotero 開著。論文的[書目資料核對過](lessons.html#papers-7)。",
+  "stuck": [
+   {
+    "q": "Word 上面沒有 Zotero 分頁。",
+    "a": "關掉 Word。在 Zotero 按 ZotMax 按鈕，選最下面的「設定…」。按左邊的「引用」，往下找「文件編輯器」，按安裝 Word 增益集的按鈕。再打開 Word。還是沒有，看 Zotero 官方的[排除問題說明](https://www.zotero.org/support/word_processor_plugin_troubleshooting)（英文）。"
+   },
+   {
+    "q": "打作者的全名，找不到論文。",
+    "a": "改打題目裡的兩三個字。中文作者的姓和名在 Zotero 是分開存的，打全名可能找不到。"
+   },
+   {
+    "q": "中文文獻變成「王, 小明」這種英文格式。",
+    "a": "在 Zotero 點那篇論文，把「語言」改成 zh-TW。Word 裡要選「**APA 7 中英混排（臺灣，ZotMax）**」。再按「**Refresh**」。"
+   },
+   {
+    "q": "引用按下去，出現別的格式，不是 APA。",
+    "a": "在 Word 的 Zotero 分頁按「**Document Preferences**」，重新選樣式，按「**OK**」。已經放進去的引用會一起換。"
+   }
+  ],
+  "more": [
+   {
+    "text": "Word 的中文 APA 引用：兩個版本和限制",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/6-write.md#word-的中文-apa-引用"
+   },
+   {
+    "text": "草稿綜整健檢：它看哪些地方",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/6-write.md#草稿綜整健檢"
+   }
+  ]
+ },
+ "en": {
+  "nav": "Put it in your report",
+  "title": "Put it in your report",
+  "result": "One paragraph in Word, with citations after the sentences and an APA 7 reference list at the end. The wording has been checked once.",
+  "need": "[Evidence notes](lessons.html#read-5) from two papers in the same collection, at least one from each. Only one paper so far? Open another one as in [lesson 3, step 3](lessons.html#read-3), highlight one sentence in yellow, then do steps 5 and 6. Word on your computer, and Zotero open. The [reference details](lessons.html#papers-7) of your papers checked.",
+  "stuck": [
+   {
+    "q": "Word has no Zotero tab.",
+    "a": "Close Word. In Zotero, click the ZotMax button and choose **Settings…** at the end of the menu. Click **Cite** on the left, scroll down to **Word Processors** and click the button that installs the Word add-in. Open Word again. Still nothing? See Zotero’s [troubleshooting page](https://www.zotero.org/support/word_processor_plugin_troubleshooting)."
+   },
+   {
+    "q": "The citation window can’t find my paper.",
+    "a": "Type two or three words from the title. The paper must be in Zotero, not only on your computer as a PDF."
+   },
+   {
+    "q": "The citation isn’t in APA style.",
+    "a": "On the Zotero tab in Word, click **Document Preferences**, choose the style again and press **OK**. Citations that are already in the text change too."
+   },
+   {
+    "q": "A Chinese paper looks wrong in the list.",
+    "a": "In Zotero, set the paper’s Language field to zh-TW. In Word, choose the style **APA 7 中英混排（臺灣，ZotMax）**, then press **Refresh**."
+   }
+  ],
+  "more": [
+   {
+    "text": "Chinese APA in Word",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/6-write.md#chinese-apa-in-word"
+   },
+   {
+    "text": "Draft synthesis check: what it looks at",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/6-write.md#draft-synthesis-check"
+   }
+  ]
+ },
+ "steps": [
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "打開證據摘記",
+    "do": "在 Zotero 左邊點你的文獻集。按 ZotMax 按鈕，選「**研究專案頁…**」。往下捲到「5 閱讀與評讀」，按「**證據摘記**」。",
+    "see": "你寫過的句子排在一起，上面有作者和年份，後面有頁碼。",
+    "aside": "想再看原文，按「**回到 PDF**」。第 2 步寫完再關掉這個視窗，它可能擋住 ZotMax 按鈕。",
+    "alt": "上圖：ZotMax 按鈕和選單裡的「研究專案頁…」。下圖：專案頁的證據摘記，有兩篇論文的三句話。"
+   },
+   "en": {
+    "title": "Open your evidence notes",
+    "do": "Select your collection on the left in Zotero. Click the ZotMax button and choose **Project page…**. Scroll down to **5 Reading and appraisal** and click **Evidence notes**.",
+    "see": "The sentences you wrote are listed together, with authors, year and page number.",
+    "aside": "To see the passage again, click **Back to the PDF**. Close this window after step 2; it may cover the ZotMax button.",
+    "alt": "First: the ZotMax button and Project page… in its menu. Second: the evidence notes on the project page, three sentences from two papers."
+   },
+   "pictures": [
+    "write-1a",
+    "write-1b"
+   ]
+  },
+  {
+   "kind": "drawing",
+   "zh": {
+    "title": "在 Word 寫一段",
+    "do": "打開 Word。看著證據摘記，用自己的話寫兩三句，把幾篇論文放在一起說。",
+    "see": "一段還沒有引用的文字。",
+    "aside": "論文發現什麼就寫什麼。圖裡的例子有一個詞用得太強，第 8 步會改。",
+    "alt": "Word 的示意圖。寫著兩句話，還沒有引用。"
+   },
+   "en": {
+    "title": "Write one paragraph in Word",
+    "do": "Open Word. With your evidence notes in view, write two or three sentences in your own words that bring the papers together.",
+    "see": "A paragraph without citations.",
+    "aside": "Write what the papers found, no more. One word in our example is too strong. You’ll change it in step 8.",
+    "alt": "A drawing of Word with two sentences and no citations yet."
+   },
+   "pictures": [
+    "write-2"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "安裝中文 APA 樣式",
+    "do": "回到 Zotero。按 ZotMax 按鈕，把選單捲到最下面，選「**更多…**」，再選「**安裝 Word 中文 APA 樣式**」。",
+    "see": "畫面下方出現訊息，說「已安裝」。",
+    "aside": "只做一次。中文文獻用中文格式，英文文獻用英文的 APA 7。只引用英文文獻也裝這一個。",
+    "alt": "ZotMax 選單。框起來的是「更多…」，和右邊的「安裝 Word 中文 APA 樣式」。"
+   },
+   "en": {
+    "title": "Citing Chinese papers? Add the style",
+    "do": "Skip this step if all your papers are in English. Otherwise click the ZotMax button in Zotero, scroll to the end of the menu, and choose **More…**, then **Install the Chinese APA style for Word**.",
+    "see": "A small message at the bottom says **Installed**.",
+    "aside": "You do this once. The style’s name is in Chinese in the list: **APA 7 中英混排（臺灣，ZotMax）**. Choose it in step 4.",
+    "alt": "The end of the ZotMax menu: More…, and Install the Chinese APA style for Word in its submenu."
+   },
+   "pictures": [
+    "write-3"
+   ]
+  },
+  {
+   "kind": "drawing",
+   "zh": {
+    "title": "按 Add/Edit Citation",
+    "do": "在 Word 把游標放在第一句的句號前面。按上面的「**Zotero**」，再按「**Add/Edit Citation**」。第一次會先問樣式：選「**APA 7 中英混排（臺灣，ZotMax）**」，按「**OK**」。",
+    "see": "出現一個長條的搜尋視窗。",
+    "aside": "清單可能停在別的樣式，往上捲就看得到 APA。不要選「APA Style 7th edition」，中文的 Zotero 會把英文引用寫成「(Demo等, 2026)」。Zotero 官方說明裡的按鈕是英文，你的 Word 可能不一樣。",
+    "alt": "上圖是 Word 的示意圖，框起來的是 Zotero 分頁和 Add/Edit Citation。下圖是 Zotero 的樣式清單，選了 APA 7 中英混排（臺灣，ZotMax）。"
+   },
+   "en": {
+    "title": "Press Add/Edit Citation",
+    "do": "In Word, put the cursor before the full stop of the first sentence. Open the **Zotero** tab and press **Add/Edit Citation**. The first time, Zotero asks for a style: choose **APA Style 7th edition** and press **OK**.",
+    "see": "A long search box opens.",
+    "aside": "The list may start at another style; scroll up to find APA. If you added the Chinese style in step 3, choose that one. The button names come from Zotero’s English documentation and may differ in your Word.",
+    "alt": "First, a drawing of Word with the Zotero tab and Add/Edit Citation framed. Second, Zotero’s list of styles with APA Style 7th edition selected."
+   },
+   "pictures": [
+    "write-4a",
+    "write-4b"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "選論文，按 ✓",
+    "do": "打題目裡的兩三個字，點你要的那一篇。再按右邊的「**✓**」。",
+    "see": "句子後面出現作者和年份，像 (王小明、陳小華，2026)。",
+    "aside": "其他句子也這樣做。直接引用原文時要加頁碼：點選好的論文，再填頁碼。",
+    "alt": "Zotero 的引用視窗。上圖打了「AI 提示」，框起來的是找到的論文。下圖框起來的是「✓」。"
+   },
+   "en": {
+    "title": "Choose the paper, press ✓",
+    "do": "Type two or three words from the title and click the paper you want. Then press **✓** on the right.",
+    "see": "The authors and year appear in your sentence, like (Example & Sample, 2026).",
+    "aside": "Do the same for your other sentences. A direct quotation needs a page number too: click the paper you chose and fill it in.",
+    "alt": "Zotero’s citation window. First: “AI hints” typed, with the paper it found framed. Second: the ✓ framed."
+   },
+   "pictures": [
+    "write-5a",
+    "write-5b"
+   ]
+  },
+  {
+   "kind": "drawing",
+   "zh": {
+    "title": "放參考文獻",
+    "do": "在報告最後打「參考文獻」，換到下一行。按 Zotero 分頁的「**Add/Edit Bibliography**」。",
+    "see": "你引用過的論文自動列出來。",
+    "aside": "沒有引用的不會列進去。之後再加引用，這裡會跟著增加。",
+    "alt": "Word 的示意圖。框起來的是 Add/Edit Bibliography，下面列出兩篇參考文獻。"
+   },
+   "en": {
+    "title": "Add the reference list",
+    "do": "At the end of your report, type “References” and start a new line. On the Zotero tab, press **Add/Edit Bibliography**.",
+    "see": "The papers you cited are listed for you.",
+    "aside": "Papers you didn’t cite aren’t in the list. When you add a citation later, the list grows with it.",
+    "alt": "A drawing of Word with Add/Edit Bibliography framed and two references below."
+   },
+   "pictures": [
+    "write-6"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "檢查我的草稿",
+    "do": "在 Word 選起這一段，按 Ctrl+C（Mac 按 ⌘C）。回到 Zotero，按 ZotMax 按鈕，選「**檢查我的草稿（草稿綜整健檢）…**」。在「貼上文字」的格子貼上，按「**開始檢查**」。",
+    "see": "右下角的小視窗說「待看」幾項，還有檔案存在哪裡。",
+    "aside": "它只看寫法，不判斷內容對不對。不用 AI，草稿也不會被改。",
+    "alt": "上圖：選單裡的「檢查我的草稿（草稿綜整健檢）…」。下圖：貼上文字的格子和「開始檢查」。"
+   },
+   "en": {
+    "title": "Check my draft",
+    "do": "In Word, select the paragraph and press Ctrl+C (⌘C on a Mac). Back in Zotero, click the ZotMax button and choose **Check my draft…**. Paste into the box under **Pasted text** and press **Start Check**.",
+    "see": "A small message says how many places are **to review** and where the file is.",
+    "aside": "It looks at the shape of your writing, not at whether the content is right. It uses no AI and doesn’t change your draft.",
+    "alt": "First: Check my draft… in the menu. Second: the box for pasted text, and Start Check."
+   },
+   "pictures": [
+    "write-7a",
+    "write-7b"
+   ]
+  },
+  {
+   "kind": "drawing",
+   "zh": {
+    "title": "回答問題，改句子",
+    "do": "打開「文件」裡的「ZotMax 筆記」，依序打開 Zotero、40 寫作、草稿健檢，點兩下最新的檔案。看它問什麼，回到 Word 改那一句。",
+    "see": "改好以後再檢查一次，小視窗說「待看 0 項」。",
+    "aside": "例子把「研究證實，AI 提示能提升…」改成「看得到 AI 提示時，學生平均多完成 4 項評估」。改字時留著括號裡的引用。電腦問用什麼程式打開，選記事本（Mac 選文字編輯）。檔案裡的符號是正常的。",
+    "alt": "檢查結果的示意圖。寫著第 1 段用了「證實」，問這個用語和證據強度相不相符。"
+   },
+   "en": {
+    "title": "Answer the question, change the sentence",
+    "do": "In your Documents folder open **ZotMax notes**, then Zotero, 40 Writing, Draft checks, and double-click the newest file. Read the question, then change the sentence in Word.",
+    "see": "Check once more, and the message says **0 to review**.",
+    "aside": "Our example “AI hints are proven to improve…” became “With AI hints in sight, students completed 4 more items on average”. Keep the citation in brackets when you edit. If your computer asks which program to use, choose Notepad (TextEdit on a Mac). The extra symbols in the file are normal.",
+    "alt": "A drawing of the result. It says paragraph 1 uses “proven” and asks whether that matches the strength of the evidence."
+   },
+   "pictures": [
+    "write-8a"
+   ]
+  },
+  {
+   "kind": "drawing",
+   "zh": {
+    "title": "交出去以前，對一次",
+    "do": "拿參考文獻的每一筆，跟論文第一頁對：作者、年份、題目、期刊、卷期、頁碼、DOI。有錯就在 Zotero 改，再到 Word 按「**Refresh**」。",
+    "see": "Word 裡的引用和參考文獻一起變成對的。",
+    "aside": "直接在 Word 改，下次更新可能會被蓋掉。APA 7 的中文格式各校可能不同，照系所的規定。",
+    "alt": "Word 的示意圖。框起來的是 Refresh，下面是改好的段落和參考文獻。"
+   },
+   "en": {
+    "title": "Compare once before you hand it in",
+    "do": "Compare every reference with the first page of the paper: authors, year, title, journal, volume, issue, pages, DOI. Correct mistakes in Zotero, then press **Refresh** in Word.",
+    "see": "The citations and the list in Word are corrected together.",
+    "aside": "If you correct them only in Word, the next update may undo it. If your school has its own rules on top of APA 7, follow those.",
+    "alt": "A drawing of Word with Refresh framed, above the finished paragraph and the reference list."
+   },
+   "pictures": [
+    "write-9"
+   ]
+  }
+ ]
+}

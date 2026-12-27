@@ -358,7 +358,7 @@ If you do cite Chinese papers, the settings are in Settings → ZotMax → Sync 
 
 ## Chinese APA in Word
 
-Zotero's own APA style has only English rules, so papers written in Chinese come out wrong in Word. **Install the Chinese APA style for Word** adds two citation styles to Zotero that mix Chinese and English: one with the punctuation common in theses in Taiwan, one for the Taiwan Nurses Association's journals. English papers look the same as in the official APA style.
+Zotero's own APA style has only English rules, so papers written in Chinese come out wrong in Word. **Install the Chinese APA style for Word** adds two citation styles to Zotero that mix Chinese and English: one with the punctuation common in theses in Taiwan, one for the Taiwan Nurses Association's journals. In Word's list their names are in Chinese: choose 「APA 7 中英混排（臺灣，ZotMax）」 for a thesis, 「APA 7 中英混排（臺灣護理學會，ZotMax）」 for the journals. English papers look the same as in the official APA style.
 
 If you cite only English papers, you don't need this: choose Zotero's own “APA Style 7th edition” in Word. If you do cite Chinese papers, their Language field must be `zh-TW`, and the styles work only in Zotero's Word and LibreOffice plugins, not in Pandoc. The steps, downloads and limits are in the [Chinese guide](../6-write.md).
 

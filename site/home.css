@@ -1,4 +1,4 @@
-/* 首頁、逐步頁和老師頁共用的版面。色彩、按鈕、頁首在 zb.css；規則見 site/DESIGN.md */
+/* 逐步頁、圖解課和老師頁共用的版面。色彩、按鈕、頁首在 zb.css；規則見 site/DESIGN.md */
 
 /* 手寫字只含這幾頁標題和手寫句用到的字（site/fonts/hand.txt），不連外部網站 */
 @font-face {
@@ -132,4 +132,58 @@ footer.foot > :first-child { border-top: 1px solid var(--line); padding-top: 18p
   .mast { background: none; color: #000; } .mast a { color: #000; }
   /* 收起來的問題，印出來要有答案（文字稿不印） */
   .qa details::details-content { content-visibility: visible; block-size: auto; }
+}
+
+/* ---------- 圖解課（lessons.html）：課表和一堂課。一步的樣子跟逐步頁一樣（start.html 的 <style>，由 scripts/lessons.mjs 帶過去） ---------- */
+/* 課很多：連結排成一列，放不下就左右滑，不佔兩行 */
+.lessons .parts > div { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 0 clamp(2px, 1vw, 14px); }
+.lessons .parts > div::-webkit-scrollbar { display: none; }
+.lessons .parts a { flex: none; padding: 0 7px; }
+.lessons .parts a:first-child { margin-left: -7px; }
+.lessons .parts a:focus-visible { outline-offset: -4px; }
+.lessons .before { font-size: 15px; margin-top: 18px; justify-self: start; display: block; max-width: 40em; }
+.timetable { display: grid; gap: 40px; padding-top: 36px; }
+.track { display: grid; gap: 16px; }
+.track ol { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-l); }
+.track li { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 2px 14px; padding: 14px 16px; }
+.track li + li { border-top: 1px solid var(--line); }
+.track .n { font-family: var(--font-hand); font-weight: 700; font-size: 30px; line-height: 1.1; text-align: center; color: var(--pen); }
+.track li a { font-size: 17px; font-weight: 600; }
+/* 整列都按得到 */
+.track li a::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-m); }
+.track li a:focus-visible { outline: none; }
+.track li a:focus-visible::after { outline: 2px solid var(--pen); outline-offset: -4px; }
+.track li p { font-size: 15px; color: var(--ink-2); }
+.track li .when { grid-column: 2; font-size: 14px; }
+.mark { margin-left: 14px; padding-left: 20px; position: relative; font-weight: 600; color: var(--yes); white-space: nowrap; }
+.mark::before { content: ""; position: absolute; left: 4px; top: .22em; width: 6px; height: 11px; border: solid currentColor; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.lesson .facts { margin: 0; display: grid; gap: 6px; max-width: 46em; }
+.lesson .facts dt { font-weight: 600; } .lesson .facts dd { margin: 0; }
+.lesson .reading { margin-top: -8px; }
+.lesson .end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.done { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+@media (min-width: 640px) {
+  .track li { grid-template-columns: 34px minmax(0, 1fr) auto; padding: 16px 28px; gap: 2px 20px; }
+  /* 做完的記號在分鐘下面，每一列的分鐘才會對齊 */
+  .track li .when { grid-column: 3; text-align: right; padding-top: 3px; }
+  .mark { display: block; margin-left: 0; }
+  .lesson .facts > div { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 16px; }
+}
+@media (pointer: coarse) {
+  .lessons .mast nav { align-items: center; } .lessons .mast .brand { min-height: 44px; } .lessons .mast nav a { min-width: 44px; }
+  .lesson .reading a { min-height: 44px; display: inline-flex; align-items: center; }
+}
+@media print {
+  .lessons .mast .brand::after { content: "bobyu89.github.io/ZotMax/lessons.html"; }
+  .lessons .before, .lessons .phone, .lesson .end, .mark { display: none; }
+  .timetable { gap: 16pt; padding-top: 12pt; }
+  .track li { padding: 5pt 0; break-inside: avoid; } .track ol { border-width: 1px 0 0; border-radius: 0; }
+  .track li a { font-size: 11.5pt; text-decoration: none; } .track li p, .track li .when { font-size: 10pt; }
+  /* 一堂從新的一頁開始，可以只印一堂 */
+  .lesson { break-before: page; padding-top: 0; }
+  /* 格線裡的 details 會被切成兩頁，印的時候改成一般區塊。頁面自己的 <style> 在後面，所以選擇器要比 .part 重 */
+  .start .lesson { display: block; }
+  .start .lesson > * + * { margin-top: 10pt; }
+  main.start .lesson > h3 { margin-top: 14pt; }
+  .start .lesson > .qa, .start .lesson > .reading { margin-top: 4pt; }
 }

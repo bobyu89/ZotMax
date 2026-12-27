@@ -1,43 +1,64 @@
 // site/search.html (醫學文獻快速搜尋): URL builders, EZproxy wrapping, PICO strings, Chinese detection,
 // saved searches, the 「檢查我改過的檢索式」 box and PICO field hints, and the page wiring, loaded in jsdom.
-// The query checker (content/query-check.js, window.ZBQueryCheck) is inlined in place of <script src="query-check.js">,
-// like appraisal-page.test.cjs does with the checklist catalog.
+// The page loads the query checker itself, in its language: query-check.js is content/query-check.js, query-check.en.js
+// what scripts/site-english.mjs makes of it (both are put into site/ by pages.yml; here a resource loader hands them out).
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { JSDOM, VirtualConsole } = require("jsdom");
+const { JSDOM, ResourceLoader, VirtualConsole } = require("jsdom");
 
 const SITE = path.join(__dirname, "..", "site");
 const HTML = fs.readFileSync(path.join(SITE, "search.html"), "utf8");
 const CHECKER = path.join(__dirname, "..", "content", "query-check.js");
-const TAG = '<script src="query-check.js"></script>';
+const HAN = /[\u3000-\u303f\u30fb\u3400-\u9fff\uff00-\uffef]/;
+let english;
+const englishChecker = () => (english ||= import("../scripts/site-english.mjs").then(m => m.siteEnglish("query-check.js")));
 
-function withChecker(file) {
-	assert.ok(HTML.includes(TAG), "page loads query-check.js from the same folder");
-	if (file === null) return HTML.replace(TAG, "");
-	const src = fs.readFileSync(file, "utf8");
-	assert.ok(!src.includes("</script"), "checker can be inlined");
-	return HTML.replace(TAG, () => "<script>" + src + "</script>");
+class Files extends ResourceLoader {
+	constructor(checker, asked) { super(); this.checker = checker; this.asked = asked; }
+	fetch(url) {
+		const file = url.split("/").pop();
+		if (!url.startsWith("https://bobyu89.github.io/ZotMax/query-check")) return Promise.resolve(Buffer.from(""));
+		this.asked.push(file);
+		if (!this.checker) return Promise.reject(new Error("404"));
+		return file === "query-check.js" ? Promise.resolve(fs.readFileSync(CHECKER)) : englishChecker().then(code => Buffer.from(code));
+	}
 }
+const until = async (ok) => {
+	for (let i = 0; i < 400; i++) {
+		if (ok()) return;
+		await new Promise(r => setTimeout(r, 5));
+	}
+	assert.fail("waited too long");
+};
 
-function load({ storage = true, confirm = true, checker = CHECKER } = {}) {
+async function load({ storage = true, confirm = true, checker = true, search = "?lang=zh", languages, saved } = {}) {
 	const errors = [];
+	const asked = [];
+	const asks = [];
 	const vc = new VirtualConsole();
-	vc.on("jsdomError", e => errors.push(e.message));
-	const dom = new JSDOM(withChecker(checker), {
-		url: "https://bobyu89.github.io/ZotMax/search.html",
+	// A checker that can't be loaded is a case of its own, not a script error
+	vc.on("jsdomError", e => checker || !/query-check/.test(e.message) ? errors.push(e.message) : 0);
+	const dom = new JSDOM(HTML, {
+		url: "https://bobyu89.github.io/ZotMax/search.html" + search,
 		runScripts: "dangerously",
+		resources: new Files(checker, asked),
 		virtualConsole: vc,
 		beforeParse(win) {
-			win.confirm = () => confirm;
+			win.confirm = (text) => { asks.push(text); return confirm; };
+			if (languages) Object.defineProperty(win.navigator, "languages", { value: languages });
+			if (saved) win.localStorage.setItem("zb-search-saved-v1", JSON.stringify(saved));
 			if (!storage) Object.defineProperty(win, "localStorage", { get() { throw new Error("SecurityError"); } });
 		}
 	});
 	const win = dom.window;
 	const opened = [];
 	win.ZBSearch.open = url => { opened.push(url); return {}; };
-	return { win, doc: win.document, Z: win.ZBSearch, opened, errors };
+	const $ = id => win.document.getElementById(id);
+	const ready = () => until(() => !$("qc-run").disabled || !$("qc-missing").hidden);
+	await ready();
+	return { win, doc: win.document, $, Z: win.ZBSearch, opened, errors, asked, asks, ready };
 }
 
 // values built inside jsdom come from another realm; compare them as plain JSON
@@ -51,14 +72,14 @@ const SAMPLE = {
 	o: { terms: "falls\naccidental falls", mesh: "Accidental Falls" }
 };
 
-test("page loads without script errors and exposes window.ZBSearch", () => {
-	const { Z, errors } = load();
+test("page loads without script errors and exposes window.ZBSearch", async () => {
+	const { Z, errors } = await load();
 	deq(errors, []);
 	for (const fn of ["buildUrl", "wrapProxy", "needsProxy", "buildPico", "hasCJK", "splitTerms", "glossaryHints", "checkQuery"]) assert.equal(typeof Z[fn], "function", fn);
 });
 
-test("source list is complete and consistent", () => {
-	const { Z, doc } = load();
+test("source list is complete and consistent", async () => {
+	const { Z, doc } = await load();
 	const ids = Z.SOURCES.map(s => s.id);
 	assert.equal(new Set(ids).size, ids.length);
 	for (const want of ["pubmed", "mesh", "cochrane", "cinahl", "embase", "scholar", "europepmc", "semantic", "trip", "jbi", "ctgov", "ictrp", "uptodate", "airiti", "ndltd", "tpi", "nice", "cdc", "gguide"]) assert.ok(ids.includes(want), want);
@@ -80,8 +101,8 @@ test("source list is complete and consistent", () => {
 	for (const s of Z.SOURCES) assert.ok(comment.includes(s.status === "home" ? s.home : s.search), s.id);
 });
 
-test("URL builders: search URLs, homepage + copy, empty query", () => {
-	const { Z } = load();
+test("URL builders: search URLs, homepage + copy, empty query", async () => {
+	const { Z } = await load();
 	const q = "falls older adults";
 	const enc = encodeURIComponent(q);
 	deq(Z.buildUrl("pubmed", q), { url: `https://pubmed.ncbi.nlm.nih.gov/?term=${enc}`, copy: false });
@@ -111,8 +132,8 @@ test("URL builders: search URLs, homepage + copy, empty query", () => {
 	assert.throws(() => Z.buildUrl("nope", q));
 });
 
-test("EZproxy prefix is applied only to institution-only sources", () => {
-	const { Z } = load();
+test("EZproxy prefix is applied only to institution-only sources", async () => {
+	const { Z } = await load();
 	const pre = "https://ezproxy.example.edu/login?url=";
 	const inst = Z.SOURCES.filter(s => Z.needsProxy(s)).map(s => s.id).sort();
 	deq(inst, ["cinahl", "embase", "jbi", "uptodate"]);
@@ -130,8 +151,8 @@ test("EZproxy prefix is applied only to institution-only sources", () => {
 	assert.equal(Z.wrapProxy("https://www.embase.com/", ""), "https://www.embase.com/");
 });
 
-test("PICO builder: PubMed, CINAHL and plain strings for the falls example", () => {
-	const { Z } = load();
+test("PICO builder: PubMed, CINAHL and plain strings for the falls example", async () => {
+	const { Z } = await load();
 	const r = Z.buildPico(SAMPLE);
 	assert.equal(r.concepts, 4);
 	assert.equal(r.pubmed,
@@ -143,8 +164,8 @@ test("PICO builder: PubMed, CINAHL and plain strings for the falls example", () 
 	deq(r.cinahlLimits, []);
 });
 
-test("PICO builder: filters, optional C, tags and separators", () => {
-	const { Z } = load();
+test("PICO builder: filters, optional C, tags and separators", async () => {
+	const { Z } = await load();
 	const r = Z.buildPico({
 		...SAMPLE, includeC: false,
 		filters: { yearFrom: "2015", lang: { en: true, zh: true }, types: { rct: true, sr: true, guideline: true }, humans: true }
@@ -167,8 +188,8 @@ test("PICO builder: filters, optional C, tags and separators", () => {
 	deq(Z.buildPico({}), { pubmed: "", cinahl: "", plain: "", cinahlLimits: [], concepts: 0 });
 });
 
-test("Chinese detection and glossary hints", () => {
-	const { Z } = load();
+test("Chinese detection and glossary hints", async () => {
+	const { Z } = await load();
 	assert.equal(Z.hasCJK("跌倒預防"), true);
 	assert.equal(Z.hasCJK("falls 長者"), true);
 	assert.equal(Z.hasCJK("falls older adults"), false);
@@ -179,8 +200,8 @@ test("Chinese detection and glossary hints", () => {
 	deq(hits[1].en, ["falls", "accidental falls"]);
 });
 
-test("UI: Chinese query moves Chinese databases first; links follow the query and proxy", () => {
-	const { win, doc } = load();
+test("UI: Chinese query moves Chinese databases first; links follow the query and proxy", async () => {
+	const { win, doc } = await load();
 	const order = () => [...doc.querySelectorAll("#groups .group")].map(g => g.dataset.group);
 	deq(order(), ["en", "ebp", "zh", "trials"]);
 	assert.equal(doc.getElementById("cjkNote").hidden, true);
@@ -204,8 +225,8 @@ test("UI: Chinese query moves Chinese databases first; links follow the query an
 	assert.match(doc.getElementById("proxyState").textContent, /已套用到/);
 });
 
-test("UI: open-all opens the chosen preset, reports blocked tabs, ignores IME Enter", () => {
-	const { win, doc, Z, opened } = load();
+test("UI: open-all opens the chosen preset, reports blocked tabs, ignores IME Enter", async () => {
+	const { win, doc, Z, opened } = await load();
 	doc.getElementById("openAllBtn").click();
 	assert.equal(opened.length, 0, "no query → nothing opened");
 
@@ -230,8 +251,8 @@ test("UI: open-all opens the chosen preset, reports blocked tabs, ignores IME En
 	return new Promise(r => setTimeout(r, 0)).then(() => assert.match(doc.getElementById("toast").textContent, /擋下了 5 個分頁/));
 });
 
-test("UI: PICO outputs, run in PubMed, MeSH links", () => {
-	const { win, doc, opened } = load();
+test("UI: PICO outputs, run in PubMed, MeSH links", async () => {
+	const { win, doc, opened } = await load();
 	assert.equal(doc.getElementById("runPubmed").disabled, true);
 	doc.getElementById("sampleBtn").click();
 	const pm = doc.getElementById("out-pubmed").textContent;
@@ -250,8 +271,8 @@ test("UI: PICO outputs, run in PubMed, MeSH links", () => {
 	assert.equal(doc.getElementById("picoCjk").hidden, true);
 });
 
-test("saved searches: save, reload from storage, load, delete, import merge", () => {
-	const first = load();
+test("saved searches: save, reload from storage, load, delete, import merge", async () => {
+	const first = await load();
 	let { win, doc } = first;
 	input(win, doc.getElementById("q"), "falls older adults");
 	doc.getElementById("sampleBtn").click();
@@ -264,8 +285,7 @@ test("saved searches: save, reload from storage, load, delete, import merge", ()
 	assert.equal(stored[0].pico.o.mesh, "Accidental Falls");
 
 	// a new page in the same origin sees it, and loading restores query + PICO
-	const dom2 = new JSDOM(HTML, { url: "https://bobyu89.github.io/ZotMax/search.html", runScripts: "dangerously", beforeParse(w) { w.localStorage.setItem("zb-search-saved-v1", JSON.stringify(stored)); w.confirm = () => true; } });
-	win = dom2.window; doc = win.document;
+	({ win, doc } = await load({ saved: stored }));
 	const items = doc.querySelectorAll("#savedList li");
 	assert.equal(items.length, 1);
 	items[0].querySelector("button").click();
@@ -286,8 +306,8 @@ test("saved searches: save, reload from storage, load, delete, import merge", ()
 	deq(JSON.parse(win.localStorage.getItem("zb-search-saved-v1")), []);
 });
 
-test("works without localStorage (private mode): warns and keeps searches in memory", () => {
-	const { win, doc, errors } = load({ storage: false });
+test("works without localStorage (private mode): warns and keeps searches in memory", async () => {
+	const { win, doc, errors } = await load({ storage: false });
 	deq(errors, []);
 	assert.equal(win.ZBSearch.store.ok, false);
 	assert.equal(doc.getElementById("storeWarn").hidden, false);
@@ -299,13 +319,14 @@ test("works without localStorage (private mode): warns and keeps searches in mem
 	assert.equal(doc.querySelector("#savedList li .nm").textContent, "sleep");
 });
 
-test("the home page links to the search page", () => {
+test("the home page links to the search page", async () => {
 	const index = fs.readFileSync(path.join(SITE, "index.html"), "utf8");
-	assert.match(index, /<a [^>]*href="search\.html"[^>]*>醫學文獻快速搜尋<\/a>/);
+	assert.match(index, /<a [^>]*href="search\.html\?lang=zh"[^>]*>醫學文獻快速搜尋<\/a>/);
+	assert.match(index, /<a [^>]*href="search\.html\?lang=en"[^>]*>Quick literature search<\/a>/);
 });
 
-test("shared sources use the plugin's URLs and live-check results", () => {
-	const { Z, doc } = load();
+test("shared sources use the plugin's URLs and live-check results", async () => {
+	const { Z, doc } = await load();
 	const sl = require("../content/search-links.js");
 	const plugin = Object.fromEntries(sl.BUILTIN.map(s => [s.id, s]));
 	const pluginID = { ctgov: "clinicaltrials", tpi: "ncl-periodicals", gguide: "guideline-pdf" };
@@ -327,8 +348,8 @@ test("shared sources use the plugin's URLs and live-check results", () => {
 
 const notes = doc => [...doc.querySelectorAll("#qc-notes li")].map(li => li.textContent);
 
-test("query check box: lints the user's query, never changes it, re-test label", () => {
-	const { win, doc, Z, errors, opened } = load();
+test("query check box: lints the user's query, never changes it, re-test label", async () => {
+	const { win, doc, Z, errors, opened } = await load();
 	deq(errors, []);
 	assert.equal(typeof win.ZBQueryCheck.lint, "function");
 	const box = doc.getElementById("qcBox");
@@ -379,8 +400,8 @@ test("query check box: lints the user's query, never changes it, re-test label",
 	assert.equal(ta.value, typed);
 });
 
-test("PICO field hints: MeSH only, no truncation; plain text, empty when nothing to say", () => {
-	const { win, doc } = load();
+test("PICO field hints: MeSH only, no truncation; plain text, empty when nothing to say", async () => {
+	const { win, doc } = await load();
 	for (const k of ["p", "i", "c", "o"]) {
 		const el = doc.getElementById(k + "-hint");
 		assert.ok(el && el.classList.contains("qc-hint") && el.classList.contains("small"), k);
@@ -405,8 +426,8 @@ test("PICO field hints: MeSH only, no truncation; plain text, empty when nothing
 	for (const k of ["p", "i", "c", "o"]) assert.equal(doc.getElementById(k + "-hint").textContent, "", k);
 });
 
-test("PICO field hints: no C hint when C is left out of the query; each hint describes its field", () => {
-	const { win, doc } = load();
+test("PICO field hints: no C hint when C is left out of the query; each hint describes its field", async () => {
+	const { win, doc } = await load();
 	for (const k of ["p", "i", "c", "o"]) assert.equal(doc.getElementById(k + "-terms").getAttribute("aria-describedby"), k + "-hint", k);
 	input(win, doc.getElementById("c-mesh"), "Standard of Care");
 	assert.equal(doc.getElementById("c-hint").hidden, false);
@@ -420,8 +441,8 @@ test("PICO field hints: no C hint when C is left out of the query; each hint des
 	assert.equal(doc.getElementById("c-hint").hidden, false);
 });
 
-test("the page's own generated queries give no structure notes", () => {
-	const { win, Z } = load();
+test("the page's own generated queries give no structure notes", async () => {
+	const { win, Z } = await load();
 	const all = { yearFrom: "2015", yearTo: "2024", lang: { en: true, zh: true }, types: { rct: true, sr: true, guideline: true }, humans: true };
 	for (const p of [{ ...SAMPLE, filters: all }, { ...SAMPLE, includeC: false, filters: all }, { p: { terms: "x" } }, { p: { mesh: "Nurses" }, filters: { yearFrom: "2015" } }]) {
 		const q = Z.buildPico(p).pubmed;
@@ -429,8 +450,8 @@ test("the page's own generated queries give no structure notes", () => {
 	}
 });
 
-test("page works without query-check.js: fallback text, disabled button, no hints, no errors", () => {
-	const { win, doc, Z, errors, opened } = load({ checker: null });
+test("page works without query-check.js: fallback text, disabled button, no hints, no errors", async () => {
+	const { win, doc, Z, errors, opened } = await load({ checker: false });
 	deq(errors, []);
 	assert.equal(win.ZBQueryCheck, undefined);
 	assert.equal(doc.getElementById("qc-missing").hidden, false);
@@ -447,10 +468,181 @@ test("page works without query-check.js: fallback text, disabled button, no hint
 	assert.ok(opened.length > 0);
 });
 
-test("pages workflow copies the checker; the build copy is git-ignored", () => {
+test("pages workflow copies the checker; the build copy is git-ignored", async () => {
 	const yml = fs.readFileSync(path.join(__dirname, "..", ".github", "workflows", "pages.yml"), "utf8");
 	assert.match(yml, /- name: Copy shared query checker into site\/\n\s+run: cp content\/query-check\.js site\/query-check\.js/);
 	assert.match(yml, /paths:[\s\S]*- "content\/query-check\.js"/);
 	const ignore = fs.readFileSync(path.join(__dirname, "..", ".gitignore"), "utf8").split("\n");
 	assert.ok(ignore.includes("site/query-check.js"));
+	// and its English for ?lang=en
+	assert.match(yml, /run: npm ci[^\n]*\n[\s\S]*run: node scripts\/site-english\.mjs query-check\.js\n[\s\S]*upload-pages-artifact/);
+	assert.match(yml, /paths:[\s\S]*- "locale\/\*\*"/);
+	assert.ok(ignore.includes("site/query-check.en.js"));
+});
+
+// ---------- English ----------
+
+/** Every text a reader meets: text, placeholders, labels, tooltips, title, description (not the language button). */
+function shown(doc) {
+	const out = [doc.title, doc.querySelector('meta[name="description"]').content];
+	const walk = doc.createTreeWalker(doc.body, 4);
+	while (walk.nextNode()) {
+		const el = walk.currentNode.parentElement;
+		if (!el.closest("script, #lang") && walk.currentNode.data.trim()) out.push(walk.currentNode.data.trim());
+	}
+	for (const el of doc.body.querySelectorAll("*")) for (const a of ["placeholder", "aria-label", "title", "alt"]) if (el.hasAttribute(a)) out.push(el.getAttribute(a));
+	return out;
+}
+const noHan = (list, msg) => deq([].concat(list).filter(x => HAN.test(x)), [], msg);
+
+test("language: the address first, then the browser; each language loads its own checker", async () => {
+	for (const [search, languages, lang] of [["?lang=en", ["zh-TW"], "en"], ["?lang=zh", ["en-US"], "zh-Hant"], ["", ["zh-HK", "en"], "zh-Hant"], ["", ["fr-FR", "zh-TW"], "en"]]) {
+		const { doc, asked, errors, $ } = await load({ search, languages });
+		assert.equal(doc.documentElement.lang, lang, search + languages);
+		assert.equal(doc.documentElement.hasAttribute("data-wait"), false, "the page is shown");
+		deq(asked, [lang === "en" ? "query-check.en.js" : "query-check.js"]);
+		assert.equal($("lang").textContent, lang === "en" ? "中文" : "English");
+		deq(errors, []);
+	}
+});
+
+test("both languages have the same texts, and every mark in the page has its key", async () => {
+	const { Z, doc } = await load();
+	const shape = (o) => Object.keys(o).sort().map(k => (o[k] && typeof o[k] === "object" ? [k, shape(o[k])] : [k, typeof o[k]]));
+	deq(shape(Z.TEXTS.en), shape(Z.TEXTS.zh));
+	for (const el of doc.querySelectorAll("*")) for (const a of ["t", "h", "ph", "label"]) if (el.dataset[a]) assert.ok(Z.TEXTS.en[el.dataset[a]], el.dataset[a]);
+	// One key, one Chinese text: marks that share a key must not differ
+	const seen = {};
+	for (const [, key, text] of HTML.matchAll(/data-t="(\w+)">([^<]*)</g)) assert.equal(seen[key] ??= text, text, key);
+	// Links and tags survive the translation
+	const parts = s => (s.match(/<\w+|href="[^"]*"|class="[^"]*"|id="[^"]*"/g) || []).filter(x => !x.includes("bobyu89/ZotMax#readme") && !x.includes("docs/guide/en"));
+	for (const el of doc.querySelectorAll("[data-h]")) deq([...new Set(parts(Z.TEXTS.en[el.dataset.h]))], [...new Set(parts(Z.TEXTS.zh[el.dataset.h]))], el.dataset.h);
+});
+
+test("English page: no Chinese left, in the page, its messages and its results", async () => {
+	const { win, doc, Z, $, asks, errors, opened } = await load({ search: "?lang=en" });
+	assert.equal(doc.title, "Quick literature search | ZotMax");
+	noHan(shown(doc), "at the start");
+	const { other, ...en } = Z.TEXTS.en;
+	assert.equal(other, "中文");
+	const say = v => (typeof v === "function" ? [v(1, 0), v(3, 2), v("X", "Y"), v("", 2020)] : v && typeof v === "object" ? Object.values(v) : [v]);
+	noHan(Object.values(en).flatMap(say).map(String), "texts");
+	noHan([...Z.GROUPS, ...Z.SOURCES, ...Z.PRESETS].flatMap(o => [o.en && o.en.name || o.name || "", o.en && o.en.desc || o.desc || "", o.en && o.en.meta || o.meta || ""]), "databases");
+
+	// PICO with every filter, field hints, checker notes, proxy, saved searches
+	$("sampleBtn").click();
+	for (const id of ["lang-zh", "t-sr", "t-gl"]) $(id).click();
+	assert.match($("cinahlNotes").textContent, /Publication date: 2015–now; Language: English, Chinese; Publication Type: Randomized Controlled Trial, /);
+	input(win, $("p-terms"), "");
+	assert.match($("p-hint").textContent, /^There are MeSH headings but no free-text terms/);
+	$("qc-run").click();
+	assert.equal($("toast").textContent, "Paste your PubMed search string first");
+	$("qc-input").value = "NOT a AND b OR fal* AND c[xyz] ( AND \"x";
+	$("qc-run").click();
+	assert.equal(notes(doc).length, 3);
+	assert.equal($("qc-run").textContent, "I’ve edited it, check again");
+	for (const v of ["nope", "https://p.example.edu/", "https://p.example.edu/login?url="]) { input(win, $("proxy"), v); noHan($("proxyState").textContent, v); }
+	assert.equal($("proxyState").textContent, "✓ Applied to CINAHL, Embase, JBI EBP Database, UpToDate.");
+	input(win, $("q"), "falls");
+	$("saveBtn").click();
+	assert.equal($("toast").textContent, "Saved “falls”");
+	noHan(shown(doc), "after using it");
+
+	// Messages
+	$("openAllBtn").click();
+	await new Promise(r => setTimeout(r, 0));
+	assert.equal(opened.length, 4);
+	noHan($("toast").textContent);
+	Z.open = () => null;
+	$("openAllBtn").click();
+	await new Promise(r => setTimeout(r, 0));
+	assert.match($("toast").textContent, /^Your browser blocked 4 tabs\./);
+	doc.querySelectorAll("#savedList button")[1].click();
+	deq(asks, ["Delete “falls”?"]);
+	assert.equal($("savedList").textContent, "No saved searches yet.");
+	deq(errors, []);
+});
+
+test("English page: international databases first, the Chinese-language ones last and marked", async () => {
+	const { win, doc, $, Z } = await load({ search: "?lang=en" });
+	const order = () => [...doc.querySelectorAll("#groups .group")].map(g => g.dataset.group);
+	deq(order(), ["en", "ebp", "trials", "zh"]);
+	deq([...doc.querySelectorAll("a.db")].filter(a => /in Chinese/.test(a.textContent)).map(a => a.dataset.id), ["airiti", "ndltd", "tpi"]);
+	const rows = [...doc.querySelectorAll("#statusTable tbody tr")].map(r => r.cells[0].textContent);
+	assert.equal(rows.length, Z.SOURCES.length);
+	deq(rows.slice(-3), ["Airiti Library", "NDLTD in Taiwan", "NCL Taiwan Periodical Literature"]);
+	// The first group to open has no database in Chinese
+	assert.equal($("preset").selectedOptions[0].textContent, "Common for nursing evidence (4)");
+	deq([...doc.querySelectorAll("a.db.in-preset")].map(a => a.dataset.id), ["pubmed", "cinahl", "embase", "cochrane"]);
+	// Someone who types Chinese still gets those databases first
+	input(win, $("q"), "跌倒");
+	deq(order(), ["zh", "en", "ebp", "trials"]);
+	assert.match($("cjkNote").textContent, /Chinese detected:/);
+	$("useEnBtn").click();
+	deq(order(), ["en", "ebp", "trials", "zh"]);
+});
+
+test("the button changes the language in place: what was typed stays, everything follows, links carry it", async () => {
+	const { win, doc, $, asked, ready, errors } = await load();
+	const chinese = shown(doc);
+	input(win, $("q"), "falls");
+	input(win, $("p-mesh"), "Nurses");
+	$("qc-input").value = "a AND b OR c";
+	$("qc-run").click();
+	const zhNotes = notes(doc);
+	$("lang").click();
+	await ready();
+	assert.equal(doc.documentElement.lang, "en");
+	assert.equal(win.location.search, "?lang=en");
+	deq(["q", "p-mesh", "qc-input"].map(id => $(id).value), ["falls", "Nurses", "a AND b OR c"]);
+	assert.match(notes(doc)[0], /^AND and OR are mixed at the same level \(a AND b OR c\)/);
+	assert.match($("p-hint").textContent, /^There are MeSH headings/);
+	deq([...doc.querySelectorAll("a[href]")].filter(a => new URL(a.href).host === "bobyu89.github.io" && !a.matches(".skip, .meshlink")).map(a => a.getAttribute("href")), ["./?lang=en", "appraisal.html?lang=en"]);
+	noHan(shown(doc));
+
+	$("lang").click();
+	await ready();
+	assert.equal(win.location.search, "?lang=zh");
+	deq(notes(doc), zhNotes);
+	assert.equal(doc.querySelector(".home a").getAttribute("href"), "./?lang=zh");
+	deq(asked, ["query-check.js", "query-check.en.js"], "each checker is loaded once");
+	// Back to exactly the Chinese page
+	input(win, $("q"), ""); $("clearPicoBtn").click();
+	const now = new Set(shown(doc));
+	deq(chinese.filter(x => !now.has(x) && x !== "檢查"), []);
+	deq(errors, []);
+});
+
+test("what was saved in one language opens in the other", async () => {
+	const zh = await load();
+	zh.$("sampleBtn").click();
+	input(zh.win, zh.$("q"), "跌倒 長者");
+	input(zh.win, zh.$("p-terms"), "長者、older adults；elderly");
+	zh.$("preset").value = "zh"; zh.$("preset").dispatchEvent(new zh.win.Event("change"));
+	zh.$("saveName").value = "碩論 跌倒";
+	zh.$("saveBtn").click();
+	const stored = JSON.parse(zh.win.localStorage.getItem("zb-search-saved-v1"));
+	const pubmed = zh.$("out-pubmed").textContent;
+
+	const en = await load({ search: "?lang=en", saved: stored });
+	assert.equal(en.doc.querySelector("#savedList .nm").textContent, "碩論 跌倒");
+	en.doc.querySelector("#savedList button").click();
+	assert.equal(en.$("toast").textContent, "Loaded “碩論 跌倒”");
+	assert.equal(en.$("q").value, "跌倒 長者");
+	assert.equal(en.$("out-pubmed").textContent, pubmed);
+	assert.equal(en.$("picoCjk").hidden, false);
+	en.$("saveName").value = "Thesis";
+	en.$("saveBtn").click();
+
+	const back = await load({ saved: JSON.parse(en.win.localStorage.getItem("zb-search-saved-v1")) });
+	deq([...back.doc.querySelectorAll("#savedList .nm")].map(x => x.textContent), ["Thesis", "碩論 跌倒"]);
+	back.doc.querySelector("#savedList button").click();
+	assert.equal(back.$("out-pubmed").textContent, pubmed);
+});
+
+test("English page without its checker says so in English", async () => {
+	const { $ } = await load({ search: "?lang=en", checker: false });
+	assert.equal($("qc-missing").hidden, false);
+	assert.equal($("qc-missing").textContent, "The checker (query-check.en.js) couldn’t be loaded. Please reload the page.");
+	assert.equal($("qc-run").disabled, true);
 });

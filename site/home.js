@@ -1,4 +1,4 @@
-// 首頁、逐步頁和老師頁共用（在 <head> 載入）：先決定語言，再由頁尾的 zotmaxPage() 收掉另一種語言、換成這台電腦的
+// 首頁、逐步頁、圖解課和老師頁共用（在 <head> 載入）：先決定語言，再由頁尾的 zotmaxPage() 收掉另一種語言、換成這台電腦的
 // Zotero 下載檔、接上「複製」。沒有 JavaScript 時，兩種語言都看得到，連結也都能用。
 (function () {
   // 網址的 ?lang= 優先，再看瀏覽器；瀏覽器不是中文就用英文（和課堂練習頁一樣）
@@ -33,7 +33,10 @@
       var title = document.querySelector('title');
       title.textContent = title.dataset.en;
       // 外掛和說明連到 #install、#video、#note、#key，兩種語言都一樣
-      ['install', 'video', 'note', 'key'].forEach(function (id) {
+      // 圖解課（lessons.html）的每一堂也一樣：#read
+      var ids = ['install', 'video', 'note', 'key'];
+      document.querySelectorAll('.lesson').forEach(function (l) { ids.push(l.id.replace(/-en$/, '')); });
+      ids.forEach(function (id) {
         var section = document.getElementById(id + '-en');
         if (section) section.insertAdjacentHTML('beforebegin', '<span id="' + id + '"></span>');
       });
@@ -48,6 +51,18 @@
     document.querySelectorAll('[data-copy]').forEach(function (b) {
       b.hidden = false;
       b.addEventListener('click', function () { copy(b); });
+    });
+    // 圖解課：勾了「這堂做完了」，課表上也看得到。只記在這個瀏覽器；瀏覽器不給存，就只在關掉這一頁以前有效
+    document.querySelectorAll('input[data-lesson]').forEach(function (box) {
+      var key = 'zotmax-lesson-' + box.dataset.lesson;
+      var mark = document.querySelector('[data-mark="' + box.dataset.lesson + '"]');
+      try { box.checked = localStorage.getItem(key) === '1'; } catch (e) { /* 看得到，只是記不住 */ }
+      mark.hidden = !box.checked;
+      box.closest('label').hidden = false;
+      box.addEventListener('change', function () {
+        mark.hidden = !box.checked;
+        try { if (box.checked) localStorage.setItem(key, '1'); else localStorage.removeItem(key); } catch (e) { /* 同上 */ }
+      });
     });
     // 換語言時停在同一段；另一種語言的 #key-7 是 #key-7-en
     var other = document.querySelector('.mast .lang');

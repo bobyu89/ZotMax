@@ -6,6 +6,15 @@
 <title data-en="Step by step: install, first note, API key | ZotMax">一步一步做：安裝、第一份筆記、申請 API key｜ZotMax</title>
 <meta name="description" content="每一步都有圖：安裝 Zotero 和 ZotMax、做第一份筆記、到 OpenRouter 申請 API key 再接上 AI。Every step with a picture: install Zotero and ZotMax, make your first note, get an API key and connect AI.">
 <meta name="theme-color" content="#16233F">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ZotMax">
+<meta property="og:title" content="一步一步做：安裝、第一份筆記、申請 API key｜ZotMax">
+<meta property="og:description" content="每一步都有圖：安裝 Zotero 和 ZotMax、做第一份筆記、申請 API key。Every step with a picture.">
+<meta property="og:url" content="https://bobyu89.github.io/ZotMax/start.html">
+<meta property="og:image" content="https://bobyu89.github.io/ZotMax/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" hreflang="zh-Hant" href="https://bobyu89.github.io/ZotMax/start.html?lang=zh">
 <link rel="alternate" hreflang="en" href="https://bobyu89.github.io/ZotMax/start.html?lang=en">
 <link rel="preload" href="fonts/hand.woff2" as="font" type="font/woff2" crossorigin>
@@ -155,7 +164,7 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
           <p class="do">按「<b>下載 Zotero</b>」。按鈕會自己換成 Windows 或 Mac；不是你的電腦，就按旁邊的「<b>其他電腦</b>」。</p>
           <p class="act"><a class="btn big" data-zotero href="https://www.zotero.org/download/client/dl?channel=release&amp;platform=win-x64">下載 Zotero（<span data-os>Windows</span>）</a> <a href="https://www.zotero.org/download/">其他電腦</a></p>
           <p class="see"><span class="vh">做完會這樣：</span>瀏覽器開始下載一個安裝檔。</p>
-          <p class="aside">電腦裡已經有 Zotero 10 或 11，就跳到<a href="#install-5">第 5 步</a>。</p>
+          <p class="aside">電腦裡已經有 Zotero：按「說明」→「關於 Zotero」（Mac：左上角「Zotero」→「關於 Zotero」）看版本。10 或 11，就跳到<a href="#install-5">第 5 步</a>。比較舊，就照這裡下載，裝上去，原來的論文都會留著。</p>
         </div>
         <figure>
           <img src="img/start/install-2-zotero-zh.webp" width="480" height="258" alt="網站的第 1 步，框起來的是「下載 Zotero（Windows）」。" loading="lazy">
@@ -167,6 +176,9 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
           <p class="do">打開剛下載的檔案。Windows：按 <b lang="en">Next</b>、<b lang="en">Next</b>、<b lang="en">Install</b>，最後按 <b lang="en">Finish</b>。Mac：把 Zotero 拖到「<b>應用程式</b>」資料夾。</p>
           <p class="see"><span class="vh">做完會這樣：</span>Windows 會出現 Finish 按鈕；Mac 的「應用程式」裡會有 Zotero。</p>
           <p class="aside">找不到檔案，就打開電腦的「下載」資料夾（Mac：「下載項目」）。Windows 問要不要允許這個程式變更電腦，按「是」。以前裝過舊的 Zotero，<b lang="en">Install</b> 可能會寫 <b lang="en">Upgrade</b>，一樣按下去。</p>
+          <p class="aside">要你輸入管理員密碼，而你沒有密碼：取消那個視窗，安裝會繼續，Zotero 只裝給你自己用。</p>
+          <p class="aside">Mac 以前裝過舊的 Zotero：先按左上角「Zotero」→「結束 Zotero」，再拖。問要不要取代，按「<b>取代</b>」。</p>
+          <p class="aside">Mac 拖好以後，把那個小視窗關掉。以後都從「應用程式」打開 Zotero，不要按小視窗裡的那一個。</p>
         </div>
         <figure>
           <img src="img/start/install-3-win-zh.webp" width="480" height="332" alt="示意圖：Windows 依序按 Next、Next、Install、Finish。" loading="lazy">
@@ -182,7 +194,8 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
           <h3><span class="n">4</span> 打開 Zotero</h3>
           <p class="do">從開始功能表（Mac：應用程式）打開 Zotero。</p>
           <p class="see"><span class="vh">做完會這樣：</span>左上角有「我的文獻庫」。第一次打開是空的，這樣是對的。</p>
-          <p class="aside">Mac 問要不要打開從網路下載的 App，按「打開」。Zotero 不是中文，看下面的<a href="#stuck">卡住了？</a>。</p>
+          <p class="aside">瀏覽器可能會自己跳出 Zotero 的英文網頁，請你安裝 Connector 和註冊（Register）。現在都不用做，把那一頁關掉，回到 Zotero。</p>
+          <p class="aside">Mac 問要不要打開從網路下載的 App，按「打開」。又問能不能讓 Zotero 取用其他 App 的資料：這是要裝 Word 的引用工具，按「允許」。Zotero 不是中文，看下面的<a href="#stuck">卡住了？</a>。</p>
         </div>
         <figure>
           <img src="img/start/install-4-open-zh.webp" width="480" height="290" alt="剛打開的 Zotero，框起來的是「我的文獻庫」。" loading="lazy">
@@ -194,7 +207,7 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
           <p class="do">回到網站，按「<b>下載 ZotMax</b>」。先不要打開這個檔案。</p>
           <p class="act"><a class="btn big" href="ZotMax.xpi" download="ZotMax.xpi">下載 ZotMax</a></p>
           <p class="see"><span class="vh">做完會這樣：</span>「下載」資料夾裡多了一個 ZotMax.xpi。</p>
-          <p class="aside">瀏覽器問要不要保留，選「保留」。Firefox 說不能安裝：在按鈕上按右鍵 →「另存連結」。</p>
+          <p class="aside">瀏覽器問要不要保留，選「保留」。Edge 的「保留」在下載項目旁邊的三個點（…）裡。Firefox 說不能安裝：在按鈕上按右鍵 →「另存連結」。</p>
         </div>
         <figure>
           <img src="img/start/install-5-zotmax-zh.webp" width="480" height="258" alt="網站的第 2 步，框起來的是「下載 ZotMax」。" loading="lazy">
@@ -355,18 +368,19 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
           <h3><span class="n">9</span> 看你的筆記</h3>
           <p class="do">按面板裡的「<b>開啟筆記檔</b>」。</p>
           <p class="see"><span class="vh">做完會這樣：</span>筆記裡有書目、摘要，還有你剛才劃的那一句。</p>
-          <p class="aside">圖是用 Obsidian 打開的。它是另一個免費的筆記程式，不裝也可以。用記事本打開，會多出很多符號和英文，這樣是對的，你劃的那一句在裡面。電腦問要用什麼程式，選「記事本」（Mac：「文字編輯」）。</p>
+          <p class="aside">電腦問要用什麼程式，選「記事本」（Mac：「文字編輯」）。裡面會多出很多符號和英文，這樣是對的，往下捲就找得到你劃的那一句。新版的記事本可能會把符號排成標題和清單，也是對的。</p>
         </div>
         <figure>
-          <img src="img/start/note-9-file-zh.webp" width="480" height="384" alt="上面框起來的是面板的「開啟筆記檔」，下面是在 Obsidian 裡打開的筆記，框起來的是剛才劃的那一句。" loading="lazy">
+          <img src="img/start/note-9-notepad-zh.webp" width="480" height="453" alt="示意圖：同一份筆記用記事本打開，前面有很多符號，你劃的那一句在中間，「我的筆記」在最下面。" loading="lazy">
+          <figcaption>示意圖。用記事本打開的樣子。</figcaption>
         </figure>
         <figure>
-          <img src="img/start/note-9-notepad-zh.webp" width="480" height="453" alt="示意圖：同一份筆記用記事本打開，前面有很多符號，你劃的那一句在中間，「我的筆記」在最下面。" loading="lazy">
-          <figcaption>示意圖。同一份筆記，用記事本打開。</figcaption>
+          <img src="img/start/note-9-file-zh.webp" width="480" height="384" alt="上面框起來的是面板的「開啟筆記檔」，下面是在 Obsidian 裡打開的筆記，框起來的是剛才劃的那一句。" loading="lazy">
+          <figcaption>同一份筆記，用 Obsidian 打開。它是另一個免費的筆記程式，不裝也可以。</figcaption>
         </figure>
       </li>
     </ol>
-    <p class="finish">下一篇：把 PDF 拖進 Zotero，點兩下打開。右邊就有 ZotMax，劃線以後按「同步」。接上 AI 以後，按「同步」也會把論文送給 AI 公司。</p>
+    <p class="finish">明天要繼續：打開 Zotero 就好。ZotMax 在 Zotero 裡面，桌面上不會有它的圖示。點兩下你的論文，右邊就有 ZotMax。接下來做<a href="lessons.html?lang=zh">裝好以後的七堂課</a>：放論文、找文獻、讀、評讀，到寫進報告。</p>
   </section>
 
   <section class="part" id="key" aria-labelledby="h-key">
@@ -625,12 +639,19 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
     <h3>安裝的時候</h3>
     <div class="qa">
       <details><summary><span>ZotMax.xpi 點兩下打不開</span></summary><p>它要從 Zotero 裡面裝，照<a href="#install-6">第 6 步</a>做。</p></details>
-      <details><summary><span>瀏覽器問要不要保留</span></summary><p>選「保留」。</p></details>
+      <details><summary><span>瀏覽器問要不要保留</span></summary><p>選「保留」。Edge 看不到「保留」：把滑鼠移到那個下載項目，按旁邊的三個點（…），再按「保留」。它又問一次，就按「顯示更多」，選仍然要保留的那一個。</p></details>
       <details><summary><span>Firefox 說不能安裝</span></summary><p>在按鈕上按右鍵 →「另存連結」，再做<a href="#install-6">第 6 步</a>。</p></details>
-      <details><summary><span>Zotero 說版本不相容</span></summary><p>按「說明」→「檢查更新」，要 10 或 11。</p></details>
+      <details><summary><span>Zotero 說版本不相容</span></summary><p>按「說明」→「檢查更新」，要 10 或 11。沒有更新可以按，就重新下載 Zotero 裝上去，論文會留著。</p></details>
       <details><summary><span>裝好了，視窗沒有出現</span></summary><p>先關掉「附加元件」視窗，它可能擋在前面。還是沒有，就按文獻清單上方的 ZotMax 按鈕 <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg> →「開始使用 ZotMax…」。</p></details>
       <details><summary><span>Zotero 或 ZotMax 不是中文</span></summary><p>Zotero：按上方的 <b lang="en">Edit → Settings</b>（Mac：左上角 <b lang="en">Zotero → Settings</b>），在第一頁 <b lang="en">General</b> 找 <b lang="en">Language</b>，選「正體中文 (繁體)」，再重開 Zotero。ZotMax：按開始視窗右上角的「中文」。</p></details>
-      <details><summary><span>學校電腦不能裝程式</span></summary><p>先做<a href="classroom.html?lang=zh">課堂練習</a>，打開網頁就能做。</p></details>
+      <details><summary><span>學校或醫院的電腦不能裝程式</span></summary><p>Windows 要管理員密碼時，先按取消，Zotero 可以只裝給你自己用。還是不行，問資訊室，或換自己的電腦。也可以先做<a href="classroom.html?lang=zh">課堂練習</a>，打開網頁就能做。</p></details>
+    </div>
+    <h3>做第一份筆記的時候</h3>
+    <div class="qa">
+      <details><summary><span>「查不到這篇的書目，題名先用檔名。…」</span></summary><p>筆記已經做好了，可以繼續。先按「再查一次」。還是查不到，就在 Zotero 右邊把題名、作者和年份改對，再按「同步」。</p></details>
+      <details><summary><span>「這個檔案不是 PDF，可能是下載到網頁。…」</span></summary><p>回到期刊網站，再下載一次 PDF。點兩下打得開、看得到論文，才是對的檔案。</p></details>
+      <details><summary><span>「讀不到這個檔案。它可能搬走了，或還在雲端沒有下載到這台電腦。」</span></summary><p>先點兩下打開那個 PDF，等它下載完，再選一次。</p></details>
+      <details><summary><span>「這個資料夾不能寫入：…」</span></summary><p>按「換資料夾…」，選一個你自己的資料夾，例如桌面上新的資料夾。</p></details>
     </div>
     <h3>貼上 key 的時候</h3>
     <div class="qa">
@@ -747,7 +768,7 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
           <p class="do">Press <b>Download Zotero</b>. The button offers the file for your computer, Windows or Mac. If it is not for your computer, press <b>Other computers</b> next to it.</p>
           <p class="act"><a class="btn big" data-zotero href="https://www.zotero.org/download/client/dl?channel=release&amp;platform=win-x64">Download Zotero (<span data-os>Windows</span>)</a> <a href="https://www.zotero.org/download/">Other computers</a></p>
           <p class="see"><span class="vh">Afterwards: </span>Your browser starts to download an installer.</p>
-          <p class="aside">If you already have Zotero 10 or 11, go to <a href="#install-5-en">step 5</a>.</p>
+          <p class="aside">Already have Zotero? Choose <b>Help</b> → <b>About Zotero</b> (Mac: <b>Zotero</b> → <b>About Zotero</b>) to see the version. If it is 10 or 11, go to <a href="#install-5-en">step 5</a>. If it is older, download it here and install it over the old one. Your papers stay.</p>
         </div>
         <figure>
           <img src="img/start/install-2-zotero-en.webp" width="480" height="283" alt="Step 1 on the website, with Download Zotero (Windows) framed." loading="lazy">
@@ -759,6 +780,9 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
           <p class="do">Open the file you just downloaded. Windows: press <b>Next</b>, <b>Next</b>, <b>Install</b>, then <b>Finish</b>. Mac: drag Zotero onto the Applications folder.</p>
           <p class="see"><span class="vh">Afterwards: </span>On Windows you see a <b>Finish</b> button. On a Mac, Zotero is now in Applications.</p>
           <p class="aside">Can’t find the file? Look in your Downloads folder. If Windows asks whether this app may make changes, press <b>Yes</b>. If you had an older Zotero, the button may say <b>Upgrade</b> instead of <b>Install</b>.</p>
+          <p class="aside">If it asks for an administrator’s password and you don’t have one, cancel that window. The installation goes on, and Zotero is installed for you only.</p>
+          <p class="aside">If your Mac already has an older Zotero, quit it first: <b>Zotero</b> → <b>Quit Zotero</b>. Then drag. When asked, press <b>Replace</b>.</p>
+          <p class="aside">On a Mac, close that small window after dragging. Always open Zotero from Applications, not from the icon in the small window.</p>
         </div>
         <figure>
           <img src="img/start/install-3-win-en.webp" width="480" height="332" alt="Drawing: on Windows press Next, Next, Install, Finish." loading="lazy">
@@ -774,7 +798,8 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
           <h3><span class="n">4</span> Open Zotero</h3>
           <p class="do">Open Zotero from the Start menu (Mac: from Applications).</p>
           <p class="see"><span class="vh">Afterwards: </span>You see <b>My Library</b> at the top left. It is empty the first time, as it should be.</p>
-          <p class="aside">If your Mac asks about an app downloaded from the internet, press <b>Open</b>. If Zotero is not in English, look under <a href="#stuck-en">Stuck?</a> below.</p>
+          <p class="aside">Your browser may also open a Zotero web page that asks you to install a Connector and to register. You don’t need either now. Close that page and go back to Zotero.</p>
+          <p class="aside">If your Mac asks about an app downloaded from the internet, press <b>Open</b>. If it also asks whether Zotero may access data from other apps, press <b>Allow</b>: Zotero needs this to add its citation tool to Word. If Zotero is not in English, look under <a href="#stuck-en">Stuck?</a> below.</p>
         </div>
         <figure>
           <img src="img/start/install-4-open-en.webp" width="480" height="290" alt="Zotero just opened, with My Library framed." loading="lazy">
@@ -786,7 +811,7 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
           <p class="do">Go back to the website and press <b>Download ZotMax</b>. Don’t open the file yet.</p>
           <p class="act"><a class="btn big" href="ZotMax.xpi" download="ZotMax.xpi">Download ZotMax</a></p>
           <p class="see"><span class="vh">Afterwards: </span>ZotMax.xpi is now in your Downloads folder.</p>
-          <p class="aside">If the browser asks whether to keep it, choose <b>Keep</b>. If Firefox says it can’t be installed, right-click the button → <b>Save Link As</b>.</p>
+          <p class="aside">If the browser asks whether to keep it, choose <b>Keep</b>. In Edge, Keep is under the three dots (…) next to the download. If Firefox says it can’t be installed, right-click the button → <b>Save Link As</b>.</p>
         </div>
         <figure>
           <img src="img/start/install-5-zotmax-en.webp" width="480" height="283" alt="Step 2 on the website, with Download ZotMax framed." loading="lazy">
@@ -946,18 +971,19 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
           <h3><span class="n">9</span> See your note</h3>
           <p class="do">Press <b>Open the note file</b> in the panel.</p>
           <p class="see"><span class="vh">Afterwards: </span>The note has the reference, the abstract, and the sentence you just highlighted.</p>
-          <p class="aside">The picture shows the note in Obsidian, a separate free note program. You don’t need it. In Notepad you see many extra symbols. That is normal, and your sentence is there. If your computer asks which program to use, choose Notepad (Mac: TextEdit).</p>
+          <p class="aside">If your computer asks which program to use, choose Notepad (Mac: TextEdit). You see many extra symbols. That is normal: scroll down and you will find your sentence. A newer Notepad may turn the symbols into headings and lists. That is fine too.</p>
         </div>
         <figure>
-          <img src="img/start/note-9-file-en.webp" width="480" height="261" alt="Above, Open the note file is framed in the panel. Below, the note opened in Obsidian, with the highlighted sentence framed." loading="lazy">
+          <img src="img/start/note-9-notepad-en.webp" width="480" height="453" alt="Drawing: the same note in Notepad. There are many symbols, your highlighted sentence is in the middle, and My notes is at the very end." loading="lazy">
+          <figcaption>Drawing. The note in Notepad.</figcaption>
         </figure>
         <figure>
-          <img src="img/start/note-9-notepad-en.webp" width="480" height="453" alt="Drawing: the same note in Notepad. There are many symbols, your highlighted sentence is in the middle, and My notes is at the very end." loading="lazy">
-          <figcaption>Drawing. The same note in Notepad.</figcaption>
+          <img src="img/start/note-9-file-en.webp" width="480" height="261" alt="Above, Open the note file is framed in the panel. Below, the note opened in Obsidian, with the highlighted sentence framed." loading="lazy">
+          <figcaption>The same note in Obsidian, a separate free note program. You don’t need it.</figcaption>
         </figure>
       </li>
     </ol>
-    <p class="finish">Next paper: drag its PDF into Zotero and double-click it. ZotMax is on the right. Highlight, then press Sync. Once AI is connected, Sync also sends the paper to the AI company.</p>
+    <p class="finish">Tomorrow, just open Zotero. ZotMax is inside Zotero, so you won’t find it on your desktop. Double-click your paper and ZotMax is on the right. Go on with the <a href="lessons.html?lang=en">seven lessons for after the installation</a>: add papers, find more, read, appraise, and write your report.</p>
   </section>
 
   <section class="part" id="key-en" aria-labelledby="h-key-en">
@@ -1216,12 +1242,19 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
     <h3>While you install</h3>
     <div class="qa">
       <details><summary><span>Nothing opens when I double-click ZotMax.xpi</span></summary><p>Install it from inside Zotero, as in <a href="#install-6-en">step 6</a>.</p></details>
-      <details><summary><span>The browser asks whether to keep it</span></summary><p>Choose <b>Keep</b>.</p></details>
+      <details><summary><span>The browser asks whether to keep it</span></summary><p>Choose <b>Keep</b>. No Keep in Edge? Point at the download, press the three dots (…) next to it, then <b>Keep</b>. If it asks again, press <b>Show more</b>, then <b>Keep anyway</b>.</p></details>
       <details><summary><span>Firefox says it can’t be installed</span></summary><p>Right-click the button → <b>Save Link As</b>, then do <a href="#install-6-en">step 6</a>.</p></details>
-      <details><summary><span>Zotero says it isn’t compatible</span></summary><p>Choose <b>Help</b> → <b>Check for Updates</b>. You need version 10 or 11.</p></details>
+      <details><summary><span>Zotero says it isn’t compatible</span></summary><p>Choose <b>Help</b> → <b>Check for Updates</b>. You need version 10 or 11. No update offered? Download Zotero again and install it over the old one; your papers stay.</p></details>
       <details><summary><span>It is installed but no window appears</span></summary><p>Close the Plugins window first; it may be in front. Still nothing? Click the ZotMax button <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg> above the item list → <b>Get started with ZotMax…</b></p></details>
       <details><summary><span>Zotero or ZotMax is not in English</span></summary><p>Zotero: open the <b>Edit</b> menu, the second one, and click the last line, <b>Settings</b> (Mac: the Zotero menu → Settings). On the first page, <b>General</b>, find <b>Language</b>, choose <b>English</b> and restart Zotero. ZotMax: press <b>English</b> at the top right of its start window.</p></details>
-      <details><summary><span>I can’t install programs on this computer</span></summary><p>Do the <a href="classroom.html?lang=en">practice exercise</a> in your browser.</p></details>
+      <details><summary><span>I can’t install programs on this school or hospital computer</span></summary><p>If Windows wants an administrator’s password, cancel that window: Zotero can be installed for you only. If that doesn’t work, ask the IT department or use your own computer. You can also do the <a href="classroom.html?lang=en">practice exercise</a> in your browser.</p></details>
+    </div>
+    <h3>While you make the first note</h3>
+    <div class="qa">
+      <details><summary><span>“Zotero couldn’t find this paper’s reference, so its file name is the title for now…”</span></summary><p>The note is made, so you can go on. First press <b>Look it up again</b>. Still nothing? Correct the title, authors and year on the right in Zotero, then press <b>Sync</b>.</p></details>
+      <details><summary><span>“This file is not a PDF. You may have saved a web page instead…”</span></summary><p>Go back to the journal’s website and download the PDF again. It is the right file if a double-click opens it and you see the paper.</p></details>
+      <details><summary><span>“This file can’t be read. It may have been moved, or it is still in the cloud and not on this computer.”</span></summary><p>Double-click the PDF first and wait until it has downloaded. Then choose it again.</p></details>
+      <details><summary><span>“Can’t write to this folder: …”</span></summary><p>Press <b>Change folder…</b> and choose a folder of your own, for example a new one on the desktop.</p></details>
     </div>
     <h3>When you paste the key</h3>
     <div class="qa">

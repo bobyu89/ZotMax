@@ -110,7 +110,7 @@ code, .mono { font-size: 0.86em; background: var(--panel); padding: 1px 6px; bor
 @media (max-width: 560px) { .pagehead { grid-template-columns: minmax(0, 1fr); } }
 .pagehead h1 { font-family: var(--font-hand); font-weight: 700; font-size: 30px; line-height: 1.25; margin: 0; letter-spacing: .02em; }
 .pagehead p { color: var(--ink-2); font-size: 15px; max-width: 60ch; flex-basis: 100%; }
-.pagehead .local { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.pagehead .local { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--ink-2); }
 
 .shell { max-width: 1120px; margin: 0 auto; padding: 12px var(--gutter) 64px; display: grid; gap: 20px; }
 

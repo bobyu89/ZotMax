@@ -11,7 +11,7 @@
 - [Getting started](setup.md): your first note, language, where notes go (your Documents folder, Obsidian or Notion), connecting AI, AI websites without an API key, the standard settings and the feature switches, and where everything is
 - [Project page, home page and topic pages](project-page.md): how far each stage is and what to do next, the overview pages in your notes folder, the folder structure, planets and islands, the synonym list and concept notes
 
-For pictures of the installation, or of getting an API key, see [Step by step](https://bobyu89.github.io/ZotMax/start.html?lang=en). Teachers: use the [page for teachers](https://bobyu89.github.io/ZotMax/teach.html?lang=en) to install ZotMax with a class, and the [practice exercise](classroom.md) for a lesson.
+For pictures of the installation, or of getting an API key, see [Step by step](https://bobyu89.github.io/ZotMax/start.html?lang=en). After that, seven [illustrated lessons](https://bobyu89.github.io/ZotMax/lessons.html?lang=en) go from adding papers to writing your report. Teachers: use the [page for teachers](https://bobyu89.github.io/ZotMax/teach.html?lang=en) to install ZotMax with a class, and the [practice exercise](classroom.md) for a lesson.
 
 ## The six stages of a study
 
@@ -34,7 +34,7 @@ Every page starts with the main point. Then it tells you where the commands are,
 - [Sync your notes with GitHub](sync-github.md): one notes folder on two computers
 - [Changelog](changelog.md): what changed in each version
 
-Some things exist in Chinese only: the names of Taiwan's databases, and two pages of the website (quick search and appraisal form). You don't need these pages: everything on them is also in the plugin or in this guide. The [home page](https://bobyu89.github.io/ZotMax/?lang=en), the page for teachers and the [practice exercise](https://bobyu89.github.io/ZotMax/classroom.html?lang=en) are in English too.
+The website is in English too: the [home page](https://bobyu89.github.io/ZotMax/?lang=en), [Step by step](https://bobyu89.github.io/ZotMax/start.html?lang=en), the [lessons](https://bobyu89.github.io/ZotMax/lessons.html?lang=en), the [page for teachers](https://bobyu89.github.io/ZotMax/teach.html?lang=en), the [practice exercise](https://bobyu89.github.io/ZotMax/classroom.html?lang=en), the [quick search](https://bobyu89.github.io/ZotMax/search.html?lang=en) and the [appraisal form](https://bobyu89.github.io/ZotMax/appraisal.html?lang=en). In the plugin, the names of Taiwan's databases are in English with the Chinese name in brackets. The feedback form on GitHub has its questions in Chinese only; you can answer in English.
 
 ## Three principles
 

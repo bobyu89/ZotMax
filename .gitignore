@@ -3,7 +3,11 @@ node_modules/
 !dist/
 # Build copy of content/appraisal-tools.js for GitHub Pages (made by .github/workflows/pages.yml)
 site/appraisal-tools.js
+# Its English copy for ?lang=en (made there too, by scripts/site-english.mjs)
+site/appraisal-tools.en.js
 # Build copy of content/query-check.js for GitHub Pages (made by .github/workflows/pages.yml)
 site/query-check.js
+# Its English copy for ?lang=en (made there too, by scripts/site-english.mjs)
+site/query-check.en.js
 # Build copy of dist/zotero-bridge-<version>.xpi for GitHub Pages (made by .github/workflows/pages.yml)
 site/ZotMax.xpi

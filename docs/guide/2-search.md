@@ -52,7 +52,7 @@
 
 - **引文追蹤**（預設開啟）：從納入研究用 [OpenAlex](https://openalex.org)（免費；API key 選填）往回查參考文獻、往前查引用它的文獻，去重後列成 Obsidian 勾選清單與 CSV；**只列候選，不自動匯入**，勾選的再一鍵匯入。每次追蹤記成第 n 輪，下一輪可以只用新納入的研究當種子。→ 工具列「2 檢索」的「引文追蹤 ▸」、分類右鍵 → **ZotMax：引文追蹤**
 
-- **網頁版搜尋**：[bobyu89.github.io/ZotMax/search.html](https://bobyu89.github.io/ZotMax/search.html)，不用 Zotero、手機也能用，含 PICO 檢索式產生器和「檢查我改過的檢索式」。
+- **網頁版搜尋**：[bobyu89.github.io/ZotMax/search.html](https://bobyu89.github.io/ZotMax/search.html?lang=zh)，不用 Zotero、手機也能用，含 PICO 檢索式產生器和「檢查我改過的檢索式」。
 
 ## 醫學文獻快速搜尋：四個入口的細節與範例
 
@@ -217,7 +217,7 @@ PRISMA 2020 要求報告「其他方法」找到的文獻，最常見的就是�
 
 ## 網頁版醫學文獻快速搜尋
 
-[bobyu89.github.io/ZotMax/search.html](https://bobyu89.github.io/ZotMax/search.html)：輸入一次檢索詞，按資料庫就在新分頁開；「全部開啟」一次開一組（護理實證常用、免費資源、中文文獻、臨床指引、臨床試驗登錄）。
+[bobyu89.github.io/ZotMax/search.html](https://bobyu89.github.io/ZotMax/search.html?lang=zh)（中英文都有，右上角換語言）：輸入一次檢索詞，按資料庫就在新分頁開；「全部開啟」一次開一組（護理實證常用、免費資源、中文文獻、臨床指引、臨床試驗登錄）。
 
 - **PICO 檢索式產生器**：P、I、C（選填）、O 各填同義詞與 MeSH，產生 PubMed 版（`[tiab]`／`[Mesh]`，可加出版年、語言、RCT／系統性回顧／指引、排除只有動物的研究）、CINAHL 版（`TI`／`AB`／`MH "…+"`）和一般版，一鍵複製或「在 PubMed 執行」。
 - **PICO 欄位提示**：P、I、C、O 各欄下面有一行文字提示，例如「有 MeSH 但沒有自由詞」（剛收錄、還沒標 MeSH 的新文獻會找不到）、「可以考慮截字」（nurs* 同時找 nurse、nursing）。C 沒放進檢索式時不提示。
