@@ -5,43 +5,60 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title data-en="ZotMax | A Zotero plugin that turns your highlights into notes">ZotMax｜把劃線整理成筆記的 Zotero 外掛</title>
 <meta name="description" content="你在 PDF 劃線，ZotMax 把書目、摘要和劃線整理成一份筆記。三步安裝，不用註冊，也不用付費。You highlight in the PDF; ZotMax puts the reference, the abstract and your highlights into one note.">
-<meta name="theme-color" content="#16233F">
+<meta name="theme-color" content="#060609">
 <link rel="alternate" hreflang="zh-Hant" href="https://bobyu89.github.io/ZotMax/?lang=zh">
 <link rel="alternate" hreflang="en" href="https://bobyu89.github.io/ZotMax/?lang=en">
-<link rel="preload" href="fonts/hand.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="zb.css">
-<link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="landing.css">
+<link rel="icon" href="img/zotmax.svg" type="image/svg+xml">
 <!-- 語言和作業系統，都在畫出來之前決定，不會閃一下。沒有 JavaScript 時，兩種語言一前一後都看得到。 -->
 <script src="home.js"></script>
 </head>
 <body>
 
-<!-- ==================== 中文 ==================== -->
 <div class="zh" id="zh" lang="zh-Hant">
 <a class="skip" href="#install">跳到安裝步驟</a>
 <header class="mast">
   <div class="mast-in">
-    <a class="brand" href="?lang=zh"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg>ZotMax</a>
-    <nav aria-label="網站">
-      <a href="#install">安裝</a>
+    <a class="brand" href="?lang=zh" aria-label="ZotMax"><img src="img/zotmax.svg" width="33" height="33" alt="ZotMax 標誌" aria-hidden="true">ZotMax</a>
+    <nav id="nav" aria-label="主要導覽">
+      <a href="#video">新手教學</a>
+      <a href="#tools">研究工具</a>
       <a href="teach.html?lang=zh">給老師</a>
-      <a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/README.md">使用說明</a>
+      <a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/README.md">使用說明<svg class="i i-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
     </nav>
-    <a class="lang" href="?lang=en#en" hreflang="en" lang="en">English</a>
+    <div class="utilities">
+      <a class="lang" href="?lang=en#en" hreflang="en" lang="en" aria-label="English"><svg class="i i-globe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3q-8 9 0 18 8-9 0-18"/></svg>EN</a>
+      <a class="pill compact" href="#install">安裝 ZotMax<svg class="i i-get" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+      <button class="menu" type="button" hidden aria-expanded="false" aria-controls="nav" aria-label="選單"><svg class="i i-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18M3 16h18"/></svg></button>
+    </div>
   </div>
 </header>
 
 <main>
-  <section class="hero" aria-labelledby="h-top">
-    <div class="pitch">
-      <h1 id="h-top">雜事交班給它，<br>找文獻和寫作<br>留給你。</h1>
-      <p class="lede">你在 PDF 劃線，ZotMax 把書目、摘要和劃線整理成一份筆記。</p>
-      <p class="go">
-        <a class="btn ghost big" href="#video">▶ 看 75 秒影片</a>
-        <a class="btn big" href="#install">開始安裝</a>
-      </p>
+  <div class="story">
+    <div class="sky">
+      <div class="poster" aria-hidden="true"></div>
+      <canvas aria-hidden="true"></canvas>
+      <button class="motion" type="button" hidden data-play="播放動畫" data-stop="暫停動畫"><svg class="i i-pause" viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="3" d="M9 6v12m6-12v12"/></svg><svg class="i i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 10 7-10 7z" fill="currentColor" stroke="none"/></svg></button>
     </div>
-    <figure class="handover">
+    <section class="hero wrap" aria-labelledby="h-top">
+      <div class="pitch">
+        <p class="kick"><span></span>ZOTERO 10 / 11 文獻筆記外掛</p>
+        <h1 id="h-top">從一段劃線，<br>到一份筆記。</h1>
+        <p class="lead">在 Zotero 讀 PDF，劃下重要的句子。<br>ZotMax 把書目、摘要和劃線整理成筆記。</p>
+        <div class="go">
+          <a class="pill" href="#install" data-practice="classroom.html?lang=zh" data-label="免安裝練習">開始安裝</a>
+          <a class="watch" href="#video"><span><svg class="i i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 10 7-10 7z" fill="currentColor" stroke="none"/></svg></span>看示範影片</a>
+        </div>
+      </div>
+      <a class="explore" href="#example"><span><svg class="i i-down" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></span>探索 ZotMax</a>
+    </section>
+    <section class="example wrap" id="example" aria-labelledby="h-example">
+      <div class="example-in">
+        <p class="kick"><span></span>筆記預覽</p>
+        <h2 id="h-example">讀到什麼，<br>你又怎麼想？</h2>
+        <p class="intro">按一下同步，把原文和出處放在一起。再留一句自己的問題，下次讀到這裡就能接著想。</p>
+        <figure class="handover">
       <div class="note-sheet">
         <div class="by-tool">
           <p class="who">ZotMax 整理的</p>
@@ -57,21 +74,41 @@
       </div>
       <figcaption>示意圖。這篇研究是虛構的。</figcaption>
     </figure>
-  </section>
+        <a class="text-link" href="classroom.html?lang=zh">免安裝，試做一份筆記<svg class="i i-right" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+      </div>
+    </section>
+  </div>
 
-  <section class="video" id="video" aria-labelledby="h-video">
-    <h2 id="h-video">75 秒看懂 ZotMax</h2>
-    <video controls preload="none" width="1280" height="720" poster="video/intro-zh.webp" aria-labelledby="h-video"><source src="video/intro-zh.mp4" type="video/mp4"></video>
+  <section class="video block wrap" id="video" aria-labelledby="h-learn">
+    <div class="block-head">
+      <div><p class="kick"><span></span>學習中心</p><h2 id="h-learn">新手教學</h2></div>
+      <a class="text-link" href="start.html?lang=zh">全部圖文教學<svg class="i i-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+    </div>
+    <div class="tutorials">
+      <div class="film">
+        <video controls playsinline preload="none" width="1280" height="720" poster="video/intro-zh.webp" aria-labelledby="h-video"><source src="video/intro-zh.mp4" type="video/mp4"></video>
     <details class="more"><summary>影片文字稿</summary><div class="body">
       <p>讀過的論文，兩個禮拜後，還記得多少？ZotMax 裝在 Zotero 裡。在 PDF 選一句，按一個顏色，再按「同步」。它把書目、摘要和你的劃線，整理成一份筆記。讀懂和寫作，還是你的事。</p>
       <p>安裝分三步。第一步，下載 Zotero，打開檔案，把它裝好。第二步，下載 ZotMax。這個檔案先不要打開。第三步，打開 Zotero，按「工具」、「附加元件」。Mac 的選單，在螢幕最上面。按右上角的齒輪，選 <span lang="en">Install Plugin From File</span>。選剛剛下載的檔案，按「開啟」。</p>
       <p>ZotMax 的視窗會自己打開。按「選一篇 PDF」，選你的論文。等一下，最多 30 秒，第一份筆記就做好了。接著按「打開 PDF」，劃一句，再按「同步」。之後每一篇都一樣。AI、Obsidian、Notion，想用的時候再接。</p>
     </div></details>
+      </div>
+      <div>
+        <h3 id="h-video">約 75 秒看懂 ZotMax</h3>
+        <p class="intro">從選取 PDF 到同步劃線，跟著影片試做一次。</p>
+        <ol class="lessons">
+          <li><a href="start.html?lang=zh#install"><span class="lesson-title">安裝 Zotero 與 ZotMax</span><small>圖解與影片</small><svg class="i i-right" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></li>
+          <li><a href="start.html?lang=zh#note"><span class="lesson-title">做出第一份文獻筆記</span><small>逐步圖解</small><svg class="i i-right" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></li>
+          <li><a href="start.html?lang=zh#key"><span class="lesson-title">選用 AI，接上 OpenRouter</span><small>選用教學</small><svg class="i i-right" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></li>
+          <!-- Add future lessons in tutorials.js. Keep the core walkthrough available without JavaScript. -->
+        </ol>
+      </div>
+    </div>
   </section>
-
-  <section class="install" id="install" aria-labelledby="h-install">
+  <section class="install block wrap" id="install" aria-labelledby="h-install">
     <div class="sec-head">
-      <h2 id="h-install">三步開始</h2>
+      <p class="kick"><span></span>快速安裝</p>
+    <h2 id="h-install">三步開始</h2>
       <p>做出第一份筆記，不用註冊，也不用付費。</p>
       <p class="phone note warn"><span>安裝要在電腦上做。請在電腦打開 <b>bobyu89.github.io/ZotMax</b>。手機可以先做<a href="classroom.html?lang=zh">課堂練習</a>。</span></p>
     </div>
@@ -107,7 +144,25 @@
     <p class="finish">看到「<b>選一篇論文，做成第一份筆記</b>」就裝好了，接下來照那個視窗做。</p>
   </section>
 
-  <section class="stuck" aria-labelledby="h-stuck">
+  <section id="tools" class="block wrap tools" aria-labelledby="tools-title">
+    <p class="kick"><span></span>免安裝</p>
+    <h2 id="tools-title">研究工具</h2>
+    <div class="tool-grid">
+      <article><span class="art"><svg class="i i-write" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 3a2 2 0 0 1 3 3L9 18l-5 2 2-5ZM15 6l3 3M13 21h8"/></svg></span><h3><a href="classroom.html?lang=zh">課堂練習</a><svg class="i i-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></h3><p>讀兩篇虛構的研究，寫下你敢說到哪裡。</p></article>
+      <article><span class="art"><svg class="i i-search" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></span><h3><a href="search.html">醫學文獻快速搜尋</a><svg class="i i-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></h3><p>把 PICO 帶到 PubMed、CINAHL、華藝等資料庫。</p></article>
+      <article><span class="art"><svg class="i i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H5v17h14V4h-3M8 3h8v4H8zm0 11 3 3 5-6"/></svg></span><h3><a href="appraisal.html">文獻評讀表</a><svg class="i i-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></h3><p>用 CASP、JBI 逐題評讀，多篇一起比較。</p></article>
+    </div>
+    <details class="extras">
+      <summary>接上 Obsidian、AI 或其他筆記工具</summary>
+      <ul>
+        <li><a href="start.html?lang=zh#key">接上 AI</a><span>先讀一遍，寫出初稿，你回原文核對。申請 API key，每一步都有圖。</span></li>
+        <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/setup.md#用-obsidian">用 Obsidian</a><span>打開同一個筆記資料夾，不用搬檔案。</span></li>
+        <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/setup.md#用-notion">用 Notion</a><span>每篇文獻一頁，可以排序和篩選。</span></li>
+      </ul>
+    </details>
+  </section>
+  <section class="stuck block wrap" aria-labelledby="h-stuck">
+    <p class="kick"><span></span>常見問題</p>
     <h2 id="h-stuck">卡住了？</h2>
     <div class="qa">
       <details><summary>ZotMax.xpi 點兩下打不開</summary><p>它要從 Zotero 裡面裝，照第 3 步做。</p></details>
@@ -119,59 +174,63 @@
       <details><summary>申請 key、貼上 key 或寫初稿時卡住</summary><p>找跟你螢幕上一樣的那句話：<a href="start.html?lang=zh#stuck">申請 key 的「卡住了？」</a>。</p></details>
     </div>
   </section>
-
-  <section class="more-links" aria-labelledby="h-later">
-    <div>
-      <h2 id="h-later">裝好以後，想用再接</h2>
-      <ul>
-        <li><a href="start.html?lang=zh#key">接上 AI</a><span>先讀一遍，寫出初稿，你回原文核對。申請 API key，每一步都有圖。</span></li>
-        <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/setup.md#用-obsidian">用 Obsidian</a><span>打開同一個筆記資料夾，不用搬檔案。</span></li>
-        <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/setup.md#用-notion">用 Notion</a><span>每篇文獻一頁，可以排序和篩選。</span></li>
-      </ul>
-    </div>
-    <div>
-      <h2>不用安裝的網頁</h2>
-      <ul>
-        <li><a href="classroom.html?lang=zh">課堂練習</a><span>讀兩篇虛構的研究，寫下你敢說到哪裡。</span></li>
-        <li><a href="search.html">醫學文獻快速搜尋</a><span>把 PICO 帶到 PubMed、CINAHL、華藝等資料庫。</span></li>
-        <li><a href="appraisal.html">文獻評讀表</a><span>用 CASP、JBI 逐題評讀，多篇一起比較。</span></li>
-      </ul>
-    </div>
-  </section>
 </main>
 
 <footer class="foot">
-  <p><a href="https://github.com/bobyu89/ZotMax/issues/new?template=bug.yml">回報問題</a> · <a href="https://github.com/bobyu89/ZotMax/issues/new?template=feedback.yml">試用回饋</a>（公開的，請不要寫病人資料）</p>
+  <div class="wrap">
+    <a class="brand" href="#zh" aria-label="ZotMax"><img src="img/zotmax.svg" width="33" height="33" alt="ZotMax 標誌" aria-hidden="true">ZotMax</a>
+    <div>
+      <p><a href="https://github.com/bobyu89/ZotMax/issues/new?template=bug.yml">回報問題</a> · <a href="https://github.com/bobyu89/ZotMax/issues/new?template=feedback.yml">試用回饋</a>（公開的，請不要寫病人資料）</p>
   <p><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/changelog.md">版本紀錄</a> · <a href="https://github.com/bobyu89/ZotMax">原始碼</a> · 每次改程式都在真的 Zotero 10 和 11 上測試（<a href="https://github.com/bobyu89/ZotMax/actions/workflows/e2e.yml">紀錄</a>）</p>
+    </div>
+  </div>
 </footer>
 </div>
 
-<!-- ==================== English ==================== -->
 <div class="en" id="en" lang="en">
-<a class="skip" href="#install">Skip to the installation steps</a>
+<a class="skip" href="#install-en">Skip to the installation steps</a>
 <header class="mast">
   <div class="mast-in">
-    <a class="brand" href="?lang=en"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg>ZotMax</a>
-    <nav aria-label="Website">
-      <a href="#install-en">Install</a>
+    <a class="brand" href="?lang=en" aria-label="ZotMax"><img src="img/zotmax.svg" width="33" height="33" alt="ZotMax logo" aria-hidden="true">ZotMax</a>
+    <nav id="nav-en" aria-label="Main navigation">
+      <a href="#video-en">Tutorials</a>
+      <a href="#tools-en">Tools</a>
       <a href="teach.html?lang=en">For teachers</a>
-      <a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/README.md">User guide</a>
+      <a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/README.md">User guide<svg class="i i-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
     </nav>
-    <a class="lang" href="?lang=zh#zh" hreflang="zh-Hant" lang="zh-Hant">中文</a>
+    <div class="utilities">
+      <a class="lang" href="?lang=zh#zh" hreflang="zh-Hant" lang="zh-Hant" aria-label="繁體中文"><svg class="i i-globe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3q-8 9 0 18 8-9 0-18"/></svg>中文</a>
+      <a class="pill compact" href="#install-en">Install ZotMax<svg class="i i-get" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></a>
+      <button class="menu" type="button" hidden aria-expanded="false" aria-controls="nav-en" aria-label="Menu"><svg class="i i-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18M3 16h18"/></svg></button>
+    </div>
   </div>
 </header>
 
 <main>
-  <section class="hero" aria-labelledby="h-top-en">
-    <div class="pitch">
-      <h1 id="h-top-en">It takes the chores. Finding papers and writing stay with you.</h1>
-      <p class="lede">You highlight in the PDF; ZotMax puts the reference, the abstract and your highlights into one note.</p>
-      <p class="go">
-        <a class="btn ghost big" href="#video-en">▶ Watch the 75-second video</a>
-        <a class="btn big" href="#install-en">Install ZotMax</a>
-      </p>
+  <div class="story">
+    <div class="sky">
+      <div class="poster" aria-hidden="true"></div>
+      <canvas aria-hidden="true"></canvas>
+      <button class="motion" type="button" hidden data-play="Play animation" data-stop="Pause animation"><svg class="i i-pause" viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="3" d="M9 6v12m6-12v12"/></svg><svg class="i i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 10 7-10 7z" fill="currentColor" stroke="none"/></svg></button>
     </div>
-    <figure class="handover">
+    <section class="hero wrap" aria-labelledby="h-top-en">
+      <div class="pitch">
+        <p class="kick"><span></span>RESEARCH NOTES FOR ZOTERO 10 / 11</p>
+        <h1 id="h-top-en">From highlights<br>to notes.</h1>
+        <p class="lead">Highlight a passage in Zotero. ZotMax brings your highlights, the abstract and the citation together in one research note.</p>
+        <div class="go">
+          <a class="pill" href="#install-en" data-practice="classroom.html?lang=en" data-label="Try an exercise">Install ZotMax</a>
+          <a class="watch" href="#video-en"><span><svg class="i i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 10 7-10 7z" fill="currentColor" stroke="none"/></svg></span>Watch the demo</a>
+        </div>
+      </div>
+      <a class="explore" href="#example-en"><span><svg class="i i-down" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></span>Explore ZotMax</a>
+    </section>
+    <section class="example wrap" id="example-en" aria-labelledby="h-example-en">
+      <div class="example-in">
+        <p class="kick"><span></span>WHAT YOU GET</p>
+        <h2 id="h-example-en">What did you read?<br>What do you think?</h2>
+        <p class="intro">Sync once to keep the passage and its source together. Add a question in your own words to pick up next time.</p>
+        <figure class="handover">
       <div class="note-sheet">
         <div class="by-tool">
           <p class="who">ZotMax puts together</p>
@@ -187,21 +246,41 @@
       </div>
       <figcaption>An illustration. The study is fictional.</figcaption>
     </figure>
-  </section>
+        <a class="text-link" href="classroom.html?lang=en">Try the exercise without installing<svg class="i i-right" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+      </div>
+    </section>
+  </div>
 
-  <section class="video" id="video-en" aria-labelledby="h-video-en">
-    <h2 id="h-video-en">ZotMax in 75 seconds</h2>
-    <video controls preload="none" width="1280" height="720" poster="video/intro-en.webp" aria-labelledby="h-video-en"><source src="video/intro-en.mp4" type="video/mp4"></video>
+  <section class="video block wrap" id="video-en" aria-labelledby="h-learn-en">
+    <div class="block-head">
+      <div><p class="kick"><span></span>LEARNING HUB</p><h2 id="h-learn-en">Start learning.</h2></div>
+      <a class="text-link" href="start.html?lang=en">Full walkthrough<svg class="i i-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+    </div>
+    <div class="tutorials">
+      <div class="film">
+        <video controls playsinline preload="none" width="1280" height="720" poster="video/intro-en.webp" aria-labelledby="h-video-en"><source src="video/intro-en.mp4" type="video/mp4"></video>
     <details class="more"><summary>Transcript</summary><div class="body">
       <p>Two weeks after you read a paper, how much do you still remember? ZotMax lives inside Zotero. Select a sentence in the PDF, click a colour, and press Sync. It puts the reference, the abstract and your highlights into one note. Understanding and writing stay with you.</p>
       <p>Installing it takes three steps. Step one: download Zotero, then open the file to install it. Step two: download ZotMax. Don’t open the file yet. Step three: open Zotero, and choose Tools, then Plugins. On a Mac, the menu is at the top of the screen. Click the gear at the top right, and choose Install Plugin From File. Pick the file you downloaded, and press Open.</p>
       <p>The ZotMax window opens by itself. Press Choose a PDF, and pick your paper. Wait a moment, up to 30 seconds, and your first note is ready. Press Open the PDF, highlight a sentence, and press Sync. Do the same for every paper. Add AI, Obsidian or Notion when you want them.</p>
     </div></details>
+      </div>
+      <div>
+        <h3 id="h-video-en">ZotMax in about 75 seconds</h3>
+        <p class="intro">Watch the full flow, from choosing a PDF to syncing highlights. Then try each step at your own pace.</p>
+        <ol class="lessons">
+          <li><a href="start.html?lang=en#install-en"><span class="lesson-title">Install Zotero and ZotMax</span><small>Guide & video</small><svg class="i i-right" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></li>
+          <li><a href="start.html?lang=en#note-en"><span class="lesson-title">Make your first note</span><small>Step by step</small><svg class="i i-right" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></li>
+          <li><a href="start.html?lang=en#key-en"><span class="lesson-title">Connect OpenRouter for AI</span><small>Optional</small><svg class="i i-right" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></li>
+          <!-- Add future lessons in tutorials.js. Keep the core walkthrough available without JavaScript. -->
+        </ol>
+      </div>
+    </div>
   </section>
-
-  <section class="install" id="install-en" aria-labelledby="h-install-en">
+  <section class="install block wrap" id="install-en" aria-labelledby="h-install-en">
     <div class="sec-head">
-      <h2 id="h-install-en">Three steps</h2>
+      <p class="kick"><span></span>INSTALLATION</p>
+    <h2 id="h-install-en">Three steps</h2>
       <p>Your first note needs no account and no payment.</p>
       <p class="phone note warn"><span>You need a computer for this. Open <b>bobyu89.github.io/ZotMax</b> there. On your phone, you can do the <a href="classroom.html?lang=en">practice exercise</a>.</span></p>
     </div>
@@ -237,7 +316,25 @@
     <p class="finish">When you see “<b>Choose a paper and make your first note</b>”, it is installed. Follow that window.</p>
   </section>
 
-  <section class="stuck" aria-labelledby="h-stuck-en">
+  <section id="tools-en" class="block wrap tools" aria-labelledby="tools-title-en">
+    <p class="kick"><span></span>IN YOUR BROWSER</p>
+    <h2 id="tools-title-en">Research tools.</h2>
+    <div class="tool-grid">
+      <article><span class="art"><svg class="i i-write" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 3a2 2 0 0 1 3 3L9 18l-5 2 2-5ZM15 6l3 3M13 21h8"/></svg></span><h3><a href="classroom.html?lang=en">Practice exercise</a><svg class="i i-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></h3><p>Read two invented studies and write how much you can claim.</p></article>
+      <article><span class="art"><svg class="i i-search" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></span><h3><a href="search.html">Quick literature search</a><svg class="i i-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></h3><p>In Chinese. Takes your PICO to PubMed, CINAHL and others.</p></article>
+      <article><span class="art"><svg class="i i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H5v17h14V4h-3M8 3h8v4H8zm0 11 3 3 5-6"/></svg></span><h3><a href="appraisal.html">Appraisal form</a><svg class="i i-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></h3><p>In Chinese. CASP and JBI, question by question.</p></article>
+    </div>
+    <details class="extras">
+      <summary>Connect Obsidian, AI or other tools</summary>
+      <ul>
+        <li><a href="start.html?lang=en#key">Connect AI</a><span>It reads the paper first and drafts a note. You check it. How to get an API key, with a picture for every step.</span></li>
+        <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/setup.md#use-obsidian">Use Obsidian</a><span>Open the same notes folder. Nothing to move.</span></li>
+        <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/setup.md#notion">Use Notion</a><span>One page per paper, to sort and filter.</span></li>
+      </ul>
+    </details>
+  </section>
+  <section class="stuck block wrap" aria-labelledby="h-stuck-en">
+    <p class="kick"><span></span>FAQ</p>
     <h2 id="h-stuck-en">Stuck?</h2>
     <div class="qa">
       <details><summary>Nothing opens when I double-click ZotMax.xpi</summary><p>Install it from inside Zotero, as in step 3.</p></details>
@@ -249,33 +346,21 @@
       <details><summary>I’m stuck with the key or the AI draft</summary><p>Look for the words you see on your screen: <a href="start.html?lang=en#stuck">Stuck? on the page with every step</a>.</p></details>
     </div>
   </section>
-
-  <section class="more-links" aria-labelledby="h-later-en">
-    <div>
-      <h2 id="h-later-en">Later, if you want them</h2>
-      <ul>
-        <li><a href="start.html?lang=en#key">Connect AI</a><span>It reads the paper first and drafts a note. You check it. How to get an API key, with a picture for every step.</span></li>
-        <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/setup.md#use-obsidian">Use Obsidian</a><span>Open the same notes folder. Nothing to move.</span></li>
-        <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/setup.md#notion">Use Notion</a><span>One page per paper, to sort and filter.</span></li>
-      </ul>
-    </div>
-    <div>
-      <h2>Pages that need no installation</h2>
-      <ul>
-        <li><a href="classroom.html?lang=en">Practice exercise</a><span>Read two invented studies and write how much you can claim.</span></li>
-        <li><a href="search.html" hreflang="zh-Hant">Quick literature search</a><span>In Chinese. Takes your PICO to PubMed, CINAHL and others.</span></li>
-        <li><a href="appraisal.html" hreflang="zh-Hant">Appraisal form</a><span>In Chinese. CASP and JBI, question by question.</span></li>
-      </ul>
-    </div>
-  </section>
 </main>
 
 <footer class="foot">
-  <p><a href="https://github.com/bobyu89/ZotMax/issues/new?template=bug.yml">Report a problem</a> · <a href="https://github.com/bobyu89/ZotMax/issues/new?template=feedback.yml">Give feedback</a> (public, so no patient data please)</p>
+  <div class="wrap">
+    <a class="brand" href="#en" aria-label="ZotMax"><img src="img/zotmax.svg" width="33" height="33" alt="ZotMax logo" aria-hidden="true">ZotMax</a>
+    <div>
+      <p><a href="https://github.com/bobyu89/ZotMax/issues/new?template=bug.yml">Report a problem</a> · <a href="https://github.com/bobyu89/ZotMax/issues/new?template=feedback.yml">Give feedback</a> (public, so no patient data please)</p>
   <p><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/changelog.md">Changelog</a> · <a href="https://github.com/bobyu89/ZotMax">Source code</a> · Every change is tested in the real Zotero 10 and 11 (<a href="https://github.com/bobyu89/ZotMax/actions/workflows/e2e.yml">results</a>)</p>
+    </div>
+  </div>
 </footer>
 </div>
-
 <script>zotmaxPage();</script>
+<script src="tutorials.js"></script>
+<script src="landing.js"></script>
+<script src="brain.js"></script>
 </body>
 </html>
