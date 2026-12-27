@@ -1,0 +1,249 @@
+{
+ "id": "news",
+ "path": "later",
+ "minutes": 10,
+ "zh": {
+  "nav": "自動找新文獻",
+  "title": "每天自動找新文獻",
+  "result": "一個每天查 PubMed 的搜尋機器人。它把新文獻列成清單，你勾選的才會進 Zotero。",
+  "need": "一個放論文的[文獻集](lessons.html#papers-1)，和你的研究問題。寫學位論文時最有用，一次的作業不一定需要。",
+  "stuck": [
+   {
+    "q": "「請先在左側選取一個主題分類。」",
+    "a": "在 Zotero 左邊點你的文獻集，再做一次。「我的文獻庫」不算。"
+   },
+   {
+    "q": "測試的結果是 0 篇。",
+    "a": "先減少條件：刪掉一組 AND 和它後面的詞，再按「**測試檢索式**」。也檢查英文有沒有拼錯。"
+   },
+   {
+    "q": "我要停掉它。",
+    "a": "在 Zotero 按 ZotMax 按鈕，選最下面的「設定…」。按「找文獻」，往下找到「主題搜尋機器人」，取消勾選「**Zotero 開著時自動搜尋**」。只要刪掉一個，就再做一次第 4 步，按「**刪除機器人**」。"
+   },
+   {
+    "q": "中文文獻會自動來嗎？",
+    "a": "不會。它查的是 PubMed，和引用你核心文獻的新研究。華藝和臺灣博碩士論文要自己查。"
+   }
+  ],
+  "more": [
+   {
+    "text": "主題搜尋機器人：怎麼排順序，清單在哪裡",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/3-inbox.md#主題搜尋機器人建立排序規則清單匯入"
+   },
+   {
+    "text": "PICO 問題卡",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/1-question.md#pico-問題卡與-pico-表"
+   }
+  ]
+ },
+ "en": {
+  "nav": "New papers",
+  "title": "Let new papers come to you",
+  "result": "A search bot that checks PubMed every day. It lists new papers, and only the ones you tick go into Zotero.",
+  "need": "A [collection](lessons.html#papers-1) with your papers, and your research question. This is most useful for a thesis; a single assignment may not need it.",
+  "stuck": [
+   {
+    "q": "“Select a topic collection on the left first.”",
+    "a": "Click your collection on the left in Zotero and try again. **My Library** doesn’t count."
+   },
+   {
+    "q": "The test finds 0 papers.",
+    "a": "Use fewer conditions: delete one AND together with the words after it, then press **Test the Search** again. Check your spelling too."
+   },
+   {
+    "q": "I want to stop it.",
+    "a": "In Zotero, click the ZotMax button and choose **Settings…** at the end of the menu. Open **Find literature** and scroll down. Under **Topic search bot**, untick **Search automatically while Zotero is open**. To remove one bot only, do step 4 again and press **Delete Bot**."
+   },
+   {
+    "q": "Does it find papers in Chinese databases?",
+    "a": "No. It checks PubMed, and new studies that cite your core papers. Search other databases yourself."
+   }
+  ],
+  "more": [
+   {
+    "text": "Topic search bot: how papers are ranked, and where the list is",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/3-inbox.md#topic-search-bot"
+   },
+   {
+    "text": "The PICO question card",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/1-question.md#pico-question-card-and-pico-table"
+   }
+  ]
+ },
+ "steps": [
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "選文獻集",
+    "do": "在 Zotero 左邊點你的文獻集。",
+    "see": "那一列變成灰色。",
+    "aside": "一個文獻集有自己的問題和自己的機器人。ZotMax 說的「分類」就是文獻集。",
+    "alt": "Zotero 左邊。框起來的是文獻集「護理評估報告」。"
+   },
+   "en": {
+    "title": "Select your collection",
+    "do": "Click your collection on the left in Zotero.",
+    "see": "Its row turns grey.",
+    "aside": "Each collection has its own question and its own bot.",
+    "alt": "The left side of Zotero with the collection framed."
+   },
+   "pictures": [
+    "news-1"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "打開 PICO 問題卡",
+    "do": "按 ZotMax 按鈕，選「**PICO 問題卡（目前分類）…**」。",
+    "see": "打開一張表格，有 P、I、C、O 的格子。",
+    "alt": "ZotMax 選單。框起來的是「PICO 問題卡（目前分類）…」。"
+   },
+   "en": {
+    "title": "Open the PICO question card",
+    "do": "Click the ZotMax button and choose **PICO question card (current collection)…**.",
+    "see": "A form opens, with boxes for P, I, C and O.",
+    "alt": "The ZotMax menu with PICO question card (current collection)… framed."
+   },
+   "pictures": [
+    "news-2"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "填 P、I、O",
+    "do": "在 P、I、O 各寫一個詞，中文後面加英文。按「**儲存**」。",
+    "see": "表格關起來。",
+    "aside": "PubMed 用英文找，所以英文不能省。對照（C）先空著，或只寫中文：C 的英文也會變成搜尋條件，結果會變少。",
+    "alt": "PICO 問題卡。P 寫護理系學生 nursing students，I 寫 AI 提示 artificial intelligence，O 寫臨床評估 patient assessment。"
+   },
+   "en": {
+    "title": "Fill in P, I and O",
+    "do": "Write one term each in P, I and O. Press **Save**.",
+    "see": "The form closes.",
+    "aside": "Leave Comparison (C) empty for now. Its words become a search condition too, and you’d find fewer papers.",
+    "alt": "The PICO question card: P nursing students, I artificial intelligence, O patient assessment. C is empty."
+   },
+   "pictures": [
+    "news-3"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "建立搜尋機器人",
+    "do": "按 ZotMax 按鈕，選「**新文獻收件匣**」，再選「**主題搜尋機器人：建立或修改（目前分類）…**」。",
+    "see": "打開的視窗裡，已經有一行英文檢索式。",
+    "alt": "上半：選單的「新文獻收件匣」。下半：它的子選單，框起來的是「主題搜尋機器人：建立或修改（目前分類）…」。"
+   },
+   "en": {
+    "title": "Set up the search bot",
+    "do": "Click the ZotMax button, choose **New papers inbox**, then **Topic Search Bot: Set Up or Edit (Selected Collection)…**.",
+    "see": "A window opens with a PubMed search string already in it.",
+    "alt": "New papers inbox in the menu, and Topic Search Bot: Set Up or Edit (Selected Collection)… in its submenu."
+   },
+   "pictures": [
+    "news-4"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "測試檢索式",
+    "do": "按「**測試檢索式**」。",
+    "see": "旁邊寫著 PubMed 有幾篇符合，最近 30 天新收錄幾篇。",
+    "aside": "太多或太少，就改格子裡的英文，再測一次。MeSH 詞到 MeSH Database 確認。圖裡的數字是示範。",
+    "alt": "檢索式的格子。框起來的是「測試檢索式」和結果：符合 42 篇，最近 30 天新收錄 5 篇。"
+   },
+   "en": {
+    "title": "Test the search",
+    "do": "Press **Test the Search**.",
+    "see": "Next to it you see how many papers match in PubMed, and how many were added in the last 30 days.",
+    "aside": "Too many or too few? Change the words in the box and test again. Check MeSH terms in the MeSH Database. The numbers in the picture are examples.",
+    "alt": "The search string. Test the Search and its result are framed: 42 papers match, 5 added in the last 30 days."
+   },
+   "pictures": [
+    "news-5"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "儲存並立即搜尋",
+    "do": "按「**儲存並立即搜尋**」。",
+    "see": "右下角的小視窗說找到幾篇新候選。",
+    "aside": "第一次會往回找 30 天。論文還沒有進 Zotero。如果是 0 篇，表示這 30 天沒有新的，過幾天再從第 7 步做。",
+    "alt": "上圖：「儲存並立即搜尋」。下圖：小視窗說有 5 篇新候選，清單共 5 篇待看。"
+   },
+   "en": {
+    "title": "Save and Search Now",
+    "do": "Press **Save and Search Now**.",
+    "see": "A small message says how many new candidates it found.",
+    "aside": "The first search looks back 30 days. Nothing is in Zotero yet. If it says 0, there was nothing new in those 30 days; go on with step 7 in a few days.",
+    "alt": "First: Save and Search Now. Second: the message, 5 new candidates and 5 papers to review."
+   },
+   "pictures": [
+    "news-6"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "打開清單",
+    "do": "按 ZotMax 按鈕，選「**新文獻收件匣**」，再選「**匯入主題搜尋機器人勾選的文獻**」。",
+    "see": "打開勾選清單。每篇都寫著符合 P、I、O 的哪幾項。",
+    "alt": "上半：選單的「新文獻收件匣」。下半：它的子選單，框起來的是「匯入主題搜尋機器人勾選的文獻」。"
+   },
+   "en": {
+    "title": "Open the list",
+    "do": "Click the ZotMax button, choose **New papers inbox**, then **Import Checked Topic Search Bot Results**.",
+    "see": "A checklist opens. For each paper it says which of P, I and O match.",
+    "alt": "New papers inbox in the menu, and Import Checked Topic Search Bot Results in its submenu."
+   },
+   "pictures": [
+    "news-7"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "勾選，匯入",
+    "do": "看題目，勾選你想讀的。按「**匯入勾選的 n 篇**」。",
+    "see": "清單關起來，ZotMax 把論文放進文獻集。",
+    "aside": "星星只幫你排順序，不代表研究品質。沒勾的不會進 Zotero。",
+    "alt": "勾選清單。兩篇打了勾，框起來的是「匯入勾選的 2 篇」。"
+   },
+   "en": {
+    "title": "Tick and import",
+    "do": "Read the titles and tick the papers you want to read. Press **Import n Ticked Papers**.",
+    "see": "The list closes, and ZotMax puts the papers into your collection.",
+    "aside": "The stars only sort the list. They say nothing about the quality of a study. Papers you don’t tick stay out of Zotero.",
+    "alt": "The checklist with two papers ticked and Import 2 Ticked Papers framed."
+   },
+   "pictures": [
+    "news-8"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "看新的論文",
+    "do": "在 Zotero 左邊點你的文獻集。",
+    "see": "勾選的論文在裡面，標籤有「新文獻」。",
+    "aside": "之後 Zotero 開著的時候，它每天查一次 PubMed。有新的，再做第 7 步和第 8 步。PDF 不一定會一起來，要到期刊或圖書館網站找。",
+    "alt": "文獻集裡多了兩篇論文，框起來的是新的。"
+   },
+   "en": {
+    "title": "See the new papers",
+    "do": "Click your collection on the left in Zotero.",
+    "see": "The papers you ticked are in it, tagged **New papers**.",
+    "aside": "From now on it checks PubMed once a day while Zotero is open. When there’s something new, repeat steps 7 and 8. The PDF may not come with it; look on the journal’s or your library’s website.",
+    "alt": "The collection with two more papers, framed."
+   },
+   "pictures": [
+    "news-9"
+   ]
+  }
+ ]
+}

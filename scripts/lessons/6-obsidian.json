@@ -1,0 +1,219 @@
+{
+ "id": "obsidian",
+ "path": "later",
+ "minutes": 10,
+ "zh": {
+  "nav": "用 Obsidian 讀筆記",
+  "title": "用 Obsidian 讀筆記",
+  "result": "同一份筆記，在 Obsidian 裡變成看板。劃線有顏色，最下面有你自己寫的想法。",
+  "need": "至少一份 [ZotMax 筆記](start.html?lang=zh#note)。這一堂可以不做，沒有 Obsidian 也能寫完報告。",
+  "stuck": [
+   {
+    "q": "筆記打開了，但是沒有顏色和卡片。",
+    "a": "把 Obsidian 整個關掉，再打開一次。看板的樣式要重新開啟才會讀到。"
+   },
+   {
+    "q": "左邊沒有 Zotero 資料夾。",
+    "a": "可能選錯資料夾，例如選到「文件」。按左下角的名稱，選「管理儲存庫...」，再做一次第 2 步和第 3 步。要選的是「ZotMax 筆記」這一個。"
+   },
+   {
+    "q": "按「同步」以後，沒有問我要不要用 Obsidian。",
+    "a": "先確定 Obsidian 打開過「ZotMax 筆記」。面板如果已經寫「**在 Obsidian 開啟筆記**」，就是設好了。"
+   },
+   {
+    "q": "我本來就有一個 Obsidian 儲存庫。",
+    "a": "不用再開一個。在 Zotero 按 ZotMax 按鈕，選單快到底的地方選「**開始使用 ZotMax…**」。按「**換地方**」，再按「**換資料夾…**」，選你原來的儲存庫。做好的筆記會留在舊資料夾，下次同步在新的地方另寫一份。你自己寫的字不會跟過去。"
+   }
+  ],
+  "more": [
+   {
+    "text": "筆記放哪裡，和用 Obsidian",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/setup.md#用-obsidian"
+   },
+   {
+    "text": "選用的 ZotMax Obsidian 外掛",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/evidence-notes.md#裝-obsidian-外掛"
+   }
+  ]
+ },
+ "en": {
+  "nav": "Read notes in Obsidian",
+  "title": "Read your notes in Obsidian",
+  "result": "The same note, shown as a board in Obsidian: your highlights in colour, and your own thoughts at the end.",
+  "need": "At least one [ZotMax note](start.html?lang=en#note-en). This lesson is optional. You can finish your report without Obsidian.",
+  "stuck": [
+   {
+    "q": "The note opens, but without colours and cards.",
+    "a": "Close Obsidian completely and open it again. It reads the board style only when it starts."
+   },
+   {
+    "q": "There’s no Zotero folder on the left.",
+    "a": "You may have opened another folder, such as **Documents**. Click the name at the bottom left, choose **Manage vaults...**, and do steps 2 and 3 again. The folder to choose is **ZotMax notes**."
+   },
+   {
+    "q": "I pressed Sync, but ZotMax didn’t ask about Obsidian.",
+    "a": "Make sure you’ve opened **ZotMax notes** in Obsidian once. If the panel already says **Open note in Obsidian**, everything is set."
+   },
+   {
+    "q": "I already have an Obsidian vault.",
+    "a": "You don’t need another one. In Zotero, click the ZotMax button and choose **Get started with ZotMax…** near the end of the menu. Press **Change**, then **Change folder…**, and choose your vault. Notes you’ve already made stay in the old folder; the next sync writes a new copy in the new place. Text you typed yourself isn’t carried over."
+   }
+  ],
+  "more": [
+   {
+    "text": "Where notes go, and using Obsidian",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/setup.md#use-obsidian"
+   },
+   {
+    "text": "The optional ZotMax plugin for Obsidian",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/evidence-notes.md#install-the-obsidian-plugin"
+   }
+  ]
+ },
+ "steps": [
+  {
+   "kind": "drawing",
+   "zh": {
+    "title": "安裝 Obsidian",
+    "do": "打開 [obsidian.md](https://obsidian.md)，按「**Download**」，照平常的方式安裝。",
+    "see": "電腦裡多了 Obsidian。",
+    "aside": "不用註冊帳號。網站的按鈕可能寫著 Windows 或 macOS。",
+    "alt": "Obsidian 網站的示意圖。框起來的是 Download。"
+   },
+   "en": {
+    "title": "Install Obsidian",
+    "do": "Go to [obsidian.md](https://obsidian.md), press **Download**, and install it like any other program.",
+    "see": "Obsidian is on your computer.",
+    "aside": "You don’t need an account. The button on the website may name Windows or macOS.",
+    "alt": "A drawing of the Obsidian website with Download framed."
+   },
+   "pictures": [
+    "obsidian-1"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "開啟資料夾為儲存庫",
+    "do": "打開 Obsidian。在「**開啟資料夾為儲存庫**」右邊按「**開啟**」。",
+    "see": "跳出選資料夾的視窗。",
+    "aside": "「儲存庫」就是放筆記的資料夾。不要按「快速開始」和「建立」，那會開一個新的空資料夾。",
+    "alt": "Obsidian 的第一個畫面。框起來的是「開啟資料夾為儲存庫」右邊的「開啟」。"
+   },
+   "en": {
+    "title": "Open folder as vault",
+    "do": "Start Obsidian. Next to **Open folder as vault**, press **Open**.",
+    "see": "A window for choosing a folder opens.",
+    "aside": "A vault is a folder with notes. Don’t press **Quick start** or **Create**: they make a new, empty one.",
+    "alt": "Obsidian’s first screen, with Open next to Open folder as vault framed."
+   },
+   "pictures": [
+    "obsidian-2"
+   ]
+  },
+  {
+   "kind": "drawing",
+   "zh": {
+    "title": "選「ZotMax 筆記」",
+    "do": "按「**文件**」，點一下「**ZotMax 筆記**」，按「**選擇資料夾**」。",
+    "see": "Obsidian 左邊出現 Zotero 資料夾。存過證據摘記，還會有 ZotMax 資料夾。",
+    "aside": "Mac 的按鈕可能寫「打開」。檔案不會搬走，筆記還在原來的地方。",
+    "alt": "上圖是選資料夾的示意圖，框起來的是文件、ZotMax 筆記和選擇資料夾。下圖是 Obsidian 左邊的 Zotero 和 ZotMax。"
+   },
+   "en": {
+    "title": "Choose ZotMax notes",
+    "do": "Go to **Documents**, click **ZotMax notes** once, and press **Select Folder**.",
+    "see": "A folder **Zotero** appears on the left in Obsidian. If you’ve saved evidence notes, you also see **ZotMax**.",
+    "aside": "On a Mac the button may say **Open**. Nothing is moved; your notes stay where they are.",
+    "alt": "First, a drawing of choosing a folder: Documents, ZotMax notes and Select Folder are framed. Second, the folders Zotero and ZotMax in Obsidian."
+   },
+   "pictures": [
+    "obsidian-3a",
+    "obsidian-3b"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "按「同步」，再按「Yes」",
+    "do": "回到 Zotero，點一篇已經有筆記的論文。在右邊的 ZotMax 面板按「**同步**」。它問「以後直接用 Obsidian 打開筆記嗎？」，按「**Yes**」。",
+    "see": "面板的「開啟筆記檔」變成「**在 Obsidian 開啟筆記**」。",
+    "aside": "只會問這一次。按鈕可能是英文。右邊沒看到 ZotMax 面板，就按最右邊那排小圖示裡的 ZotMax。",
+    "alt": "上圖：面板的「同步」。下圖：ZotMax 的問題，框起來的是「Yes」。"
+   },
+   "en": {
+    "title": "Press Sync, then Yes",
+    "do": "Back in Zotero, select a paper that already has a note. In the ZotMax panel on the right, press **Sync**. ZotMax asks **Open notes in Obsidian from now on?** Press **Yes**.",
+    "see": "In the panel, **Open the note file** has become **Open note in Obsidian**.",
+    "aside": "It asks only once. If you don’t see the panel, click the ZotMax icon in the row of small icons on the far right.",
+    "alt": "First: Sync in the panel. Second: ZotMax’s question, with Yes framed."
+   },
+   "pictures": [
+    "obsidian-4a",
+    "obsidian-4b"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "重新打開 Obsidian",
+    "do": "把 Obsidian 關掉（Mac 按 ⌘Q）。回到 Zotero 的面板，按「**在 Obsidian 開啟筆記**」。如果跳出「Open the obsidian link with Obsidian?」，按「**Open Link**」。",
+    "see": "Obsidian 打開這篇論文的筆記。",
+    "aside": "關掉再開，才會有看板的顏色和卡片。只有這一次要這樣做。",
+    "alt": "上圖：面板的「在 Obsidian 開啟筆記」。下圖：英文的確認視窗，框起來的是「Open Link」。"
+   },
+   "en": {
+    "title": "Restart Obsidian",
+    "do": "Close Obsidian (⌘Q on a Mac). In the Zotero panel, press **Open note in Obsidian**. If a window asks **Open the obsidian link with Obsidian?**, press **Open Link**.",
+    "see": "Obsidian opens the note for this paper.",
+    "aside": "The restart gives the note its colours and cards. You do it only this once.",
+    "alt": "First: Open note in Obsidian in the panel. Second: the question, with Open Link framed."
+   },
+   "pictures": [
+    "obsidian-5a",
+    "obsidian-5b"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "看你的劃線",
+    "do": "往下捲到「**我的劃線**」。",
+    "see": "黃色和紅色的句子在同一張卡片裡，後面有頁碼。",
+    "aside": "按頁碼，會回到 Zotero 裡的論文。如果跳出「Open external link?」，按「**Open Link**」。",
+    "alt": "筆記的「我的劃線」卡片。黃色是重要發現，紅色是限制／疑問，後面都有頁碼。"
+   },
+   "en": {
+    "title": "Look at your highlights",
+    "do": "Scroll down to **My highlights**.",
+    "see": "Your yellow and red sentences are on one card, each with its page number.",
+    "aside": "The page number takes you back to the paper in Zotero. If a window asks **Open external link?**, press **Open Link**.",
+    "alt": "The card My highlights: a key finding in yellow and a limitation in red, each with a page number."
+   },
+   "pictures": [
+    "obsidian-6"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "在「我的筆記」寫想法",
+    "do": "回到筆記最上面，按「跳到」那一行的「**我的筆記**」。在標題下面的空白處按一下，寫一句話。",
+    "see": "字會自動存檔。之後再按「同步」，這句話還在。",
+    "aside": "只寫在「我的筆記」下面。上面的內容由 ZotMax 產生，每次同步都會換成新的。",
+    "alt": "上圖：筆記上方「跳到」那一行的「我的筆記」。下圖：「我的筆記」標題下面寫了一句話。"
+   },
+   "en": {
+    "title": "Write under My notes",
+    "do": "Go back to the top of the note. In the line **Jump to**, click **My notes**. Click in the empty space below the heading and write one sentence.",
+    "see": "Obsidian saves it by itself. After the next sync, your sentence is still there.",
+    "aside": "Write only below **My notes**. ZotMax makes everything above it, and replaces it at every sync.",
+    "alt": "First: My notes in the line Jump to. Second: a sentence written below the heading My notes."
+   },
+   "pictures": [
+    "obsidian-7a",
+    "obsidian-7b"
+   ]
+  }
+ ]
+}

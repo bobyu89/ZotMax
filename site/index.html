@@ -6,6 +6,15 @@
 <title data-en="ZotMax | A Zotero plugin that turns your highlights into notes">ZotMax｜把劃線整理成筆記的 Zotero 外掛</title>
 <meta name="description" content="你在 PDF 劃線，ZotMax 把書目、摘要和劃線整理成一份筆記。三步安裝，不用註冊，也不用付費。You highlight in the PDF; ZotMax puts the reference, the abstract and your highlights into one note.">
 <meta name="theme-color" content="#060609">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ZotMax">
+<meta property="og:title" content="ZotMax｜把劃線整理成筆記的 Zotero 外掛">
+<meta property="og:description" content="把劃線、書目和摘要整理成一份研究筆記。三步安裝，免費開始。A Zotero plugin for graduate students.">
+<meta property="og:url" content="https://bobyu89.github.io/ZotMax/">
+<meta property="og:image" content="https://bobyu89.github.io/ZotMax/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" hreflang="zh-Hant" href="https://bobyu89.github.io/ZotMax/?lang=zh">
 <link rel="alternate" hreflang="en" href="https://bobyu89.github.io/ZotMax/?lang=en">
 <link rel="stylesheet" href="landing.css">
@@ -117,8 +126,8 @@
         <h3>裝 Zotero</h3>
         <p>已經有 Zotero 10 或 11 就跳過。</p>
         <p class="act"><a class="btn big" data-zotero href="https://www.zotero.org/download/client/dl?channel=release&amp;platform=win-x64">下載 Zotero（<span data-os>Windows</span>）</a> <a href="https://www.zotero.org/download/">其他電腦</a></p>
-        <p class="win"><b class="nojs">Windows：</b>打開下載的檔案，照畫面按到完成，再打開 Zotero。</p>
-        <p class="mac"><b class="nojs">Mac：</b>打開下載的檔案，把 Zotero 拖到「應用程式」，再從那裡打開。</p>
+        <p class="win"><b class="nojs">Windows：</b>打開下載的檔案，照畫面按到完成，再打開 Zotero。瀏覽器跳出註冊的網頁，關掉就好。</p>
+        <p class="mac"><b class="nojs">Mac：</b>打開下載的檔案，把 Zotero 拖到「應用程式」，再從那裡打開。瀏覽器跳出註冊的網頁，關掉就好。</p>
       </li>
       <li>
         <h3>下載 ZotMax</h3>
@@ -149,8 +158,8 @@
     <h2 id="tools-title">研究工具</h2>
     <div class="tool-grid">
       <article><span class="art"><svg class="i i-write" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 3a2 2 0 0 1 3 3L9 18l-5 2 2-5ZM15 6l3 3M13 21h8"/></svg></span><h3><a href="classroom.html?lang=zh">課堂練習</a><svg class="i i-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></h3><p>讀兩篇虛構的研究，寫下你敢說到哪裡。</p></article>
-      <article><span class="art"><svg class="i i-search" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></span><h3><a href="search.html">醫學文獻快速搜尋</a><svg class="i i-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></h3><p>把 PICO 帶到 PubMed、CINAHL、華藝等資料庫。</p></article>
-      <article><span class="art"><svg class="i i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H5v17h14V4h-3M8 3h8v4H8zm0 11 3 3 5-6"/></svg></span><h3><a href="appraisal.html">文獻評讀表</a><svg class="i i-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></h3><p>用 CASP、JBI 逐題評讀，多篇一起比較。</p></article>
+      <article><span class="art"><svg class="i i-search" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></span><h3><a href="search.html?lang=zh">醫學文獻快速搜尋</a><svg class="i i-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></h3><p>把 PICO 帶到 PubMed、CINAHL、華藝等資料庫。</p></article>
+      <article><span class="art"><svg class="i i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H5v17h14V4h-3M8 3h8v4H8zm0 11 3 3 5-6"/></svg></span><h3><a href="appraisal.html?lang=zh">文獻評讀表</a><svg class="i i-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></h3><p>用 CASP、JBI 逐題評讀，多篇一起比較。</p></article>
     </div>
     <details class="extras">
       <summary>接上 Obsidian、AI 或其他筆記工具</summary>
@@ -166,11 +175,11 @@
     <h2 id="h-stuck">卡住了？</h2>
     <div class="qa">
       <details><summary>ZotMax.xpi 點兩下打不開</summary><p>它要從 Zotero 裡面裝，照第 3 步做。</p></details>
-      <details><summary>瀏覽器問要不要保留</summary><p>選「保留」。</p></details>
+      <details><summary>瀏覽器問要不要保留</summary><p>選「保留」。Edge 看不到「保留」：把滑鼠移到那個下載項目，按旁邊的三個點（…），再按「保留」。它又問一次，就按「顯示更多」，選仍然要保留的那一個。</p></details>
       <details><summary>Firefox 說不能安裝</summary><p>在按鈕上按右鍵 →「另存連結」，再做第 3 步。</p></details>
-      <details><summary>Zotero 說版本不相容</summary><p>按「說明」→「檢查更新」，要 10 或 11。</p></details>
+      <details><summary>Zotero 說版本不相容</summary><p>按「說明」→「檢查更新」，要 10 或 11。沒有更新可以按，就重新下載 Zotero 裝上去，論文會留著。</p></details>
       <details><summary>裝好了，視窗沒有出現</summary><p>先關掉「附加元件」視窗，它可能擋在前面。還是沒有，就按文獻清單上方的 ZotMax 按鈕 <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg> →「開始使用 ZotMax…」。</p></details>
-      <details><summary>學校電腦不能裝程式</summary><p>先做<a href="classroom.html?lang=zh">課堂練習</a>，打開網頁就能做。</p></details>
+      <details><summary>學校或醫院的電腦不能裝程式</summary><p>Windows 要管理員密碼時，先按取消，Zotero 可以只裝給你自己用。還是不行，問資訊室，或換自己的電腦。也可以先做<a href="classroom.html?lang=zh">課堂練習</a>，打開網頁就能做。</p></details>
       <details><summary>申請 key、貼上 key 或寫初稿時卡住</summary><p>找跟你螢幕上一樣的那句話：<a href="start.html?lang=zh#stuck">申請 key 的「卡住了？」</a>。</p></details>
     </div>
   </section>
@@ -289,8 +298,8 @@
         <h3>Install Zotero</h3>
         <p>Skip this if you have Zotero 10 or 11.</p>
         <p class="act"><a class="btn big" data-zotero href="https://www.zotero.org/download/client/dl?channel=release&amp;platform=win-x64">Download Zotero (<span data-os>Windows</span>)</a> <a href="https://www.zotero.org/download/">Other computers</a></p>
-        <p class="win"><b class="nojs">Windows: </b>Open the download, click through to the end, and open Zotero.</p>
-        <p class="mac"><b class="nojs">Mac: </b>Open the download, drag Zotero to Applications, and open it from there.</p>
+        <p class="win"><b class="nojs">Windows: </b>Open the download, click through to the end, and open Zotero. If a web page asks you to register, just close it.</p>
+        <p class="mac"><b class="nojs">Mac: </b>Open the download, drag Zotero to Applications, and open it from there. If a web page asks you to register, just close it.</p>
       </li>
       <li>
         <h3>Download ZotMax</h3>
@@ -321,8 +330,8 @@
     <h2 id="tools-title-en">Research tools.</h2>
     <div class="tool-grid">
       <article><span class="art"><svg class="i i-write" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 3a2 2 0 0 1 3 3L9 18l-5 2 2-5ZM15 6l3 3M13 21h8"/></svg></span><h3><a href="classroom.html?lang=en">Practice exercise</a><svg class="i i-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></h3><p>Read two invented studies and write how much you can claim.</p></article>
-      <article><span class="art"><svg class="i i-search" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></span><h3><a href="search.html">Quick literature search</a><svg class="i i-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></h3><p>In Chinese. Takes your PICO to PubMed, CINAHL and others.</p></article>
-      <article><span class="art"><svg class="i i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H5v17h14V4h-3M8 3h8v4H8zm0 11 3 3 5-6"/></svg></span><h3><a href="appraisal.html">Appraisal form</a><svg class="i i-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></h3><p>In Chinese. CASP and JBI, question by question.</p></article>
+      <article><span class="art"><svg class="i i-search" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg></span><h3><a href="search.html?lang=en">Quick literature search</a><svg class="i i-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></h3><p>Takes your PICO to PubMed, CINAHL and others.</p></article>
+      <article><span class="art"><svg class="i i-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H5v17h14V4h-3M8 3h8v4H8zm0 11 3 3 5-6"/></svg></span><h3><a href="appraisal.html?lang=en">Appraisal form</a><svg class="i i-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></h3><p>CASP and JBI, question by question; compare several papers.</p></article>
     </div>
     <details class="extras">
       <summary>Connect Obsidian, AI or other tools</summary>
@@ -338,11 +347,11 @@
     <h2 id="h-stuck-en">Stuck?</h2>
     <div class="qa">
       <details><summary>Nothing opens when I double-click ZotMax.xpi</summary><p>Install it from inside Zotero, as in step 3.</p></details>
-      <details><summary>The browser asks whether to keep it</summary><p>Choose Keep.</p></details>
+      <details><summary>The browser asks whether to keep it</summary><p>Choose Keep. No Keep in Edge? Point at the download, press the three dots (…) next to it, then Keep. If it asks again, press Show more, then Keep anyway.</p></details>
       <details><summary>Firefox says it can’t be installed</summary><p>Right-click the button → Save Link As, then do step 3.</p></details>
-      <details><summary>Zotero says it isn’t compatible</summary><p>Choose Help → Check for Updates. You need version 10 or 11.</p></details>
+      <details><summary>Zotero says it isn’t compatible</summary><p>Choose Help → Check for Updates. You need version 10 or 11. No update offered? Download Zotero again and install it over the old one; your papers stay.</p></details>
       <details><summary>It is installed but no window appears</summary><p>Close the Plugins window first; it may be in front. Still nothing? Click the ZotMax button <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg> above the item list → Get started with ZotMax…</p></details>
-      <details><summary>I can’t install programs on this computer</summary><p>Do the <a href="classroom.html?lang=en">practice exercise</a> in your browser.</p></details>
+      <details><summary>I can’t install programs on this school or hospital computer</summary><p>If Windows wants an administrator’s password, cancel that window: Zotero can be installed for you only. If that doesn’t work, ask the IT department or use your own computer. You can also do the <a href="classroom.html?lang=en">practice exercise</a> in your browser.</p></details>
       <details><summary>I’m stuck with the key or the AI draft</summary><p>Look for the words you see on your screen: <a href="start.html?lang=en#stuck">Stuck? on the page with every step</a>.</p></details>
     </div>
   </section>

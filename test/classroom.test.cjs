@@ -83,7 +83,8 @@ test("language: the address first, then the browser; the button changes it and k
 	const { doc, $, write, win, errors } = load({ url: "?lang=en" });
 	assert.equal(doc.title, "Practice exercise | ZotMax");
 	assert.equal(doc.querySelector("h1").textContent, "Two studies: how much can you claim?");
-	assert.equal(doc.querySelector('a[href="search.html"]').hidden, true);
+	assert.equal(doc.querySelector('a[href="search.html?lang=zh"]').hidden, true);
+	assert.equal(doc.querySelector('a[href="search.html?lang=en"]').hidden, false);
 	write("answer", "Still here");
 	$("lang").click();
 	assert.equal(doc.documentElement.lang, "zh-Hant");

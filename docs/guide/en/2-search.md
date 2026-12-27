@@ -58,7 +58,7 @@ Mei has finished her PICO question card:
 
 - **Citation searching** (on by default): starts from your included studies and uses [OpenAlex](https://openalex.org) (free; API key optional) to look backward at their references and forward at the papers citing them. Duplicates are removed, and the results become a checklist in Obsidian and a CSV. **It only lists candidates and imports nothing by itself**; you import the ones you tick with one command. Each run is recorded as round n, and the next round can start from the newly included studies only. → toolbar, “2 Searching” → “Citation searching ▸”, or right-click a collection → ZotMax ▸
 
-- **Search on the web**: [bobyu89.github.io/ZotMax/search.html](https://bobyu89.github.io/ZotMax/search.html) works without Zotero and on a phone. It has a PICO search string builder and a check for a search string you have edited. The page is in Chinese.
+- **Search on the web**: [bobyu89.github.io/ZotMax/search.html](https://bobyu89.github.io/ZotMax/search.html?lang=en) works without Zotero and on a phone. It has a PICO search string builder and a check for a search string you have edited.
 
 ## Quick medical literature search
 
@@ -250,15 +250,15 @@ ZotMax creates the items the same way as Zotero's “Add Item(s) by Identifier�
 
 ## Quick search on the web
 
-[bobyu89.github.io/ZotMax/search.html](https://bobyu89.github.io/ZotMax/search.html): type your search terms once and click a database to open it in a new tab. **The page is in Chinese only.** If you don't read Chinese, use the quick search in the plugin, which is in English. The Chinese button names are given here in case you want to try it.
+[bobyu89.github.io/ZotMax/search.html](https://bobyu89.github.io/ZotMax/search.html?lang=en): type your search terms once and click a database to open it in a new tab. The page is in English and Chinese; the button at the top right changes the language.
 
-- **Open all** (「全部開啟」) opens a whole group at once: common for nursing evidence, free resources, Chinese-language papers, clinical guidelines, or trial registers.
-- **PICO search string builder** (「PICO 檢索式產生器」): enter synonyms and MeSH for P, I, C (optional) and O. You get a PubMed version (`[tiab]`/`[Mesh]`; you can add publication years, language, RCT/systematic review/guideline, and leave out animal-only studies), a CINAHL version (`TI`/`AB`/`MH "…+"`) and a general version. Copy it with one click or run it in PubMed (「在 PubMed 執行」).
+- **Open all** opens a whole group at once: common for nursing evidence, free resources, Chinese-language papers, clinical guidelines, or trial registers.
+- **PICO search string builder**: enter synonyms and MeSH for P, I, C (optional) and O. You get a PubMed version (`[tiab]`/`[Mesh]`; you can add publication years, language, RCT/systematic review/guideline, and leave out animal-only studies), a CINAHL version (`TI`/`AB`/`MH "…+"`) and a general version. Copy it with one click or run it in PubMed.
 - **Hints under the PICO fields**: one line of text, e.g. that there is MeSH but no free-text term (new papers that don't have MeSH yet would be missed), or that you could use truncation (nurs* finds both nurse and nursing). There are no hints for C if it isn't in the search string.
-- **Check a search string you edited** (「檢查我改過的檢索式」, a folded block below the builder): paste a PubMed search string you wrote or edited and click 「檢查」 (Check). You get at most 3 notes on its structure (unmatched parentheses or quotation marks, AND and OR mixed at the same level, the position of NOT…), or a line saying there are none. After the first check, the button changes to 「我改好了，再測一次」 (I've edited it, test again). It looks only at the structure. It **doesn't change your search string or connect to PubMed**. To see how PubMed reads it, use “Test the Search” in the plugin.
-- **Chinese search terms**: the Chinese-language databases come first, and the page suggests English keywords for common nursing terms (a word list, not a translation).
-- **Off-campus access (EZproxy)** (「校外連線（EZproxy）」): enter your university's prefix, and the 🔒 databases that need access (CINAHL, Embase, JBI EBP, UpToDate) open through your university's login.
-- **Saved searches** (「已存檢索」): kept in the browser on this device; you can export and import them as JSON. If a private window can't save them, the page tells you.
+- **Check a search string you edited** (a folded block below the builder): paste a PubMed search string you wrote or edited and click **Check**. You get at most 3 notes on its structure (unmatched parentheses or quotation marks, AND and OR mixed at the same level, the position of NOT…), or a line saying there are none. After the first check, the button changes its name, so you can edit and test again. It looks only at the structure. It **doesn't change your search string or connect to PubMed**. To see how PubMed reads it, use “Test the Search” in the plugin.
+- **Chinese search terms**: if you type Chinese, the Chinese-language databases come first, and the page suggests English keywords for common nursing terms (a word list, not a translation).
+- **Off-campus access (EZproxy)**: enter your university's prefix, and the 🔒 databases that need access (CINAHL, Embase, JBI EBP, UpToDate) open through your university's login.
+- **Saved searches**: kept in the browser on this device; you can export and import them as JSON. If a private window can't save them, the page tells you.
 - The page doesn't send your search terms to any server of its own; they only go to the databases you open.
 
 | Group | Database | Status | CI check 2026-10-08 | Access |

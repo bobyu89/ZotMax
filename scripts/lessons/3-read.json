@@ -1,0 +1,254 @@
+{
+ "id": "read",
+ "path": "report",
+ "minutes": 10,
+ "zh": {
+  "nav": "讀一篇",
+  "title": "讀一篇，留下自己的話",
+  "result": "一份筆記。裡面有這篇論文的書目、摘要，和你用不同顏色劃的句子。另外有一句你自己寫的話，跟原文和頁碼存在一起。",
+  "need": "Zotero 裡有一篇附 PDF 的論文，用黃色劃過一句，也同步過一次。還沒有的話，先做[第一份筆記](start.html?lang=zh#note)。",
+  "stuck": [
+   {
+    "q": "「這篇文獻還沒放進研究專案（「自動分類」底下的不算）。先在 Zotero 把它拖進左邊的一個分類，再按「儲存」。」",
+    "a": "論文還沒有放進文獻集。做第 1 步和第 2 步，再回來按「**儲存**」。ZotMax 說的「分類」就是 Zotero 的「文獻集」。"
+   },
+   {
+    "q": "打開論文以後，右邊什麼都沒有。",
+    "a": "按論文右上角、放大鏡旁邊的圖示，右邊會打開。再按那排小圖示裡的 ZotMax 圖示。"
+   },
+   {
+    "q": "句子選不起來。",
+    "a": "這份 PDF 可能是掃描檔，裡面是圖片，沒有文字。到期刊或圖書館的網站找一份可以選字的 PDF。"
+   },
+   {
+    "q": "劃錯顏色了。",
+    "a": "在論文裡按一下那段劃線，按「**⋯**」，選別的顏色，再按「**同步**」。"
+   }
+  ],
+  "more": [
+   {
+    "text": "每個顏色的意思，和怎麼改名稱",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/5-read.md#劃線顏色的預設意義"
+   },
+   {
+    "text": "證據摘記：存你自己的那句話",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/evidence-notes.md"
+   }
+  ]
+ },
+ "en": {
+  "nav": "Read a paper",
+  "title": "Read one paper and keep your own words",
+  "result": "One note with the reference, the abstract and the sentences you highlighted in different colours. You also have one sentence of your own, saved together with the passage and its page number.",
+  "need": "A paper with a PDF in Zotero, with one yellow highlight, synced once. Not there yet? Make [your first note](start.html?lang=en#note-en).",
+  "stuck": [
+   {
+    "q": "“This paper isn’t in a research project yet (collections under Auto-classified don’t count). In Zotero, drag it into one of your collections on the left, then press “Save”.”",
+    "a": "The paper isn’t in a collection yet. Do steps 1 and 2, then come back and press **Save**."
+   },
+   {
+    "q": "The paper is open, but there is nothing on the right.",
+    "a": "Click the icon at the top right of the paper, next to the magnifying glass. The right side opens. Then click the ZotMax icon in the row of small icons."
+   },
+   {
+    "q": "I can’t select a sentence.",
+    "a": "The PDF may be a scan: it holds pictures of the pages and no text. Look on the journal’s or your library’s website for a PDF with text you can select."
+   },
+   {
+    "q": "I used the wrong colour.",
+    "a": "Click the highlight in the paper, click **⋯**, choose another colour, then press **Sync** again."
+   }
+  ],
+  "more": [
+   {
+    "text": "What each colour means, and how to rename them",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/5-read.md#highlight-colours"
+   },
+   {
+    "text": "Evidence notes: keep your own sentence",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/evidence-notes.md"
+   }
+  ]
+ },
+ "steps": [
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "建立一個文獻集",
+    "do": "按左上角的「**我的文獻庫**」，再按它下面的資料夾圖示。取名字，按「**建立文獻集**」。",
+    "see": "左邊多了一個文獻集。中間變成空的，這樣是對的。",
+    "aside": "一份作業用一個文獻集。[第 1 堂](lessons.html#papers-1)建好了，就不用再建。論文還不在裡面，從第 2 步做。已經在裡面，從第 3 步做。",
+    "alt": "上面框起來的是左上角的「我的文獻庫」和它下面的資料夾圖示。下面是「新增文獻集」視窗，框起來的是名稱「AI 提示報告」和「建立文獻集」。"
+   },
+   "en": {
+    "title": "Make a collection",
+    "do": "Click **My Library** at the top left, then the folder icon below it. Type a name and press **Create Collection**.",
+    "see": "The collection is on the left. The middle is empty now, and that is right.",
+    "aside": "Use one collection for one assignment. If you made it in [lesson 1](lessons.html#papers-1), don’t make another. Is this paper not in it yet? Go to step 2. Is it already there? Go to step 3.",
+    "alt": "Above, My Library at the top left and the folder icon below it are framed. Below, the New Collection window, with the name AI hints report and Create Collection framed."
+   },
+   "pictures": [
+    "read-1"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "把論文拖進去",
+    "do": "按左邊的「**我的文獻庫**」，把論文那一列拖到文獻集上，放開。",
+    "see": "按一下文獻集，論文在裡面。",
+    "aside": "論文還是留在「我的文獻庫」，不會搬走。",
+    "alt": "上面框起來的是論文那一列，下面框起來的是左邊的文獻集「AI 提示報告」。"
+   },
+   "en": {
+    "title": "Drag the paper into it",
+    "do": "Click **My Library** on the left, drag the paper’s row onto the collection, and let go.",
+    "see": "Click the collection. The paper is in it.",
+    "aside": "The paper also stays in My Library.",
+    "alt": "Above, the paper’s row is framed. Below, the collection AI hints report on the left is framed."
+   },
+   "pictures": [
+    "read-2"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "打開論文",
+    "do": "在論文那一列點兩下。再按最右邊那排小圖示裡的 ZotMax 圖示。",
+    "see": "左邊是論文，右邊是 ZotMax 面板，裡面有「**我的劃線**」。",
+    "aside": "按圖示以前，右邊可能是「資訊」，這樣也對。",
+    "alt": "上面框起來的是論文那一列。下面是右邊的面板，框起來的是最右邊那排小圖示裡的 ZotMax 圖示。"
+   },
+   "en": {
+    "title": "Open the paper",
+    "do": "Double-click the paper’s row. Then click the ZotMax icon in the row of small icons at the far right.",
+    "see": "The paper is on the left. The ZotMax panel is on the right, with **My highlights** in it.",
+    "aside": "Before you click the icon, the right side may show Info. That’s fine.",
+    "alt": "Above, the paper’s row is framed. Below, the panel on the right, with the ZotMax icon framed in the row of small icons."
+   },
+   "pictures": [
+    "read-3"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "用紅色劃一句限制",
+    "do": "找一句作者寫研究限制的話，常在討論的最後面。用滑鼠選起來，按**紅色**。",
+    "see": "右邊的「我的劃線」多了一組「**限制／疑問**」。",
+    "aside": "顏色有意思：黃是重要發現，紅是限制或疑問，綠是研究方法，藍是可引用句。一開始用黃和紅就夠了。",
+    "alt": "上面是選起來的一句話，下面是跳出來的顏色，框起來的是紅色。面板的「我的劃線」有兩組：黃色的「重要發現」和框起來的紅色「限制／疑問」。"
+   },
+   "en": {
+    "title": "Highlight a limitation in red",
+    "do": "Find a sentence about the limitations, often at the end of the discussion. Select it with the mouse and click **red**.",
+    "see": "**My highlights** on the right has a new group, **Limitation/question**.",
+    "aside": "Each colour has a meaning: yellow is a key finding, red a limitation or question, green the methods, blue a quotable sentence. Yellow and red are enough to start with.",
+    "alt": "Above, the selected sentence. Below, the colours that appear, with red framed. My highlights in the panel has two groups: Key finding in yellow, and Limitation/question in red, which is framed."
+   },
+   "pictures": [
+    "read-4a",
+    "read-4b"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "按「存證據」",
+    "do": "在「重要發現」那一句旁邊按「**存證據**」。",
+    "see": "下面打開一個格子，問你「這段能支持什麼？有什麼限制？」。",
+    "alt": "面板的「我的劃線」。框起來的是重要發現那一句旁邊的「存證據」。"
+   },
+   "en": {
+    "title": "Press Save note",
+    "do": "Next to the sentence under Key finding, press **Save note**.",
+    "see": "A box opens below it and asks: **What does this passage support? What are its limits?**",
+    "alt": "My highlights in the panel, with Save note next to the key finding framed."
+   },
+   "pictures": [
+    "read-5"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "寫一句自己的話",
+    "do": "在格子裡寫一句，按「**儲存**」。",
+    "see": "「存證據」變成「**✓ 已存**」。",
+    "aside": "先說它支持什麼，再說它的限制。不要照抄原文，原文和頁碼 ZotMax 會一起存。",
+    "alt": "格子裡寫著：有 AI 提示時，學生多完成 4 項評估。只做了一天，還不知道拿掉提示以後會怎樣。格子和「儲存」框起來。"
+   },
+   "en": {
+    "title": "Write one sentence of your own",
+    "do": "Write one sentence in the box and press **Save**.",
+    "see": "Save note has changed to **✓ Saved**.",
+    "aside": "Say what the passage supports, then its limits. Don’t copy the passage: ZotMax saves it with the page number.",
+    "alt": "The box says: With AI hints, students completed 4 more items. It was only one day, so we don’t know what happens once the hints are gone. The box and Save are framed."
+   },
+   "pictures": [
+    "read-6"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "改閱讀狀態",
+    "do": "按「**狀態**」打開它，把「閱讀狀態」改成「**已讀**」。",
+    "see": "「閱讀狀態」旁邊寫著「已讀」。",
+    "aside": "還沒讀完就選「閱讀中」。",
+    "alt": "「閱讀狀態」的選單打開，框起來的是「已讀」。"
+   },
+   "en": {
+    "title": "Change the reading status",
+    "do": "Click **Status** to open it, and change Reading status to **Read**.",
+    "see": "Next to Reading status it says Read.",
+    "aside": "Not finished yet? Choose Reading.",
+    "alt": "The Reading status menu is open, with Read framed."
+   },
+   "pictures": [
+    "read-7"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "按「同步」",
+    "do": "回到面板上面，按「**同步**」。",
+    "see": "角落跳出「**完成 1 筆**」。",
+    "aside": "以後多劃了幾句，或改了狀態，再按一次就好。",
+    "alt": "上面框起來的是面板的「同步」，下面是角落的訊息，框起來的是「完成 1 筆」。"
+   },
+   "en": {
+    "title": "Press Sync",
+    "do": "Go back to the top of the panel and press **Sync**.",
+    "see": "A message in the corner says **Done: 1 item**.",
+    "aside": "When you highlight more or change the status later, press it again.",
+    "alt": "Above, Sync is framed in the panel. Below, the message in the corner, with Done: 1 item framed."
+   },
+   "pictures": [
+    "read-8"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "看你的筆記",
+    "do": "按面板裡的「**開啟筆記檔**」。",
+    "see": "筆記裡有兩句劃線，黃色和紅色分開。",
+    "aside": "你自己寫的那句在另一個檔案：按「✓ 已存」，再按「打開筆記」。圖是用 Obsidian 打開的。用記事本（Mac 是文字編輯）打開會多出很多符號，這樣是對的。",
+    "alt": "上面框起來的是面板的「開啟筆記檔」。下面是在 Obsidian 裡打開的筆記，「我的劃線」裡有一句黃色和一句紅色。"
+   },
+   "en": {
+    "title": "See your note",
+    "do": "Press **Open the note file** in the panel.",
+    "see": "The note has both highlights, one in yellow and one in red.",
+    "aside": "Your own sentence is in a separate file: press ✓ Saved, then Open the note. The picture shows Obsidian. In Notepad (TextEdit on a Mac) you see many extra symbols, and that’s fine.",
+    "alt": "Above, Open the note file is framed in the panel. Below, the note opened in Obsidian: My highlights has one yellow and one red sentence."
+   },
+   "pictures": [
+    "read-9"
+   ]
+  }
+ ]
+}

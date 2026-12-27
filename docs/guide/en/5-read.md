@@ -284,7 +284,7 @@ The items are paraphrased, **not the official wording**. Keep the official form 
 
 **1. Open it**: select a paper. In the **ZotMax** panel on the right, “Status” has a line “Appraisal form: …”; click “Open Appraisal Form”.
 
-**2. Choose the appraisal tool**: the default is the checklist that the AI note used. If the AI didn't appraise the paper, ZotMax chooses by study design, CASP first. (The Taiwan Nurses Association's guide for evidence-based reports asks for the latest CASP version: 2024 for RCTs, 2018 for systematic reviews.) You can change the tool at any time:
+**2. Choose the appraisal tool**: the default is the checklist that the AI note used. If there is no AI note, the form starts with CASP RCT 2024: change it if your paper is not an RCT. With an AI note that didn't appraise the paper, ZotMax chooses by study design, CASP first. (The Taiwan Nurses Association's guide for evidence-based reports asks for the latest CASP version: 2024 for RCTs, 2018 for systematic reviews.) You can change the tool at any time:
 
 | Study design | CASP | JBI |
 |---|---|---|
@@ -393,18 +393,18 @@ The AI sees the text you selected, an excerpt of the paper's methods and statist
 
 ## Appraisal form on the web
 
-[bobyu89.github.io/ZotMax/appraisal.html](https://bobyu89.github.io/ZotMax/appraisal.html): fill in CASP and JBI forms without Zotero and without installing anything, also on a phone. It suits class assignments, journal clubs and evidence-based reports. It uses the same checklists as the plugin. Your appraisals are stored only in your browser and are never sent to a server.
+[bobyu89.github.io/ZotMax/appraisal.html](https://bobyu89.github.io/ZotMax/appraisal.html?lang=en): fill in CASP and JBI forms without Zotero and without installing anything, also on a phone. It suits class assignments, journal clubs and evidence-based reports. It uses the same checklists as the plugin. Your appraisals are stored only in your browser and are never sent to a server.
 
-**The page itself is in Chinese**; under each item there is a short cue in English. The button names below are as you see them, with their meaning. If you need an English form, use the appraisal form in the plugin.
+The page is in English and Chinese; the button at the top right changes the language.
 
 - **Paper**: enter the first author, year and title. When you choose the study design, the page suggests a tool (e.g. RCT → CASP RCT 2024, systematic review → CASP SR 2018); you can choose another. Below the tool's name are the link to the official form and the licence. You can also record the evidence level (Oxford CEBM 2011).
-- **Items**: 是 (Yes), 否 (No), 不清楚 (Unclear), 不適用 (Not applicable). In 評析根據 (basis for the answer), cite the paper, e.g. “computer-generated random numbers, sealed envelopes; 8% attrition, ITT analysis”. For items with a hint, click 提示 (hint).
-- **Overall result**: 納入 (Include), 排除 (Exclude) or 需更多資訊 (Seek further info), plus the reviewer and the date.
-- **Several papers**: under 我的評讀 (my appraisals) you can add, copy and delete papers. To change computers or exchange with a classmate, use 匯出 JSON (export) and 匯入 JSON (import); the same paper is updated, not duplicated. If the browser can't save, as in a private window, the page reminds you to export first.
+- **Items**: Yes, No, Unclear or Not applicable. In “Basis for the answer”, cite the paper, e.g. “computer-generated random numbers, sealed envelopes; 8% attrition, ITT analysis”. For items with a hint, click “Hint”.
+- **Overall result**: Include, Exclude or Seek further info, plus the reviewer and the date.
+- **Several papers**: under “My appraisals” you can add, copy and delete papers. To change computers or exchange with a classmate, use “Export JSON” and “Import JSON”; the same paper is updated, not duplicated. If the browser can't save, as in a private window, the page reminds you to export first.
 - **Output**:
-  - **複製到 Word** (copy to Word): a table with borders and three columns (item, result, basis), the same as in an evidence-based report. If the browser can't do this, you get text separated by tabs; use “Convert Text to Table” in Word.
-  - **複製 Markdown 表格** (copy a Markdown table).
-  - **下載 CSV** (download CSV; UTF-8 with BOM).
-  - **列印／存 PDF** (print or save as PDF). 列印全部 (print all) prints the traffic-light overview first, then one page per paper.
-- **Traffic-light overview** (燈號總覽): grouped by tool, one row per paper and one column per item (✓ Yes, ✗ No, ? Unclear, – Not applicable).
-- **Dual appraisal** (雙人評讀): items with different answers are marked yellow, and Cohen's κ is calculated (see [above](#using-the-appraisal-form)). With only about 10 items per paper κ is very unstable, so also report the percentage agreement and explain how you settled the items you disagreed on. Below the overview is the κ for all papers with dual appraisal together.
+  - **Copy to Word**: a table with borders and three columns (item, result, basis), the same as in an evidence-based report. If the browser can't do this, you get text separated by tabs; use “Convert Text to Table” in Word.
+  - **Copy Markdown table**.
+  - **Download CSV** (UTF-8 with BOM).
+  - **Print / save as PDF**. “Print all” prints the traffic-light overview first, then one page per paper.
+- **Traffic-light overview**: grouped by tool, one row per paper and one column per item (✓ Yes, ✗ No, ? Unclear, – Not applicable).
+- **Dual appraisal**: items with different answers are marked yellow, and Cohen's κ is calculated (see [above](#using-the-appraisal-form)). With only about 10 items per paper κ is very unstable, so also report the percentage agreement and explain how you settled the items you disagreed on. Below the overview is the κ for all papers with dual appraisal together.

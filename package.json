@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node --test test/*.test.cjs",
     "build": "node scripts/build.mjs",
-    "compat": "node scripts/compat.mjs"
+    "compat": "node scripts/compat.mjs",
+    "lessons": "node scripts/lessons.mjs"
   },
   "devDependencies": {
     "acorn": "^8.19.2",

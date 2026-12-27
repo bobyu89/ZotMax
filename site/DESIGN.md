@@ -1,6 +1,6 @@
 # ZotMax 網站視覺系統
 
-適用 `site/` 的六頁：`index.html`（首頁，三步安裝，中英文）、`start.html`（一步一步做：每一步一張圖，中英文）、`teach.html`（給老師，一張 A4，中英文）、`classroom.html`（課堂練習，中英文）、`search.html`（醫學文獻快速搜尋）、`appraisal.html`（文獻評讀表）。產品定位與語氣見根目錄 `PRODUCT.md`。首頁用獨立的 `landing.css`、`landing.js`。逐步頁和老師頁繼續用 `home.css`。三頁共用 `home.js` 選擇語言及作業系統。其他頁的共用樣式在 `zb.css`。
+適用 `site/` 的七頁：`index.html`（首頁，三步安裝，中英文）、`start.html`（一步一步做：每一步一張圖，中英文）、`lessons.html`（圖解課：裝好以後一堂一堂做，中英文，由 `scripts/lessons.mjs` 產生）、`teach.html`（給老師，一張 A4，中英文）、`classroom.html`（課堂練習，中英文）、`search.html`（醫學文獻快速搜尋）、`appraisal.html`（文獻評讀表）。產品定位與語氣見根目錄 `PRODUCT.md`。首頁用獨立的 `landing.css`、`landing.js`。逐步頁、圖解課和老師頁繼續用 `home.css`。四頁共用 `home.js` 選擇語言及作業系統。其他頁的共用樣式在 `zb.css`。
 
 ## 在首頁加一堂新手教學
 
@@ -16,6 +16,23 @@
 
 3. 打開 `?lang=zh#video` 和 `?lang=en#video` 確認順序與連結。編號自動產生。外站教材要點擊後才會開啟。`test/landing.test.cjs` 會檢查每一堂都出現，站內和本專案的檔案都存在。
 4. 合併到 `main` 後，現有 Pages 工作流程會更新網站。前三堂基本教學直接放在 `index.html`，停用 JavaScript 時也可用。
+
+## 加一堂圖解課
+
+`lessons.html` 由 `scripts/lessons.mjs` 產生，不要直接改。一堂課是一個 `scripts/lessons/<順序>-<課名>.json`，中英文寫在同一個檔案；圖在 `site/img/lessons/`。
+
+1. 複製一個現有的 `.json`，改檔名和 `id`。檔名前面的數字決定順序，例如 `3-read.json` 的 `id` 是 `read`。`id` 只用小寫英文字母，會變成錨點（`#read`、`#read-3`），公開以後不要改名。
+2. 填內容，少一種語言就不會產生頁面：
+   - `path`：`report`（交一份文獻報告）或 `later`（有需要再看）。`minutes`：大約幾分鐘。
+   - `zh`、`en`：`nav`（上面那一列的短名字）、`title`、`result`、`need`。`result` 和 `need` 只寫內容，「做完你會有」「先準備」由頁面加上。`stuck`（`q`、`a`）和 `more`（`text`、`href`）可以不寫。
+   - `steps`：`kind` 是 `capture`（真的畫面）、`drawing`（示意圖，圖下會寫「示意圖。」）或 `none`（沒有圖）。每種語言寫 `title`、`do`（一個動作）、`see`（做完看到什麼）；`aside` 可以不寫；有圖就要寫 `alt`。`pictures` 是圖的名字，不含語言和 `.webp`；一步可以放兩張，兩張共用一段 `alt`。
+   - `**字**` 是粗體。中文 `do` 裡「」中間的字會自動變粗體。
+   - `[字](網址)` 是連結：這一頁的另一步寫 `#read-3`，中英文寫法一樣；網站的其他頁要指定語言（`start.html?lang=zh#note`）；外面的網站用 `https://`。
+3. 每張圖中英文各一：`<名字>-zh.webp`、`<名字>-en.webp`，寬 960，60 KB 以內。規則和逐步頁的圖一樣（見下面「圖」）。
+4. 執行 `npm run lessons`。缺翻譯、缺圖、欄位名稱寫錯、連結失效，都會列出是哪個檔案、哪一步。
+5. 執行 `node --test test/lessons.test.cjs`。說手寫字型少了字，照下面「字體」補。打開 `lessons.html?lang=zh` 和 `?lang=en` 看一遍，把 `.json`、圖和 `lessons.html` 一起提交。
+
+改了 `start.html` 的 `<style>` 也要執行 `npm run lessons`：一步的樣子只寫在那裡，產生時帶過來。要先看草稿，把 `.json` 放在別的資料夾、圖放在它的 `img/`，執行 `node scripts/lessons.mjs <資料夾>`，頁面會寫在那個資料夾裡，不會動到網站。
 
 ## 首頁視覺及互動
 
@@ -59,7 +76,7 @@
 ## 字體
 
 - `--font-hand`：**LXGW WenKai TC**（霞鶩文楷 TC，台灣字形），備援 Kaiti TC／標楷體。只用在：中文的標題、步驟的數字、「你寫的」那一句（中英文）、印章。像學長姐手寫的提點。英文標題用 `--font-ui`。
-  - 首頁、逐步頁和老師頁自帶字型 `fonts/hand.woff2`（34 KB，授權 `fonts/OFL.txt`），只含 `fonts/hand.txt` 列出的字，不連外部網站。修改手寫內容時，先把新的字加進 `hand.txt`，再執行 `pyftsubset LXGWWenKaiTC-Bold.ttf --text-file=site/fonts/hand.txt --flavor=woff2 --output-file=site/fonts/hand.woff2`（fonttools＋brotli）。字型檔用 google/fonts 的 `ofl/lxgwwenkaitc/LXGWWenKaiTC-Bold.ttf`。少了字，`test/site-home.test.cjs` 會說是哪一個。
+  - 首頁、逐步頁、圖解課和老師頁自帶字型 `fonts/hand.woff2`（41 KB，授權 `fonts/OFL.txt`），只含 `fonts/hand.txt` 列出的字，不連外部網站。修改手寫內容時，先把新的字加進 `hand.txt`，再執行 `pyftsubset LXGWWenKaiTC-Bold.ttf --text-file=site/fonts/hand.txt --flavor=woff2 --output-file=site/fonts/hand.woff2`（fonttools＋brotli）。字型檔用 google/fonts 的 `ofl/lxgwwenkaitc/LXGWWenKaiTC-Bold.ttf`。少了字，`test/site-home.test.cjs` 或 `test/lessons.test.cjs` 會說是哪一個。
   - 工具頁從 Google Fonts 載入。
 - `--font-ui`：系統字（-apple-system、Segoe UI…），中文依序 PingFang TC → Microsoft JhengHei → Noto Sans TC（網路字型，只在沒有前兩者的系統下載）。所有標籤、按鈕、內文、資料。
 - `--font-mono`：系統等寬字，只用在檢索式、程式碼、κ 值。
@@ -68,7 +85,7 @@
 
 ## 元件與狀態
 
-- **頁首色帶 `.mast`**：品牌（`bridge.svg` 圖示）＋站內導覽。工具頁左側固定是「← ZotMax」（測試依賴這段文字與 `<a href>` 的寫法），右側是另一個工具與目前頁面；課堂練習的英文版右側改連英文說明，因為兩個工具頁只有中文。有兩種語言的頁面，最右邊是語言按鈕 `.lang`。工具頁導覽連結裡的 🔎 📋 是測試鎖定的文字，其他地方的圖示一律用內嵌 SVG（1em、stroke 2）。
+- **頁首色帶 `.mast`**：品牌（`bridge.svg` 圖示）＋站內導覽。工具頁左側固定是「← ZotMax」（測試依賴這段文字與 `<a href>` 的寫法），右側是另一個工具與目前頁面；課堂練習的英文版右側多一個英文說明。有兩種語言的頁面，最右邊是語言按鈕 `.lang`。工具頁導覽連結裡的 🔎 📋 是測試鎖定的文字，其他地方的圖示一律用內嵌 SVG（1em、stroke 2）。
 - **按鈕 `.btn`**：主要（原子筆藍實心）、`.ghost`（白底框線）、`.small`。高度 40px，觸控裝置 44px（small 38px）。hover 換框色、active 下壓 1px、disabled 45% 透明、focus 2px 原子筆藍外框。
 - **表單**：輸入框 1px `--line-strong` 框、8px 圓角、focus 時藍框＋3px `--pen-soft` 光暈；核取方塊用 `accent-color`。
 - **提示 `.note`**：`tip`（綠）、`warn`（琥珀）、`info`（中性）。整塊淡底加 1px 同色框，不用側邊色條。
@@ -92,6 +109,10 @@
   - 「這一頁可能不會出現」用 `.maybe`，寫在動作前面，只給 OpenRouter 那幾頁。
   - 「卡住了？」用 ZotMax 真的會顯示的字當標題。程式改了錯誤訊息，這裡跟著改（`test/site-home.test.cjs` 會比對）。
   - 印出來中英文各 14 張 A4，一步不會拆成兩頁；收起來的問題也印出答案，影片不印。
+- 圖解課（`lessons.html`）：一句話、還沒安裝的人先去 `start.html` → 課表（兩條路：交一份文獻報告、有需要再看）→ 每一堂：標題、第幾堂、分鐘 → 做完你會有、先準備 → 步驟（和逐步頁同一個 `.walk`）→ 卡住了？→ 延伸閱讀 → 「這堂做完了」和下一堂。
+  - 課表整列都按得到。「這堂做完了」用 `localStorage` 記在這個瀏覽器，課表上出現打勾和「做完了」；不蓋印章，因為那不是判斷。瀏覽器不給存，勾選照樣能用，只是下次不記得。沒有 JavaScript 時不出現。
+  - `.parts` 在窄螢幕排成一列，左右滑。
+  - 印出來每一堂從新的一頁開始，可以只印一堂。
 - 老師頁：一條規則 → 上課前兩天傳的訊息、USB → 課堂流程表。每種語言印出來剛好一張 A4（改了內容要再印成 PDF 看頁數）。窄螢幕把表格改成一段時間一張卡。
 - 課堂練習頁：一欄，最寬 720px：兩篇研究 → 寫判斷 → 對照重點（按了「寫好了」才出現，不打分數、不蓋印章）→ 帶走（複製、.md、.zip）→ 電腦上怎麼打開（收合，下載 .zip 後自動展開）→ 接著做。
   - 中英文共用一份結構，文字全部在頁尾的 `TEXTS`；`?lang=zh|en` 指定語言，沒指定就看瀏覽器。語言按鈕 `.lang` 在頁首色帶右側，`<html lang>` 和標題跟著換。
@@ -102,10 +123,10 @@
 - 搜尋頁：搜尋卡（整寬）→ PICO（左）＋已存檢索、EZproxy（右，900px 以下改單欄）→ 網址狀態。
 - 評讀頁：論文資料、逐題評讀（進度列黏在上方）、判定與輸出（左）＋論文清單（右，900px 以下移到最上方）→ 燈號總覽。列印只印 `#printArea`（黑白表格）。
 
-## 語言（首頁、逐步頁、老師頁）
+## 語言（首頁、逐步頁、圖解課、老師頁）
 
 - 兩種語言都寫在 HTML 裡：`<div id="zh">`、`<div id="en">`。改一種，另一種跟著改。
-- `home.js` 在 `<head>` 決定語言：先看 `?lang=zh|en`，再看瀏覽器；不是中文就用英文。頁尾的 `zotmaxPage()` 拿掉另一種，英文時補上 `#install`、`#video`、`#note`、`#key`。其他錨點也會自己找對應的那一個（`#key-7` 和 `#key-7-en`），所以換語言時停在同一段。
+- `home.js` 在 `<head>` 決定語言：先看 `?lang=zh|en`，再看瀏覽器；不是中文就用英文。頁尾的 `zotmaxPage()` 拿掉另一種，英文時補上 `#install`、`#video`、`#note`、`#key`，和圖解課每一堂的錨點（`#read`）。其他錨點也會自己找對應的那一個（`#key-7` 和 `#key-7-en`），所以換語言時停在同一段。
 - 沒有 JavaScript 時，兩種語言一前一後都看得到，語言按鈕跳到另一種。
 - 作業系統只影響 Zotero 的下載檔：Mac、Linux 換檔案和名稱，其他都給 Windows。第一步底下有一行寫下載以後怎麼裝：Windows（`.win`，`on-win`）和 Mac（`.mac`，`on-mac`）各一句，Linux 沒有；沒有 JavaScript 時兩句都在，前面寫明是哪一種電腦。手機會看到「請用電腦打開」。
 
@@ -134,4 +155,4 @@
 
 ## 不做的事
 
-除首頁外不用英文小標，不用漸層字、不用側邊色條、不用 emoji 當圖示（測試鎖定的導覽文字除外）、不放使用者見證或使用數字、不放 API 金鑰、不寫模型名稱。首頁、逐步頁和老師頁不載入任何外部資源；工具頁只有 Google Fonts。
+除首頁外不用英文小標，不用漸層字、不用側邊色條、不用 emoji 當圖示（測試鎖定的導覽文字除外）、不放使用者見證或使用數字、不放 API 金鑰、不寫模型名稱。首頁、逐步頁、圖解課和老師頁不載入任何外部資源；工具頁只有 Google Fonts。

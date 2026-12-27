@@ -269,7 +269,7 @@ test("start.html: the buttons and the messages under 卡住了？ are the progra
 	const doc = still("start.html");
 	const text = lang => plain(doc.getElementById(lang).querySelector("main").textContent);
 	for (const zh of ["選一篇 PDF…", "打開 PDF", "接上 AI…", "連接 OpenRouter（免費）", "接上", "幫剛才那篇寫初稿", "用 ChatGPT、Claude 或 Gemini 的網頁", "接上 AI（可以不接）",
-		"選一篇論文，做成第一份筆記", "第一份筆記做好了", "接好了", "AI 初稿寫好了", "複製提示詞（含全文）", "儲存 AI 筆記並同步", "開啟筆記檔", "完整 AI 筆記", "主要發現"]) {
+		"選一篇論文，做成第一份筆記", "第一份筆記做好了", "接好了", "AI 初稿寫好了", "複製提示詞（含全文）", "儲存 AI 筆記並同步", "再查一次", "換資料夾…", "開啟筆記檔", "完整 AI 筆記", "主要發現"]) {
 		const names = all.filter(([k]) => k === zh).map(([, v]) => plain(v));
 		assert.ok(names.length, `${zh}: in the program`);
 		assert.ok(text("zh").includes(zh), zh);
@@ -277,7 +277,8 @@ test("start.html: the buttons and the messages under 卡住了？ are the progra
 	}
 	const messages = lang => [...doc.querySelectorAll(`#stuck${lang === "en" ? "-en" : ""} summary`)].map(s => plain(s.textContent)).filter(s => /^[「“]/.test(s)).map(s => s.slice(1, -1).replace(/…$/, "").trim());
 	const [zh, en] = [messages("zh"), messages("en")];
-	assert.equal(zh.length, 13);
+	assert.equal(zh.length, 17);
+	assert.equal(en.length, 17);
 	zh.forEach((m, i) => assert.ok(all.some(([k, v]) => k.includes(m) && plain(v).includes(en[i])), `${m} / ${en[i]}`));
 });
 

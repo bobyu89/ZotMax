@@ -1,0 +1,2062 @@
+<!doctype html>
+<!-- Made by scripts/lessons.mjs from scripts/lessons/*.json. Don't edit this file: change the lesson, then npm run lessons. -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-en="After the installation, one lesson at a time | ZotMax">裝好以後，一堂一堂做｜ZotMax</title>
+<meta name="description" content="裝好 Zotero 和 ZotMax 以後，一堂一堂做：從把論文放進 Zotero，到寫進報告。After the installation, one lesson at a time: from your first papers to your report.">
+<meta name="theme-color" content="#16233F">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ZotMax">
+<meta property="og:title" content="裝好以後，一堂一堂做｜ZotMax">
+<meta property="og:description" content="裝好 Zotero 和 ZotMax 以後，一堂一堂做：從把論文放進 Zotero，到寫進報告。After the installation, one lesson at a time: from your first papers to your report.">
+<meta property="og:url" content="https://bobyu89.github.io/ZotMax/lessons.html">
+<meta property="og:image" content="https://bobyu89.github.io/ZotMax/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="zh-Hant" href="https://bobyu89.github.io/ZotMax/lessons.html?lang=zh">
+<link rel="alternate" hreflang="en" href="https://bobyu89.github.io/ZotMax/lessons.html?lang=en">
+<link rel="preload" href="fonts/hand.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="zb.css">
+<link rel="stylesheet" href="home.css">
+<!-- From start.html -->
+<style>
+/* 四個連結一直留在上面：邊做邊看的人，隨時找得到「卡住了？」 */
+html { scroll-padding-top: 60px; }
+.parts { background: var(--surface); border-bottom: 1px solid var(--line-strong); }
+.parts > div { max-width: 1120px; margin: 0 auto; padding: 0 var(--gutter); display: flex; flex-wrap: wrap; gap: 0 clamp(14px, 4vw, 32px); }
+.parts a { min-height: 44px; display: inline-flex; align-items: center; font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.parts a:hover { text-decoration: underline; }
+@media (min-height: 480px) { .parts { position: sticky; top: 0; z-index: 10; } }
+
+.start { padding-top: 32px; padding-bottom: 48px; }
+.start h1 { margin: 0; font-size: clamp(33px, 8vw, 46px); line-height: 1.22; }
+.start .lede { font-size: 18px; margin-top: 10px; max-width: 34em; }
+.part { padding-top: 56px; display: grid; gap: 20px; }
+.part > .aside, .part > .note { margin: 0; }
+.about { display: grid; gap: 8px; max-width: 42em; }
+.film { padding-bottom: 0; gap: 10px; max-width: 760px; }
+
+/* 一步：左邊寫，右邊圖。步驟的標題常是按鈕的名字，所以用一般字，不用手寫字 */
+.walk { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-l); }
+.walk > li { padding: 24px 16px 28px; display: grid; gap: 18px 40px; }
+.walk > li + li { border-top: 1px solid var(--line); }
+.say { display: grid; gap: 10px; align-content: start; }
+main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.walk .n { font-family: var(--font-hand); font-size: 34px; line-height: 1; min-width: .6em; white-space: nowrap; color: var(--pen); }
+.say p { text-wrap: pretty; }
+.do { font-size: 17px; }
+.see { position: relative; padding-left: 26px; }
+.see::before { content: ""; position: absolute; left: 6px; top: .38em; width: 6px; height: 12px; border: solid var(--yes); border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.walk .aside, .walk .act { margin-top: 0; }
+.maybe { justify-self: start; background: var(--unclear-soft); color: var(--unclear); border-radius: var(--r-s); padding: 2px 10px; font-size: 14px; font-weight: 600; }
+.walk figure { margin: 0; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.walk img { width: 100%; max-width: 480px; height: auto; border: 1px solid var(--line-strong); border-radius: var(--r-s); display: block; }
+.walk figcaption { font-size: 13px; color: var(--ink-2); max-width: 480px; }
+@media (min-width: 640px) { .walk > li { padding: 28px 28px 32px; } }
+@media (min-width: 900px) {
+  .walk > li { grid-template-columns: minmax(0, 1fr) minmax(0, 480px); padding: 32px 36px; }
+  .walk .say { grid-row: 1 / span 2; }
+  .walk figure { grid-column: 2; }
+}
+
+.after { display: grid; gap: 12px; }
+.after .note { margin: 0; justify-self: start; max-width: 60em; }
+.after figure { margin: 0; }
+.after img { width: 100%; max-width: 480px; height: auto; border: 1px solid var(--line-strong); border-radius: var(--r-s); display: block; }
+.start .part > h3 { margin-top: 8px; }
+.start .qa { max-width: 860px; margin-top: -8px; }
+.start .qa summary > span { min-width: 0; }
+.plain { margin: 0; padding-left: 1.5em; display: grid; gap: 8px; max-width: 46em; }
+.start .part > .note { justify-self: start; max-width: 60em; font-size: 15px; }
+
+/* 印在 A4：影片不印，一步不拆成兩頁 */
+@media print {
+  @page { size: A4; margin: 13mm 14mm; }
+  :root:root:root { --paper: #fff; --surface: #fff; --panel: #eee; --ink: #000; --ink-2: #333; --line: #999; --line-strong: #666; --pen: #000; --yes: #000; --unclear: #000; --unclear-soft: #eee; color-scheme: light; }
+  body { font-size: 10.5pt; line-height: 1.5; background: #fff; }
+  .mast-in, main.start { padding: 0; max-width: none; }
+  .mast .brand::after { content: "bobyu89.github.io/ZotMax/start.html"; font-weight: 400; font-size: 10pt; }
+  .parts, .film, .walk .act { display: none; }
+  .start h1 { font-size: 22pt; } .start .lede { font-size: 12pt; }
+  .part { padding-top: 16pt; gap: 8pt; }
+  .part + .part { break-before: page; padding-top: 0; }
+  #stuck ~ .part, #stuck-en ~ .part { break-before: auto; padding-top: 14pt; }
+  .start h2, .start .part > h3 { break-after: avoid; }
+  .walk { border: 0; border-top: 1px solid var(--line-strong); border-radius: 0; }
+  .walk > li { grid-template-columns: minmax(0, 1fr) 70mm; gap: 6pt 14pt; padding: 8pt 0; break-inside: avoid; }
+  .walk .say { gap: 4pt; grid-row: 1 / span 2; }
+  .after { break-inside: avoid; } .after img { max-width: 70mm; }
+  .walk figure { grid-column: 2; gap: 3pt; }
+  .walk img { max-height: 62mm; width: auto; max-width: 100%; }
+  main .walk h3 { font-size: 12.5pt; } .walk .n { font-size: 18pt; }
+  .do { font-size: 11pt; } .walk .aside, .walk figcaption { font-size: 9pt; }
+  .qa details, .plain li { break-inside: avoid; }
+  .qa summary { min-height: 0; padding: 5pt 0 2pt; } .qa details p { padding-bottom: 5pt; }
+  a { color: #000; }
+  html:not(.js) .en { break-before: page; border: 0; }
+}
+</style>
+<script src="home.js"></script>
+</head>
+<body class="lessons">
+
+<!-- ==================== 中文 ==================== -->
+<div class="zh" id="zh" lang="zh-Hant">
+<a class="skip" href="#timetable">跳到課表</a>
+<header class="mast">
+  <div class="mast-in">
+    <a class="brand" href="./?lang=zh"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg>ZotMax</a>
+    <nav aria-label="網站">
+      <a href="start.html?lang=zh">安裝和第一份筆記</a>
+      <span class="here" aria-current="page">圖解課</span>
+      <a href="teach.html?lang=zh">給老師</a>
+      <a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/README.md">使用說明</a>
+    </nav>
+    <a class="lang" href="?lang=en#en" hreflang="en" lang="en">English</a>
+  </div>
+</header>
+<nav class="parts" aria-label="這一頁">
+  <div>
+    <a href="#timetable">課表</a>
+    <a href="#papers">放進論文</a>
+    <a href="#search">找文獻</a>
+    <a href="#read">讀一篇</a>
+    <a href="#appraise">評讀一篇</a>
+    <a href="#write">寫進報告</a>
+    <a href="#obsidian">用 Obsidian 讀筆記</a>
+    <a href="#news">自動找新文獻</a>
+  </div>
+</nav>
+
+<main class="start">
+  <h1>裝好以後，一堂一堂做</h1>
+  <p class="lede">每一堂做一件事，從把論文放進 Zotero，到寫進報告。</p>
+  <p class="note info before">還沒裝 Zotero 和 ZotMax？先做<a href="start.html?lang=zh#install">安裝和第一份筆記</a>，再回來。</p>
+  <p class="phone note warn">這些課要在電腦上做。可以用手機看這一頁，在電腦上操作。</p>
+
+  <section class="timetable" id="timetable" aria-label="課表">
+    <div class="track">
+      <div class="sec-head">
+        <h2>交一份文獻報告</h2>
+        <p>5 堂，照順序做，一共大約 65 分鐘。</p>
+      </div>
+      <ol>
+        <li>
+          <span class="n">1</span>
+          <div><a href="#papers">把自己的論文放進 Zotero</a><p>Zotero 裡有一個文獻集，放著這份作業的論文。每篇都有 PDF，題目、作者、期刊、年份和頁碼也對過了。</p></div>
+          <p class="when">10 分鐘<span class="mark" data-mark="papers" hidden>做完了</span></p>
+        </li>
+        <li>
+          <span class="n">2</span>
+          <div><a href="#search">找到需要的文獻</a><p>文獻集裡多了你從 PubMed 選的論文。檢索日誌裡有兩筆紀錄，寫著哪一天、查哪個資料庫、找到幾筆。</p></div>
+          <p class="when">15 分鐘<span class="mark" data-mark="search" hidden>做完了</span></p>
+        </li>
+        <li>
+          <span class="n">3</span>
+          <div><a href="#read">讀一篇，留下自己的話</a><p>一份筆記。裡面有這篇論文的書目、摘要，和你用不同顏色劃的句子。另外有一句你自己寫的話，跟原文和頁碼存在一起。</p></div>
+          <p class="when">10 分鐘<span class="mark" data-mark="read" hidden>做完了</span></p>
+        </li>
+        <li>
+          <span class="n">4</span>
+          <div><a href="#appraise">評讀一篇</a><p>一張填好的評讀表。每一題有答案，也有論文裡的根據，同步以後在筆記裡看得到。</p></div>
+          <p class="when">15 分鐘<span class="mark" data-mark="appraise" hidden>做完了</span></p>
+        </li>
+        <li>
+          <span class="n">5</span>
+          <div><a href="#write">寫進報告</a><p>Word 裡的一段文字。引用在句子後面，參考文獻列在最後，格式是 APA 7。用語也檢查過一次。</p></div>
+          <p class="when">15 分鐘<span class="mark" data-mark="write" hidden>做完了</span></p>
+        </li>
+      </ol>
+    </div>
+    <div class="track">
+      <div class="sec-head">
+        <h2>有需要再看</h2>
+        <p>2 堂，跟你的作業有關再做，一共大約 20 分鐘。</p>
+      </div>
+      <ol>
+        <li>
+          <span class="n">6</span>
+          <div><a href="#obsidian">用 Obsidian 讀筆記</a><p>同一份筆記，在 Obsidian 裡變成看板。劃線有顏色，最下面有你自己寫的想法。</p></div>
+          <p class="when">10 分鐘<span class="mark" data-mark="obsidian" hidden>做完了</span></p>
+        </li>
+        <li>
+          <span class="n">7</span>
+          <div><a href="#news">每天自動找新文獻</a><p>一個每天查 PubMed 的搜尋機器人。它把新文獻列成清單，你勾選的才會進 Zotero。</p></div>
+          <p class="when">10 分鐘<span class="mark" data-mark="news" hidden>做完了</span></p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="part lesson" id="papers" aria-labelledby="h-papers">
+    <div class="sec-head">
+      <h2 id="h-papers">把自己的論文放進 Zotero</h2>
+      <p>第 1 堂，大約 10 分鐘</p>
+    </div>
+    <dl class="facts">
+      <div><dt>做完你會有</dt><dd>Zotero 裡有一個文獻集，放著這份作業的論文。每篇都有 PDF，題目、作者、期刊、年份和頁碼也對過了。</dd></div>
+      <div><dt>先準備</dt><dd>Zotero 和 ZotMax 裝好了（<a href="start.html?lang=zh#install">還沒裝</a>）。電腦裡有一兩篇作業要用的論文 PDF。</dd></div>
+    </dl>
+    <ol class="walk">
+      <li id="papers-1">
+        <div class="say">
+          <h3><span class="n">1</span> <span>按左上角的資料夾圖示</span></h3>
+          <p class="do">打開 Zotero，按左上角有加號的資料夾圖示。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>跳出「新增文獻集」視窗。</p>
+          <p class="aside">打開 Zotero 看到的是 PDF，就先按左上角第一個分頁。文獻集是放論文的資料夾，一份作業用一個。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/papers-1-zh.webp" width="480" height="156" alt="Zotero 左上角，框起來的是有加號的資料夾圖示。" loading="lazy">
+        </figure>
+      </li>
+      <li id="papers-2">
+        <div class="say">
+          <h3><span class="n">2</span> <span>建立文獻集</span></h3>
+          <p class="do">在「<b>名稱：</b>」輸入作業的名字，按「<b>建立文獻集</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>左邊多了這個文獻集，中間是空的。</p>
+          <p class="aside">ZotMax 的畫面把文獻集叫做「分類」，兩個是同一個東西。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/papers-2-zh.webp" width="480" height="293" alt="「新增文獻集」視窗。框起來的是名稱「實證護理報告」和「建立文獻集」按鈕。" loading="lazy">
+        </figure>
+      </li>
+      <li id="papers-3">
+        <div class="say">
+          <h3><span class="n">3</span> <span>把 PDF 拖進來</span></h3>
+          <p class="do">打開放 PDF 的資料夾，把一份 PDF 拖到 Zotero 中間的空白處，放開。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>過幾秒，檔名變成論文的題目，旁邊有作者。</p>
+          <p class="aside">Zotero 蓋住資料夾的話，先把 Zotero 的視窗縮小。論文已經在 Zotero 裡，就按「我的文獻庫」，把它那一列拖到左邊的文獻集上。它不會變成兩份。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/papers-3-zh.webp" width="480" height="408" alt="箭頭從「下載」資料夾裡的「AI 提示與臨床評估.pdf」，指到 Zotero 中間的空白處。" loading="lazy">
+        </figure>
+      </li>
+      <li id="papers-4">
+        <div class="say">
+          <h3><span class="n">4</span> <span>用 DOI 加一篇</span></h3>
+          <p class="do">按左邊的文獻集，按魔術棒圖示，貼上論文的 DOI，按 Enter（Mac 是 Return）。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>清單多了一篇論文，題目和作者都填好了。</p>
+          <p class="aside">DOI 是論文的編號，10. 開頭，通常印在第一頁。圖裡的 DOI 是虛構的，請用你自己的。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/papers-4-zh.webp" width="480" height="114" alt="框起來的是魔術棒圖示，和下面填了 DOI「10.5555/demo.2026.12」的格子。" loading="lazy">
+        </figure>
+      </li>
+      <li id="papers-5">
+        <div class="say">
+          <h3><span class="n">5</span> <span>把 PDF 放到這篇下面</span></h3>
+          <p class="do">把這篇的 PDF 拖到它那一列上，那一列變深色時放開。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>PDF 出現在論文下面。</p>
+          <p class="aside">Zotero 有時會自己找到 PDF。論文下面已經有 PDF，就跳過這一步。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/papers-5-zh.webp" width="480" height="296" alt="箭頭從「下載」資料夾裡的 PDF，指到 Zotero 的清單。框起來的那一列變成深色。" loading="lazy">
+        </figure>
+      </li>
+      <li id="papers-6">
+        <div class="say">
+          <h3><span class="n">6</span> <span>從瀏覽器加一篇</span></h3>
+          <p class="do">在瀏覽器打開論文的網頁，按網址列旁邊的 Zotero Connector 按鈕。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>論文存進 Zotero 選著的那個文獻集。</p>
+          <p class="aside">第一次要先裝 <a href="https://www.zotero.org/download/">Zotero Connector</a>。存的時候 Zotero 要開著。開放取用的論文常會連 PDF 一起存，其他的通常要有學校的權限。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/papers-6-zh.webp" width="480" height="396" alt="示意圖：期刊網站的網址列右邊，框起來的是 Zotero Connector 按鈕，下面寫著正在存到「實證護理報告」。" loading="lazy">
+          <figcaption>示意圖。</figcaption>
+        </figure>
+      </li>
+      <li id="papers-7">
+        <div class="say">
+          <h3><span class="n">7</span> <span>對一次書目</span></h3>
+          <p class="do">按一下論文那一列，拿右邊的欄位跟 PDF 第一頁比。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>看得出哪一格空著，哪一格不對。圖裡空著的是「頁」。</p>
+          <p class="aside">在 PDF 上點兩下就能看第一頁，按左上角第一個分頁回來。要對的是標題、作者、著作（期刊名）、日期、卷次、期號、頁和 DOI。之後的參考文獻會照這些欄位印出來。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/papers-7-zh.webp" width="480" height="559" alt="上面是 Zotero 右邊的欄位，「頁」是空的。下面是論文第一頁，印著示範期刊，2026，1(2)，第 12–18 頁。" loading="lazy">
+        </figure>
+      </li>
+      <li id="papers-8">
+        <div class="say">
+          <h3><span class="n">8</span> <span>改對欄位</span></h3>
+          <p class="do">按一下要改的欄位，照論文第一頁輸入，按 Enter。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>欄位顯示新的內容，Zotero 自動存好。</p>
+          <p class="aside">每一篇都這樣對一次。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/papers-8-zh.webp" width="480" height="234" alt="框起來的是「頁」欄位，裡面輸入了 12-18。" loading="lazy">
+        </figure>
+      </li>
+    </ol>
+    <h3 id="papers-stuck">卡住了？</h3>
+    <div class="qa">
+      <details><summary><span>PDF 放進去了，可是只有檔名，沒有作者。</span></summary><p>Zotero 認不出這份 PDF，掃描檔常常這樣。在那一列按右鍵，選「<b>建立上層項目……</b>」，貼上論文的 DOI，再按「<b>建立上層項目</b>」。沒有 DOI 的話，按「<b>手動輸入</b>」，把右邊的「<b>項目類型</b>」改成「<b>期刊文章</b>」，再自己填。</p></details>
+      <details><summary><span>跳出「查詢失敗」。</span></summary><p>看一下 DOI 有沒有少字，它是 10. 開頭。很多中文論文沒有 DOI，改用第 3 步拖 PDF，或第 6 步從瀏覽器加。</p></details>
+      <details><summary><span>第 5 步的 PDF 沒有進到論文下面，清單多了一列。</span></summary><p>在剛多出來的那一列按右鍵，選「<b>將項目移到垃圾筒……</b>」，再按「<b lang="en">OK</b>」。再拖一次，等論文那一列變深色才放開。</p></details>
+      <details><summary><span>瀏覽器上找不到 Zotero Connector 的按鈕。</span></summary><p>按瀏覽器的擴充功能圖示（Chrome 和 Edge 是一塊拼圖），在清單裡找 Zotero Connector，把它釘在工具列上。清單裡沒有，就是還沒安裝。</p></details>
+    </div>
+    <h3>延伸閱讀</h3>
+    <ul class="plain reading">
+      <li><a href="https://www.zotero.org/support/adding_items_to_zotero">Zotero 官方說明：加入文獻的各種方法（英文）</a></li>
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/3-inbox.md">ZotMax 怎麼檢查中文論文的書目</a></li>
+    </ul>
+    <div class="end">
+      <label class="done" hidden><input type="checkbox" data-lesson="papers" autocomplete="off"> 這堂做完了</label>
+      <a class="btn big ghost" href="#search">下一堂：找到需要的文獻</a>
+    </div>
+  </section>
+
+  <section class="part lesson" id="search" aria-labelledby="h-search">
+    <div class="sec-head">
+      <h2 id="h-search">找到需要的文獻</h2>
+      <p>第 2 堂，大約 15 分鐘</p>
+    </div>
+    <dl class="facts">
+      <div><dt>做完你會有</dt><dd>文獻集裡多了你從 PubMed 選的論文。檢索日誌裡有兩筆紀錄，寫著哪一天、查哪個資料庫、找到幾筆。</dd></div>
+      <div><dt>先準備</dt><dd>一個文獻集（<a href="#papers-1">第 1 堂</a>）。一個你想查的問題，寫成一句話。</dd></div>
+    </dl>
+    <ol class="walk">
+      <li id="search-1">
+        <div class="say">
+          <h3><span class="n">1</span> <span>把問題拆成 P、I、O</span></h3>
+          <p class="do">在紙上寫下三件事，每一件都換成英文：P 是誰，I 是做什麼，O 是看什麼結果。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>三行英文詞，每行一到三個。</p>
+          <p class="aside">PubMed 主要收英文資料，用中文詞幾乎找不到。英文詞可以從你手上論文的關鍵字找。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/search-1-zh.webp" width="480" height="389" alt="例子：護理系學生用 AI 提示，病人評估會做得更完整嗎？P 是 nursing students，I 是 artificial intelligence，O 是 assessment。" loading="lazy">
+          <figcaption>示意圖。</figcaption>
+        </figure>
+      </li>
+      <li id="search-2">
+        <div class="say">
+          <h3><span class="n">2</span> <span>填進檢索式產生器</span></h3>
+          <p class="do">打開<a href="search.html?lang=zh#picoCard">搜尋頁的 PICO 檢索式產生器</a>，把三行詞填進 P、I、O，用逗號隔開。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>往下捲，「PubMed」下面出現一串檢索式。</p>
+          <p class="aside">C（對照）先空著，摘要裡常常沒寫清楚。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/search-2-zh.webp" width="480" height="277" alt="P、I、O 三個格子框起來，填著英文詞。C 是空的。" loading="lazy">
+        </figure>
+      </li>
+      <li id="search-3">
+        <div class="say">
+          <h3><span class="n">3</span> <span>在 PubMed 執行</span></h3>
+          <p class="do">按「<b>在 PubMed 執行</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>新的分頁打開 PubMed，已經查好了。</p>
+          <p class="aside">搜尋頁先不要關，第 7 步還要用。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/search-3-zh.webp" width="480" height="121" alt="框起來的是「在 PubMed 執行」，下面是檢索式。" loading="lazy">
+        </figure>
+      </li>
+      <li id="search-4">
+        <div class="say">
+          <h3><span class="n">4</span> <span>看結果，記下兩個數字</span></h3>
+          <p class="do">記下找到幾筆（results）。先看題目，再打開合適的論文看摘要，記下要留的那幾篇的 PMID。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>你有一個筆數，和幾個 PMID。</p>
+          <p class="aside">PMID 是 PubMed 給每篇論文的編號，寫在摘要頁和結果清單裡。圖裡的論文和數字是虛構的。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/search-4-zh.webp" width="480" height="501" alt="示意圖：PubMed 的結果頁，框起來的是 24 results 和 PMID: 99999901。" loading="lazy">
+          <figcaption>示意圖。</figcaption>
+        </figure>
+      </li>
+      <li id="search-5">
+        <div class="say">
+          <h3><span class="n">5</span> <span>把選好的論文放進文獻集</span></h3>
+          <p class="do">回到 Zotero，按左邊的文獻集，按魔術棒圖示，貼上 PMID，按 Enter。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>論文出現在文獻集裡，題目和作者都填好了。</p>
+          <p class="aside">有幾個 PMID 就做幾次。PDF 另外放，做法跟<a href="#papers-5">第 1 堂第 5 步</a>一樣。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/search-5-zh.webp" width="480" height="114" alt="框起來的是魔術棒圖示，和下面填了 PMID「99999901」的格子。" loading="lazy">
+        </figure>
+      </li>
+      <li id="search-6">
+        <div class="say">
+          <h3><span class="n">6</span> <span>打開檢索日誌</span></h3>
+          <p class="do">按清單上方的 ZotMax 圖示，選「<b>檢索</b>」，再選「<b>檢索日誌（目前分類）…</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>跳出檢索日誌，標題後面是你的文獻集名稱。</p>
+          <p class="aside">「目前分類」就是你現在選著的文獻集。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/search-6-zh.webp" width="480" height="287" alt="框起來的是 ZotMax 圖示、選單的「檢索」，和右邊的「檢索日誌（目前分類）…」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="search-7">
+        <div class="say">
+          <h3><span class="n">7</span> <span>記一筆</span></h3>
+          <p class="do">按「<b>記一筆…</b>」。在「<b>資料庫</b>」填 PubMed，在「<b>完整檢索式</b>」貼上檢索式，在「<b>命中筆數</b>」填筆數，再按「<b>記下</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>檢索日誌多了一行，有日期、PubMed 和筆數。看完按「<b>關閉</b>」。</p>
+          <p class="aside">檢索式在搜尋頁：按 PubMed 旁邊的「<b>複製</b>」，回來按 Ctrl+V（Mac 是 ⌘V）。「命中筆數」要往下捲，其他格子不用動。系統性回顧要照 PRISMA-S 寫出每個資料庫的完整檢索式。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/search-7-zh.webp" width="480" height="325" alt="框起來的是資料庫「PubMed」、完整檢索式、命中筆數「24」和「記下」按鈕。" loading="lazy">
+        </figure>
+      </li>
+      <li id="search-8">
+        <div class="say">
+          <h3><span class="n">8</span> <span>再查一個資料庫</span></h3>
+          <p class="do">按 ZotMax 圖示，選「<b>檢索</b>」和「<b>醫學文獻快速搜尋…</b>」，輸入中文詞，按「<b lang="en">OK</b>」。接著選「<b>華藝線上圖書館（開首頁＋複製檢索詞）</b>」，按「<b lang="en">OK</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>瀏覽器打開華藝線上圖書館。詞已經複製好了，在它的搜尋框貼上，查一次，記下筆數。</p>
+          <p class="aside">每個資料庫收的期刊不一樣，所以至少查兩個。要查哪些，看老師的規定。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/search-8a-zh.webp" width="480" height="144" alt="上面的視窗填了「護理系學生 AI 提示」。下面的清單選著華藝線上圖書館，兩個視窗的「OK」都框起來。" loading="lazy">
+          <img src="img/lessons/search-8b-zh.webp" width="480" height="154" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="search-9">
+        <div class="say">
+          <h3><span class="n">9</span> <span>記第二筆</span></h3>
+          <p class="do">回到 Zotero，選「<b>📝 記一筆檢索日誌：華藝線上圖書館（剛開啟）</b>」，按「<b lang="en">OK</b>」，填「<b>命中筆數</b>」，按「<b>記下</b>」。清單又出現時，按「<b lang="en">Cancel</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>照第 6 步打開檢索日誌，「正式」下面有兩筆。</p>
+          <p class="aside">資料庫和檢索詞已經填好了。你在網站上改過詞的話，這裡也要改。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/search-9a-zh.webp" width="480" height="154" alt="上面的清單第一行是「記一筆檢索日誌：華藝線上圖書館（剛開啟）」，「OK」框起來。下面的檢索日誌有兩筆：華藝線上圖書館和 PubMed。" loading="lazy">
+          <img src="img/lessons/search-9b-zh.webp" width="480" height="133" alt="" loading="lazy">
+        </figure>
+      </li>
+    </ol>
+    <h3 id="search-stuck">卡住了？</h3>
+    <div class="qa">
+      <details><summary><span>找到的太少，或是 0 筆。</span></summary><p>先把 O 的格子清空，再查一次。也可以在 P 和 I 多加幾個同義詞，用逗號隔開。0 筆也要記進檢索日誌。</p></details>
+      <details><summary><span>找到好幾千筆。</span></summary><p>換成更明確的詞，或在同一頁的「篩選（PubMed）」限定出版年和研究類型。用了哪些限制，記在檢索日誌的「限制條件」。</p></details>
+      <details><summary><span>按了「在 PubMed 執行」，沒有開新的分頁。</span></summary><p>瀏覽器可能擋住了。看網址列旁邊有沒有提示，選允許，再按一次。</p></details>
+      <details><summary><span>資料庫要我登入，或是看不到全文。</span></summary><p>有些資料庫和全文要用學校的權限。先從圖書館網站登入，再打開一次。在校外要怎麼連，問你們學校的圖書館。</p></details>
+    </div>
+    <h3>延伸閱讀</h3>
+    <ul class="plain reading">
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/2-search.md#檢索日誌與-prisma-s記什麼三個入口存在哪裡匯出">檢索日誌記什麼，怎麼匯出 PRISMA-S 草稿</a></li>
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/2-search.md#醫學文獻快速搜尋設定ezproxy自訂資料庫">快速搜尋的設定，和校外連線（EZproxy）</a></li>
+    </ul>
+    <div class="end">
+      <label class="done" hidden><input type="checkbox" data-lesson="search" autocomplete="off"> 這堂做完了</label>
+      <a class="btn big ghost" href="#read">下一堂：讀一篇，留下自己的話</a>
+    </div>
+  </section>
+
+  <section class="part lesson" id="read" aria-labelledby="h-read">
+    <div class="sec-head">
+      <h2 id="h-read">讀一篇，留下自己的話</h2>
+      <p>第 3 堂，大約 10 分鐘</p>
+    </div>
+    <dl class="facts">
+      <div><dt>做完你會有</dt><dd>一份筆記。裡面有這篇論文的書目、摘要，和你用不同顏色劃的句子。另外有一句你自己寫的話，跟原文和頁碼存在一起。</dd></div>
+      <div><dt>先準備</dt><dd>Zotero 裡有一篇附 PDF 的論文，用黃色劃過一句，也同步過一次。還沒有的話，先做<a href="start.html?lang=zh#note">第一份筆記</a>。</dd></div>
+    </dl>
+    <ol class="walk">
+      <li id="read-1">
+        <div class="say">
+          <h3><span class="n">1</span> <span>建立一個文獻集</span></h3>
+          <p class="do">按左上角的「<b>我的文獻庫</b>」，再按它下面的資料夾圖示。取名字，按「<b>建立文獻集</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>左邊多了一個文獻集。中間變成空的，這樣是對的。</p>
+          <p class="aside">一份作業用一個文獻集。<a href="#papers-1">第 1 堂</a>建好了，就不用再建。論文還不在裡面，從第 2 步做。已經在裡面，從第 3 步做。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/read-1-zh.webp" width="480" height="492" alt="上面框起來的是左上角的「我的文獻庫」和它下面的資料夾圖示。下面是「新增文獻集」視窗，框起來的是名稱「AI 提示報告」和「建立文獻集」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="read-2">
+        <div class="say">
+          <h3><span class="n">2</span> <span>把論文拖進去</span></h3>
+          <p class="do">按左邊的「<b>我的文獻庫</b>」，把論文那一列拖到文獻集上，放開。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>按一下文獻集，論文在裡面。</p>
+          <p class="aside">論文還是留在「我的文獻庫」，不會搬走。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/read-2-zh.webp" width="480" height="207" alt="上面框起來的是論文那一列，下面框起來的是左邊的文獻集「AI 提示報告」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="read-3">
+        <div class="say">
+          <h3><span class="n">3</span> <span>打開論文</span></h3>
+          <p class="do">在論文那一列點兩下。再按最右邊那排小圖示裡的 ZotMax 圖示。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>左邊是論文，右邊是 ZotMax 面板，裡面有「<b>我的劃線</b>」。</p>
+          <p class="aside">按圖示以前，右邊可能是「資訊」，這樣也對。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/read-3-zh.webp" width="480" height="364" alt="上面框起來的是論文那一列。下面是右邊的面板，框起來的是最右邊那排小圖示裡的 ZotMax 圖示。" loading="lazy">
+        </figure>
+      </li>
+      <li id="read-4">
+        <div class="say">
+          <h3><span class="n">4</span> <span>用紅色劃一句限制</span></h3>
+          <p class="do">找一句作者寫研究限制的話，常在討論的最後面。用滑鼠選起來，按<b>紅色</b>。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>右邊的「我的劃線」多了一組「<b>限制／疑問</b>」。</p>
+          <p class="aside">顏色有意思：黃是重要發現，紅是限制或疑問，綠是研究方法，藍是可引用句。一開始用黃和紅就夠了。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/read-4a-zh.webp" width="480" height="261" alt="上面是選起來的一句話，下面是跳出來的顏色，框起來的是紅色。面板的「我的劃線」有兩組：黃色的「重要發現」和框起來的紅色「限制／疑問」。" loading="lazy">
+          <img src="img/lessons/read-4b-zh.webp" width="480" height="254" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="read-5">
+        <div class="say">
+          <h3><span class="n">5</span> <span>按「存證據」</span></h3>
+          <p class="do">在「<b>重要發現</b>」那一句旁邊按「<b>存證據</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>下面打開一個格子，問你「這段能支持什麼？有什麼限制？」。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/read-5-zh.webp" width="480" height="254" alt="面板的「我的劃線」。框起來的是重要發現那一句旁邊的「存證據」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="read-6">
+        <div class="say">
+          <h3><span class="n">6</span> <span>寫一句自己的話</span></h3>
+          <p class="do">在格子裡寫一句，按「<b>儲存</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>「存證據」變成「<b>✓ 已存</b>」。</p>
+          <p class="aside">先說它支持什麼，再說它的限制。不要照抄原文，原文和頁碼 ZotMax 會一起存。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/read-6-zh.webp" width="480" height="343" alt="格子裡寫著：有 AI 提示時，學生多完成 4 項評估。只做了一天，還不知道拿掉提示以後會怎樣。格子和「儲存」框起來。" loading="lazy">
+        </figure>
+      </li>
+      <li id="read-7">
+        <div class="say">
+          <h3><span class="n">7</span> <span>改閱讀狀態</span></h3>
+          <p class="do">按「<b>狀態</b>」打開它，把「<b>閱讀狀態</b>」改成「<b>已讀</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>「閱讀狀態」旁邊寫著「已讀」。</p>
+          <p class="aside">還沒讀完就選「閱讀中」。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/read-7-zh.webp" width="480" height="321" alt="「閱讀狀態」的選單打開，框起來的是「已讀」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="read-8">
+        <div class="say">
+          <h3><span class="n">8</span> <span>按「同步」</span></h3>
+          <p class="do">回到面板上面，按「<b>同步</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>角落跳出「<b>完成 1 筆</b>」。</p>
+          <p class="aside">以後多劃了幾句，或改了狀態，再按一次就好。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/read-8-zh.webp" width="480" height="371" alt="上面框起來的是面板的「同步」，下面是角落的訊息，框起來的是「完成 1 筆」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="read-9">
+        <div class="say">
+          <h3><span class="n">9</span> <span>看你的筆記</span></h3>
+          <p class="do">按面板裡的「<b>開啟筆記檔</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>筆記裡有兩句劃線，黃色和紅色分開。</p>
+          <p class="aside">你自己寫的那句在另一個檔案：按「✓ 已存」，再按「打開筆記」。圖是用 Obsidian 打開的。用記事本（Mac 是文字編輯）打開會多出很多符號，這樣是對的。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/read-9-zh.webp" width="480" height="610" alt="上面框起來的是面板的「開啟筆記檔」。下面是在 Obsidian 裡打開的筆記，「我的劃線」裡有一句黃色和一句紅色。" loading="lazy">
+        </figure>
+      </li>
+    </ol>
+    <h3 id="read-stuck">卡住了？</h3>
+    <div class="qa">
+      <details><summary><span>「這篇文獻還沒放進研究專案（「自動分類」底下的不算）。先在 Zotero 把它拖進左邊的一個分類，再按「儲存」。」</span></summary><p>論文還沒有放進文獻集。做第 1 步和第 2 步，再回來按「<b>儲存</b>」。ZotMax 說的「分類」就是 Zotero 的「文獻集」。</p></details>
+      <details><summary><span>打開論文以後，右邊什麼都沒有。</span></summary><p>按論文右上角、放大鏡旁邊的圖示，右邊會打開。再按那排小圖示裡的 ZotMax 圖示。</p></details>
+      <details><summary><span>句子選不起來。</span></summary><p>這份 PDF 可能是掃描檔，裡面是圖片，沒有文字。到期刊或圖書館的網站找一份可以選字的 PDF。</p></details>
+      <details><summary><span>劃錯顏色了。</span></summary><p>在論文裡按一下那段劃線，按「<b>⋯</b>」，選別的顏色，再按「<b>同步</b>」。</p></details>
+    </div>
+    <h3>延伸閱讀</h3>
+    <ul class="plain reading">
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/5-read.md#劃線顏色的預設意義">每個顏色的意思，和怎麼改名稱</a></li>
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/evidence-notes.md">證據摘記：存你自己的那句話</a></li>
+    </ul>
+    <div class="end">
+      <label class="done" hidden><input type="checkbox" data-lesson="read" autocomplete="off"> 這堂做完了</label>
+      <a class="btn big ghost" href="#appraise">下一堂：評讀一篇</a>
+    </div>
+  </section>
+
+  <section class="part lesson" id="appraise" aria-labelledby="h-appraise">
+    <div class="sec-head">
+      <h2 id="h-appraise">評讀一篇</h2>
+      <p>第 4 堂，大約 15 分鐘</p>
+    </div>
+    <dl class="facts">
+      <div><dt>做完你會有</dt><dd>一張填好的評讀表。每一題有答案，也有論文裡的根據，同步以後在筆記裡看得到。</dd></div>
+      <div><dt>先準備</dt><dd>一篇讀過的論文，在 Zotero 裡打開。還沒有的話，先做上一堂「<a href="#read">讀一篇</a>」。示範用的論文是虛構的 RCT。</dd></div>
+    </dl>
+    <ol class="walk">
+      <li id="appraise-1">
+        <div class="say">
+          <h3><span class="n">1</span> <span>看它是哪一種研究</span></h3>
+          <p class="do">讀論文的題目和摘要，找出研究設計。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>示範的這一篇寫「隨機分成兩組」，所以它是 RCT。</p>
+          <p class="aside">每一種研究有自己的評讀表，所以先看設計。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/appraise-1-zh.webp" width="480" height="207" alt="論文的題目和摘要。框起來的是題目裡的「隨機分組研究」和摘要裡的「60 位護理系學生隨機分成兩組」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="appraise-2">
+        <div class="say">
+          <h3><span class="n">2</span> <span>打開評讀表</span></h3>
+          <p class="do">在右邊的 ZotMax 面板找到「<b>狀態</b>」，按「<b>開啟評讀表</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>下面打開一張表，最上面是「評讀工具」。</p>
+          <p class="aside">看不到「開啟評讀表」：按一下「狀態」。表的右邊被切掉：把論文和面板中間的線往左拖。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/appraise-2-zh.webp" width="480" height="148" alt="面板的「狀態」打開，框起來的是「開啟評讀表」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="appraise-3">
+        <div class="say">
+          <h3><span class="n">3</span> <span>選評讀工具</span></h3>
+          <p class="do">按「<b>評讀工具</b>」的選單，選跟你的研究設計一樣的那一份。圖裡的論文是 RCT，所以選「<b>CASP｜CASP 隨機對照試驗評讀表（2024 版）</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>選單下面有這份清單的名稱和「官方表單」。</p>
+          <p class="aside">ZotMax 裡的 CASP 和 JBI 題目是翻譯或摘要，不是官方原文。報告裡要引用官方清單，按「官方表單」打開它。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/appraise-3a-zh.webp" width="480" height="166" alt="框起來的是「評讀工具」的選單。下面的小字有「官方表單」的連結，也寫著題目是中文意譯。選單打開，有 CASP 和 JBI 的 16 份清單。框起來的是第一個，CASP 隨機對照試驗評讀表（2024 版）。" loading="lazy">
+          <img src="img/lessons/appraise-3b-zh.webp" width="480" height="567" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="appraise-4">
+        <div class="say">
+          <h3><span class="n">4</span> <span>答一題</span></h3>
+          <p class="do">看第 2 題和下面的「<b>看什麼</b>」，回論文找答案，再按「<b>是</b>」「<b>否</b>」或「<b>不清楚</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>你按的答案變成粗體，題目前面出現綠色的勾。</p>
+          <p class="aside">示範的論文只說隨機分組，沒有說怎麼分，所以答「不清楚」。論文沒寫的，不要用猜的。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/appraise-4-zh.webp" width="480" height="126" alt="第 2 題「受試者是否被隨機分派到各介入組？」，框起來的是「不清楚」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="appraise-5">
+        <div class="say">
+          <h3><span class="n">5</span> <span>寫根據</span></h3>
+          <p class="do">在這一題的「<b>評析根據</b>」寫你看到什麼，在第幾頁。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>你的字留在格子裡。</p>
+          <p class="aside">寫了頁碼，以後老師問起來，你找得到。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/appraise-5-zh.webp" width="480" height="126" alt="第 2 題的評析根據框起來，裡面寫著：只寫「隨機分成兩組」，沒寫怎麼分（第 1 頁）。" loading="lazy">
+        </figure>
+      </li>
+      <li id="appraise-6">
+        <div class="say">
+          <h3><span class="n">6</span> <span>答完其他題</span></h3>
+          <p class="do">用同樣的方法答完其他題。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>下面的「<b>尚未作答</b>」不見了。</p>
+          <p class="aside">中途要休息，先按「<b>儲存評讀表</b>」。圖裡的答案只是示範，你的可以不一樣。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/appraise-6-zh.webp" width="480" height="345" alt="評讀表的最下面。框起來的是「尚未作答：第 11 題」和「儲存評讀表」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="appraise-7">
+        <div class="say">
+          <h3><span class="n">7</span> <span>寫整體評價</span></h3>
+          <p class="do">在「<b>整體評價</b>」選一個，右邊寫一句理由。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>選單和理由都填好了。</p>
+          <p class="aside">「納入」是報告會用這一篇，「排除」是不用，資料不夠就選「需更多資訊」。看哪幾題有問題、問題有多大來決定。下面「是」占多少 % 不是品質分數。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/appraise-7-zh.webp" width="480" height="323" alt="上面是「整體評價」的選單，有納入、排除、需更多資訊，框起來的是「需更多資訊」。下面框起來的是理由：沒寫怎麼隨機，也沒有 95% CI。" loading="lazy">
+        </figure>
+      </li>
+      <li id="appraise-8">
+        <div class="say">
+          <h3><span class="n">8</span> <span>勾「我已核對」</span></h3>
+          <p class="do">把每一題對著論文再看一次，勾「<b>我已核對</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>後面出現今天的日期。</p>
+          <p class="aside">畫面上也寫到 AI 初評。沒有接 AI 的話，核對自己的答案和根據就好。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/appraise-8-zh.webp" width="480" height="139" alt="「我已核對」前面的格子打了勾，框起來，後面有日期。" loading="lazy">
+        </figure>
+      </li>
+      <li id="appraise-9">
+        <div class="say">
+          <h3><span class="n">9</span> <span>按「儲存並同步」</span></h3>
+          <p class="do">按「<b>儲存並同步</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>角落跳出「<b>完成 1 筆</b>」。評讀表進到筆記裡了。</p>
+          <p class="aside">按面板上面的「開啟筆記檔」就看得到。在 Obsidian 裡，按「文獻評讀表」把它展開。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/appraise-9a-zh.webp" width="480" height="304" alt="上面框起來的是「儲存並同步」，下面是角落的訊息，框起來的是「完成 1 筆」。在 Obsidian 裡打開的筆記。「文獻評讀表」寫著已核對，下面的表有題目、結果和根據。" loading="lazy">
+          <img src="img/lessons/appraise-9b-zh.webp" width="480" height="356" alt="" loading="lazy">
+        </figure>
+      </li>
+    </ol>
+    <h3 id="appraise-stuck">卡住了？</h3>
+    <div class="qa">
+      <details><summary><span>評讀表的右邊被切掉了。</span></summary><p>把滑鼠移到論文和面板中間的那條線，按住往左拖，面板就會變寬。</p></details>
+      <details><summary><span>我的論文不是 RCT。</span></summary><p>沒有 AI 筆記時，選單一開始都是 CASP 的 RCT 評讀表，要自己換。系統性回顧、世代、病例對照和質性研究，CASP 和 JBI 都有。橫斷性、類實驗和個案報告選 JBI。分不出來是哪一種研究，先問老師。</p></details>
+      <details><summary><span>很多題都是「不清楚」。</span></summary><p>可以。這表示論文沒有寫清楚。在根據裡寫下少了什麼。</p></details>
+      <details><summary><span>「對照 AI」是做什麼的？</span></summary><p>這是選用的，要先接上 AI。每一題都自己答完以後才能按，它會列出 AI 跟你不同的題目，要不要改由你決定。</p></details>
+    </div>
+    <h3>延伸閱讀</h3>
+    <ul class="plain reading">
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/5-read.md#文獻評讀表">評讀表的完整說明</a></li>
+      <li><a href="https://casp-uk.net/casp-tools-checklists/">CASP 官方清單（英文）</a></li>
+      <li><a href="https://jbi.global/critical-appraisal-tools">JBI 官方清單（英文）</a></li>
+    </ul>
+    <div class="end">
+      <label class="done" hidden><input type="checkbox" data-lesson="appraise" autocomplete="off"> 這堂做完了</label>
+      <a class="btn big ghost" href="#write">下一堂：寫進報告</a>
+    </div>
+  </section>
+
+  <section class="part lesson" id="write" aria-labelledby="h-write">
+    <div class="sec-head">
+      <h2 id="h-write">寫進報告</h2>
+      <p>第 5 堂，大約 15 分鐘</p>
+    </div>
+    <dl class="facts">
+      <div><dt>做完你會有</dt><dd>Word 裡的一段文字。引用在句子後面，參考文獻列在最後，格式是 APA 7。用語也檢查過一次。</dd></div>
+      <div><dt>先準備</dt><dd>同一個文獻集裡，兩篇論文的<a href="#read-5">證據摘記</a>，每篇至少一句。只有一篇的話，照<a href="#read-3">第 3 堂第 3 步</a>打開另一篇，用黃色劃一句，再做第 5 步和第 6 步。電腦裝好 Word，Zotero 開著。論文的<a href="#papers-7">書目資料核對過</a>。</dd></div>
+    </dl>
+    <ol class="walk">
+      <li id="write-1">
+        <div class="say">
+          <h3><span class="n">1</span> <span>打開證據摘記</span></h3>
+          <p class="do">在 Zotero 左邊點你的文獻集。按 ZotMax 按鈕，選「<b>研究專案頁…</b>」。往下捲到「<b>5 閱讀與評讀</b>」，按「<b>證據摘記</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>你寫過的句子排在一起，上面有作者和年份，後面有頁碼。</p>
+          <p class="aside">想再看原文，按「<b>回到 PDF</b>」。第 2 步寫完再關掉這個視窗，它可能擋住 ZotMax 按鈕。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/write-1a-zh.webp" width="480" height="176" alt="上圖：ZotMax 按鈕和選單裡的「研究專案頁…」。下圖：專案頁的證據摘記，有兩篇論文的三句話。" loading="lazy">
+          <img src="img/lessons/write-1b-zh.webp" width="480" height="135" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="write-2">
+        <div class="say">
+          <h3><span class="n">2</span> <span>在 Word 寫一段</span></h3>
+          <p class="do">打開 Word。看著證據摘記，用自己的話寫兩三句，把幾篇論文放在一起說。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>一段還沒有引用的文字。</p>
+          <p class="aside">論文發現什麼就寫什麼。圖裡的例子有一個詞用得太強，第 8 步會改。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/write-2-zh.webp" width="480" height="298" alt="Word 的示意圖。寫著兩句話，還沒有引用。" loading="lazy">
+          <figcaption>示意圖。</figcaption>
+        </figure>
+      </li>
+      <li id="write-3">
+        <div class="say">
+          <h3><span class="n">3</span> <span>安裝中文 APA 樣式</span></h3>
+          <p class="do">回到 Zotero。按 ZotMax 按鈕，把選單捲到最下面，選「<b>更多…</b>」，再選「<b>安裝 Word 中文 APA 樣式</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>畫面下方出現訊息，說「已安裝」。</p>
+          <p class="aside">只做一次。中文文獻用中文格式，英文文獻用英文的 APA 7。只引用英文文獻也裝這一個。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/write-3-zh.webp" width="480" height="106" alt="ZotMax 選單。框起來的是「更多…」，和右邊的「安裝 Word 中文 APA 樣式」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="write-4">
+        <div class="say">
+          <h3><span class="n">4</span> <span>按 Add/Edit Citation</span></h3>
+          <p class="do">在 Word 把游標放在第一句的句號前面。按上面的「<b lang="en">Zotero</b>」，再按「<b lang="en">Add/Edit Citation</b>」。第一次會先問樣式：選「<b>APA 7 中英混排（臺灣，ZotMax）</b>」，按「<b lang="en">OK</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>出現一個長條的搜尋視窗。</p>
+          <p class="aside">清單可能停在別的樣式，往上捲就看得到 APA。不要選「APA Style 7th edition」，中文的 Zotero 會把英文引用寫成「(Demo等, 2026)」。Zotero 官方說明裡的按鈕是英文，你的 Word 可能不一樣。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/write-4a-zh.webp" width="480" height="422" alt="上圖是 Word 的示意圖，框起來的是 Zotero 分頁和 Add/Edit Citation。下圖是 Zotero 的樣式清單，選了 APA 7 中英混排（臺灣，ZotMax）。" loading="lazy">
+          <img src="img/lessons/write-4b-zh.webp" width="480" height="415" alt="" loading="lazy">
+          <figcaption>示意圖。</figcaption>
+        </figure>
+      </li>
+      <li id="write-5">
+        <div class="say">
+          <h3><span class="n">5</span> <span>選論文，按 ✓</span></h3>
+          <p class="do">打題目裡的兩三個字，點你要的那一篇。再按右邊的「<b>✓</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>句子後面出現作者和年份，像 (王小明、陳小華，2026)。</p>
+          <p class="aside">其他句子也這樣做。直接引用原文時要加頁碼：點選好的論文，再填頁碼。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/write-5a-zh.webp" width="480" height="119" alt="Zotero 的引用視窗。上圖打了「AI 提示」，框起來的是找到的論文。下圖框起來的是「✓」。" loading="lazy">
+          <img src="img/lessons/write-5b-zh.webp" width="480" height="93" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="write-6">
+        <div class="say">
+          <h3><span class="n">6</span> <span>放參考文獻</span></h3>
+          <p class="do">在報告最後打「<b>參考文獻</b>」，換到下一行。按 Zotero 分頁的「<b lang="en">Add/Edit Bibliography</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>你引用過的論文自動列出來。</p>
+          <p class="aside">沒有引用的不會列進去。之後再加引用，這裡會跟著增加。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/write-6-zh.webp" width="480" height="544" alt="Word 的示意圖。框起來的是 Add/Edit Bibliography，下面列出兩篇參考文獻。" loading="lazy">
+          <figcaption>示意圖。</figcaption>
+        </figure>
+      </li>
+      <li id="write-7">
+        <div class="say">
+          <h3><span class="n">7</span> <span>檢查我的草稿</span></h3>
+          <p class="do">在 Word 選起這一段，按 Ctrl+C（Mac 按 ⌘C）。回到 Zotero，按 ZotMax 按鈕，選「<b>檢查我的草稿（草稿綜整健檢）…</b>」。在「<b>貼上文字</b>」的格子貼上，按「<b>開始檢查</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>右下角的小視窗說「待看」幾項，還有檔案存在哪裡。</p>
+          <p class="aside">它只看寫法，不判斷內容對不對。不用 AI，草稿也不會被改。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/write-7a-zh.webp" width="480" height="176" alt="上圖：選單裡的「檢查我的草稿（草稿綜整健檢）…」。下圖：貼上文字的格子和「開始檢查」。" loading="lazy">
+          <img src="img/lessons/write-7b-zh.webp" width="480" height="334" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="write-8">
+        <div class="say">
+          <h3><span class="n">8</span> <span>回答問題，改句子</span></h3>
+          <p class="do">打開「<b>文件</b>」裡的「<b>ZotMax 筆記</b>」，依序打開 Zotero、40 寫作、草稿健檢，點兩下最新的檔案。看它問什麼，回到 Word 改那一句。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>改好以後再檢查一次，小視窗說「待看 0 項」。</p>
+          <p class="aside">例子把「研究證實，AI 提示能提升…」改成「看得到 AI 提示時，學生平均多完成 4 項評估」。改字時留著括號裡的引用。電腦問用什麼程式打開，選記事本（Mac 選文字編輯）。檔案裡的符號是正常的。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/write-8a-zh.webp" width="480" height="302" alt="檢查結果的示意圖。寫著第 1 段用了「證實」，問這個用語和證據強度相不相符。" loading="lazy">
+          <figcaption>示意圖。</figcaption>
+        </figure>
+      </li>
+      <li id="write-9">
+        <div class="say">
+          <h3><span class="n">9</span> <span>交出去以前，對一次</span></h3>
+          <p class="do">拿參考文獻的每一筆，跟論文第一頁對：作者、年份、題目、期刊、卷期、頁碼、DOI。有錯就在 Zotero 改，再到 Word 按「<b lang="en">Refresh</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>Word 裡的引用和參考文獻一起變成對的。</p>
+          <p class="aside">直接在 Word 改，下次更新可能會被蓋掉。APA 7 的中文格式各校可能不同，照系所的規定。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/write-9-zh.webp" width="480" height="532" alt="Word 的示意圖。框起來的是 Refresh，下面是改好的段落和參考文獻。" loading="lazy">
+          <figcaption>示意圖。</figcaption>
+        </figure>
+      </li>
+    </ol>
+    <h3 id="write-stuck">卡住了？</h3>
+    <div class="qa">
+      <details><summary><span>Word 上面沒有 Zotero 分頁。</span></summary><p>關掉 Word。在 Zotero 按 ZotMax 按鈕，選最下面的「設定…」。按左邊的「引用」，往下找「文件編輯器」，按安裝 Word 增益集的按鈕。再打開 Word。還是沒有，看 Zotero 官方的<a href="https://www.zotero.org/support/word_processor_plugin_troubleshooting">排除問題說明</a>（英文）。</p></details>
+      <details><summary><span>打作者的全名，找不到論文。</span></summary><p>改打題目裡的兩三個字。中文作者的姓和名在 Zotero 是分開存的，打全名可能找不到。</p></details>
+      <details><summary><span>中文文獻變成「王, 小明」這種英文格式。</span></summary><p>在 Zotero 點那篇論文，把「語言」改成 zh-TW。Word 裡要選「<b>APA 7 中英混排（臺灣，ZotMax）</b>」。再按「<b lang="en">Refresh</b>」。</p></details>
+      <details><summary><span>引用按下去，出現別的格式，不是 APA。</span></summary><p>在 Word 的 Zotero 分頁按「<b lang="en">Document Preferences</b>」，重新選樣式，按「<b lang="en">OK</b>」。已經放進去的引用會一起換。</p></details>
+    </div>
+    <h3>延伸閱讀</h3>
+    <ul class="plain reading">
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/6-write.md#word-的中文-apa-引用">Word 的中文 APA 引用：兩個版本和限制</a></li>
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/6-write.md#草稿綜整健檢">草稿綜整健檢：它看哪些地方</a></li>
+    </ul>
+    <div class="end">
+      <label class="done" hidden><input type="checkbox" data-lesson="write" autocomplete="off"> 這堂做完了</label>
+      <a class="btn big ghost" href="#obsidian">有需要再看：用 Obsidian 讀筆記</a>
+    </div>
+  </section>
+
+  <section class="part lesson" id="obsidian" aria-labelledby="h-obsidian">
+    <div class="sec-head">
+      <h2 id="h-obsidian">用 Obsidian 讀筆記</h2>
+      <p>第 6 堂，大約 10 分鐘</p>
+    </div>
+    <dl class="facts">
+      <div><dt>做完你會有</dt><dd>同一份筆記，在 Obsidian 裡變成看板。劃線有顏色，最下面有你自己寫的想法。</dd></div>
+      <div><dt>先準備</dt><dd>至少一份 <a href="start.html?lang=zh#note">ZotMax 筆記</a>。這一堂可以不做，沒有 Obsidian 也能寫完報告。</dd></div>
+    </dl>
+    <ol class="walk">
+      <li id="obsidian-1">
+        <div class="say">
+          <h3><span class="n">1</span> <span>安裝 Obsidian</span></h3>
+          <p class="do">打開 <a href="https://obsidian.md">obsidian.md</a>，按「<b lang="en">Download</b>」，照平常的方式安裝。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>電腦裡多了 Obsidian。</p>
+          <p class="aside">不用註冊帳號。網站的按鈕可能寫著 Windows 或 macOS。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/obsidian-1-zh.webp" width="480" height="316" alt="Obsidian 網站的示意圖。框起來的是 Download。" loading="lazy">
+          <figcaption>示意圖。</figcaption>
+        </figure>
+      </li>
+      <li id="obsidian-2">
+        <div class="say">
+          <h3><span class="n">2</span> <span>開啟資料夾為儲存庫</span></h3>
+          <p class="do">打開 Obsidian。在「<b>開啟資料夾為儲存庫</b>」右邊按「<b>開啟</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>跳出選資料夾的視窗。</p>
+          <p class="aside">「儲存庫」就是放筆記的資料夾。不要按「快速開始」和「建立」，那會開一個新的空資料夾。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/obsidian-2-zh.webp" width="480" height="157" alt="Obsidian 的第一個畫面。框起來的是「開啟資料夾為儲存庫」右邊的「開啟」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="obsidian-3">
+        <div class="say">
+          <h3><span class="n">3</span> <span>選「ZotMax 筆記」</span></h3>
+          <p class="do">按「<b>文件</b>」，點一下「<b>ZotMax 筆記</b>」，按「<b>選擇資料夾</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>Obsidian 左邊出現 Zotero 資料夾。存過證據摘記，還會有 ZotMax 資料夾。</p>
+          <p class="aside">Mac 的按鈕可能寫「打開」。檔案不會搬走，筆記還在原來的地方。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/obsidian-3a-zh.webp" width="480" height="352" alt="上圖是選資料夾的示意圖，框起來的是文件、ZotMax 筆記和選擇資料夾。下圖是 Obsidian 左邊的 Zotero 和 ZotMax。" loading="lazy">
+          <img src="img/lessons/obsidian-3b-zh.webp" width="480" height="110" alt="" loading="lazy">
+          <figcaption>示意圖。</figcaption>
+        </figure>
+      </li>
+      <li id="obsidian-4">
+        <div class="say">
+          <h3><span class="n">4</span> <span>按「同步」，再按「Yes」</span></h3>
+          <p class="do">回到 Zotero，點一篇已經有筆記的論文。在右邊的 ZotMax 面板按「<b>同步</b>」。它問「<b>以後直接用 Obsidian 打開筆記嗎？</b>」，按「<b lang="en">Yes</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>面板的「開啟筆記檔」變成「<b>在 Obsidian 開啟筆記</b>」。</p>
+          <p class="aside">只會問這一次。按鈕可能是英文。右邊沒看到 ZotMax 面板，就按最右邊那排小圖示裡的 ZotMax。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/obsidian-4a-zh.webp" width="480" height="201" alt="上圖：面板的「同步」。下圖：ZotMax 的問題，框起來的是「Yes」。" loading="lazy">
+          <img src="img/lessons/obsidian-4b-zh.webp" width="480" height="150" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="obsidian-5">
+        <div class="say">
+          <h3><span class="n">5</span> <span>重新打開 Obsidian</span></h3>
+          <p class="do">把 Obsidian 關掉（Mac 按 ⌘Q）。回到 Zotero 的面板，按「<b>在 Obsidian 開啟筆記</b>」。如果跳出「<b lang="en">Open the obsidian link with Obsidian?</b>」，按「<b lang="en">Open Link</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>Obsidian 打開這篇論文的筆記。</p>
+          <p class="aside">關掉再開，才會有看板的顏色和卡片。只有這一次要這樣做。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/obsidian-5a-zh.webp" width="480" height="239" alt="上圖：面板的「在 Obsidian 開啟筆記」。下圖：英文的確認視窗，框起來的是「Open Link」。" loading="lazy">
+          <img src="img/lessons/obsidian-5b-zh.webp" width="480" height="258" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="obsidian-6">
+        <div class="say">
+          <h3><span class="n">6</span> <span>看你的劃線</span></h3>
+          <p class="do">往下捲到「<b>我的劃線</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>黃色和紅色的句子在同一張卡片裡，後面有頁碼。</p>
+          <p class="aside">按頁碼，會回到 Zotero 裡的論文。如果跳出「Open external link?」，按「<b lang="en">Open Link</b>」。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/obsidian-6-zh.webp" width="480" height="167" alt="筆記的「我的劃線」卡片。黃色是重要發現，紅色是限制／疑問，後面都有頁碼。" loading="lazy">
+        </figure>
+      </li>
+      <li id="obsidian-7">
+        <div class="say">
+          <h3><span class="n">7</span> <span>在「我的筆記」寫想法</span></h3>
+          <p class="do">回到筆記最上面，按「<b>跳到</b>」那一行的「<b>我的筆記</b>」。在標題下面的空白處按一下，寫一句話。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>字會自動存檔。之後再按「同步」，這句話還在。</p>
+          <p class="aside">只寫在「我的筆記」下面。上面的內容由 ZotMax 產生，每次同步都會換成新的。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/obsidian-7a-zh.webp" width="480" height="67" alt="上圖：筆記上方「跳到」那一行的「我的筆記」。下圖：「我的筆記」標題下面寫了一句話。" loading="lazy">
+          <img src="img/lessons/obsidian-7b-zh.webp" width="480" height="85" alt="" loading="lazy">
+        </figure>
+      </li>
+    </ol>
+    <h3 id="obsidian-stuck">卡住了？</h3>
+    <div class="qa">
+      <details><summary><span>筆記打開了，但是沒有顏色和卡片。</span></summary><p>把 Obsidian 整個關掉，再打開一次。看板的樣式要重新開啟才會讀到。</p></details>
+      <details><summary><span>左邊沒有 Zotero 資料夾。</span></summary><p>可能選錯資料夾，例如選到「文件」。按左下角的名稱，選「管理儲存庫...」，再做一次第 2 步和第 3 步。要選的是「ZotMax 筆記」這一個。</p></details>
+      <details><summary><span>按「同步」以後，沒有問我要不要用 Obsidian。</span></summary><p>先確定 Obsidian 打開過「ZotMax 筆記」。面板如果已經寫「<b>在 Obsidian 開啟筆記</b>」，就是設好了。</p></details>
+      <details><summary><span>我本來就有一個 Obsidian 儲存庫。</span></summary><p>不用再開一個。在 Zotero 按 ZotMax 按鈕，選單快到底的地方選「<b>開始使用 ZotMax…</b>」。按「<b>換地方</b>」，再按「<b>換資料夾…</b>」，選你原來的儲存庫。做好的筆記會留在舊資料夾，下次同步在新的地方另寫一份。你自己寫的字不會跟過去。</p></details>
+    </div>
+    <h3>延伸閱讀</h3>
+    <ul class="plain reading">
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/setup.md#用-obsidian">筆記放哪裡，和用 Obsidian</a></li>
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/evidence-notes.md#裝-obsidian-外掛">選用的 ZotMax Obsidian 外掛</a></li>
+    </ul>
+    <div class="end">
+      <label class="done" hidden><input type="checkbox" data-lesson="obsidian" autocomplete="off"> 這堂做完了</label>
+      <a class="btn big ghost" href="#news">下一堂：每天自動找新文獻</a>
+    </div>
+  </section>
+
+  <section class="part lesson" id="news" aria-labelledby="h-news">
+    <div class="sec-head">
+      <h2 id="h-news">每天自動找新文獻</h2>
+      <p>第 7 堂，大約 10 分鐘</p>
+    </div>
+    <dl class="facts">
+      <div><dt>做完你會有</dt><dd>一個每天查 PubMed 的搜尋機器人。它把新文獻列成清單，你勾選的才會進 Zotero。</dd></div>
+      <div><dt>先準備</dt><dd>一個放論文的<a href="#papers-1">文獻集</a>，和你的研究問題。寫學位論文時最有用，一次的作業不一定需要。</dd></div>
+    </dl>
+    <ol class="walk">
+      <li id="news-1">
+        <div class="say">
+          <h3><span class="n">1</span> <span>選文獻集</span></h3>
+          <p class="do">在 Zotero 左邊點你的文獻集。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>那一列變成灰色。</p>
+          <p class="aside">一個文獻集有自己的問題和自己的機器人。ZotMax 說的「分類」就是文獻集。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/news-1-zh.webp" width="480" height="288" alt="Zotero 左邊。框起來的是文獻集「護理評估報告」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="news-2">
+        <div class="say">
+          <h3><span class="n">2</span> <span>打開 PICO 問題卡</span></h3>
+          <p class="do">按 ZotMax 按鈕，選「<b>PICO 問題卡（目前分類）…</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>打開一張表格，有 P、I、C、O 的格子。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/news-2-zh.webp" width="480" height="254" alt="ZotMax 選單。框起來的是「PICO 問題卡（目前分類）…」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="news-3">
+        <div class="say">
+          <h3><span class="n">3</span> <span>填 P、I、O</span></h3>
+          <p class="do">在 P、I、O 各寫一個詞，中文後面加英文。按「<b>儲存</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>表格關起來。</p>
+          <p class="aside">PubMed 用英文找，所以英文不能省。對照（C）先空著，或只寫中文：C 的英文也會變成搜尋條件，結果會變少。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/news-3-zh.webp" width="480" height="349" alt="PICO 問題卡。P 寫護理系學生 nursing students，I 寫 AI 提示 artificial intelligence，O 寫臨床評估 patient assessment。" loading="lazy">
+        </figure>
+      </li>
+      <li id="news-4">
+        <div class="say">
+          <h3><span class="n">4</span> <span>建立搜尋機器人</span></h3>
+          <p class="do">按 ZotMax 按鈕，選「<b>新文獻收件匣</b>」，再選「<b>主題搜尋機器人：建立或修改（目前分類）…</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>打開的視窗裡，已經有一行英文檢索式。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/news-4-zh.webp" width="480" height="236" alt="上半：選單的「新文獻收件匣」。下半：它的子選單，框起來的是「主題搜尋機器人：建立或修改（目前分類）…」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="news-5">
+        <div class="say">
+          <h3><span class="n">5</span> <span>測試檢索式</span></h3>
+          <p class="do">按「<b>測試檢索式</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>旁邊寫著 PubMed 有幾篇符合，最近 30 天新收錄幾篇。</p>
+          <p class="aside">太多或太少，就改格子裡的英文，再測一次。MeSH 詞到 MeSH Database 確認。圖裡的數字是示範。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/news-5-zh.webp" width="480" height="137" alt="檢索式的格子。框起來的是「測試檢索式」和結果：符合 42 篇，最近 30 天新收錄 5 篇。" loading="lazy">
+        </figure>
+      </li>
+      <li id="news-6">
+        <div class="say">
+          <h3><span class="n">6</span> <span>儲存並立即搜尋</span></h3>
+          <p class="do">按「<b>儲存並立即搜尋</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>右下角的小視窗說找到幾篇新候選。</p>
+          <p class="aside">第一次會往回找 30 天。論文還沒有進 Zotero。如果是 0 篇，表示這 30 天沒有新的，過幾天再從第 7 步做。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/news-6-zh.webp" width="480" height="226" alt="上圖：「儲存並立即搜尋」。下圖：小視窗說有 5 篇新候選，清單共 5 篇待看。" loading="lazy">
+        </figure>
+      </li>
+      <li id="news-7">
+        <div class="say">
+          <h3><span class="n">7</span> <span>打開清單</span></h3>
+          <p class="do">按 ZotMax 按鈕，選「<b>新文獻收件匣</b>」，再選「<b>匯入主題搜尋機器人勾選的文獻</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>打開勾選清單。每篇都寫著符合 P、I、O 的哪幾項。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/news-7-zh.webp" width="480" height="236" alt="上半：選單的「新文獻收件匣」。下半：它的子選單，框起來的是「匯入主題搜尋機器人勾選的文獻」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="news-8">
+        <div class="say">
+          <h3><span class="n">8</span> <span>勾選，匯入</span></h3>
+          <p class="do">看題目，勾選你想讀的。按「<b>匯入勾選的 n 篇</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>清單關起來，ZotMax 把論文放進文獻集。</p>
+          <p class="aside">星星只幫你排順序，不代表研究品質。沒勾的不會進 Zotero。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/news-8-zh.webp" width="480" height="168" alt="勾選清單。兩篇打了勾，框起來的是「匯入勾選的 2 篇」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="news-9">
+        <div class="say">
+          <h3><span class="n">9</span> <span>看新的論文</span></h3>
+          <p class="do">在 Zotero 左邊點你的文獻集。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>勾選的論文在裡面，標籤有「新文獻」。</p>
+          <p class="aside">之後 Zotero 開著的時候，它每天查一次 PubMed。有新的，再做第 7 步和第 8 步。PDF 不一定會一起來，要到期刊或圖書館網站找。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/news-9-zh.webp" width="480" height="140" alt="文獻集裡多了兩篇論文，框起來的是新的。" loading="lazy">
+        </figure>
+      </li>
+    </ol>
+    <h3 id="news-stuck">卡住了？</h3>
+    <div class="qa">
+      <details><summary><span>「請先在左側選取一個主題分類。」</span></summary><p>在 Zotero 左邊點你的文獻集，再做一次。「我的文獻庫」不算。</p></details>
+      <details><summary><span>測試的結果是 0 篇。</span></summary><p>先減少條件：刪掉一組 AND 和它後面的詞，再按「<b>測試檢索式</b>」。也檢查英文有沒有拼錯。</p></details>
+      <details><summary><span>我要停掉它。</span></summary><p>在 Zotero 按 ZotMax 按鈕，選最下面的「設定…」。按「找文獻」，往下找到「主題搜尋機器人」，取消勾選「<b>Zotero 開著時自動搜尋</b>」。只要刪掉一個，就再做一次第 4 步，按「<b>刪除機器人</b>」。</p></details>
+      <details><summary><span>中文文獻會自動來嗎？</span></summary><p>不會。它查的是 PubMed，和引用你核心文獻的新研究。華藝和臺灣博碩士論文要自己查。</p></details>
+    </div>
+    <h3>延伸閱讀</h3>
+    <ul class="plain reading">
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/3-inbox.md#主題搜尋機器人建立排序規則清單匯入">主題搜尋機器人：怎麼排順序，清單在哪裡</a></li>
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/1-question.md#pico-問題卡與-pico-表">PICO 問題卡</a></li>
+    </ul>
+    <div class="end">
+      <label class="done" hidden><input type="checkbox" data-lesson="news" autocomplete="off"> 這堂做完了</label>
+      <a class="btn big ghost" href="#timetable">回到課表</a>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p><a href="./?lang=zh">回首頁</a> · <a href="https://github.com/bobyu89/ZotMax/issues/new?template=bug.yml">回報問題</a>（公開的，請不要寫病人資料，也不要貼 key）</p>
+</footer>
+</div>
+
+<!-- ==================== English ==================== -->
+<div class="en" id="en" lang="en">
+<a class="skip" href="#timetable-en">Skip to the timetable</a>
+<header class="mast">
+  <div class="mast-in">
+    <a class="brand" href="./?lang=en"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 11h1.5V8.6A5.6 5.6 0 0 1 8 4.5a5.6 5.6 0 0 1 5.5 4.1V11H15v1.5H1zm3 0h1.5V9.2a2.6 2.6 0 0 1 5 0V11H12V8.8A4.1 4.1 0 0 0 8 6a4.1 4.1 0 0 0-4 2.8z"/></svg>ZotMax</a>
+    <nav aria-label="Website">
+      <a href="start.html?lang=en">Install and first note</a>
+      <span class="here" aria-current="page">Lessons</span>
+      <a href="teach.html?lang=en">For teachers</a>
+      <a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/README.md">User guide</a>
+    </nav>
+    <a class="lang" href="?lang=zh#zh" hreflang="zh-Hant" lang="zh-Hant">中文</a>
+  </div>
+</header>
+<nav class="parts" aria-label="On this page">
+  <div>
+    <a href="#timetable-en">Timetable</a>
+    <a href="#papers-en">Add papers</a>
+    <a href="#search-en">Find papers</a>
+    <a href="#read-en">Read a paper</a>
+    <a href="#appraise-en">Appraise a paper</a>
+    <a href="#write-en">Put it in your report</a>
+    <a href="#obsidian-en">Read notes in Obsidian</a>
+    <a href="#news-en">New papers</a>
+  </div>
+</nav>
+
+<main class="start">
+  <h1>After the installation, one lesson at a time</h1>
+  <p class="lede">Each lesson does one thing, from putting your papers into Zotero to writing your report.</p>
+  <p class="note info before">Zotero and ZotMax not installed yet? Do <a href="start.html?lang=en#install-en">the installation and your first note</a>, then come back.</p>
+  <p class="phone note warn">You need a computer for these lessons. You can read this page on your phone and do the steps on the computer.</p>
+
+  <section class="timetable" id="timetable-en" aria-label="Timetable">
+    <div class="track">
+      <div class="sec-head">
+        <h2>Hand in a literature report</h2>
+        <p>5 lessons, in this order. About 65 minutes in all.</p>
+      </div>
+      <ol>
+        <li>
+          <span class="n">1</span>
+          <div><a href="#papers-en">Put your own papers into Zotero</a><p>One collection in Zotero with the papers for this assignment. Each paper has its PDF, and you have checked its title, authors, journal, year and pages.</p></div>
+          <p class="when">10 minutes<span class="mark" data-mark="papers" hidden>Done</span></p>
+        </li>
+        <li>
+          <span class="n">2</span>
+          <div><a href="#search-en">Find the papers you need</a><p>The papers you chose in PubMed are in your collection. Your search log has two records, with the date, the database and the number of results.</p></div>
+          <p class="when">15 minutes<span class="mark" data-mark="search" hidden>Done</span></p>
+        </li>
+        <li>
+          <span class="n">3</span>
+          <div><a href="#read-en">Read one paper and keep your own words</a><p>One note with the reference, the abstract and the sentences you highlighted in different colours. You also have one sentence of your own, saved together with the passage and its page number.</p></div>
+          <p class="when">10 minutes<span class="mark" data-mark="read" hidden>Done</span></p>
+        </li>
+        <li>
+          <span class="n">4</span>
+          <div><a href="#appraise-en">Appraise one paper</a><p>A completed appraisal form. Every item has an answer and a reason from the paper, and after you sync, it is in your note.</p></div>
+          <p class="when">15 minutes<span class="mark" data-mark="appraise" hidden>Done</span></p>
+        </li>
+        <li>
+          <span class="n">5</span>
+          <div><a href="#write-en">Put it in your report</a><p>One paragraph in Word, with citations after the sentences and an APA 7 reference list at the end. The wording has been checked once.</p></div>
+          <p class="when">15 minutes<span class="mark" data-mark="write" hidden>Done</span></p>
+        </li>
+      </ol>
+    </div>
+    <div class="track">
+      <div class="sec-head">
+        <h2>When you need it</h2>
+        <p>2 lessons, for when your work asks for it. About 20 minutes in all.</p>
+      </div>
+      <ol>
+        <li>
+          <span class="n">6</span>
+          <div><a href="#obsidian-en">Read your notes in Obsidian</a><p>The same note, shown as a board in Obsidian: your highlights in colour, and your own thoughts at the end.</p></div>
+          <p class="when">10 minutes<span class="mark" data-mark="obsidian" hidden>Done</span></p>
+        </li>
+        <li>
+          <span class="n">7</span>
+          <div><a href="#news-en">Let new papers come to you</a><p>A search bot that checks PubMed every day. It lists new papers, and only the ones you tick go into Zotero.</p></div>
+          <p class="when">10 minutes<span class="mark" data-mark="news" hidden>Done</span></p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="part lesson" id="papers-en" aria-labelledby="h-papers-en">
+    <div class="sec-head">
+      <h2 id="h-papers-en">Put your own papers into Zotero</h2>
+      <p>Lesson 1, about 10 minutes</p>
+    </div>
+    <dl class="facts">
+      <div><dt>You will have</dt><dd>One collection in Zotero with the papers for this assignment. Each paper has its PDF, and you have checked its title, authors, journal, year and pages.</dd></div>
+      <div><dt>Before you start</dt><dd>Zotero and ZotMax installed (<a href="start.html?lang=en#install-en">not yet?</a>). One or two PDFs of papers for your assignment on this computer.</dd></div>
+    </dl>
+    <ol class="walk">
+      <li id="papers-1-en">
+        <div class="say">
+          <h3><span class="n">1</span> <span>Click the folder icon at the top left</span></h3>
+          <p class="do">Open Zotero and click the folder icon with a plus sign at the top left.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The <b>New Collection</b> window opens.</p>
+          <p class="aside">If Zotero shows a PDF, click the first tab at the top left. A collection is a folder for papers. Use one for each assignment.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/papers-1-en.webp" width="480" height="156" alt="The top left of Zotero. The folder icon with a plus sign is framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="papers-2-en">
+        <div class="say">
+          <h3><span class="n">2</span> <span>Create Collection</span></h3>
+          <p class="do">Type the name of the assignment under <b>Name:</b> and press <b>Create Collection</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The collection is on the left, and the middle is empty.</p>
+          <p class="aside">The name in the picture is an example. Use your own.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/papers-2-en.webp" width="480" height="285" alt="The New Collection window. The name Evidence report and the Create Collection button are framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="papers-3-en">
+        <div class="say">
+          <h3><span class="n">3</span> <span>Drag a PDF in</span></h3>
+          <p class="do">Open the folder with your PDFs, drag one onto the empty middle of Zotero, and let go.</p>
+          <p class="see"><span class="vh">Afterwards: </span>After a few seconds the file name turns into the paper’s title, with the authors next to it.</p>
+          <p class="aside">If Zotero covers the folder, make the Zotero window smaller first. Is the paper already in Zotero? Click <b>My Library</b> and drag its row onto the collection on the left. You won’t get a second copy.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/papers-3-en.webp" width="480" height="408" alt="An arrow goes from AI hints study.pdf in the Downloads folder to the empty middle of Zotero." loading="lazy">
+        </figure>
+      </li>
+      <li id="papers-4-en">
+        <div class="say">
+          <h3><span class="n">4</span> <span>Add a paper by its DOI</span></h3>
+          <p class="do">Click your collection on the left, click the magic wand icon, paste the paper’s DOI, and press Enter (Return on a Mac).</p>
+          <p class="see"><span class="vh">Afterwards: </span>The paper is in the list, with its title and authors filled in.</p>
+          <p class="aside">A DOI is a paper’s number. It starts with 10. and is usually on the first page. The one in the picture is fictional; use your own.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/papers-4-en.webp" width="480" height="113" alt="The magic wand icon is framed, and below it the box with the DOI 10.5555/demo.2026.12." loading="lazy">
+        </figure>
+      </li>
+      <li id="papers-5-en">
+        <div class="say">
+          <h3><span class="n">5</span> <span>Put its PDF under it</span></h3>
+          <p class="do">Drag the paper’s PDF onto its row, and let go when the row turns dark.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The PDF is under the paper.</p>
+          <p class="aside">Zotero sometimes finds the PDF by itself. If there is already one under the paper, skip this step.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/papers-5-en.webp" width="480" height="296" alt="An arrow goes from the PDF in the Downloads folder to the list in Zotero. The framed row has turned dark." loading="lazy">
+        </figure>
+      </li>
+      <li id="papers-6-en">
+        <div class="say">
+          <h3><span class="n">6</span> <span>Add a paper from your browser</span></h3>
+          <p class="do">Open the paper’s page in your browser and click the Zotero Connector button next to the address.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The paper is saved into the collection you have selected in Zotero.</p>
+          <p class="aside">The first time, install the <a href="https://www.zotero.org/download/">Zotero Connector</a>. Keep Zotero open while you save. Open-access papers often come with their PDF. Others usually need your school’s access.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/papers-6-en.webp" width="480" height="448" alt="A drawing: next to the address of a journal website, the Zotero Connector button is framed. A box below says it is saving to Evidence report." loading="lazy">
+          <figcaption>Drawing.</figcaption>
+        </figure>
+      </li>
+      <li id="papers-7-en">
+        <div class="say">
+          <h3><span class="n">7</span> <span>Check the reference data</span></h3>
+          <p class="do">Click the paper’s row and compare the fields on the right with the first page of the PDF.</p>
+          <p class="see"><span class="vh">Afterwards: </span>You can see which field is empty or wrong. In the picture, <b>Pages</b> is empty.</p>
+          <p class="aside">Double-click the PDF to see its first page. The first tab at the top left brings you back. Check the title, authors, <b>Publication</b> (the journal), date, volume, issue, pages and DOI. Your reference list is made from these fields.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/papers-7-en.webp" width="480" height="578" alt="Above, the fields on the right in Zotero, with Pages empty. Below, the first page of the paper: Demo Journal, 2026, 1(2), pp. 12–18." loading="lazy">
+        </figure>
+      </li>
+      <li id="papers-8-en">
+        <div class="say">
+          <h3><span class="n">8</span> <span>Correct the field</span></h3>
+          <p class="do">Click the field, type what the first page says, and press Enter (Return on a Mac).</p>
+          <p class="see"><span class="vh">Afterwards: </span>The field shows the new text. Zotero has saved it.</p>
+          <p class="aside">Do this once for every paper.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/papers-8-en.webp" width="480" height="234" alt="The Pages field is framed. 12-18 has been typed in it." loading="lazy">
+        </figure>
+      </li>
+    </ol>
+    <h3 id="papers-stuck-en">Stuck?</h3>
+    <div class="qa">
+      <details><summary><span>The PDF is there, but only with its file name and no authors.</span></summary><p>Zotero couldn’t recognise the PDF. This often happens with scans. Right-click its row, choose <b>Create Parent Item…</b>, paste the paper’s DOI, and press <b>Create Parent Item</b>. No DOI? Press <b>Manual Entry</b>, change <b>Item Type</b> on the right to <b>Journal Article</b>, and fill in the fields yourself.</p></details>
+      <details><summary><span>It says Lookup Failed.</span></summary><p>Check that no character of the DOI is missing. It starts with 10. Some papers have no DOI: drag in the PDF (step 3) or use the browser (step 6).</p></details>
+      <details><summary><span>In step 5 the PDF didn’t go under the paper. The list has an extra row.</span></summary><p>Right-click the new row, choose <b>Move Item to Trash…</b>, and press <b>OK</b>. Drag the file again, and let go only when the paper’s row turns dark.</p></details>
+      <details><summary><span>I can’t find the Zotero Connector button in my browser.</span></summary><p>Click the browser’s extensions icon (a puzzle piece in Chrome and Edge), find Zotero Connector in the list, and pin it to the toolbar. If it isn’t in the list, it isn’t installed yet.</p></details>
+    </div>
+    <h3>Read more</h3>
+    <ul class="plain reading">
+      <li><a href="https://www.zotero.org/support/adding_items_to_zotero">Zotero’s own help: ways to add papers</a></li>
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/3-inbox.md">How ZotMax checks the data of Chinese papers</a></li>
+    </ul>
+    <div class="end">
+      <label class="done" hidden><input type="checkbox" data-lesson="papers" autocomplete="off"> Done</label>
+      <a class="btn big ghost" href="#search-en">Next lesson: Find the papers you need</a>
+    </div>
+  </section>
+
+  <section class="part lesson" id="search-en" aria-labelledby="h-search-en">
+    <div class="sec-head">
+      <h2 id="h-search-en">Find the papers you need</h2>
+      <p>Lesson 2, about 15 minutes</p>
+    </div>
+    <dl class="facts">
+      <div><dt>You will have</dt><dd>The papers you chose in PubMed are in your collection. Your search log has two records, with the date, the database and the number of results.</dd></div>
+      <div><dt>Before you start</dt><dd>A collection (<a href="#papers-1-en">lesson 1</a>). A question you want to look up, written as one sentence.</dd></div>
+    </dl>
+    <ol class="walk">
+      <li id="search-1-en">
+        <div class="say">
+          <h3><span class="n">1</span> <span>Split the question into P, I and O</span></h3>
+          <p class="do">Write down three things in English: P is who, I is what is done, and O is what is measured.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Three lines, with one to three terms each.</p>
+          <p class="aside">Add another word for the same thing if you know one. The keywords of a paper you already have can help.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/search-1-en.webp" width="480" height="389" alt="An example: do AI hints help nursing students do a more complete patient assessment? P is nursing students, I is artificial intelligence, O is assessment." loading="lazy">
+          <figcaption>Drawing.</figcaption>
+        </figure>
+      </li>
+      <li id="search-2-en">
+        <div class="say">
+          <h3><span class="n">2</span> <span>Fill in the search string builder</span></h3>
+          <p class="do">Open the <a href="search.html?lang=en#picoCard">PICO search string builder</a> and put your terms in P, I and O, separated by commas.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Scroll down. A search string is under <b>PubMed</b>.</p>
+          <p class="aside">Leave C (the comparison) empty for now. Abstracts often don’t describe it clearly.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/search-2-en.webp" width="480" height="275" alt="The boxes P, I and O are framed and hold the terms. C is empty." loading="lazy">
+        </figure>
+      </li>
+      <li id="search-3-en">
+        <div class="say">
+          <h3><span class="n">3</span> <span>Run in PubMed</span></h3>
+          <p class="do">Press <b>Run in PubMed</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>PubMed opens in a new tab, with the results.</p>
+          <p class="aside">Keep the search page open. You need it again in step 7.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/search-3-en.webp" width="480" height="121" alt="Run in PubMed is framed. The search string is below it." loading="lazy">
+        </figure>
+      </li>
+      <li id="search-4-en">
+        <div class="say">
+          <h3><span class="n">4</span> <span>Read the results and note two numbers</span></h3>
+          <p class="do">Note how many results there are. Read the titles, open the papers that fit, read their abstracts, and note the PMID of each one you want.</p>
+          <p class="see"><span class="vh">Afterwards: </span>You have the number of results and a few PMIDs.</p>
+          <p class="aside">A PMID is PubMed’s number for a paper. You find it in the list and above the abstract. The paper and the numbers in the picture are fictional.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/search-4-en.webp" width="480" height="501" alt="A drawing of a page of PubMed results. 24 results and PMID: 99999901 are framed." loading="lazy">
+          <figcaption>Drawing.</figcaption>
+        </figure>
+      </li>
+      <li id="search-5-en">
+        <div class="say">
+          <h3><span class="n">5</span> <span>Put the paper you chose into your collection</span></h3>
+          <p class="do">Go back to Zotero, click your collection on the left, click the magic wand icon, paste the PMID, and press Enter (Return on a Mac).</p>
+          <p class="see"><span class="vh">Afterwards: </span>The paper is in the collection, with its title and authors filled in.</p>
+          <p class="aside">Do this for each PMID. Add the PDF the same way as in <a href="#papers-5-en">lesson 1, step 5</a>.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/search-5-en.webp" width="480" height="113" alt="The magic wand icon is framed, and below it the box with the PMID 99999901." loading="lazy">
+        </figure>
+      </li>
+      <li id="search-6-en">
+        <div class="say">
+          <h3><span class="n">6</span> <span>Open the search log</span></h3>
+          <p class="do">Click the ZotMax icon above the list of papers and choose <b>Searching</b>. Then choose <b>Search log (current collection)…</b> in the menu that opens.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The search log opens, with the name of your collection.</p>
+          <p class="aside">The current collection is the one you have selected on the left.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/search-6-en.webp" width="480" height="376" alt="The ZotMax icon, Searching in the menu, and Search log (current collection)… are framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="search-7-en">
+        <div class="say">
+          <h3><span class="n">7</span> <span>Record a Search</span></h3>
+          <p class="do">Press <b>Record a Search…</b> and type PubMed under <b>Databases</b>. Paste the string under <b>Full search string</b>, type the number of results under <b>Number of hits</b>, and press <b>Save</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The log has a new line with the date, PubMed and the number of results. Then press <b>Close</b>.</p>
+          <p class="aside">For the string, press <b>Copy</b> next to PubMed on the search page, then Ctrl+V here (⌘V on a Mac). Scroll down for <b>Number of hits</b> and leave the other fields as they are. PRISMA-S asks systematic reviews to report the full search for every database.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/search-7-en.webp" width="480" height="294" alt="Databases with PubMed, Full search string, Number of hits with 24, and the Save button are framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="search-8-en">
+        <div class="say">
+          <h3><span class="n">8</span> <span>Search a second database</span></h3>
+          <p class="do">Click the ZotMax icon, choose <b>Searching</b> and <b>Quick Medical Literature Search…</b>, type your terms with AND between them, and press <b>OK</b>. Then scroll down the list, choose <b>CINAHL (institutional access needed)</b>, and press <b>OK</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Your browser opens CINAHL, after your school’s login if it asks for one. Note the number of results.</p>
+          <p class="aside">The window suggests commas, but type AND in capitals: the Cochrane Library reads a comma as OR. Databases cover different journals, so search at least two. Your teacher may say which ones. No access to CINAHL? Choose <b>Cochrane Library</b>.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/search-8a-en.webp" width="480" height="86" alt="Above, the window with the terms nursing students AND artificial intelligence AND assessment. Below, the list with CINAHL selected. OK is framed in both." loading="lazy">
+          <img src="img/lessons/search-8b-en.webp" width="480" height="154" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="search-9-en">
+        <div class="say">
+          <h3><span class="n">9</span> <span>Record the second search</span></h3>
+          <p class="do">Go back to Zotero, choose <b>📝 Log this search: CINAHL (just opened)</b>, press <b>OK</b>, fill in <b>Number of hits</b>, and press <b>Save</b>. When the list comes back, press <b>Cancel</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Open the search log as in step 6. There are two records under <b>Formal</b>.</p>
+          <p class="aside">The database and your terms are already filled in. If you changed the terms on the website, change them here too.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/search-9a-en.webp" width="480" height="154" alt="Above, the first line of the list is Log this search: CINAHL (just opened), and OK is framed. Below, the search log has two records: CINAHL and PubMed." loading="lazy">
+          <img src="img/lessons/search-9b-en.webp" width="480" height="157" alt="" loading="lazy">
+        </figure>
+      </li>
+    </ol>
+    <h3 id="search-stuck-en">Stuck?</h3>
+    <div class="qa">
+      <details><summary><span>I find very few papers, or 0.</span></summary><p>Empty the O box and search again. You can also add more synonyms to P and I, separated by commas. Record a search with 0 results too.</p></details>
+      <details><summary><span>I find thousands of papers.</span></summary><p>Use more specific words, or limit the years and the study type under <b>Filters (PubMed)</b> on the same page. Write the limits you used under <b>Limits</b> in the search log.</p></details>
+      <details><summary><span>I press Run in PubMed and no new tab opens.</span></summary><p>Your browser may have blocked it. Look for a message next to the address, allow it, and press the button again.</p></details>
+      <details><summary><span>The database asks me to log in, or I can’t see the full text.</span></summary><p>Some databases and full texts need your school’s access. Log in on your library’s website first, then open the database again. Ask your library how to connect from home.</p></details>
+    </div>
+    <h3>Read more</h3>
+    <ul class="plain reading">
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/2-search.md#search-log-and-prisma-s">The search log: what to record and how to export a PRISMA-S draft</a></li>
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/2-search.md#settings-ezproxy-and-your-own-databases">Quick search: settings, and access from home (EZproxy)</a></li>
+    </ul>
+    <div class="end">
+      <label class="done" hidden><input type="checkbox" data-lesson="search" autocomplete="off"> Done</label>
+      <a class="btn big ghost" href="#read-en">Next lesson: Read one paper and keep your own words</a>
+    </div>
+  </section>
+
+  <section class="part lesson" id="read-en" aria-labelledby="h-read-en">
+    <div class="sec-head">
+      <h2 id="h-read-en">Read one paper and keep your own words</h2>
+      <p>Lesson 3, about 10 minutes</p>
+    </div>
+    <dl class="facts">
+      <div><dt>You will have</dt><dd>One note with the reference, the abstract and the sentences you highlighted in different colours. You also have one sentence of your own, saved together with the passage and its page number.</dd></div>
+      <div><dt>Before you start</dt><dd>A paper with a PDF in Zotero, with one yellow highlight, synced once. Not there yet? Make <a href="start.html?lang=en#note-en">your first note</a>.</dd></div>
+    </dl>
+    <ol class="walk">
+      <li id="read-1-en">
+        <div class="say">
+          <h3><span class="n">1</span> <span>Make a collection</span></h3>
+          <p class="do">Click <b>My Library</b> at the top left, then the folder icon below it. Type a name and press <b>Create Collection</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The collection is on the left. The middle is empty now, and that is right.</p>
+          <p class="aside">Use one collection for one assignment. If you made it in <a href="#papers-1-en">lesson 1</a>, don’t make another. Is this paper not in it yet? Go to step 2. Is it already there? Go to step 3.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/read-1-en.webp" width="480" height="482" alt="Above, My Library at the top left and the folder icon below it are framed. Below, the New Collection window, with the name AI hints report and Create Collection framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="read-2-en">
+        <div class="say">
+          <h3><span class="n">2</span> <span>Drag the paper into it</span></h3>
+          <p class="do">Click <b>My Library</b> on the left, drag the paper’s row onto the collection, and let go.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Click the collection. The paper is in it.</p>
+          <p class="aside">The paper also stays in My Library.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/read-2-en.webp" width="480" height="207" alt="Above, the paper’s row is framed. Below, the collection AI hints report on the left is framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="read-3-en">
+        <div class="say">
+          <h3><span class="n">3</span> <span>Open the paper</span></h3>
+          <p class="do">Double-click the paper’s row. Then click the ZotMax icon in the row of small icons at the far right.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The paper is on the left. The ZotMax panel is on the right, with <b>My highlights</b> in it.</p>
+          <p class="aside">Before you click the icon, the right side may show Info. That’s fine.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/read-3-en.webp" width="480" height="377" alt="Above, the paper’s row is framed. Below, the panel on the right, with the ZotMax icon framed in the row of small icons." loading="lazy">
+        </figure>
+      </li>
+      <li id="read-4-en">
+        <div class="say">
+          <h3><span class="n">4</span> <span>Highlight a limitation in red</span></h3>
+          <p class="do">Find a sentence about the limitations, often at the end of the discussion. Select it with the mouse and click <b>red</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span><b>My highlights</b> on the right has a new group, <b>Limitation/question</b>.</p>
+          <p class="aside">Each colour has a meaning: yellow is a key finding, red a limitation or question, green the methods, blue a quotable sentence. Yellow and red are enough to start with.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/read-4a-en.webp" width="480" height="264" alt="Above, the selected sentence. Below, the colours that appear, with red framed. My highlights in the panel has two groups: Key finding in yellow, and Limitation/question in red, which is framed." loading="lazy">
+          <img src="img/lessons/read-4b-en.webp" width="480" height="324" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="read-5-en">
+        <div class="say">
+          <h3><span class="n">5</span> <span>Press Save note</span></h3>
+          <p class="do">Next to the sentence under Key finding, press <b>Save note</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>A box opens below it and asks: <b>What does this passage support? What are its limits?</b></p>
+        </div>
+        <figure>
+          <img src="img/lessons/read-5-en.webp" width="480" height="324" alt="My highlights in the panel, with Save note next to the key finding framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="read-6-en">
+        <div class="say">
+          <h3><span class="n">6</span> <span>Write one sentence of your own</span></h3>
+          <p class="do">Write one sentence in the box and press <b>Save</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Save note has changed to <b>✓ Saved</b>.</p>
+          <p class="aside">Say what the passage supports, then its limits. Don’t copy the passage: ZotMax saves it with the page number.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/read-6-en.webp" width="480" height="391" alt="The box says: With AI hints, students completed 4 more items. It was only one day, so we don’t know what happens once the hints are gone. The box and Save are framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="read-7-en">
+        <div class="say">
+          <h3><span class="n">7</span> <span>Change the reading status</span></h3>
+          <p class="do">Click <b>Status</b> to open it, and change Reading status to <b>Read</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Next to Reading status it says Read.</p>
+          <p class="aside">Not finished yet? Choose Reading.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/read-7-en.webp" width="480" height="316" alt="The Reading status menu is open, with Read framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="read-8-en">
+        <div class="say">
+          <h3><span class="n">8</span> <span>Press Sync</span></h3>
+          <p class="do">Go back to the top of the panel and press <b>Sync</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>A message in the corner says <b>Done: 1 item</b>.</p>
+          <p class="aside">When you highlight more or change the status later, press it again.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/read-8-en.webp" width="480" height="327" alt="Above, Sync is framed in the panel. Below, the message in the corner, with Done: 1 item framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="read-9-en">
+        <div class="say">
+          <h3><span class="n">9</span> <span>See your note</span></h3>
+          <p class="do">Press <b>Open the note file</b> in the panel.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The note has both highlights, one in yellow and one in red.</p>
+          <p class="aside">Your own sentence is in a separate file: press ✓ Saved, then Open the note. The picture shows Obsidian. In Notepad (TextEdit on a Mac) you see many extra symbols, and that’s fine.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/read-9-en.webp" width="480" height="627" alt="Above, Open the note file is framed in the panel. Below, the note opened in Obsidian: My highlights has one yellow and one red sentence." loading="lazy">
+        </figure>
+      </li>
+    </ol>
+    <h3 id="read-stuck-en">Stuck?</h3>
+    <div class="qa">
+      <details><summary><span>“This paper isn’t in a research project yet (collections under Auto-classified don’t count). In Zotero, drag it into one of your collections on the left, then press “Save”.”</span></summary><p>The paper isn’t in a collection yet. Do steps 1 and 2, then come back and press <b>Save</b>.</p></details>
+      <details><summary><span>The paper is open, but there is nothing on the right.</span></summary><p>Click the icon at the top right of the paper, next to the magnifying glass. The right side opens. Then click the ZotMax icon in the row of small icons.</p></details>
+      <details><summary><span>I can’t select a sentence.</span></summary><p>The PDF may be a scan: it holds pictures of the pages and no text. Look on the journal’s or your library’s website for a PDF with text you can select.</p></details>
+      <details><summary><span>I used the wrong colour.</span></summary><p>Click the highlight in the paper, click <b>⋯</b>, choose another colour, then press <b>Sync</b> again.</p></details>
+    </div>
+    <h3>Read more</h3>
+    <ul class="plain reading">
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/5-read.md#highlight-colours">What each colour means, and how to rename them</a></li>
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/evidence-notes.md">Evidence notes: keep your own sentence</a></li>
+    </ul>
+    <div class="end">
+      <label class="done" hidden><input type="checkbox" data-lesson="read" autocomplete="off"> Done</label>
+      <a class="btn big ghost" href="#appraise-en">Next lesson: Appraise one paper</a>
+    </div>
+  </section>
+
+  <section class="part lesson" id="appraise-en" aria-labelledby="h-appraise-en">
+    <div class="sec-head">
+      <h2 id="h-appraise-en">Appraise one paper</h2>
+      <p>Lesson 4, about 15 minutes</p>
+    </div>
+    <dl class="facts">
+      <div><dt>You will have</dt><dd>A completed appraisal form. Every item has an answer and a reason from the paper, and after you sync, it is in your note.</dd></div>
+      <div><dt>Before you start</dt><dd>A paper you have read, open in Zotero. Not there yet? Do the lesson before this one, <a href="#read-en">Read a paper</a>. The paper in the pictures is a made-up RCT.</dd></div>
+    </dl>
+    <ol class="walk">
+      <li id="appraise-1-en">
+        <div class="say">
+          <h3><span class="n">1</span> <span>See what kind of study it is</span></h3>
+          <p class="do">Read the title and the abstract, and find the study design.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The paper in the picture says “randomly assigned to two groups”, so it is an RCT.</p>
+          <p class="aside">Each kind of study has its own checklist. That is why the design comes first.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/appraise-1-en.webp" width="480" height="209" alt="The title and abstract of the paper. Framed: “randomised study” in the title and “Sixty nursing students were randomly assigned to two groups” in the abstract." loading="lazy">
+        </figure>
+      </li>
+      <li id="appraise-2-en">
+        <div class="say">
+          <h3><span class="n">2</span> <span>Open the appraisal form</span></h3>
+          <p class="do">In the ZotMax panel on the right, find <b>Status</b> and press <b>Open Appraisal Form</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>A form opens below. Appraisal tool is at the top.</p>
+          <p class="aside">No Open Appraisal Form? Click Status once. Is the right side of the form cut off? Drag the line between the paper and the panel to the left.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/appraise-2-en.webp" width="480" height="194" alt="Status is open in the panel, with Open Appraisal Form framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="appraise-3-en">
+        <div class="say">
+          <h3><span class="n">3</span> <span>Choose the appraisal tool</span></h3>
+          <p class="do">Open the menu under <b>Appraisal tool</b> and choose the checklist for your study design. The paper in the picture is an RCT, so the choice there is <b>CASP｜CASP randomised controlled trial checklist (2024 version)</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Below the menu you see the name of the checklist and a link, Official form.</p>
+          <p class="aside">The CASP and JBI items in ZotMax are translations or summaries, not the official wording. Your report cites the official checklist: click Official form to open it.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/appraise-3a-en.webp" width="480" height="178" alt="The Appraisal tool menu is framed. The small text below it has the link Official form and says that the items are paraphrased. The open menu with 16 checklists from CASP and JBI. The first is framed: CASP randomised controlled trial checklist (2024 version)." loading="lazy">
+          <img src="img/lessons/appraise-3b-en.webp" width="480" height="461" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="appraise-4-en">
+        <div class="say">
+          <h3><span class="n">4</span> <span>Answer one item</span></h3>
+          <p class="do">Read item 2 and <b>What to look for</b> below it. Look for the answer in the paper, then press <b>Yes</b>, <b>No</b> or <b>Unclear</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Your answer turns bold, and a green tick appears in front of the item.</p>
+          <p class="aside">The paper in the picture says that students were randomly assigned, but not how. So the answer is Unclear. Don’t guess what a paper doesn’t say.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/appraise-4-en.webp" width="480" height="137" alt="Item 2, “Were people allocated to the study groups at random?”, with Unclear framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="appraise-5-en">
+        <div class="say">
+          <h3><span class="n">5</span> <span>Write your reason</span></h3>
+          <p class="do">In the box <b>Basis for the answer</b>, write what you saw and on which page.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Your words stay in the box.</p>
+          <p class="aside">With the page number you can find the place again when your teacher asks.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/appraise-5-en.webp" width="480" height="137" alt="The box of item 2 is framed. It says: It only says “randomly assigned”, not how it was done (p. 1)." loading="lazy">
+        </figure>
+      </li>
+      <li id="appraise-6-en">
+        <div class="say">
+          <h3><span class="n">6</span> <span>Answer the other items</span></h3>
+          <p class="do">Answer the other items in the same way.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The line <b>Items not answered yet</b> is gone.</p>
+          <p class="aside">Taking a break? Press <b>Save Appraisal Form</b> first. The answers in the pictures are only an example, and yours can differ.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/appraise-6-en.webp" width="480" height="350" alt="The end of the form. Framed: “Items not answered yet: 11” and Save Appraisal Form." loading="lazy">
+        </figure>
+      </li>
+      <li id="appraise-7-en">
+        <div class="say">
+          <h3><span class="n">7</span> <span>Give your overall appraisal</span></h3>
+          <p class="do">Choose one under <b>Overall appraisal</b>, and write a short reason next to it.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The menu and the reason are both filled in.</p>
+          <p class="aside">Include means you use the paper in your report, and Exclude means you don’t. If the paper doesn’t say enough, choose Seek further info. Decide by which items have a problem and how serious it is. The percentage of “Yes” isn’t a quality score.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/appraise-7-en.webp" width="480" height="281" alt="Above, the Overall appraisal menu with Include, Exclude and Seek further info; the last one is framed. Below, the reason is framed: Method unclear, no 95% CI." loading="lazy">
+        </figure>
+      </li>
+      <li id="appraise-8-en">
+        <div class="say">
+          <h3><span class="n">8</span> <span>Tick “I have verified this”</span></h3>
+          <p class="do">Check every item against the paper once more, then tick <b>I have verified this</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Today’s date appears after it.</p>
+          <p class="aside">The screen also mentions AI first-pass answers. If you haven’t connected AI, just check your own answers and reasons.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/appraise-8-en.webp" width="480" height="137" alt="The box in front of “I have verified this” is ticked and framed. The date is after it." loading="lazy">
+        </figure>
+      </li>
+      <li id="appraise-9-en">
+        <div class="say">
+          <h3><span class="n">9</span> <span>Press Save and Sync</span></h3>
+          <p class="do">Press <b>Save and Sync</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>A message in the corner says <b>Done: 1 item</b>. The form is now in your note.</p>
+          <p class="aside">To see it, press Open the note file higher up in the panel. In Obsidian, click Appraisal form to unfold it.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/appraise-9a-en.webp" width="480" height="309" alt="Above, Save and Sync is framed. Below, the message in the corner, with Done: 1 item framed. The note opened in Obsidian. Appraisal form says Verified, and the table below has the items, the results and the reasons." loading="lazy">
+          <img src="img/lessons/appraise-9b-en.webp" width="480" height="550" alt="" loading="lazy">
+        </figure>
+      </li>
+    </ol>
+    <h3 id="appraise-stuck-en">Stuck?</h3>
+    <div class="qa">
+      <details><summary><span>The right side of the form is cut off.</span></summary><p>Move the mouse to the line between the paper and the panel, hold the button down, and drag it to the left. The panel gets wider.</p></details>
+      <details><summary><span>My paper isn’t an RCT.</span></summary><p>Without an AI note, the menu always starts with the CASP checklist for RCTs, so change it yourself. For systematic reviews, cohort, case-control and qualitative studies, both CASP and JBI have one. For cross-sectional studies, quasi-experiments and case reports, choose JBI. Not sure which design it is? Ask your teacher.</p></details>
+      <details><summary><span>Many of my answers are Unclear.</span></summary><p>That is allowed. It means the paper doesn’t say. Write what is missing as your reason.</p></details>
+      <details><summary><span>What does Compare with AI do?</span></summary><p>It is optional and needs a connected AI. You can press it only after you have answered every item yourself. It lists the items where the AI differs from you, and you decide whether to change anything.</p></details>
+    </div>
+    <h3>Read more</h3>
+    <ul class="plain reading">
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/5-read.md#appraisal-form">Everything about the appraisal form</a></li>
+      <li><a href="https://casp-uk.net/casp-tools-checklists/">The official CASP checklists</a></li>
+      <li><a href="https://jbi.global/critical-appraisal-tools">The official JBI checklists</a></li>
+    </ul>
+    <div class="end">
+      <label class="done" hidden><input type="checkbox" data-lesson="appraise" autocomplete="off"> Done</label>
+      <a class="btn big ghost" href="#write-en">Next lesson: Put it in your report</a>
+    </div>
+  </section>
+
+  <section class="part lesson" id="write-en" aria-labelledby="h-write-en">
+    <div class="sec-head">
+      <h2 id="h-write-en">Put it in your report</h2>
+      <p>Lesson 5, about 15 minutes</p>
+    </div>
+    <dl class="facts">
+      <div><dt>You will have</dt><dd>One paragraph in Word, with citations after the sentences and an APA 7 reference list at the end. The wording has been checked once.</dd></div>
+      <div><dt>Before you start</dt><dd><a href="#read-5-en">Evidence notes</a> from two papers in the same collection, at least one from each. Only one paper so far? Open another one as in <a href="#read-3-en">lesson 3, step 3</a>, highlight one sentence in yellow, then do steps 5 and 6. Word on your computer, and Zotero open. The <a href="#papers-7-en">reference details</a> of your papers checked.</dd></div>
+    </dl>
+    <ol class="walk">
+      <li id="write-1-en">
+        <div class="say">
+          <h3><span class="n">1</span> <span>Open your evidence notes</span></h3>
+          <p class="do">Select your collection on the left in Zotero. Click the ZotMax button and choose <b>Project page…</b>. Scroll down to <b>5 Reading and appraisal</b> and click <b>Evidence notes</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The sentences you wrote are listed together, with authors, year and page number.</p>
+          <p class="aside">To see the passage again, click <b>Back to the PDF</b>. Close this window after step 2; it may cover the ZotMax button.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/write-1a-en.webp" width="480" height="128" alt="First: the ZotMax button and Project page… in its menu. Second: the evidence notes on the project page, three sentences from two papers." loading="lazy">
+          <img src="img/lessons/write-1b-en.webp" width="480" height="151" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="write-2-en">
+        <div class="say">
+          <h3><span class="n">2</span> <span>Write one paragraph in Word</span></h3>
+          <p class="do">Open Word. With your evidence notes in view, write two or three sentences in your own words that bring the papers together.</p>
+          <p class="see"><span class="vh">Afterwards: </span>A paragraph without citations.</p>
+          <p class="aside">Write what the papers found, no more. One word in our example is too strong. You’ll change it in step 8.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/write-2-en.webp" width="480" height="327" alt="A drawing of Word with two sentences and no citations yet." loading="lazy">
+          <figcaption>Drawing.</figcaption>
+        </figure>
+      </li>
+      <li id="write-3-en">
+        <div class="say">
+          <h3><span class="n">3</span> <span>Citing Chinese papers? Add the style</span></h3>
+          <p class="do">Skip this step if all your papers are in English. Otherwise click the ZotMax button in Zotero, scroll to the end of the menu, and choose <b>More…</b>, then <b>Install the Chinese APA style for Word</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>A small message at the bottom says <b>Installed</b>.</p>
+          <p class="aside">You do this once. The style’s name is in Chinese in the list: <b>APA 7 中英混排（臺灣，ZotMax）</b>. Choose it in step 4.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/write-3-en.webp" width="480" height="141" alt="The end of the ZotMax menu: More…, and Install the Chinese APA style for Word in its submenu." loading="lazy">
+        </figure>
+      </li>
+      <li id="write-4-en">
+        <div class="say">
+          <h3><span class="n">4</span> <span>Press Add/Edit Citation</span></h3>
+          <p class="do">In Word, put the cursor before the full stop of the first sentence. Open the <b>Zotero</b> tab and press <b>Add/Edit Citation</b>. The first time, Zotero asks for a style: choose <b>APA Style 7th edition</b> and press <b>OK</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>A long search box opens.</p>
+          <p class="aside">The list may start at another style; scroll up to find APA. If you added the Chinese style in step 3, choose that one. The button names come from Zotero’s English documentation and may differ in your Word.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/write-4a-en.webp" width="480" height="451" alt="First, a drawing of Word with the Zotero tab and Add/Edit Citation framed. Second, Zotero’s list of styles with APA Style 7th edition selected." loading="lazy">
+          <img src="img/lessons/write-4b-en.webp" width="480" height="415" alt="" loading="lazy">
+          <figcaption>Drawing.</figcaption>
+        </figure>
+      </li>
+      <li id="write-5-en">
+        <div class="say">
+          <h3><span class="n">5</span> <span>Choose the paper, press ✓</span></h3>
+          <p class="do">Type two or three words from the title and click the paper you want. Then press <b>✓</b> on the right.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The authors and year appear in your sentence, like (Example &amp; Sample, 2026).</p>
+          <p class="aside">Do the same for your other sentences. A direct quotation needs a page number too: click the paper you chose and fill it in.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/write-5a-en.webp" width="480" height="117" alt="Zotero’s citation window. First: “AI hints” typed, with the paper it found framed. Second: the ✓ framed." loading="lazy">
+          <img src="img/lessons/write-5b-en.webp" width="480" height="92" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="write-6-en">
+        <div class="say">
+          <h3><span class="n">6</span> <span>Add the reference list</span></h3>
+          <p class="do">At the end of your report, type “References” and start a new line. On the Zotero tab, press <b>Add/Edit Bibliography</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The papers you cited are listed for you.</p>
+          <p class="aside">Papers you didn’t cite aren’t in the list. When you add a citation later, the list grows with it.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/write-6-en.webp" width="480" height="569" alt="A drawing of Word with Add/Edit Bibliography framed and two references below." loading="lazy">
+          <figcaption>Drawing.</figcaption>
+        </figure>
+      </li>
+      <li id="write-7-en">
+        <div class="say">
+          <h3><span class="n">7</span> <span>Check my draft</span></h3>
+          <p class="do">In Word, select the paragraph and press Ctrl+C (⌘C on a Mac). Back in Zotero, click the ZotMax button and choose <b>Check my draft…</b>. Paste into the box under <b>Pasted text</b> and press <b>Start Check</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>A small message says how many places are <b>to review</b> and where the file is.</p>
+          <p class="aside">It looks at the shape of your writing, not at whether the content is right. It uses no AI and doesn’t change your draft.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/write-7a-en.webp" width="480" height="90" alt="First: Check my draft… in the menu. Second: the box for pasted text, and Start Check." loading="lazy">
+          <img src="img/lessons/write-7b-en.webp" width="480" height="319" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="write-8-en">
+        <div class="say">
+          <h3><span class="n">8</span> <span>Answer the question, change the sentence</span></h3>
+          <p class="do">In your Documents folder open <b>ZotMax notes</b>, then Zotero, 40 Writing, Draft checks, and double-click the newest file. Read the question, then change the sentence in Word.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Check once more, and the message says <b>0 to review</b>.</p>
+          <p class="aside">Our example “AI hints are proven to improve…” became “With AI hints in sight, students completed 4 more items on average”. Keep the citation in brackets when you edit. If your computer asks which program to use, choose Notepad (TextEdit on a Mac). The extra symbols in the file are normal.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/write-8a-en.webp" width="480" height="386" alt="A drawing of the result. It says paragraph 1 uses “proven” and asks whether that matches the strength of the evidence." loading="lazy">
+          <figcaption>Drawing.</figcaption>
+        </figure>
+      </li>
+      <li id="write-9-en">
+        <div class="say">
+          <h3><span class="n">9</span> <span>Compare once before you hand it in</span></h3>
+          <p class="do">Compare every reference with the first page of the paper: authors, year, title, journal, volume, issue, pages, DOI. Correct mistakes in Zotero, then press <b>Refresh</b> in Word.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The citations and the list in Word are corrected together.</p>
+          <p class="aside">If you correct them only in Word, the next update may undo it. If your school has its own rules on top of APA 7, follow those.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/write-9-en.webp" width="480" height="610" alt="A drawing of Word with Refresh framed, above the finished paragraph and the reference list." loading="lazy">
+          <figcaption>Drawing.</figcaption>
+        </figure>
+      </li>
+    </ol>
+    <h3 id="write-stuck-en">Stuck?</h3>
+    <div class="qa">
+      <details><summary><span>Word has no Zotero tab.</span></summary><p>Close Word. In Zotero, click the ZotMax button and choose <b>Settings…</b> at the end of the menu. Click <b>Cite</b> on the left, scroll down to <b>Word Processors</b> and click the button that installs the Word add-in. Open Word again. Still nothing? See Zotero’s <a href="https://www.zotero.org/support/word_processor_plugin_troubleshooting">troubleshooting page</a>.</p></details>
+      <details><summary><span>The citation window can’t find my paper.</span></summary><p>Type two or three words from the title. The paper must be in Zotero, not only on your computer as a PDF.</p></details>
+      <details><summary><span>The citation isn’t in APA style.</span></summary><p>On the Zotero tab in Word, click <b>Document Preferences</b>, choose the style again and press <b>OK</b>. Citations that are already in the text change too.</p></details>
+      <details><summary><span>A Chinese paper looks wrong in the list.</span></summary><p>In Zotero, set the paper’s Language field to zh-TW. In Word, choose the style <b>APA 7 中英混排（臺灣，ZotMax）</b>, then press <b>Refresh</b>.</p></details>
+    </div>
+    <h3>Read more</h3>
+    <ul class="plain reading">
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/6-write.md#chinese-apa-in-word">Chinese APA in Word</a></li>
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/6-write.md#draft-synthesis-check">Draft synthesis check: what it looks at</a></li>
+    </ul>
+    <div class="end">
+      <label class="done" hidden><input type="checkbox" data-lesson="write" autocomplete="off"> Done</label>
+      <a class="btn big ghost" href="#obsidian-en">When you need it: Read your notes in Obsidian</a>
+    </div>
+  </section>
+
+  <section class="part lesson" id="obsidian-en" aria-labelledby="h-obsidian-en">
+    <div class="sec-head">
+      <h2 id="h-obsidian-en">Read your notes in Obsidian</h2>
+      <p>Lesson 6, about 10 minutes</p>
+    </div>
+    <dl class="facts">
+      <div><dt>You will have</dt><dd>The same note, shown as a board in Obsidian: your highlights in colour, and your own thoughts at the end.</dd></div>
+      <div><dt>Before you start</dt><dd>At least one <a href="start.html?lang=en#note-en">ZotMax note</a>. This lesson is optional. You can finish your report without Obsidian.</dd></div>
+    </dl>
+    <ol class="walk">
+      <li id="obsidian-1-en">
+        <div class="say">
+          <h3><span class="n">1</span> <span>Install Obsidian</span></h3>
+          <p class="do">Go to <a href="https://obsidian.md">obsidian.md</a>, press <b>Download</b>, and install it like any other program.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Obsidian is on your computer.</p>
+          <p class="aside">You don’t need an account. The button on the website may name Windows or macOS.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/obsidian-1-en.webp" width="480" height="316" alt="A drawing of the Obsidian website with Download framed." loading="lazy">
+          <figcaption>Drawing.</figcaption>
+        </figure>
+      </li>
+      <li id="obsidian-2-en">
+        <div class="say">
+          <h3><span class="n">2</span> <span>Open folder as vault</span></h3>
+          <p class="do">Start Obsidian. Next to <b>Open folder as vault</b>, press <b>Open</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>A window for choosing a folder opens.</p>
+          <p class="aside">A vault is a folder with notes. Don’t press <b>Quick start</b> or <b>Create</b>: they make a new, empty one.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/obsidian-2-en.webp" width="480" height="157" alt="Obsidian’s first screen, with Open next to Open folder as vault framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="obsidian-3-en">
+        <div class="say">
+          <h3><span class="n">3</span> <span>Choose ZotMax notes</span></h3>
+          <p class="do">Go to <b>Documents</b>, click <b>ZotMax notes</b> once, and press <b>Select Folder</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>A folder <b>Zotero</b> appears on the left in Obsidian. If you’ve saved evidence notes, you also see <b>ZotMax</b>.</p>
+          <p class="aside">On a Mac the button may say <b>Open</b>. Nothing is moved; your notes stay where they are.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/obsidian-3a-en.webp" width="480" height="352" alt="First, a drawing of choosing a folder: Documents, ZotMax notes and Select Folder are framed. Second, the folders Zotero and ZotMax in Obsidian." loading="lazy">
+          <img src="img/lessons/obsidian-3b-en.webp" width="480" height="110" alt="" loading="lazy">
+          <figcaption>Drawing.</figcaption>
+        </figure>
+      </li>
+      <li id="obsidian-4-en">
+        <div class="say">
+          <h3><span class="n">4</span> <span>Press Sync, then Yes</span></h3>
+          <p class="do">Back in Zotero, select a paper that already has a note. In the ZotMax panel on the right, press <b>Sync</b>. ZotMax asks <b>Open notes in Obsidian from now on?</b> Press <b>Yes</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>In the panel, <b>Open the note file</b> has become <b>Open note in Obsidian</b>.</p>
+          <p class="aside">It asks only once. If you don’t see the panel, click the ZotMax icon in the row of small icons on the far right.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/obsidian-4a-en.webp" width="480" height="231" alt="First: Sync in the panel. Second: ZotMax’s question, with Yes framed." loading="lazy">
+          <img src="img/lessons/obsidian-4b-en.webp" width="480" height="124" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="obsidian-5-en">
+        <div class="say">
+          <h3><span class="n">5</span> <span>Restart Obsidian</span></h3>
+          <p class="do">Close Obsidian (⌘Q on a Mac). In the Zotero panel, press <b>Open note in Obsidian</b>. If a window asks <b>Open the obsidian link with Obsidian?</b>, press <b>Open Link</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Obsidian opens the note for this paper.</p>
+          <p class="aside">The restart gives the note its colours and cards. You do it only this once.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/obsidian-5a-en.webp" width="480" height="264" alt="First: Open note in Obsidian in the panel. Second: the question, with Open Link framed." loading="lazy">
+          <img src="img/lessons/obsidian-5b-en.webp" width="480" height="248" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="obsidian-6-en">
+        <div class="say">
+          <h3><span class="n">6</span> <span>Look at your highlights</span></h3>
+          <p class="do">Scroll down to <b>My highlights</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Your yellow and red sentences are on one card, each with its page number.</p>
+          <p class="aside">The page number takes you back to the paper in Zotero. If a window asks <b>Open external link?</b>, press <b>Open Link</b>.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/obsidian-6-en.webp" width="480" height="184" alt="The card My highlights: a key finding in yellow and a limitation in red, each with a page number." loading="lazy">
+        </figure>
+      </li>
+      <li id="obsidian-7-en">
+        <div class="say">
+          <h3><span class="n">7</span> <span>Write under My notes</span></h3>
+          <p class="do">Go back to the top of the note. In the line <b>Jump to</b>, click <b>My notes</b>. Click in the empty space below the heading and write one sentence.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Obsidian saves it by itself. After the next sync, your sentence is still there.</p>
+          <p class="aside">Write only below <b>My notes</b>. ZotMax makes everything above it, and replaces it at every sync.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/obsidian-7a-en.webp" width="480" height="78" alt="First: My notes in the line Jump to. Second: a sentence written below the heading My notes." loading="lazy">
+          <img src="img/lessons/obsidian-7b-en.webp" width="480" height="82" alt="" loading="lazy">
+        </figure>
+      </li>
+    </ol>
+    <h3 id="obsidian-stuck-en">Stuck?</h3>
+    <div class="qa">
+      <details><summary><span>The note opens, but without colours and cards.</span></summary><p>Close Obsidian completely and open it again. It reads the board style only when it starts.</p></details>
+      <details><summary><span>There’s no Zotero folder on the left.</span></summary><p>You may have opened another folder, such as <b>Documents</b>. Click the name at the bottom left, choose <b>Manage vaults...</b>, and do steps 2 and 3 again. The folder to choose is <b>ZotMax notes</b>.</p></details>
+      <details><summary><span>I pressed Sync, but ZotMax didn’t ask about Obsidian.</span></summary><p>Make sure you’ve opened <b>ZotMax notes</b> in Obsidian once. If the panel already says <b>Open note in Obsidian</b>, everything is set.</p></details>
+      <details><summary><span>I already have an Obsidian vault.</span></summary><p>You don’t need another one. In Zotero, click the ZotMax button and choose <b>Get started with ZotMax…</b> near the end of the menu. Press <b>Change</b>, then <b>Change folder…</b>, and choose your vault. Notes you’ve already made stay in the old folder; the next sync writes a new copy in the new place. Text you typed yourself isn’t carried over.</p></details>
+    </div>
+    <h3>Read more</h3>
+    <ul class="plain reading">
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/setup.md#use-obsidian">Where notes go, and using Obsidian</a></li>
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/evidence-notes.md#install-the-obsidian-plugin">The optional ZotMax plugin for Obsidian</a></li>
+    </ul>
+    <div class="end">
+      <label class="done" hidden><input type="checkbox" data-lesson="obsidian" autocomplete="off"> Done</label>
+      <a class="btn big ghost" href="#news-en">Next lesson: Let new papers come to you</a>
+    </div>
+  </section>
+
+  <section class="part lesson" id="news-en" aria-labelledby="h-news-en">
+    <div class="sec-head">
+      <h2 id="h-news-en">Let new papers come to you</h2>
+      <p>Lesson 7, about 10 minutes</p>
+    </div>
+    <dl class="facts">
+      <div><dt>You will have</dt><dd>A search bot that checks PubMed every day. It lists new papers, and only the ones you tick go into Zotero.</dd></div>
+      <div><dt>Before you start</dt><dd>A <a href="#papers-1-en">collection</a> with your papers, and your research question. This is most useful for a thesis; a single assignment may not need it.</dd></div>
+    </dl>
+    <ol class="walk">
+      <li id="news-1-en">
+        <div class="say">
+          <h3><span class="n">1</span> <span>Select your collection</span></h3>
+          <p class="do">Click your collection on the left in Zotero.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Its row turns grey.</p>
+          <p class="aside">Each collection has its own question and its own bot.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/news-1-en.webp" width="480" height="288" alt="The left side of Zotero with the collection framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="news-2-en">
+        <div class="say">
+          <h3><span class="n">2</span> <span>Open the PICO question card</span></h3>
+          <p class="do">Click the ZotMax button and choose <b>PICO question card (current collection)…</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>A form opens, with boxes for P, I, C and O.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/news-2-en.webp" width="480" height="177" alt="The ZotMax menu with PICO question card (current collection)… framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="news-3-en">
+        <div class="say">
+          <h3><span class="n">3</span> <span>Fill in P, I and O</span></h3>
+          <p class="do">Write one term each in P, I and O. Press <b>Save</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The form closes.</p>
+          <p class="aside">Leave Comparison (C) empty for now. Its words become a search condition too, and you’d find fewer papers.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/news-3-en.webp" width="480" height="409" alt="The PICO question card: P nursing students, I artificial intelligence, O patient assessment. C is empty." loading="lazy">
+        </figure>
+      </li>
+      <li id="news-4-en">
+        <div class="say">
+          <h3><span class="n">4</span> <span>Set up the search bot</span></h3>
+          <p class="do">Click the ZotMax button, choose <b>New papers inbox</b>, then <b>Topic Search Bot: Set Up or Edit (Selected Collection)…</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>A window opens with a PubMed search string already in it.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/news-4-en.webp" width="480" height="167" alt="New papers inbox in the menu, and Topic Search Bot: Set Up or Edit (Selected Collection)… in its submenu." loading="lazy">
+        </figure>
+      </li>
+      <li id="news-5-en">
+        <div class="say">
+          <h3><span class="n">5</span> <span>Test the search</span></h3>
+          <p class="do">Press <b>Test the Search</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Next to it you see how many papers match in PubMed, and how many were added in the last 30 days.</p>
+          <p class="aside">Too many or too few? Change the words in the box and test again. Check MeSH terms in the MeSH Database. The numbers in the picture are examples.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/news-5-en.webp" width="480" height="72" alt="The search string. Test the Search and its result are framed: 42 papers match, 5 added in the last 30 days." loading="lazy">
+        </figure>
+      </li>
+      <li id="news-6-en">
+        <div class="say">
+          <h3><span class="n">6</span> <span>Save and Search Now</span></h3>
+          <p class="do">Press <b>Save and Search Now</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>A small message says how many new candidates it found.</p>
+          <p class="aside">The first search looks back 30 days. Nothing is in Zotero yet. If it says 0, there was nothing new in those 30 days; go on with step 7 in a few days.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/news-6-en.webp" width="480" height="176" alt="First: Save and Search Now. Second: the message, 5 new candidates and 5 papers to review." loading="lazy">
+        </figure>
+      </li>
+      <li id="news-7-en">
+        <div class="say">
+          <h3><span class="n">7</span> <span>Open the list</span></h3>
+          <p class="do">Click the ZotMax button, choose <b>New papers inbox</b>, then <b>Import Checked Topic Search Bot Results</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>A checklist opens. For each paper it says which of P, I and O match.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/news-7-en.webp" width="480" height="167" alt="New papers inbox in the menu, and Import Checked Topic Search Bot Results in its submenu." loading="lazy">
+        </figure>
+      </li>
+      <li id="news-8-en">
+        <div class="say">
+          <h3><span class="n">8</span> <span>Tick and import</span></h3>
+          <p class="do">Read the titles and tick the papers you want to read. Press <b>Import n Ticked Papers</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The list closes, and ZotMax puts the papers into your collection.</p>
+          <p class="aside">The stars only sort the list. They say nothing about the quality of a study. Papers you don’t tick stay out of Zotero.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/news-8-en.webp" width="480" height="157" alt="The checklist with two papers ticked and Import 2 Ticked Papers framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="news-9-en">
+        <div class="say">
+          <h3><span class="n">9</span> <span>See the new papers</span></h3>
+          <p class="do">Click your collection on the left in Zotero.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The papers you ticked are in it, tagged <b>New papers</b>.</p>
+          <p class="aside">From now on it checks PubMed once a day while Zotero is open. When there’s something new, repeat steps 7 and 8. The PDF may not come with it; look on the journal’s or your library’s website.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/news-9-en.webp" width="480" height="140" alt="The collection with two more papers, framed." loading="lazy">
+        </figure>
+      </li>
+    </ol>
+    <h3 id="news-stuck-en">Stuck?</h3>
+    <div class="qa">
+      <details><summary><span>“Select a topic collection on the left first.”</span></summary><p>Click your collection on the left in Zotero and try again. <b>My Library</b> doesn’t count.</p></details>
+      <details><summary><span>The test finds 0 papers.</span></summary><p>Use fewer conditions: delete one AND together with the words after it, then press <b>Test the Search</b> again. Check your spelling too.</p></details>
+      <details><summary><span>I want to stop it.</span></summary><p>In Zotero, click the ZotMax button and choose <b>Settings…</b> at the end of the menu. Open <b>Find literature</b> and scroll down. Under <b>Topic search bot</b>, untick <b>Search automatically while Zotero is open</b>. To remove one bot only, do step 4 again and press <b>Delete Bot</b>.</p></details>
+      <details><summary><span>Does it find papers in Chinese databases?</span></summary><p>No. It checks PubMed, and new studies that cite your core papers. Search other databases yourself.</p></details>
+    </div>
+    <h3>Read more</h3>
+    <ul class="plain reading">
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/3-inbox.md#topic-search-bot">Topic search bot: how papers are ranked, and where the list is</a></li>
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/1-question.md#pico-question-card-and-pico-table">The PICO question card</a></li>
+    </ul>
+    <div class="end">
+      <label class="done" hidden><input type="checkbox" data-lesson="news" autocomplete="off"> Done</label>
+      <a class="btn big ghost" href="#timetable-en">Back to the timetable</a>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p><a href="./?lang=en">Home page</a> · <a href="https://github.com/bobyu89/ZotMax/issues/new?template=bug.yml">Report a problem</a> (public, so no patient data and no key, please)</p>
+</footer>
+</div>
+
+<script>zotmaxPage();</script>
+</body>
+</html>

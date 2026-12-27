@@ -62,9 +62,12 @@ ZotMax 有完整的中文版和英文版：視窗、設定頁、右側面板、�
 
 不用一開始就裝。想用的時候：
 
-1. 裝好 [Obsidian](https://obsidian.md)，打開它，選「開啟資料夾作為 vault」（Open folder as vault）。
+1. 裝好 [Obsidian](https://obsidian.md)，打開它，在「開啟資料夾為儲存庫」（Open folder as vault）按「開啟」。
 2. 選「文件」裡的「ZotMax 筆記」。**不用搬檔案。**
-3. 下次同步，ZotMax 會問一次「以後直接用 Obsidian 打開筆記嗎？」，按「是」。
+3. 下次同步，ZotMax 會問一次「以後直接用 Obsidian 打開筆記嗎？」，按「是」（按鈕可能寫 Yes）。
+4. 把 Obsidian 關掉再打開一次，筆記才會有看板的顏色和卡片。只有第一次要這樣做。
+
+每一步的圖在網站的[用 Obsidian 讀筆記](https://bobyu89.github.io/ZotMax/lessons.html?lang=zh#obsidian)。
 
 已經有自己的 vault：「開始使用 ZotMax」視窗 →「換地方」→ 換資料夾…，選那個 vault 就好，ZotMax 看得出來它是 vault。
 

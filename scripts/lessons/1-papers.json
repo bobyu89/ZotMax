@@ -1,0 +1,235 @@
+{
+ "id": "papers",
+ "path": "report",
+ "minutes": 10,
+ "zh": {
+  "nav": "放進論文",
+  "title": "把自己的論文放進 Zotero",
+  "result": "Zotero 裡有一個文獻集，放著這份作業的論文。每篇都有 PDF，題目、作者、期刊、年份和頁碼也對過了。",
+  "need": "Zotero 和 ZotMax 裝好了（[還沒裝](start.html?lang=zh#install)）。電腦裡有一兩篇作業要用的論文 PDF。",
+  "stuck": [
+   {
+    "q": "PDF 放進去了，可是只有檔名，沒有作者。",
+    "a": "Zotero 認不出這份 PDF，掃描檔常常這樣。在那一列按右鍵，選「**建立上層項目……**」，貼上論文的 DOI，再按「**建立上層項目**」。沒有 DOI 的話，按「**手動輸入**」，把右邊的「**項目類型**」改成「**期刊文章**」，再自己填。"
+   },
+   {
+    "q": "跳出「查詢失敗」。",
+    "a": "看一下 DOI 有沒有少字，它是 10. 開頭。很多中文論文沒有 DOI，改用第 3 步拖 PDF，或第 6 步從瀏覽器加。"
+   },
+   {
+    "q": "第 5 步的 PDF 沒有進到論文下面，清單多了一列。",
+    "a": "在剛多出來的那一列按右鍵，選「**將項目移到垃圾筒……**」，再按「**OK**」。再拖一次，等論文那一列變深色才放開。"
+   },
+   {
+    "q": "瀏覽器上找不到 Zotero Connector 的按鈕。",
+    "a": "按瀏覽器的擴充功能圖示（Chrome 和 Edge 是一塊拼圖），在清單裡找 Zotero Connector，把它釘在工具列上。清單裡沒有，就是還沒安裝。"
+   }
+  ],
+  "more": [
+   {
+    "text": "Zotero 官方說明：加入文獻的各種方法（英文）",
+    "href": "https://www.zotero.org/support/adding_items_to_zotero"
+   },
+   {
+    "text": "ZotMax 怎麼檢查中文論文的書目",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/3-inbox.md"
+   }
+  ]
+ },
+ "en": {
+  "nav": "Add papers",
+  "title": "Put your own papers into Zotero",
+  "result": "One collection in Zotero with the papers for this assignment. Each paper has its PDF, and you have checked its title, authors, journal, year and pages.",
+  "need": "Zotero and ZotMax installed ([not yet?](start.html?lang=en#install-en)). One or two PDFs of papers for your assignment on this computer.",
+  "stuck": [
+   {
+    "q": "The PDF is there, but only with its file name and no authors.",
+    "a": "Zotero couldn’t recognise the PDF. This often happens with scans. Right-click its row, choose **Create Parent Item…**, paste the paper’s DOI, and press **Create Parent Item**. No DOI? Press **Manual Entry**, change **Item Type** on the right to **Journal Article**, and fill in the fields yourself."
+   },
+   {
+    "q": "It says Lookup Failed.",
+    "a": "Check that no character of the DOI is missing. It starts with 10. Some papers have no DOI: drag in the PDF (step 3) or use the browser (step 6)."
+   },
+   {
+    "q": "In step 5 the PDF didn’t go under the paper. The list has an extra row.",
+    "a": "Right-click the new row, choose **Move Item to Trash…**, and press **OK**. Drag the file again, and let go only when the paper’s row turns dark."
+   },
+   {
+    "q": "I can’t find the Zotero Connector button in my browser.",
+    "a": "Click the browser’s extensions icon (a puzzle piece in Chrome and Edge), find Zotero Connector in the list, and pin it to the toolbar. If it isn’t in the list, it isn’t installed yet."
+   }
+  ],
+  "more": [
+   {
+    "text": "Zotero’s own help: ways to add papers",
+    "href": "https://www.zotero.org/support/adding_items_to_zotero"
+   },
+   {
+    "text": "How ZotMax checks the data of Chinese papers",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/3-inbox.md"
+   }
+  ]
+ },
+ "steps": [
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "按左上角的資料夾圖示",
+    "do": "打開 Zotero，按左上角有加號的資料夾圖示。",
+    "see": "跳出「新增文獻集」視窗。",
+    "aside": "打開 Zotero 看到的是 PDF，就先按左上角第一個分頁。文獻集是放論文的資料夾，一份作業用一個。",
+    "alt": "Zotero 左上角，框起來的是有加號的資料夾圖示。"
+   },
+   "en": {
+    "title": "Click the folder icon at the top left",
+    "do": "Open Zotero and click the folder icon with a plus sign at the top left.",
+    "see": "The **New Collection** window opens.",
+    "aside": "If Zotero shows a PDF, click the first tab at the top left. A collection is a folder for papers. Use one for each assignment.",
+    "alt": "The top left of Zotero. The folder icon with a plus sign is framed."
+   },
+   "pictures": [
+    "papers-1"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "建立文獻集",
+    "do": "在「**名稱：**」輸入作業的名字，按「**建立文獻集**」。",
+    "see": "左邊多了這個文獻集，中間是空的。",
+    "aside": "ZotMax 的畫面把文獻集叫做「分類」，兩個是同一個東西。",
+    "alt": "「新增文獻集」視窗。框起來的是名稱「實證護理報告」和「建立文獻集」按鈕。"
+   },
+   "en": {
+    "title": "Create Collection",
+    "do": "Type the name of the assignment under **Name:** and press **Create Collection**.",
+    "see": "The collection is on the left, and the middle is empty.",
+    "aside": "The name in the picture is an example. Use your own.",
+    "alt": "The New Collection window. The name Evidence report and the Create Collection button are framed."
+   },
+   "pictures": [
+    "papers-2"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "把 PDF 拖進來",
+    "do": "打開放 PDF 的資料夾，把一份 PDF 拖到 Zotero 中間的空白處，放開。",
+    "see": "過幾秒，檔名變成論文的題目，旁邊有作者。",
+    "aside": "Zotero 蓋住資料夾的話，先把 Zotero 的視窗縮小。論文已經在 Zotero 裡，就按「我的文獻庫」，把它那一列拖到左邊的文獻集上。它不會變成兩份。",
+    "alt": "箭頭從「下載」資料夾裡的「AI 提示與臨床評估.pdf」，指到 Zotero 中間的空白處。"
+   },
+   "en": {
+    "title": "Drag a PDF in",
+    "do": "Open the folder with your PDFs, drag one onto the empty middle of Zotero, and let go.",
+    "see": "After a few seconds the file name turns into the paper’s title, with the authors next to it.",
+    "aside": "If Zotero covers the folder, make the Zotero window smaller first. Is the paper already in Zotero? Click **My Library** and drag its row onto the collection on the left. You won’t get a second copy.",
+    "alt": "An arrow goes from AI hints study.pdf in the Downloads folder to the empty middle of Zotero."
+   },
+   "pictures": [
+    "papers-3"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "用 DOI 加一篇",
+    "do": "按左邊的文獻集，按魔術棒圖示，貼上論文的 DOI，按 Enter（Mac 是 Return）。",
+    "see": "清單多了一篇論文，題目和作者都填好了。",
+    "aside": "DOI 是論文的編號，10. 開頭，通常印在第一頁。圖裡的 DOI 是虛構的，請用你自己的。",
+    "alt": "框起來的是魔術棒圖示，和下面填了 DOI「10.5555/demo.2026.12」的格子。"
+   },
+   "en": {
+    "title": "Add a paper by its DOI",
+    "do": "Click your collection on the left, click the magic wand icon, paste the paper’s DOI, and press Enter (Return on a Mac).",
+    "see": "The paper is in the list, with its title and authors filled in.",
+    "aside": "A DOI is a paper’s number. It starts with 10. and is usually on the first page. The one in the picture is fictional; use your own.",
+    "alt": "The magic wand icon is framed, and below it the box with the DOI 10.5555/demo.2026.12."
+   },
+   "pictures": [
+    "papers-4"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "把 PDF 放到這篇下面",
+    "do": "把這篇的 PDF 拖到它那一列上，那一列變深色時放開。",
+    "see": "PDF 出現在論文下面。",
+    "aside": "Zotero 有時會自己找到 PDF。論文下面已經有 PDF，就跳過這一步。",
+    "alt": "箭頭從「下載」資料夾裡的 PDF，指到 Zotero 的清單。框起來的那一列變成深色。"
+   },
+   "en": {
+    "title": "Put its PDF under it",
+    "do": "Drag the paper’s PDF onto its row, and let go when the row turns dark.",
+    "see": "The PDF is under the paper.",
+    "aside": "Zotero sometimes finds the PDF by itself. If there is already one under the paper, skip this step.",
+    "alt": "An arrow goes from the PDF in the Downloads folder to the list in Zotero. The framed row has turned dark."
+   },
+   "pictures": [
+    "papers-5"
+   ]
+  },
+  {
+   "kind": "drawing",
+   "zh": {
+    "title": "從瀏覽器加一篇",
+    "do": "在瀏覽器打開論文的網頁，按網址列旁邊的 Zotero Connector 按鈕。",
+    "see": "論文存進 Zotero 選著的那個文獻集。",
+    "aside": "第一次要先裝 [Zotero Connector](https://www.zotero.org/download/)。存的時候 Zotero 要開著。開放取用的論文常會連 PDF 一起存，其他的通常要有學校的權限。",
+    "alt": "示意圖：期刊網站的網址列右邊，框起來的是 Zotero Connector 按鈕，下面寫著正在存到「實證護理報告」。"
+   },
+   "en": {
+    "title": "Add a paper from your browser",
+    "do": "Open the paper’s page in your browser and click the Zotero Connector button next to the address.",
+    "see": "The paper is saved into the collection you have selected in Zotero.",
+    "aside": "The first time, install the [Zotero Connector](https://www.zotero.org/download/). Keep Zotero open while you save. Open-access papers often come with their PDF. Others usually need your school’s access.",
+    "alt": "A drawing: next to the address of a journal website, the Zotero Connector button is framed. A box below says it is saving to Evidence report."
+   },
+   "pictures": [
+    "papers-6"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "對一次書目",
+    "do": "按一下論文那一列，拿右邊的欄位跟 PDF 第一頁比。",
+    "see": "看得出哪一格空著，哪一格不對。圖裡空著的是「頁」。",
+    "aside": "在 PDF 上點兩下就能看第一頁，按左上角第一個分頁回來。要對的是標題、作者、著作（期刊名）、日期、卷次、期號、頁和 DOI。之後的參考文獻會照這些欄位印出來。",
+    "alt": "上面是 Zotero 右邊的欄位，「頁」是空的。下面是論文第一頁，印著示範期刊，2026，1(2)，第 12–18 頁。"
+   },
+   "en": {
+    "title": "Check the reference data",
+    "do": "Click the paper’s row and compare the fields on the right with the first page of the PDF.",
+    "see": "You can see which field is empty or wrong. In the picture, **Pages** is empty.",
+    "aside": "Double-click the PDF to see its first page. The first tab at the top left brings you back. Check the title, authors, **Publication** (the journal), date, volume, issue, pages and DOI. Your reference list is made from these fields.",
+    "alt": "Above, the fields on the right in Zotero, with Pages empty. Below, the first page of the paper: Demo Journal, 2026, 1(2), pp. 12–18."
+   },
+   "pictures": [
+    "papers-7"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "改對欄位",
+    "do": "按一下要改的欄位，照論文第一頁輸入，按 Enter。",
+    "see": "欄位顯示新的內容，Zotero 自動存好。",
+    "aside": "每一篇都這樣對一次。",
+    "alt": "框起來的是「頁」欄位，裡面輸入了 12-18。"
+   },
+   "en": {
+    "title": "Correct the field",
+    "do": "Click the field, type what the first page says, and press Enter (Return on a Mac).",
+    "see": "The field shows the new text. Zotero has saved it.",
+    "aside": "Do this once for every paper.",
+    "alt": "The Pages field is framed. 12-18 has been typed in it."
+   },
+   "pictures": [
+    "papers-8"
+   ]
+  }
+ ]
+}

@@ -2,7 +2,11 @@
 // 只有中文教材時可省略 en。三堂基礎教學在 index.html，未啟用 JavaScript 時也能使用。
 window.zotmaxTutorials = [
   {
-    zh: { title: '用 Obsidian 開啟研究筆記', kind: '延伸閱讀', href: 'https://github.com/bobyu89/ZotMax/blob/main/docs/guide/setup.md#用-obsidian' },
-    en: { title: 'Read your notes in Obsidian', kind: 'Guide', href: 'https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/setup.md#use-obsidian' }
+    zh: { title: '交一份文獻報告：從找論文到寫進 Word', kind: '五堂圖解課', href: 'lessons.html?lang=zh#papers' },
+    en: { title: 'Hand in a literature report: from finding papers to Word', kind: 'Five lessons', href: 'lessons.html?lang=en#papers' }
+  },
+  {
+    zh: { title: '用 Obsidian 讀筆記、每天自動找新文獻', kind: '有需要再看', href: 'lessons.html?lang=zh#obsidian' },
+    en: { title: 'Read notes in Obsidian, get new papers daily', kind: 'When you need it', href: 'lessons.html?lang=en#obsidian' }
   }
 ];

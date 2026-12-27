@@ -2,11 +2,12 @@
 // Cohen's kappa, saved appraisals (storage round trip + no-storage fallback) and links from the other pages, loaded in jsdom.
 // The catalog (content/appraisal-tools.js, window.ZBAppraisalTools) is inlined in place of <script src="appraisal-tools.js">:
 // test/fixtures/appraisal-tools.fixture.js always, and the real catalog too when it exists (interface-level checks only).
+// English (?lang=en): the page asks for appraisal-tools.en.js itself; it gets the one scripts/site-english.mjs makes.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { JSDOM, VirtualConsole } = require("jsdom");
+const { JSDOM, VirtualConsole, ResourceLoader } = require("jsdom");
 
 const ROOT = path.join(__dirname, "..");
 const SITE = path.join(ROOT, "site");
@@ -24,16 +25,27 @@ function withCatalog(file) {
 	return HTML.replace(TAG, () => "<script>" + src + "</script>");
 }
 
-function load({ catalog = FIXTURE, storage = true, confirm = true, seed = null } = {}) {
+function load({ catalog = FIXTURE, storage = true, confirm = true, seed = null, search = "?lang=zh", languages = null, english = null } = {}) {
 	const errors = [];
+	const asked = [];
 	const vc = new VirtualConsole();
 	vc.on("jsdomError", e => errors.push(e.message));
+	const requests = [];
+	class Files extends ResourceLoader {
+		fetch(url) {
+			if (!url.endsWith(".js")) return null;
+			requests.push(url.split("/").pop());
+			return english ? Promise.resolve(Buffer.from(english)) : Promise.reject(new Error("404"));
+		}
+	}
 	const dom = new JSDOM(withCatalog(catalog), {
-		url: "https://bobyu89.github.io/ZotMax/appraisal.html",
+		url: "https://bobyu89.github.io/ZotMax/appraisal.html" + search,
+		resources: new Files(),
 		runScripts: "dangerously",
 		virtualConsole: vc,
 		beforeParse(win) {
-			win.confirm = () => confirm;
+			win.confirm = message => { asked.push(message); return confirm; };
+			if (languages) Object.defineProperty(win.navigator, "languages", { value: languages });
 			if (!storage) Object.defineProperty(win, "localStorage", { get() { throw new Error("SecurityError"); } });
 			else if (seed) for (const [k, v] of Object.entries(seed)) win.localStorage.setItem(k, v);
 		}
@@ -47,7 +59,7 @@ function load({ catalog = FIXTURE, storage = true, confirm = true, seed = null }
 		A.download = (name, content, type) => { out.downloads.push({ name, content, type }); return true; };
 		A.print = () => { out.printed++; };
 	}
-	return { win, doc: win.document, A, T: win.ZBAppraisalTools, out, errors };
+	return { win, doc: win.document, A, T: win.ZBAppraisalTools, out, errors, requests, asked };
 }
 
 const deq = (actual, expected, msg) => assert.deepEqual(JSON.parse(JSON.stringify(actual)), expected, msg);
@@ -255,7 +267,7 @@ test("Markdown, CSV (UTF-8 BOM), Word HTML and print output", async () => {
 
 test("copy for Word: ClipboardItem with text/html, falls back to plain text", async () => {
 	// the page's own copyRich (load() replaces it with a recorder)
-	const dom = new JSDOM(withCatalog(FIXTURE), { url: "https://bobyu89.github.io/ZotMax/appraisal.html", runScripts: "dangerously" });
+	const dom = new JSDOM(withCatalog(FIXTURE), { url: "https://bobyu89.github.io/ZotMax/appraisal.html?lang=zh", runScripts: "dangerously" });
 	const win = dom.window;
 	const writes = [];
 	let fail = false;
@@ -432,7 +444,8 @@ test("missing catalog: explains instead of failing", () => {
 test("home page and search page link to the appraisal page; Pages deploy copies the catalog", () => {
 	const index = fs.readFileSync(path.join(SITE, "index.html"), "utf8");
 	const search = fs.readFileSync(path.join(SITE, "search.html"), "utf8");
-	assert.match(index, /<a [^>]*href="appraisal\.html"[^>]*>文獻評讀表<\/a>/);
+	assert.match(index, /<a [^>]*href="appraisal\.html\?lang=zh"[^>]*>文獻評讀表<\/a>/);
+	assert.match(index, /<a [^>]*href="appraisal\.html\?lang=en"[^>]*>Appraisal form<\/a>/);
 	assert.match(search, /<a [^>]*href="appraisal\.html"[^>]*>📋 文獻評讀表/);
 	assert.match(HTML, /<a href="search\.html">🔎 醫學文獻快速搜尋<\/a>/);
 	assert.match(HTML, /<a href="\.\/">← ZotMax<\/a>/);
@@ -484,4 +497,165 @@ test("real catalog (content/appraisal-tools.js): page works with every tool", { 
 		deq([...doc.querySelectorAll("#verdict button")].map(b => b.textContent), tool.verdicts && tool.verdicts.length ? [...tool.verdicts] : ["納入", "排除", "需更多資訊"], tool.id);
 	}
 	assert.equal(doc.querySelectorAll("#traffic table").length, T.TOOLS.length);
+});
+
+// ---------- English ----------
+
+const HAN = /[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]/;
+const englishCatalog = async () => (await import("../scripts/site-english.mjs")).siteEnglish("appraisal-tools.js");
+const settled = async win => { for (let i = 0; i < 100 && win.document.documentElement.classList.contains("wait"); i++) await new Promise(r => setTimeout(r, 5)); };
+const until = async ok => { for (let i = 0; i < 100 && !ok(); i++) await new Promise(r => setTimeout(r, 5)); assert.ok(ok()); };
+async function loadEnglish(options = {}) {
+	const page = load({ catalog: REAL, search: "?lang=en", english: await englishCatalog(), ...options });
+	await settled(page.win);
+	return page;
+}
+/** Everything the page shows or reads aloud, without the language button and the codes in data-val / data-verdict. */
+function shown(doc) {
+	const copy = doc.documentElement.cloneNode(true);
+	copy.querySelectorAll("head, script, #lang").forEach(e => e.remove());
+	copy.querySelectorAll("*").forEach(e => { delete e.dataset.val; delete e.dataset.verdict; });
+	return (doc.title + copy.outerHTML).replace(/<!--[\s\S]*?-->/g, "");
+}
+// What the page saved before it had English: the words of the answers, in Chinese
+const SAVED = [
+	{ id: "a1", author: "Lin et al.", year: "2025", title: "AI hints", design: "RCT", level: "Level 2", toolId: "casp-rct", dual: true,
+		answers: { 1: { answer: "是", note: "PICO, p. 2" }, 2: { answer: "否", note: "" }, 3: { answer: "不清楚", note: "" }, "4a": { answer: "不適用", note: "" }, 5: { answer: "", note: "Table 1" } },
+		answersB: { 1: { answer: "是" }, 2: { answer: "是" }, 3: { answer: "不清楚" }, "4a": { answer: "不適用" } },
+		reviewer: "Student A", reviewerB: "Student B", date: "2026-10-01", verdict: "需更多資訊", createdAt: "2026-10-01T00:00:00.000Z", updatedAt: "2026-10-01T00:00:00.000Z" },
+	{ id: "a2", author: "", year: "", title: "", design: "qualitative", level: "", toolId: "jbi-qualitative", dual: false, answers: { 1: { answer: "是", note: "" } }, answersB: {},
+		reviewer: "", reviewerB: "", date: "2026-10-02", verdict: "納入", createdAt: "2026-10-02T00:00:00.000Z", updatedAt: "2026-10-02T00:00:00.000Z" }
+];
+const seedSaved = () => ({ "zb-appraisal-v1": JSON.stringify(SAVED), "zb-appraisal-current": "a1" });
+
+test("both languages have the same texts, and every text the page asks for", () => {
+	const { A } = load();
+	const { zh, en } = A.TEXTS;
+	deq(Object.keys(en).sort(), Object.keys(zh).sort());
+	deq(Object.keys(en.designs).sort(), Object.keys(zh.designs).sort());
+	for (const key of Object.keys(zh)) {
+		assert.equal(typeof en[key], typeof zh[key], key);
+		if (Array.isArray(zh[key])) assert.equal(en[key].length, zh[key].length, key);
+	}
+	const asked = [...HTML.matchAll(/ data-(?:t|label|ph)="([^"]+)"/g)].map(m => m[1]);
+	assert.equal(new Set(asked).size, asked.length, "a key is used once");
+	deq(Object.keys(A.PAGE_EN).sort(), asked.sort());
+	const source = o => JSON.stringify(o, (k, v) => typeof v === "function" ? String(v) : v);
+	assert.doesNotMatch(source({ ...en, other: "" }) + source(A.PAGE_EN), HAN);
+	assert.equal(zh.pageTitle, /<title>(.*)<\/title>/.exec(HTML)[1]);
+});
+
+test("language: the address first, then the browser; the button changes it in place and keeps the work", async () => {
+	assert.equal(load({ search: "", languages: ["zh-TW", "en"] }).doc.documentElement.lang, "zh-Hant");
+	assert.equal((await loadEnglish({ search: "", languages: ["fr-FR", "zh-TW"] })).doc.documentElement.lang, "en");
+	deq(load({ languages: ["en-US"] }).requests, [], "the English file is loaded for English only");
+	// also without storage, where a reload would lose everything
+	const { win, doc, requests, errors } = await loadEnglish({ storage: false });
+	deq(requests, ["appraisal-tools.en.js"]);
+	assert.equal(doc.title, "Appraisal form | ZotMax");
+	assert.equal(doc.querySelector(".home a").getAttribute("href"), "./?lang=en");
+	assert.equal(doc.querySelector("nav a").getAttribute("href"), "search.html?lang=en");
+	input(win, doc.getElementById("f-author"), "Still here");
+	doc.querySelectorAll('#items li.item[data-item="1"] .ans.a button')[1].click();
+	doc.getElementById("lang").click();
+	assert.equal(doc.documentElement.lang, "zh-Hant");
+	assert.equal(doc.title, "文獻評讀表｜ZotMax");
+	assert.equal(doc.getElementById("lang").textContent, "English");
+	assert.equal(doc.querySelector("nav a").getAttribute("href"), "search.html?lang=zh");
+	assert.equal(doc.getElementById("f-author").value, "Still here");
+	assert.equal(doc.querySelector('#items li.item[data-item="1"] .ans.a [aria-pressed="true"]').textContent, "否");
+	assert.equal(win.location.search, "?lang=zh");
+	doc.getElementById("lang").click();
+	await until(() => doc.documentElement.lang === "en");
+	assert.equal(requests.length, 1, "loaded once");
+	assert.equal(doc.querySelectorAll("#f-design option").length, 1 + win.ZBAppraisal.designOptions().length);
+	deq(errors, []);
+});
+
+test("changing the language there and back leaves the Chinese page as it was", async () => {
+	const { win, doc } = load({ catalog: REAL, english: await englishCatalog(), seed: seedSaved() });
+	const before = doc.getElementById("app").outerHTML;
+	doc.getElementById("lang").click();
+	await until(() => doc.documentElement.lang === "en");
+	assert.doesNotMatch(shown(doc), HAN);
+	doc.getElementById("lang").click();
+	assert.equal(doc.getElementById("app").outerHTML, before);
+	deq(stored(win), SAVED);
+});
+
+test("English: an appraisal saved in Chinese opens with the same answers; no Chinese in anything shown, copied, printed or downloaded", async () => {
+	const { win, doc, A, out, errors, asked } = await loadEnglish({ seed: seedSaved() });
+	deq(errors, []);
+	const words = who => [...doc.querySelectorAll(`#items .ans.${who} [aria-pressed="true"]`)].map(b => b.textContent);
+	deq(words("a"), ["Yes", "No", "Unclear", "Not applicable"]);
+	deq(words("b"), ["Yes", "Yes", "Unclear", "Not applicable"]);
+	assert.equal(doc.getElementById("note-5").value, "Table 1");
+	assert.equal(doc.getElementById("verdictSeal").textContent, "Seek further info");
+	assert.equal(doc.querySelector('#verdict [aria-pressed="true"]').className, "unclear");
+	assert.match(doc.getElementById("progLine").textContent, /Answered 4 of 13.*Yes 1 · No 1 · Unclear 1 · Not applicable 1.*Share of “Yes”: 33%/);
+	assert.match(doc.getElementById("kBox").textContent, /κ = 0\.67 \(substantial agreement\)Items answered by both: 4, same answer: 3 \(75%\)/);
+	deq([...doc.querySelectorAll("#traffic tr.cur .dot")].slice(0, 4).map(d => d.title), ["Q1: Yes", "Q2: No (reviewers differ)", "Q3: Unclear", "Q4a: Not applicable"]);
+	assert.doesNotMatch(shown(doc), HAN);
+
+	for (const id of ["copyMdBtn", "copyWordBtn", "copyWordAllBtn", "csvBtn", "csvAllBtn", "printBtn", "printAllBtn"]) {
+		doc.getElementById(id).click();
+		await tick();
+		assert.doesNotMatch(shown(doc), HAN, id);
+	}
+	assert.doesNotMatch(JSON.stringify([out.copied, out.rich, out.downloads]), HAN);
+	assert.match(out.copied[0], /\| Appraisal item \| Appraisal result \| Basis for the answer \|/);
+	assert.match(out.copied[0], /\| Yes \| PICO, p\. 2 \|/);
+	assert.match(out.copied[0], /Overall appraisal: Seek further info · Reviewer: Student A, Student B · Date: 2026-10-01/);
+	assert.match(out.downloads[0].content, /^\ufeffAuthor,Year,Title,/);
+
+	// every tool, design, message and question
+	for (const tool of win.ZBAppraisalTools.TOOLS) {
+		doc.getElementById("newBtn").click();
+		change(win, doc.getElementById("f-tool"), tool.id);
+		doc.querySelectorAll("#items .hintbtn").forEach(b => b.click());
+		assert.doesNotMatch(shown(doc), HAN, tool.id);
+	}
+	for (const d of A.designOptions()) {
+		change(win, doc.getElementById("f-design"), d);
+		assert.doesNotMatch(shown(doc), HAN, d);
+	}
+	doc.querySelectorAll("#items .ans.a button")[0].click();
+	change(win, doc.getElementById("f-tool"), "casp-rct");
+	doc.querySelector("#paperList [data-dup]").click();
+	doc.querySelector("#paperList [data-del]").click();
+	A.importText(JSON.stringify([{ id: "g", toolId: "gone-tool", design: "history" }]));
+	assert.match(doc.getElementById("toast").textContent, /^Imported 1 paper \(1 new\)$/);
+	assert.doesNotMatch(shown(doc), HAN);
+	assert.ok(asked.length >= 2);
+	assert.doesNotMatch(asked.join(), HAN);
+	deq(errors, []);
+});
+
+test("what is saved doesn't depend on the language: answered in English, opened in Chinese", async () => {
+	const { win, doc } = await loadEnglish();
+	doc.querySelectorAll('#items li.item[data-item="1"] .ans.a button').forEach((b, i) => i === 2 && b.click());
+	[...doc.querySelectorAll("#verdict button")].find(b => b.textContent === "Exclude").click();
+	const list = stored(win);
+	deq(list[0].answers, { 1: { answer: "不清楚", note: "" } });
+	assert.equal(list[0].verdict, "排除");
+	const zh = load({ catalog: REAL, seed: { "zb-appraisal-v1": JSON.stringify(list) } });
+	deq(pressed(zh.doc, "1"), ["不清楚"]);
+	assert.equal(zh.doc.getElementById("verdictSeal").textContent, "排除");
+});
+
+test("English file missing: explains in English, and Chinese still works", async () => {
+	const { win, doc } = load({ catalog: REAL, search: "?lang=en" });
+	await settled(win);
+	assert.equal(doc.getElementById("noCatalog").hidden, false);
+	assert.match(doc.getElementById("noCatalog").textContent, /didn’t load/);
+	doc.getElementById("lang").click();
+	assert.equal(doc.getElementById("noCatalog").hidden, true);
+	assert.equal(doc.getElementById("layout").hidden, false);
+});
+
+test("the page says that the items are not the official text; the deploy makes the English catalog", async () => {
+	assert.match(load().doc.querySelector('[data-t="wording"]').textContent, /題目是中文摘譯，正式送審或發表前請對照官方表單原文/);
+	assert.match((await loadEnglish()).doc.querySelector('[data-t="wording"]').textContent, /ZotMax’s own short wording, not the official text\. Check them against the official form/);
+	assert.match(fs.readFileSync(path.join(ROOT, ".github", "workflows", "pages.yml"), "utf8"), /node scripts\/site-english\.mjs appraisal-tools\.js[\s\S]*upload-pages-artifact/);
+	assert.match(fs.readFileSync(path.join(ROOT, ".gitignore"), "utf8"), /^site\/appraisal-tools\.en\.js$/m);
 });

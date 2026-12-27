@@ -1,0 +1,265 @@
+{
+ "id": "appraise",
+ "path": "report",
+ "minutes": 15,
+ "zh": {
+  "nav": "評讀一篇",
+  "title": "評讀一篇",
+  "result": "一張填好的評讀表。每一題有答案，也有論文裡的根據，同步以後在筆記裡看得到。",
+  "need": "一篇讀過的論文，在 Zotero 裡打開。還沒有的話，先做上一堂「[讀一篇](lessons.html#read)」。示範用的論文是虛構的 RCT。",
+  "stuck": [
+   {
+    "q": "評讀表的右邊被切掉了。",
+    "a": "把滑鼠移到論文和面板中間的那條線，按住往左拖，面板就會變寬。"
+   },
+   {
+    "q": "我的論文不是 RCT。",
+    "a": "沒有 AI 筆記時，選單一開始都是 CASP 的 RCT 評讀表，要自己換。系統性回顧、世代、病例對照和質性研究，CASP 和 JBI 都有。橫斷性、類實驗和個案報告選 JBI。分不出來是哪一種研究，先問老師。"
+   },
+   {
+    "q": "很多題都是「不清楚」。",
+    "a": "可以。這表示論文沒有寫清楚。在根據裡寫下少了什麼。"
+   },
+   {
+    "q": "「對照 AI」是做什麼的？",
+    "a": "這是選用的，要先接上 AI。每一題都自己答完以後才能按，它會列出 AI 跟你不同的題目，要不要改由你決定。"
+   }
+  ],
+  "more": [
+   {
+    "text": "評讀表的完整說明",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/5-read.md#文獻評讀表"
+   },
+   {
+    "text": "CASP 官方清單（英文）",
+    "href": "https://casp-uk.net/casp-tools-checklists/"
+   },
+   {
+    "text": "JBI 官方清單（英文）",
+    "href": "https://jbi.global/critical-appraisal-tools"
+   }
+  ]
+ },
+ "en": {
+  "nav": "Appraise a paper",
+  "title": "Appraise one paper",
+  "result": "A completed appraisal form. Every item has an answer and a reason from the paper, and after you sync, it is in your note.",
+  "need": "A paper you have read, open in Zotero. Not there yet? Do the lesson before this one, [Read a paper](lessons.html#read). The paper in the pictures is a made-up RCT.",
+  "stuck": [
+   {
+    "q": "The right side of the form is cut off.",
+    "a": "Move the mouse to the line between the paper and the panel, hold the button down, and drag it to the left. The panel gets wider."
+   },
+   {
+    "q": "My paper isn’t an RCT.",
+    "a": "Without an AI note, the menu always starts with the CASP checklist for RCTs, so change it yourself. For systematic reviews, cohort, case-control and qualitative studies, both CASP and JBI have one. For cross-sectional studies, quasi-experiments and case reports, choose JBI. Not sure which design it is? Ask your teacher."
+   },
+   {
+    "q": "Many of my answers are Unclear.",
+    "a": "That is allowed. It means the paper doesn’t say. Write what is missing as your reason."
+   },
+   {
+    "q": "What does Compare with AI do?",
+    "a": "It is optional and needs a connected AI. You can press it only after you have answered every item yourself. It lists the items where the AI differs from you, and you decide whether to change anything."
+   }
+  ],
+  "more": [
+   {
+    "text": "Everything about the appraisal form",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/5-read.md#appraisal-form"
+   },
+   {
+    "text": "The official CASP checklists",
+    "href": "https://casp-uk.net/casp-tools-checklists/"
+   },
+   {
+    "text": "The official JBI checklists",
+    "href": "https://jbi.global/critical-appraisal-tools"
+   }
+  ]
+ },
+ "steps": [
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "看它是哪一種研究",
+    "do": "讀論文的題目和摘要，找出研究設計。",
+    "see": "示範的這一篇寫「隨機分成兩組」，所以它是 RCT。",
+    "aside": "每一種研究有自己的評讀表，所以先看設計。",
+    "alt": "論文的題目和摘要。框起來的是題目裡的「隨機分組研究」和摘要裡的「60 位護理系學生隨機分成兩組」。"
+   },
+   "en": {
+    "title": "See what kind of study it is",
+    "do": "Read the title and the abstract, and find the study design.",
+    "see": "The paper in the picture says “randomly assigned to two groups”, so it is an RCT.",
+    "aside": "Each kind of study has its own checklist. That is why the design comes first.",
+    "alt": "The title and abstract of the paper. Framed: “randomised study” in the title and “Sixty nursing students were randomly assigned to two groups” in the abstract."
+   },
+   "pictures": [
+    "appraise-1"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "打開評讀表",
+    "do": "在右邊的 ZotMax 面板找到「**狀態**」，按「**開啟評讀表**」。",
+    "see": "下面打開一張表，最上面是「評讀工具」。",
+    "aside": "看不到「開啟評讀表」：按一下「狀態」。表的右邊被切掉：把論文和面板中間的線往左拖。",
+    "alt": "面板的「狀態」打開，框起來的是「開啟評讀表」。"
+   },
+   "en": {
+    "title": "Open the appraisal form",
+    "do": "In the ZotMax panel on the right, find **Status** and press **Open Appraisal Form**.",
+    "see": "A form opens below. Appraisal tool is at the top.",
+    "aside": "No Open Appraisal Form? Click Status once. Is the right side of the form cut off? Drag the line between the paper and the panel to the left.",
+    "alt": "Status is open in the panel, with Open Appraisal Form framed."
+   },
+   "pictures": [
+    "appraise-2"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "選評讀工具",
+    "do": "按「**評讀工具**」的選單，選跟你的研究設計一樣的那一份。圖裡的論文是 RCT，所以選「**CASP｜CASP 隨機對照試驗評讀表（2024 版）**」。",
+    "see": "選單下面有這份清單的名稱和「官方表單」。",
+    "aside": "ZotMax 裡的 CASP 和 JBI 題目是翻譯或摘要，不是官方原文。報告裡要引用官方清單，按「官方表單」打開它。",
+    "alt": "框起來的是「評讀工具」的選單。下面的小字有「官方表單」的連結，也寫著題目是中文意譯。選單打開，有 CASP 和 JBI 的 16 份清單。框起來的是第一個，CASP 隨機對照試驗評讀表（2024 版）。"
+   },
+   "en": {
+    "title": "Choose the appraisal tool",
+    "do": "Open the menu under **Appraisal tool** and choose the checklist for your study design. The paper in the picture is an RCT, so the choice there is **CASP｜CASP randomised controlled trial checklist (2024 version)**.",
+    "see": "Below the menu you see the name of the checklist and a link, Official form.",
+    "aside": "The CASP and JBI items in ZotMax are translations or summaries, not the official wording. Your report cites the official checklist: click Official form to open it.",
+    "alt": "The Appraisal tool menu is framed. The small text below it has the link Official form and says that the items are paraphrased. The open menu with 16 checklists from CASP and JBI. The first is framed: CASP randomised controlled trial checklist (2024 version)."
+   },
+   "pictures": [
+    "appraise-3a",
+    "appraise-3b"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "答一題",
+    "do": "看第 2 題和下面的「**看什麼**」，回論文找答案，再按「**是**」「**否**」或「**不清楚**」。",
+    "see": "你按的答案變成粗體，題目前面出現綠色的勾。",
+    "aside": "示範的論文只說隨機分組，沒有說怎麼分，所以答「不清楚」。論文沒寫的，不要用猜的。",
+    "alt": "第 2 題「受試者是否被隨機分派到各介入組？」，框起來的是「不清楚」。"
+   },
+   "en": {
+    "title": "Answer one item",
+    "do": "Read item 2 and **What to look for** below it. Look for the answer in the paper, then press **Yes**, **No** or **Unclear**.",
+    "see": "Your answer turns bold, and a green tick appears in front of the item.",
+    "aside": "The paper in the picture says that students were randomly assigned, but not how. So the answer is Unclear. Don’t guess what a paper doesn’t say.",
+    "alt": "Item 2, “Were people allocated to the study groups at random?”, with Unclear framed."
+   },
+   "pictures": [
+    "appraise-4"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "寫根據",
+    "do": "在這一題的「**評析根據**」寫你看到什麼，在第幾頁。",
+    "see": "你的字留在格子裡。",
+    "aside": "寫了頁碼，以後老師問起來，你找得到。",
+    "alt": "第 2 題的評析根據框起來，裡面寫著：只寫「隨機分成兩組」，沒寫怎麼分（第 1 頁）。"
+   },
+   "en": {
+    "title": "Write your reason",
+    "do": "In the box **Basis for the answer**, write what you saw and on which page.",
+    "see": "Your words stay in the box.",
+    "aside": "With the page number you can find the place again when your teacher asks.",
+    "alt": "The box of item 2 is framed. It says: It only says “randomly assigned”, not how it was done (p. 1)."
+   },
+   "pictures": [
+    "appraise-5"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "答完其他題",
+    "do": "用同樣的方法答完其他題。",
+    "see": "下面的「**尚未作答**」不見了。",
+    "aside": "中途要休息，先按「**儲存評讀表**」。圖裡的答案只是示範，你的可以不一樣。",
+    "alt": "評讀表的最下面。框起來的是「尚未作答：第 11 題」和「儲存評讀表」。"
+   },
+   "en": {
+    "title": "Answer the other items",
+    "do": "Answer the other items in the same way.",
+    "see": "The line **Items not answered yet** is gone.",
+    "aside": "Taking a break? Press **Save Appraisal Form** first. The answers in the pictures are only an example, and yours can differ.",
+    "alt": "The end of the form. Framed: “Items not answered yet: 11” and Save Appraisal Form."
+   },
+   "pictures": [
+    "appraise-6"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "寫整體評價",
+    "do": "在「**整體評價**」選一個，右邊寫一句理由。",
+    "see": "選單和理由都填好了。",
+    "aside": "「納入」是報告會用這一篇，「排除」是不用，資料不夠就選「需更多資訊」。看哪幾題有問題、問題有多大來決定。下面「是」占多少 % 不是品質分數。",
+    "alt": "上面是「整體評價」的選單，有納入、排除、需更多資訊，框起來的是「需更多資訊」。下面框起來的是理由：沒寫怎麼隨機，也沒有 95% CI。"
+   },
+   "en": {
+    "title": "Give your overall appraisal",
+    "do": "Choose one under **Overall appraisal**, and write a short reason next to it.",
+    "see": "The menu and the reason are both filled in.",
+    "aside": "Include means you use the paper in your report, and Exclude means you don’t. If the paper doesn’t say enough, choose Seek further info. Decide by which items have a problem and how serious it is. The percentage of “Yes” isn’t a quality score.",
+    "alt": "Above, the Overall appraisal menu with Include, Exclude and Seek further info; the last one is framed. Below, the reason is framed: Method unclear, no 95% CI."
+   },
+   "pictures": [
+    "appraise-7"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "勾「我已核對」",
+    "do": "把每一題對著論文再看一次，勾「**我已核對**」。",
+    "see": "後面出現今天的日期。",
+    "alt": "「我已核對」前面的格子打了勾，框起來，後面有日期。",
+    "aside": "畫面上也寫到 AI 初評。沒有接 AI 的話，核對自己的答案和根據就好。"
+   },
+   "en": {
+    "title": "Tick “I have verified this”",
+    "do": "Check every item against the paper once more, then tick **I have verified this**.",
+    "see": "Today’s date appears after it.",
+    "alt": "The box in front of “I have verified this” is ticked and framed. The date is after it.",
+    "aside": "The screen also mentions AI first-pass answers. If you haven’t connected AI, just check your own answers and reasons."
+   },
+   "pictures": [
+    "appraise-8"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "按「儲存並同步」",
+    "do": "按「**儲存並同步**」。",
+    "see": "角落跳出「**完成 1 筆**」。評讀表進到筆記裡了。",
+    "aside": "按面板上面的「開啟筆記檔」就看得到。在 Obsidian 裡，按「文獻評讀表」把它展開。",
+    "alt": "上面框起來的是「儲存並同步」，下面是角落的訊息，框起來的是「完成 1 筆」。在 Obsidian 裡打開的筆記。「文獻評讀表」寫著已核對，下面的表有題目、結果和根據。"
+   },
+   "en": {
+    "title": "Press Save and Sync",
+    "do": "Press **Save and Sync**.",
+    "see": "A message in the corner says **Done: 1 item**. The form is now in your note.",
+    "aside": "To see it, press Open the note file higher up in the panel. In Obsidian, click Appraisal form to unfold it.",
+    "alt": "Above, Save and Sync is framed. Below, the message in the corner, with Done: 1 item framed. The note opened in Obsidian. Appraisal form says Verified, and the table below has the items, the results and the reasons."
+   },
+   "pictures": [
+    "appraise-9a",
+    "appraise-9b"
+   ]
+  }
+ ]
+}
