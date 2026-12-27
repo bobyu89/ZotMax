@@ -69,11 +69,30 @@
 		return "";
 	}
 
+	// A new Zotero installs its styles on its first start and goes online for newer ones before init() resolves: on a slow
+	// or blocked network that takes minutes, or never ends. A sync waits this long, once; the next one adds the reference
+	const stylesWait = { ms: 15000 };
+	let stylesIn = false;
+	let stylesFirst = null;
+
+	/** Zotero's citation styles are there: true, or false when they are not after stylesWait.ms. */
+	async function stylesReady() {
+		if (stylesIn || typeof Zotero.Styles.init !== "function") return true;
+		if (!stylesFirst) {
+			// init() can be called any number of times: it returns the promise of the first
+			let loaded = Promise.resolve(Zotero.Styles.init()).then(() => stylesIn = true);
+			stylesFirst = new Promise((resolve, reject) => {
+				let timer = setTimeout(() => resolve(false), stylesWait.ms);
+				loaded.then(resolve, reject).finally(() => clearTimeout(timer));
+			});
+		}
+		return stylesFirst;
+	}
+
 	async function apaReference(item) {
 		try {
-			// Zotero loads its styles some seconds after it opens; a sync before that would write no reference.
-			// init() can be called any number of times: it returns the promise of the first
-			if (typeof Zotero.Styles.init === "function") await Zotero.Styles.init();
+			// Zotero loads its styles some seconds after it opens; a sync before that would write no reference
+			if (!(await stylesReady())) return "";
 			let style = Zotero.Styles.get("http://www.zotero.org/styles/apa");
 			if (!style) return "";
 			let engine = style.getCiteProc("en-US", "text");
@@ -393,7 +412,7 @@
 	}
 
 	ZB.adapter = {
-		AI_NOTE_TAG, AI_HISTORY_TAG, APPRAISAL_TAG, libraryInfo, zoteroKeyFor, collectionPath, toRegularItems, extractItemData, paneData, attachmentRecord, citationKey,
+		stylesWait, AI_NOTE_TAG, AI_HISTORY_TAG, APPRAISAL_TAG, libraryInfo, zoteroKeyFor, collectionPath, toRegularItems, extractItemData, paneData, attachmentRecord, citationKey,
 		saveAINote, getAINote, isAINote, isAIHistoryNote, itemsInCollection, listLibraries,
 	};
 })(this);

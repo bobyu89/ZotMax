@@ -17,6 +17,7 @@ This page starts with 1.3.0, the first version that is fully in English. Downloa
   - If the problem is the network, the key or the credit, one plain sentence says why and what to do. The AI isn't called for the rest of the papers in that sync.
   - If a school or hospital network blocks the AI, ZotMax says so and doesn't ask you to change the key. The same goes for Notion.
 - **Sync results**: if some papers didn't work, a window opens at the end and says which ones and why. “Try again” does only the papers in that window that didn't work, and an AI note that is already written isn't made again. Before, you had to look in the Debug Output Logging.
+- **Syncing right after you install Zotero**: on its first start, Zotero goes online for its citation styles. On a slow or blocked network, the first sync used to wait without end. Now it waits 15 seconds at most and writes the note; the next sync adds the APA reference.
 - **Your first note**: while the AI writes the draft, ZotMax says when the service is busy and when it will try again. You can also press “Not now”; the draft is still finished and saved in the note.
 - **Screening**: if you decide on several papers at once, ZotMax asks first and says how many already have a decision that will be replaced. It doesn't ask for a single paper.
 - **Research project page**:

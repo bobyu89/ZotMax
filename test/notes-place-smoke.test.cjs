@@ -1127,6 +1127,26 @@ test("auto-sync turned off while the notes folder is gone: nothing is written la
 	assert.equal(env.poll, null);
 });
 
+test("a new Zotero that is still getting its citation styles: the sync waits once, not for ever, and a later one has the reference", async () => {
+	let env = await goneFolder();
+	fs.mkdirSync(env.gone, { recursive: true });
+	env.ZB.adapter.stylesWait.ms = 30;
+	let loaded;
+	let asked = 0;
+	env.Zotero.Styles.init = () => { asked++; return new Promise(resolve => loaded = resolve); };
+	env.Zotero.Styles.get = () => ({ getCiteProc: () => ({}) });
+	env.Zotero.Cite = { makeFormattedBibliographyOrCitationList: () => "Smith (2020). THE REFERENCE." };
+	let items = papers(env, 2);
+	let text = () => filesIn(env.gone).filter(f => /Paper \d\.md$/.test(f)).map(f => fs.readFileSync(path.join(env.gone, f), "utf8"));
+	assert.equal((await env.ZB.main.run(items, { targets: ["obsidian"], ai: "none" })).ok, 2);
+	assert.equal(asked, 1);
+	assert.equal(text().filter(t => t.includes("THE REFERENCE")).length, 0);
+	loaded();
+	await new Promise(r => setTimeout(r, 5));
+	await env.ZB.main.run(items, { targets: ["obsidian"], ai: "none" });
+	assert.equal(text().filter(t => t.includes("THE REFERENCE")).length, 2);
+});
+
 test("文獻探討草稿 whose folder goes away while the AI writes is kept as a Zotero note", async () => {
 	let env = await goneFolder();
 	fs.mkdirSync(env.gone, { recursive: true });
