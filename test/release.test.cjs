@@ -69,3 +69,21 @@ test("the committed zips on the site are the current ones", async () => {
 		assert.ok(fs.readFileSync(path.join(ROOT, "site", name)).equals(data), `site/${name} is stale: run \`npm run build\``);
 	}
 });
+
+test("the README and the front page name the current version, link to its notes in both languages, and the build keeps them so", async () => {
+	const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
+	const { VERSIONED, stampVersion } = await import("../scripts/build.mjs");
+	const anchor = version.replaceAll(".", "");
+	for (const page of VERSIONED) {
+		const text = fs.readFileSync(path.join(ROOT, page), "utf8");
+		assert.equal(stampVersion(text, version), text, `${page}: run \`npm run build\``);
+		for (const notes of ["docs/guide/changelog.md", "docs/guide/en/changelog.md"]) {
+			assert.ok(text.includes(`${notes}#${anchor}`), `${page} links to ${notes}`);
+			assert.ok(fs.readFileSync(path.join(ROOT, notes), "utf8").includes(`\n## ${version}\n`), notes);
+		}
+		const next = stampVersion(text, "2.10.0");
+		assert.equal(next.split("changelog.md#2100").length - 1, 2, page);
+		assert.ok(next.includes("2.10.0 版改了什麼") && next.includes("What changed in 2.10.0"), page);
+		assert.equal(stampVersion(next, version), text, "nothing else on the page changes");
+	}
+});

@@ -144,9 +144,24 @@ export function siteBundles() {
 	};
 }
 
+/** Pages that link to the notes of the current version («1.5.2 版改了什麼» → changelog.md#152). */
+export const VERSIONED = ["README.md", "site/index.html"];
+
+/** The text with the version, and the anchor, of those links set to `version`; works for Markdown and HTML. */
+export function stampVersion(text, version) {
+	const anchor = version.replaceAll(".", "");
+	return text
+		.replace(/(\[[^\][]*?)\d+\.\d+\.\d+([^\][]*\]\([^)]*changelog\.md#)\d+/g, (_, a, b) => a + version + b + anchor)
+		.replace(/(changelog\.md#)\d+("[^>]*>[^<]*?)\d+\.\d+\.\d+/g, (_, a, b) => a + anchor + b + version);
+}
+
 function build() {
 	for (const [name, bytes] of Object.entries(siteBundles())) writeFileSync(join(root, "site", name), bytes);
 	const manifest = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8"));
+	for (const page of VERSIONED) {
+		const path = join(root, page);
+		writeFileSync(path, stampVersion(readFileSync(path, "utf8"), manifest.version));
+	}
 	const entries = packageFiles();
 	mkdirSync(join(root, "dist"), { recursive: true });
 	const out = join(root, "dist", `zotero-bridge-${manifest.version}.xpi`);
