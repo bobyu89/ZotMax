@@ -671,15 +671,22 @@ function spot(value, at, text, sentence) {
 	}
 	let from = value.lastIndexOf("\n", at - 1) + 1;
 	let to = (value.indexOf("\n", at) + 1 || value.length + 1) - 1;
+	// A paragraph of its own behind this line, apart from a text right below
+	let below = () => whole("\n\n", /^\n[^\n]/.test(value.slice(at)) ? "\n" : "");
 	if (sentence && /^ {0,3}#{1,6}[ \t]/.test(value.slice(from, to))) {
 		at = to;
-		return whole("\n\n", "");
+		return below();
 	}
 	if (/^\s*(?:\||```|~~~)/.test(value.slice(from, to)) && !value.slice(from, at).trim()) {
 		// A table's first line must stay the first
 		while (from > top && /^\s*\|/.test(value.slice(value.lastIndexOf("\n", from - 2) + 1, from))) from = value.lastIndexOf("\n", from - 2) + 1;
 		at = from;
 		return whole("", "\n\n");
+	}
+	// Behind the last bar of a row it would be a cell too many: below the table. Behind a closing fence the code would not end
+	if (/^\s*(?:\|.*\||```|~~~)\s*$/.test(value.slice(from, to)) && !value.slice(at, to).trim()) {
+		for (at = to; /^\n\s*\|/.test(value.slice(at));) at = (value.indexOf("\n", at + 1) + 1 || value.length + 1) - 1;
+		return below();
 	}
 	let [mark] = /^\s*(?:(?:[-*+]|\d+[.)]|>|#{1,6})[ \t]+(?:\[[ xX]\][ \t]+)?)*/.exec(value.slice(from, to));
 	at = Math.max(at, from + mark.length);

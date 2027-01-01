@@ -39,7 +39,7 @@
 		let chars = [...raw];
 		for (let n = chars.length; n > 0; n--) {
 			let key = chars.slice(0, n).join("");
-			if (has(key) && !/^[:.#$%&+?<>~/_-]*[\p{Script=Latin}\p{N}]/u.test(chars.slice(n).join(""))) return key;
+			if (has(key) && !/^[:.#$%&+?~/_-]?[\p{Script=Latin}\p{N}]/u.test(chars.slice(n).join(""))) return key;
 		}
 		let latin = /^[\p{Script=Latin}\p{N}_:.#$%&+?<>~/\-]+(?=\p{Script=Han})/u.exec(raw);
 		return (latin ? latin[0] : raw).replace(/[:.#$%&+?<>~/\-]+$/, "");
@@ -77,7 +77,7 @@
 			if (text[m.index - 1] === "\\" || text[m.index - 1] === "[") continue;
 			let items = [];
 			// Written by hand, two keys may have a comma or a space between them
-			for (let part of m[1].split(/[;；]|(?<=@[^;；]*?)(?:\s*[,，、]\s*|\s+)(?=-?@)/)) {
+			for (let part of m[1].split(/[;；]|(?<=@[^;；]*?)(?:\s*[,，、]?\s*(?:(?<=[\s,])and\s|&|以及|[與和及])\s*|\s*[,，、]\s*|\s+)(?=-?@)/)) {
 				if (!part.trim()) continue;
 				let one = ONE.exec(part);
 				if (!one) {
@@ -160,9 +160,11 @@
 		return title.replace(/[^\s\-–—/]+/g, (word, at) => {
 			let bare = word.replace(/^[^\p{L}\p{N}]+/u, "");
 			let small = !first && SMALL.has(bare.replace(/[^\p{L}.]+$/u, ""));
-			let slash = title[at - 1] === "/" || title[at + word.length] === "/";
+			// The last word has a capital, a letter of its own (a/b testing) has none
+			let letter = !first && bare.replace(/[^\p{L}\p{N}]+$/u, "").length === 1;
+			if (small && /^[^\p{L}\p{N}]*$/u.test(title.slice(at + word.length)) && bare.replace(/[^\p{L}]/gu, "").length > 1) small = false;
 			first = /[:?!.]["”’)]*$/.test(word) && !SMALL.has(bare);
-			return small || slash || bare !== bare.toLowerCase() ? word : word.replace(/\p{L}/u, c => (/^[^\p{L}]*\p{N}/u.test(word) ? c : c.toUpperCase()));
+			return small || letter || bare !== bare.toLowerCase() ? word : word.replace(/\p{L}/u, c => (/^[^\p{L}]*\p{N}/u.test(word) ? c : c.toUpperCase()));
 		});
 	}
 
@@ -171,7 +173,7 @@
 		if (!name || namesOf(csl).length) return name;
 		if (isZh(csl)) return /^(?:article-(?:journal|magazine|newspaper)|chapter|entry(?:-dictionary|-encyclopedia)?|paper-conference|post(?:-weblog)?)$/.test(csl.type) ? `「${name}」` : name;
 		let part = csl["container-title"] && !["bill", "hearing", "legal_case", "legislation", "post", "regulation", "report", "treaty", "webpage"].includes(csl.type);
-		name = titleCase(name);
+		if (!csl.language || /^en/i.test(csl.language)) name = titleCase(name);
 		return part ? `“${name}${text ? "" : ","}”` : name;
 	}
 
@@ -307,8 +309,10 @@
 		["tag", /<(\/?)(u|ins|sup|sub|b|strong|i|em|s|del|mark|span|font|kbd|small)(?:\s[^<>]*)?>|<br\s*\/?>/i],
 		// Stars after a number with a stop behind them, or of another length than those that began, are signs of significance:
 		// 「.45**，」, "*p < .05. **p < .01."
+		// 「***p* < .05**」: bold that begins with an italic letter
+		["bold", /(?<!\*)\*\*(?=\*[^\s*][^*]*\*(?!\*))[\s\S]*?(?:(?<![\s\p{P}*])\*\*(?!\*)|(?<![\s*])\*\*(?![\p{L}\p{N}*]))/u],
 		["both", /(?<!\*)(\*\*\*)(?!\*)(?!(?<=[\p{Script=Latin}\p{N}]\*\*\*)\p{P})(?=\S)([\s\S]*?\S)(?<!\*)\*\*\*(?!\*)|(___)(?=\S)([\s\S]*?\S)___/u],
-		["bold", /(?<!\*)(\*\*)(?!\*)(?!(?<=[\p{Script=Latin}\p{N}]\*\*)\p{P})(?=\S)([\s\S]*?\S)(?:(?<!\*)\*\*(?!\*)|\*\*(?![\p{L}\p{N}*]))|(__)(?=\S)([\s\S]*?\S)__/u],
+		["bold", /(?<!\*)(\*\*)(?!\*)(?!(?<=[\p{Script=Latin}\p{N}]\*\*)\p{P})(?=\S)([\s\S]*?\S)(?:(?<!\*)\*\*(?!\*)|(?<![\p{P}*])\*\*(?=\*[^\s\p{P}*][^*]*\*(?!\*))|\*\*(?![\p{L}\p{N}*]))|(__)(?=\S)([\s\S]*?\S)__/u],
 		["strike", /(~~)(?=\S)([\s\S]*?\S)\1/],
 		["mark", /(==)(?=\S)([\s\S]*?\S)\1/],
 		["italic", /(?<!\*)(\*)(?!(?<=[\p{Script=Latin}\p{N}]\*)\p{P})(?=[^\s*])((?:[^*]|\*\*[^*]+\*\*)*?[^\s*])\1(?!\*)|(?<![\p{L}\p{N}_])(_)(?=[^\s_])([^_]*?[^\s_])_(?![\p{L}\p{N}_])/u],
@@ -460,7 +464,10 @@
 				if (!/^\s*(?:dataview|dataviewjs|tasks|query|base|mermaid)\b/i.test(fence[2])) out.push({ type: "code", lines: body });
 				continue;
 			}
-			if (/^\s*\$\$/.test(line) && line.split("$$").length % 2 === 0) {
+			// A $$ that closes one begun in the middle of a line begins nothing
+			let last = out[out.length - 1];
+			let begun = (open.length ? open : stack.length && last && last.type === "item" ? [last.text, ...last.more] : []).join("\n");
+			if (begun.split("$$").length % 2 && /^\s*\$\$/.test(line) && line.split("$$").length % 2 === 0) {
 				// A formula over several lines: kept as written (inline() knows it by its $$)
 				let end = lines.findIndex((l, n) => n > i && l.includes("$$"));
 				if (end > 0) {

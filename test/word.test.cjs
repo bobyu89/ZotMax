@@ -29,8 +29,9 @@ const LIBRARY = {
 	...Object.fromEntries([
 		["zhArticle", "跌倒年報", "article-journal", "護理雜誌"], ["zhSite", "跌倒統計", "webpage", "衛福部"], ["zhReport", "跌倒報告", "report"], ["zhBook", "跌倒全書", "book"], ["zhNews", "跌倒新聞", "article-newspaper", "聯合報"], ["zhChapter", "跌倒一章", "chapter", "護理學"],
 	].map(([key, title, type, container]) => [key, zh(key.toUpperCase().slice(0, 8), title, [], 2020, Object.assign({ type }, container && { "container-title": container }))])),
+	frSite: { ...en("FRSITE01", "Prévention des chutes chez les aînés", [], 2020, { type: "webpage" }), },
 	...Object.fromEntries([
-		["enSite", "Annual report on falls: a long subtitle", "webpage"], ["enArticle", "Falls in the elderly: what is new in ICU care", "article-journal", "Lancet"], ["enReport", "The state-of-the-art in nursing from 1990 to 2020", "report"], ["enBook", "Is falling over? yes and no", "book"],
+		["enSite", "Annual report on falls: a long subtitle", "webpage"], ["enArticle", "Falls in the elderly: what is new in ICU care", "article-journal", "Lancet"], ["enReport", "The state-of-the-art in nursing from 1990 to 2020", "report"], ["enBook", "Is falling over? yes and no", "book"], ["enUp", "How to stand up", "book"], ["enFor", "What is it for?", "webpage"], ["enSlash", "Patient/family education", "report"],
 		["enNews", "Care of the iPhone-using patient with COVID-19 and a/b testing", "article-newspaper", "Times"], ["enEntry", "Falls up and out via the stairs of a house", "entry-encyclopedia", "Wiki"],
 	].map(([key, title, type, container]) => [key, en(key.toUpperCase().slice(0, 8), title, [], 2020, Object.assign({ type }, container && { "container-title": container }))])),
 };
@@ -109,7 +110,7 @@ test("the words of a citation are those of Zotero's Word plugin with ZotMax's st
 		"@chen2024, p. 5", "@chen2024, p. 5-7", "@lee2022", "@wu2022, pp. 5, 9", "@who2021", "@vandam2020", "@陳2023社區長者, p. 5", "@陳2023社區長者，頁 5-7", "@wang2023", "@zhang2020, 5", "@nodate",
 		"@陳2023社區長者, p. 5; @lee2022, p. 3", "@lee2022; @陳2023社區長者", "@陳2023社區長者; @wang2023; @wu2022", "@wu2022; @lee2022", "@chen2024; @chen2021", "@chen2024, p. 3; @chen2021",
 		"-@chen2024, p. 5", "-@陳2023社區長者, p. 5", "見 @陳2023社區長者, p. 5", "see @chen2024, p. 5", "@chen2024 for a review", "@chen2024, para. 4", "@wang2023, para. 4", "@chen2024, chap. 2", "@wang2023, chap. 2",
-		...Object.keys(LIBRARY).filter(k => /^(?:zh|en)[A-Z]/.test(k)).map(k => `@${k}, p. 5`), "@zhSite; @zhArticle", "@enBook; @enArticle",
+		...Object.keys(LIBRARY).filter(k => /^(?:zh|en|fr)[A-Z]/.test(k)).map(k => `@${k}, p. 5`), "@zhSite; @zhArticle", "@enBook; @enArticle",
 	];
 	for (let row of rows) {
 		let { items } = Word.citations(`[${row}]`, has)[0];
@@ -276,21 +277,22 @@ test("a key that only begins like a known one is another paper", () => {
 	let { missing, references } = make("@chen2021指出，@陳2023社區長者的研究，@lee2022's work.");
 	assert.deepEqual(missing, []);
 	assert.equal(references.length, 3);
+	for (let row of ["| @chen2021<br>臺灣 | 少 |\n|---|---|\n| a | b |", "@chen2021<sup>a</sup>", "@chen2021--the first trial"]) assert.deepEqual([make(row).missing, make(row).references.length], [[], 1], row);
 });
 
 test("two papers with a comma or a space between them are two papers", () => {
-	for (let row of ["[@chen2021; @lee2022]", "[@chen2021, @lee2022]", "[@chen2021，@lee2022]", "[@chen2021、@lee2022]", "[@chen2021 @lee2022]", "[@chen2021; ; @lee2022]"]) assert.equal(make(row).text[0].text, "(Chen, 2021; Lee & Smith, 2022)", row);
+	for (let row of ["[@chen2021; @lee2022]", "[@chen2021, @lee2022]", "[@chen2021，@lee2022]", "[@chen2021、@lee2022]", "[@chen2021 @lee2022]", "[@chen2021; ; @lee2022]", "[@chen2021與@lee2022]", "[@chen2021 and @lee2022]", "[@chen2021, and @lee2022]", "[@chen2021 & @lee2022]", "[@chen2021 以及 @lee2022]"]) assert.equal(make(row).text[0].text, "(Chen, 2021; Lee & Smith, 2022)", row);
 	assert.equal(make("[見 @chen2021, p. 5, @lee2022, p. 3]").text[0].text, "(見Chen, 2021, p. 5; Lee & Smith, 2022, p. 3)");
 });
 
 test("signs of significance stay, and so does bold", () => {
-	let plain = ["Note. *p < .05. **p < .01. ***p < .001.", "註：*p < .05，**p < .01，***p < .001", "r = .45**，年齡 r = .33**，性別 r = .12。", "β = .32*, and β = .21*", "r = .45** and r = .33***"];
+	let plain = ["Note. *p < .05. **p < .01. ***p < .001.", "註：*p < .05，**p < .01，***p < .001", "r = .45**，年齡 r = .33**，性別 r = .12。", "β = .32*, and β = .21*", "r = .45** and r = .33***", "***p < .001. *p < .05. **p < .01.", "***p < .001, **p < .01, *p < .05", "r = .45**（男）、.33**（女）"];
 	for (let line of plain) {
 		let { text, doc } = make(line);
 		assert.equal(text[0].text, line);
 		assert.equal(doc.getElementsByTagName("w:b").length + doc.getElementsByTagName("w:i").length, 0, line);
 	}
-	for (let [line, want, tag] of [["中文**「粗體」**後", "中文「粗體」後", "w:b"], ["**重點：**接著說", "重點：接著說", "w:b"], ["**a *b***", "a b", "w:i"], ["***兩種***字", "兩種字", "w:i"], ["*p* < .05", "p < .05", "w:i"]]) {
+	for (let [line, want, tag] of [["中文**「粗體」**後", "中文「粗體」後", "w:b"], ["**重點：**接著說", "重點：接著說", "w:b"], ["**a *b***", "a b", "w:i"], ["***兩種***字", "兩種字", "w:i"], ["*p* < .05", "p < .05", "w:i"], ["***p* < .05 為顯著**", "p < .05 為顯著", "w:b"], ["***F*(2, 30) = 4.5**，其餘", "F(2, 30) = 4.5，其餘", "w:b"], ["**結果***p* < .05", "結果p < .05", "w:b"]]) {
 		let { text, doc } = make(line);
 		assert.equal(text[0].text, want);
 		assert.ok(doc.getElementsByTagName(tag).length, line);
@@ -313,5 +315,7 @@ test("brackets in a footnote or an address, and a formula over several lines", (
 	assert.deepEqual(Word.images("![x](a%20(1).png)"), ["a (1).png"]);
 	let formula = "$$\n\\hat{y}_{i} = \\beta_{0} + \\beta_{1}x_{i}\n+ a*b*c \\{x\\}\n$$";
 	assert.equal(texts(`前\n${formula}\n\n後`).slice(1, -1).join("\n"), formula);
+	let kept = make("模型為 $$\ny = x\n$$\n\n其中 **x** 是[@chen2021]。\n\n## 方法\n\n另一式 $$\nz = w\n$$\n\n1. $$\n   y = x\n   $$\n2. 後面[@lee2022]。\n\n$$\na\n$$");
+	assert.deepEqual([kept.references.length, kept.text.some(p => p.text === "方法"), kept.text.some(p => p.text === "其中 x 是(Chen, 2021)。")], [2, true, true]);
 	assert.deepEqual(texts("要 $$ 嗎\n\n$$\n\n後").at(-1), "後");
 });

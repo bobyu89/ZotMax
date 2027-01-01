@@ -1114,6 +1114,16 @@ test("文獻: the papers of the project with their PDF; one press cites", async 
 		await ui.click(ui.at("cite:library/CHEN2024"));
 		assert.equal(body(host), `\n字\n\n${want}`);
 	}
+	// Behind the last bar of a table, or behind a code block: below it
+	for (let [text, want] of [["| a |\n|---|\n| c ||", "| a |\n|---|\n| c |\n\n[@chen2024falls]"], ["| a ||\n|---|\n| c |\n\n後", "| a |\n|---|\n| c |\n\n[@chen2024falls]\n\n後"], ["```\nx\n```|\n後", "```\nx\n```\n\n[@chen2024falls]\n\n後"]]) {
+		let file = host.tree.get(DRAFT);
+		let start = file.text.length - body(host).length;
+		let at = text.includes("||") ? text.indexOf("||") + 1 : text.indexOf("|");
+		file.text = `${file.text.slice(0, start)}\n字\n\n${text.slice(0, at)}${text.slice(at + 1)}`;
+		note.editor.setCursor(note.editor.offsetToPos(start + 4 + at));
+		await ui.click(ui.at("cite:library/CHEN2024"));
+		assert.equal(body(host), `\n字\n\n${want}`);
+	}
 	// A paper opened from the panel never takes the draft's place
 	await ui.click(ui.at("read:library/CHEN2024"));
 	assert.deepEqual(host.splits, [[DRAFT, "vertical", "before"]]);
