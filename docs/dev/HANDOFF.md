@@ -1,10 +1,17 @@
-# 交班事項（2026-12-02 更新）
+# 交班事項（2027-01-01 更新）
 
 ## 每次做完都要記帳（BOB 2026-12-28 交代）
 
 每做完一件事，就把用掉的 token 加進 `docs/dev/token-cost.md`，做法寫在那個檔案最下面。回報時順便說這次增加多少。
 
-## 現在狀態
+## 1.6.0（2027-01-01）
+
+- main = 1.5.2。**1.6.0 = Obsidian 寫作工作台**，在分支 `claude/nice-cerf-7tnr4g`，等 BOB 說「合併」。BOB 選的是：做在 Obsidian 裡；有 ZotLit 就在 Obsidian 讀 PDF，沒有就跳到 Zotero；匯出乾淨的 Word，再自己套學校範本。
+- 設計：`docs/dev/1.6.0-design.md`。程式：`obsidian/plugin.cjs`（面板、草稿、引用）、`obsidian/word.cjs`（草稿 → Word）、`content/export.js` 的 `forCompanion()`（寫 `ZotMax/references.json`）。
+- 不做：AI 代寫、學校範本庫、手機版、把老師在 Word 的修改帶回 Obsidian。
+- PR 裡沒有 `docs/dev/`；合併後再從分支紀錄放回來。
+
+## 之前的狀態（0.40.0 前後）
 
 - **main = 0.39.0**（PR #47 已合併）。v0.39.0 release 已核對：asset sha256 `cdc82319…6b63` = updates.json 的 update_hash。
 - **PR #48 = 0.40.0 ＋ 0.41.0**（BOB 說「繼續製作」，0.41.0 疊在同一分支；兩版一起合併）。0.41.0：G 撤稿提醒、H 檢索驗證與引文追蹤輪次、I PICO 檢索詞表、J 機器人臨床指引層級與可能影響 GRADE，四部分各經一位審查者修正，`npm test` 938/938，README／DESIGN 已更新（設計見 `docs/dev/0.41.0-design.md`）。
