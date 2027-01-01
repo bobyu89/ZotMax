@@ -86,7 +86,7 @@ Once the menu is there, you can add another project with a name of your own: “
 - If you selected something you highlighted in the PDF, the page number and the link back to the PDF are added for you. You don't have to select them.
 - If it isn't one of your highlights, the panel says: “This passage isn't one of your highlights in the PDF. If AI wrote it, it isn't the paper's own words: find the passage in the PDF first, then save that.”
 - If you select a passage you saved before, the note you wrote then opens.
-- If you leave before you finish, the draft stays on this computer, even after you close Obsidian. If you don't want it, click **Discard draft**.
+- If you leave before you finish, the draft stays on this computer, even after you close Obsidian. If you don't want it, click **Discard**.
 
 ### Write a claim
 
@@ -101,6 +101,8 @@ Once the menu is there, you can add another project with a name of your own: “
 | Indirect | Different population or measure, use with care |
 | Not comparable | Can't be read together |
 
+You can put a finished claim into your draft together with its citations: see [Writing workbench](workbench.md).
+
 You decide; ZotMax never chooses for you. To use evidence notes from another project, tick “Also search other research projects”.
 
 ### Next steps, ideas and the table
@@ -112,7 +114,7 @@ You decide; ZotMax never chooses for you. To use evidence notes from another pro
 
 ### The first click on a PDF link
 
-“Open the PDF” opens Zotero. The first time, Obsidian asks whether this link may open an external application. This is normal. If the link starts with `zotero://`, you can agree. Tick the box that always opens such links, and Obsidian won't ask again.
+“Back to the PDF” opens Zotero (to read inside Obsidian, see [Writing workbench: Read the PDF](workbench.md#read-the-pdf)). The first time, Obsidian asks whether this link may open an external application. This is normal. If the link starts with `zotero://`, you can agree. Tick the box that always opens such links, and Obsidian won't ask again.
 
 ## To check
 
@@ -134,7 +136,8 @@ Notes folder/
    ├─ Records/
    │  └─ 2026-12-26 The exercise group fell 30 less, but follow-up.md
    ├─ Evidence and claims.base    ← only after “View as a table”
-   └─ projects.json               ← list of your collections, only with the Obsidian plugin
+   ├─ projects.json               ← list of your collections, only with the Obsidian plugin
+   └─ references.json             ← references for your citations, only with the Obsidian plugin
 ```
 
 - **You can edit them** in any text or Markdown app. The first paragraph is your sentence. If you change it, it changes in Zotero and in Obsidian.

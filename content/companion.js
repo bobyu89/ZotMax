@@ -7,8 +7,8 @@
  * a style), and never downgraded: a vault can be shared with a computer that has a newer ZotMax. Obsidian's list of
  * enabled plugins (community-plugins.json) and the plugin's own data.json are never written.
  *
- * ZotMax/projects.json lists the Zotero collections for the plugin (records.js projectsText). It is written only where
- * the plugin is, and only when it changed.
+ * ZotMax/projects.json lists the Zotero collections for the plugin, ZotMax/references.json what the citations of a draft
+ * need (records.js). They are written only where the plugin is, and only when they changed.
  *
  * The helpers at the top are pure (Node tests); the rest needs Zotero.
  */
@@ -124,6 +124,8 @@
 			await IOUtils.writeUTF8(path, texts[i], { tmpPath: path + ".tmp" });
 		}
 		await shareProjects(settings);
+		// Not waited for: the first time takes some seconds with many papers
+		shareReferences(settings);
 		return before;
 	}
 
@@ -153,11 +155,12 @@
 		return out;
 	}
 
-	async function writeProjects(settings) {
+	/** Put a file that only the plugin reads into the vault. make(old) gives its text, or null for none. True when it wrote. */
+	async function refresh(settings, name, make) {
 		if (!settings || !settings.vaultPath) return false;
 		// Only the plugin reads it. (So nothing is made anew either for a folder on a drive that isn't connected)
 		if (!(await IOUtils.exists(PathUtils.join(pluginDir(settings.vaultPath), "manifest.json")))) return false;
-		let path = PathUtils.join(settings.vaultPath, ...records.PROJECTS.split("/"));
+		let path = PathUtils.join(settings.vaultPath, ...name.split("/"));
 		let old = (await IOUtils.exists(path)) ? await IOUtils.readUTF8(path) : null;
 		if (old !== null) {
 			let version = 0;
@@ -168,9 +171,9 @@
 			// Another computer's later ZotMax wrote it
 			if (version > records.VERSION) return false;
 		}
-		let text = records.projectsText(projects());
+		let text = await make(old);
 		// Git may have given the file Windows line ends
-		if (old !== null && text === old.replace(/\r\n/g, "\n")) return false;
+		if (text === null || (old !== null && text === old.replace(/\r\n/g, "\n"))) return false;
 		await scope.ZB.main.makeNotesDir(PathUtils.parent(path));
 		await IOUtils.writeUTF8(path, text, { tmpPath: path + ".tmp" });
 		return true;
@@ -178,14 +181,23 @@
 
 	let writing = Promise.resolve();
 
-	/** Refresh ZotMax/projects.json when it is of use to someone. One at a time; never throws. Resolves true when it wrote. */
-	function shareProjects(settings) {
-		writing = writing.then(() => writeProjects(settings)).catch((e) => {
+	function queued(work) {
+		writing = writing.then(work).catch((e) => {
 			Zotero.logError(e);
 			return false;
 		});
 		return writing;
 	}
 
-	return { PLUGIN_ID, FILES, compareVersions, versionOf, describe, describeDone, init, status, install, projects, shareProjects };
+	/** Refresh ZotMax/projects.json when it is of use to someone. One at a time; never throws. Resolves true when it wrote. */
+	function shareProjects(settings) {
+		return queued(() => refresh(settings, records.PROJECTS, () => records.projectsText(projects(), { writing: scope.ZB.core.vaultFolder(settings, "writing").join("/") })));
+	}
+
+	/** The same for ZotMax/references.json: the papers with a note, for the citations of a draft (export.js). */
+	function shareReferences(settings) {
+		return queued(() => refresh(settings, records.REFERENCES, old => scope.ZB.bibliography.forCompanion(settings, old)));
+	}
+
+	return { PLUGIN_ID, FILES, compareVersions, versionOf, describe, describeDone, init, status, install, projects, shareProjects, shareReferences };
 });

@@ -400,7 +400,7 @@ const TESTS = [
 				autoWriter: ["parseMarker", "buildMarker", "decide", "mergeGitignore", "deviceId", "deviceName", "hostName", "state", "allow", "claim", "rename", "gitRoot", "gitignoreStatus", "writeGitignore"],
 				adapter: ["extractItemData", "paneData", "saveAINote", "getAINote", "toRegularItems"],
 				fulltext: ["prepare", "render", "verifyAIHighlights", "writeObsidian", "writeNotion", "runMarkitdown"],
-				bibliography: ["exportLibrary", "exportCollections", "citekeyFor", "afterSync"],
+				bibliography: ["exportLibrary", "exportCollections", "citekeyFor", "forCompanion", "afterSync"],
 				images: ["collect"],
 				status: ["runPass", "prepare", "setItemStatus"],
 				reviewDraft: ["run"],
@@ -1231,6 +1231,112 @@ const TESTS = [
 			check(await IOUtils.exists(bib), "references.bib was not written (export.bibtex on; Zotero's BibTeX translator)");
 			let bibText = await IOUtils.readUTF8(bib);
 			check(/@article\{lee2021exercise,/.test(bibText), `references.bib has no @article{lee2021exercise, … (starts: ${bibText.slice(0, 200)})`);
+		},
+	},
+	{
+		name: "the Word file of a draft (obsidian/word.cjs with ZotMax/references.json): Zotero's word processor integration reads its citations, finds the papers in the library and refreshes them",
+		needs: ["sync to Obsidian writes notes, frontmatter, .base and Chinese APA (ZB.main.run, ai: none)"],
+		async fn(d) {
+			let ZB = zb();
+			let R = ZB.records;
+			let folder = PathUtils.join(ctx.vault, ".obsidian", "plugins", "zotmax");
+			let path = PathUtils.join(ctx.vault, ...R.REFERENCES.split("/"));
+			check(!(await IOUtils.exists(path)), "the file is there although nobody uses the plugin in Obsidian");
+			await IOUtils.makeDirectory(folder, { createAncestors: true, ignoreExisting: true });
+			await IOUtils.writeUTF8(PathUtils.join(folder, "manifest.json"), JSON.stringify({ version: "1.6.0" }));
+			try {
+				let settings = ZB.main.vaultSettings();
+				eq(await ZB.companion.shareReferences(settings), true, "the file is written");
+				eq(await ZB.companion.shareReferences(settings), false, "and not again when nothing changed");
+				let text = await IOUtils.readUTF8(path);
+				let refs = R.parseReferences(text);
+				d.references = refs.items.map(r => `${r.citekey}: ${r.text}`);
+				d.style = refs.style;
+				eq(refs.items.length, 5, "papers with a note");
+				check(!/"(abstract|note|keyword)":/.test(text), "nothing private goes along");
+				let en = refs.items.find(r => r.citekey === "lee2021exercise");
+				let zh = refs.items.find(r => r.citekey === "陳2023護理人員");
+				eq(en.pdf, ctx.textPDF.key, "the PDF to open");
+				check(/^Lee, A\., & 陳.*\*Geriatric Nursing\*/.test(en.text) || /\*/.test(en.text), `italics of the English reference: ${en.text}`);
+
+				// The draft → .docx, as the plugin in Obsidian does it
+				let scope = { module: { exports: {} }, TextEncoder, TextDecoder };
+				Services.scriptloader.loadSubScript("file://" + PathUtils.join(workDir, "fixtures", "word.js"), scope);
+				let out = await scope.module.exports.build({
+					markdown: "# 前言\n\n運動有效 [@lee2021exercise, p. 12; @陳2023護理人員]。@lee2021exercise 也這麼說。\n", pictures: new Map(), lang: "zh-TW", style: refs.style, title: "測試",
+					find: key => refs.items.find(r => r.citekey === key) || null,
+				});
+				let file = PathUtils.join(workDir, "draft.docx");
+				await IOUtils.write(file, new Uint8Array(out.data));
+				let zip = Cc["@mozilla.org/libjar/zip-reader;1"].createInstance(Ci.nsIZipReader);
+				zip.open(Zotero.File.pathToFile(file));
+				let part = async (name) => {
+					let xml = await Zotero.File.getContentsAsync(zip.getInputStream(name), "UTF-8");
+					return new DOMParser().parseFromString(xml, "application/xml");
+				};
+				let doc = await part("word/document.xml");
+				let custom = await part("docProps/custom.xml");
+				zip.close();
+				let prefs = [...custom.getElementsByTagName("property")].filter(p => /^ZOTERO_PREF_/.test(p.getAttribute("name"))).map(p => p.textContent).join("");
+				// The fields as Word gives them to Zotero: the code without ADDIN ZOTERO_, and the text it shows
+				let fields = [];
+				let open = null;
+				for (let el of doc.getElementsByTagName("*")) {
+					if (el.localName === "fldChar") {
+						let type = el.getAttribute("w:fldCharType");
+						if (type === "begin") open = { code: "", text: "", shown: false };
+						else if (type === "separate") open.shown = true;
+						else {
+							if (/^\s*ADDIN ZOTERO_/.test(open.code)) fields.push(open);
+							open = null;
+						}
+					}
+					else if (open && el.localName === "instrText") open.code += el.textContent;
+					else if (open && open.shown && el.localName === "t") open.text += el.textContent;
+				}
+				eq(fields.length, 3, "two citations and the reference list");
+				d.before = fields.map(f => f.text);
+
+				// A word processor for Zotero to talk to
+				let alerts = [];
+				let make = (f, i) => ({
+					i, get fields() { return fields; },
+					async delete() { f.gone = true; }, async removeCode() { f.code = ""; }, async select() {}, async setText(t) { f.text = t; f.set = true; }, async getText() { return f.text; },
+					async setCode(c) { f.code = c; }, async getCode() { return f.code.trim().replace(/^ADDIN ZOTERO_/, ""); }, async equals(o) { return o.i === i; },
+					async getNoteIndex() { return 0; }, async isAdjacentToNextField() { return false; },
+				});
+				let real = fields.map(make);
+				let noop = async () => {};
+				let document = {
+					async getDocumentData() { return prefs; }, async setDocumentData(t) { prefs = t; }, async getFields() { return real; },
+					async displayAlert(t) { alerts.push(t); return 0; }, async canInsertField() { return true; }, async cursorInField() { return null; },
+					activate: noop, cleanup: noop, complete: noop, setBibliographyStyle: noop, convert: noop,
+				};
+				let app = { primaryFieldType: "Field", secondaryFieldType: "Bookmark", outputFormat: "rtf", supportedNotes: ["footnotes", "endnotes"], processorName: "Word", async getDocument() { return document; }, async getActiveDocument() { return document; } };
+				let I = Zotero.Integration;
+				let getApplication = I.getApplication;
+				I.getApplication = () => app;
+				try {
+					await I.execCommand("E2E", "refresh", "draft");
+				}
+				finally {
+					I.getApplication = getApplication;
+				}
+				d.after = fields.map(f => f.text);
+				d.prefs = prefs.slice(0, 400);
+				eq(alerts.join(" | "), "", "Zotero asks nothing");
+				let session = I.currentSession;
+				let found = Object.values(session.citationsByItemID || {}).length ? Object.keys(session.citationsByItemID).map(Number).sort() : [];
+				eq(JSON.stringify(found), JSON.stringify([ctx.english.id, ctx.chinese.id].sort()), "the papers are the ones in the library, not copies in the file");
+				let plain = t => t.replace(/^\{\\rtf\s*/, "").replace(/\\uc0/g, "").replace(/\\u(-?\d+)\s?(?:\{\})?\??/g, (a, n) => String.fromCharCode((Number(n) + 65536) % 65536)).replace(/\\[a-z]+-?\d*\s?|[{}]/g, "");
+				d.plain = fields.map(f => plain(f.text));
+				check(d.plain[2].includes("Exercise and falls") && d.plain[2].includes("護理人員跌倒預防衛教之成效"), `the reference list: ${d.plain[2]}`);
+				check(/Lee/.test(d.plain[0]) && /12/.test(d.plain[0]), `the first citation with its page: ${d.plain[0]}`);
+			}
+			finally {
+				await IOUtils.remove(folder, { recursive: true });
+				await IOUtils.remove(PathUtils.parent(path), { recursive: true, ignoreAbsent: true });
+			}
 		},
 	},
 	{

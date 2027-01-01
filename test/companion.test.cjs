@@ -8,6 +8,7 @@ const vm = require("node:vm");
 const Records = require("../content/records.js");
 const classify = require("../content/classify.js");
 const companion = require("../content/companion.js");
+const core = require("../content/core.js");
 
 const SOURCE = fs.readFileSync(path.join(__dirname, "..", "content", "companion.js"), "utf8");
 
@@ -24,7 +25,7 @@ async function setup(t, { libraries = [], version, obsidian = true, parentName =
 	let fail = new Set();
 	let children = new Map();
 	let env = {
-		vault, writes, errors, fail, bundle,
+		vault, writes, errors, fail, bundle, references: () => null,
 		settings: { vaultPath: vault, app: "obsidian" },
 		dir: path.join(vault, ".obsidian", "plugins", "zotmax"),
 		projectsFile: path.join(vault, "ZotMax", "projects.json"),
@@ -71,7 +72,9 @@ async function setup(t, { libraries = [], version, obsidian = true, parentName =
 		},
 		PathUtils: { join: (...parts) => path.join(...parts), parent: p => path.dirname(p) },
 		ZB: {
-			records: Records,
+			records: Records, core,
+			// What export.js makes of the library: see test/references-smoke.test.cjs
+			bibliography: { forCompanion: async (settings, old) => env.references(old) },
 			adapter: { libraryInfo: id => ({ path: id === 1 ? "library" : `groups/${id}` }) },
 			main: { makeNotesDir: async p => fs.mkdirSync(p, { recursive: true }) },
 			classify: { readOptions: () => ({ parentName }), sameName: classify.sameName },
@@ -239,4 +242,47 @@ test("shareProjects never throws: a full disk is logged, a missing folder is not
 	fs.rmSync(env.projectsFile);
 	assert.equal((await env.C.install(env.settings)).state, "install", "a manifest without the program");
 	assert.equal((await env.C.status(env.settings)).state, "current");
+});
+
+test("projects.json names the folder for drafts, in the order of the notes folder the student chose", async (t) => {
+	let env = await setup(t, { libraries: LIBRARIES() });
+	env.put(".obsidian/plugins/zotmax/manifest.json", "{\"version\":\"1.6.0\"}");
+	await env.C.shareProjects(env.settings);
+	let text = fs.readFileSync(env.projectsFile, "utf8");
+	assert.equal(Records.parseWriting(text), core.vaultFolder(env.settings, "writing").join("/"));
+	assert.equal(Records.parseProjects(text).length, 4);
+	// Never outside the vault, whatever is in the file
+	for (let writing of ["../x", "a/../../b", "C:\\x", 5, null]) assert.equal(Records.parseWriting(JSON.stringify({ writing })), "", String(writing));
+	assert.equal(Records.parseWriting(JSON.stringify({ writing: "/Zotero//40 寫作/" })), "Zotero/40 寫作");
+	assert.equal(Records.parseWriting("<<<<<<<"), "");
+});
+
+test("references.json: only where the plugin is, only when it changed; the lines there are handed back", async (t) => {
+	let env = await setup(t, { libraries: LIBRARIES() });
+	let seen = [];
+	let items = [{ key: "library/ABCD2345", at: "2026-01-01", uri: "http://zotero.org/users/1/items/ABCD2345", citekey: "chen2024", pdf: "PDFA2345", collections: ["COLL0001"], text: "Chen (2024). *T*.", csl: { type: "book", title: "T" } }];
+	env.references = old => (seen.push(old), Records.referencesText({ style: "s", made: "m", items }));
+	assert.equal(await env.C.shareReferences(env.settings), false);
+	assert.equal(seen.length, 0, "nobody uses it: nothing is worked out");
+	env.put(".obsidian/plugins/zotmax/manifest.json", "{\"version\":\"1.6.0\"}");
+	assert.equal(await env.C.shareReferences(env.settings), true);
+	assert.equal(await env.C.shareReferences(env.settings), false);
+	assert.equal(seen[0], null);
+	assert.deepEqual(Records.parseReferences(seen[1]), { style: "s", made: "m", items });
+	env.references = () => null;
+	assert.equal(await env.C.shareReferences(env.settings), false, "Zotero isn't ready: the file stays");
+	env.references = () => { throw new Error("no"); };
+	assert.equal(await env.C.shareReferences(env.settings), false);
+	assert.equal(env.errors.length, 1);
+	assert.deepEqual(env.writes, ["ZotMax/references.json"]);
+});
+
+test("references.json from elsewhere: only what has the right form is used", () => {
+	let good = { key: "library/A", csl: { title: "T" } };
+	let text = JSON.stringify({ version: 1, style: 5, items: [good, null, { key: "x", csl: {} }, { key: "library/B" }, { key: "library/C", csl: [], text: "t" }, { key: "groups/3/D", csl: {}, uri: "javascript:alert(1)", pdf: "../x", citekey: 7, collections: ["AB12", "../x", 5] }] });
+	assert.deepEqual(Records.parseReferences(text), { style: "", made: "", items: [
+		{ key: "library/A", at: "", uri: "", citekey: "", pdf: "", collections: [], text: "", csl: { title: "T" } },
+		{ key: "groups/3/D", at: "", uri: "", citekey: "", pdf: "", collections: ["AB12"], text: "", csl: {} },
+	] });
+	assert.deepEqual(Records.parseReferences("<<<<<<<").items, []);
 });

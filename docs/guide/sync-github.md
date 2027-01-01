@@ -275,7 +275,7 @@
 | ZotMax 產生的部分：文獻筆記裡 `%% zotero-bridge:start %%` 到 `%% zotero-bridge:end %%` 之間、研究儀表板、首頁、主題頁 | 留哪一邊都可以（選 **Keep theirs** 最省事）。之後在負責自動更新的電腦按一次 **同步**，或研究專案頁的「更新首頁與主題頁」（快速指令 → 更新研究儀表板），ZotMax 會重新產生正確的內容 |
 | 你自己寫的：「✍️ 我的筆記」、區塊外的文字、你自己的筆記檔 | 用 **Keep both**，再自己把兩段整理成一段 |
 | `ZotMax/Records/` 裡的證據摘記、主張和下一步 | 是你寫的，兩邊都看過，留對的那一句；檔案最上面 `zm_` 開頭的屬性只留一組 |
-| `ZotMax/projects.json` | 留哪一邊都可以，ZotMax 會重寫 |
+| `ZotMax/projects.json`、`ZotMax/references.json` | 留哪一邊都可以，ZotMax 會重寫 |
 | `.zotmax/auto-writer.json` | 留哪一邊都可以；或乾脆不管它，在要負責的電腦按 **改由這台電腦負責**，ZotMax 會把它重寫好 |
 
 **預防**：開工前先讓 Obsidian Git 下載（打開 Obsidian、等 Pull on startup 做完），再開始寫；收工時執行 **Git: Commit-and-sync**。不要在兩台電腦同時改同一篇筆記。

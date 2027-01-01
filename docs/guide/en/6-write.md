@@ -74,6 +74,7 @@ Mei's project page has reached “6 Writing”.
 ## At a glance
 
 - **Claims** (optional, needs the Obsidian plugin, no AI): one sentence you can stand behind, with evidence notes that support it, contradict it, are indirect or are not comparable. They are listed on the project page under “6 Writing”. See [Evidence notes and claims](evidence-notes.md#write-a-claim).
+- **Writing workbench** (optional, needs the Obsidian plugin, no AI, nothing goes online): your notes, your draft and your claims side by side, citations with one click, and a Word file with APA references. See [Writing workbench](workbench.md).
 - **Draft synthesis check** (on by default, no AI): looks for paragraphs that each cover one paper, several citations without comparison, and wording stronger than the evidence. It asks one question per item and never changes your draft. See [below](#draft-synthesis-check).
 - **Gap argument cards** (on by default, no AI): a card for a research gap on your topic page. First you make sure you haven't missed any studies, then you write why the gap matters. See [below](#gap-argument-cards).
 - **Progress report** (on by default): what you read between two meetings, how the PRISMA counts changed, how many words you wrote, and your next goals. It uses data from Zotero and your vault and **needs no AI**; an AI summary is optional. → ZotMax button or Quick Commands → **Generate Progress Report (for Advisor)**
@@ -364,6 +365,8 @@ Zotero's own APA style has only English rules, so papers written in Chinese come
 If you cite only English papers, you don't need this: choose Zotero's own “APA Style 7th edition” in Word. If you do cite Chinese papers, their Language field must be `zh-TW`, and the styles work only in Zotero's Word and LibreOffice plugins, not in Pandoc. The steps, downloads and limits are in the [Chinese guide](../6-write.md).
 
 ## Write in Obsidian and make an APA Word file with Pandoc
+
+> Prefer not to use commands? **Export to Word** in the [Writing workbench](workbench.md) needs no Pandoc.
 
 ### Bibliography file, citekeys and the Pandoc command
 

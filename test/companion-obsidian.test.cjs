@@ -58,7 +58,7 @@ function events() {
 function createObsidian(notes, { language = "zh", local = {}, data = null } = {}) {
 	let dom = new JSDOM("<!DOCTYPE html><body><div id='main'></div><div id='side'></div></body>", { url: "app://obsidian.md/", pretendToBeVisual: true });
 	let { window } = dom, { document } = window;
-	let host = { dom, window, document, notices: [], menus: [], modals: [], commands: {}, opened: [], saves: [], data, local, writes: [], trashed: [], errors: [] };
+	let host = { dom, window, document, notices: [], menus: [], modals: [], commands: {}, opened: [], saves: [], data, local, writes: [], trashed: [], errors: [], splits: [], pickers: [] };
 
 	// Obsidian's additions to the DOM
 	Object.assign(window.HTMLElement.prototype, {
@@ -126,22 +126,86 @@ function createObsidian(notes, { language = "zh", local = {}, data = null } = {}
 			return file.text;
 		},
 		adapter: { exists: async path => tree.has(path) || folders.has(path) },
+		readBinary: async f => f.data,
+		createBinary: async (path, data) => {
+			assert.ok(data instanceof ArrayBuffer || Object.prototype.toString.call(data) === "[object ArrayBuffer]");
+			if (tree.has(path)) throw new Error("File already exists.");
+			let file = new TFile(path, "");
+			file.data = data;
+			tree.set(path, file);
+			return file;
+		},
 	});
 
-	class MarkdownView {}
+	class MarkdownView { getViewType() { return "markdown"; } }
 	let leaves = [];
+	/** As in Obsidian: the text of the note, with a cursor. */
+	let editorOf = (file) => {
+		let selected = "", at = 0;
+		let offset = ({ line, ch }) => file.text.split("\n").slice(0, line).reduce((n, l) => n + l.length + 1, 0) + ch;
+		let position = (n) => { let before = file.text.slice(0, n).split("\n"); return { line: before.length - 1, ch: before.at(-1).length }; };
+		return {
+			select(text) { assert.ok(file.text.includes(text), text); selected = text; },
+			getValue: () => file.text, getSelection: () => selected, getLine: n => file.text.split("\n")[n],
+			getCursor: () => position(selected ? file.text.indexOf(selected) : at),
+			setCursor(p) { at = offset(p); },
+			posToOffset: offset, offsetToPos: position,
+			replaceRange(text, from, to = from) { write(file, file.text.slice(0, offset(from)) + text + file.text.slice(offset(to))); },
+			scrollIntoView() {}, focus() { host.focused = file.path; },
+		};
+	};
+	/** A tab of the main area. */
+	let main = {}, sides = { left: { collapsed: false, collapse() { this.collapsed = true; } }, right: {} };
+	let pane = (parent = {}) => {
+		let leaf = {
+			parent, getRoot: () => leaf.window || main, box: document.getElementById("main").createDiv(),
+			show(file, mode) {
+				if (!leaves.includes(leaf)) leaves.unshift(leaf);
+				if (!leaf.view || leaf.view.file !== file) leaf.view = Object.assign(new MarkdownView(), { leaf, file, containerEl: leaf.box, contentEl: leaf.box, editor: editorOf(file), getViewData: () => file.text });
+				leaf.view.getMode = () => mode;
+				leaf.mode = mode;
+			},
+			getViewState: () => ({ type: leaf.view ? "markdown" : "empty", state: leaf.view ? { file: leaf.view.file.path, mode: leaf.mode, source: !!leaf.source } : {} }),
+			getEphemeralState: () => ({ scroll: leaf.scroll || 0 }),
+			async setViewState({ state }, { scroll = 0 } = {}) { leaf.show(tree.get(state.file), state.mode); Object.assign(leaf, { source: state.source, scroll }); },
+			async openFile(file, { active = true } = {}) {
+				host.opened.push([leaf.how === undefined ? "here" : leaf.how, file.path]);
+				leaf.show(file, "preview");
+				if (active) activate(leaf);
+			},
+			detach() { leaves.splice(leaves.indexOf(leaf), 1); leaf.box.remove(); },
+		};
+		return leaf;
+	};
+	let activate = (leaf) => {
+		host.recent = leaf;
+		desk.trigger("active-leaf-change", leaf);
+	};
 	let workspace = Object.assign(desk, {
 		iterateAllLeaves: run => leaves.forEach(run),
-		getMostRecentLeaf: () => leaves.find(l => l.view instanceof MarkdownView) || null,
+		getMostRecentLeaf: () => (leaves.includes(host.recent) ? host.recent : leaves.find(l => l.view instanceof MarkdownView) || null),
+		createLeafBySplit: (leaf, direction, before) => { assert.ok(leaves.includes(leaf)); let made = pane(); host.splits.push([leaf.view.file.path, direction, before ? "before" : "after"]); return made; },
+		setActiveLeaf: activate,
+		leftSplit: sides.left, rightSplit: sides.right,
 		getLeavesOfType: type => leaves.filter(l => l.view && l.view.getViewType && l.view.getViewType() === type),
 		getRightLeaf: () => host.leaf("side"),
 		revealLeaf: async () => {},
-		getLeaf: how => ({ openFile: async file => host.opened.push([how, file.path]) }),
+		getLeaf: how => Object.assign(how === false && leaves.includes(host.recent) ? host.recent : pane(), { how }),
 		onLayoutReady: run => (host.layoutReady ? run() : (host.whenReady = run)),
 	});
 	let app = {
-		vault, workspace, scope: {}, fileManager: { trashFile: async (f) => { tree.delete(f.path); cache.delete(f); host.trashed.push(f.path); bus.trigger("delete", f); } },
-		metadataCache: Object.assign(meta, { getFileCache: f => cache.get(f) || null }),
+		vault, workspace, scope: {}, fileManager: { processFrontMatter: async (file, change) => {
+			let fm = frontmatter(file.text) || {}, before = Object.keys(fm);
+			change(fm);
+			let text = before.length ? file.text : `---\n---\n${file.text}`;
+			for (let [k, v] of Object.entries(fm)) {
+				if (!before.includes(k)) text = text.replace(/^---\n/, `---\n${k}: ${v}\n`);
+				else if (typeof v === "string") text = text.replace(new RegExp(`^${k}: .*$`, "m"), `${k}: ${JSON.stringify(v)}`);
+			}
+			write(file, text);
+		}, trashFile: async (f) => { tree.delete(f.path); cache.delete(f); host.trashed.push(f.path); bus.trigger("delete", f); } },
+		metadataCache: Object.assign(meta, { getFileCache: f => cache.get(f) || null, getFirstLinkpathDest: name => [...tree.values()].find(f => f.path === name || f.name === name) || null }),
+		openWithDefaultApp: async path => host.opened.push(["outside", path]),
 		loadLocalStorage: key => (host.local[key] ? JSON.parse(host.local[key]) : null),
 		saveLocalStorage: (key, value) => { host.local[key] = JSON.stringify(value); },
 		viewRegistry: { getTypeByExtension: () => host.bases === false ? undefined : "bases" },
@@ -151,7 +215,7 @@ function createObsidian(notes, { language = "zh", local = {}, data = null } = {}
 	host.leaf = (where) => {
 		let box = document.getElementById(where).createDiv();
 		let leaf = {
-			box, updateHeader() {},
+			box, updateHeader() {}, getRoot: () => sides.right,
 			async setViewState({ type }) {
 				leaf.view = host.views[type](leaf);
 				if (!leaves.includes(leaf)) leaves.push(leaf);
@@ -185,6 +249,7 @@ function createObsidian(notes, { language = "zh", local = {}, data = null } = {}
 		constructor() { own(this, { app, manifest: { id: "zotmax" }, _loaded: true, _events: [], _children: [], _userDisabled: false }); }
 		async loadData() { return host.data && JSON.parse(JSON.stringify(host.data)); }
 		async saveData(d) { host.saves.push(host.data = JSON.parse(JSON.stringify(d))); }
+		registerEditorSuggest(s) { host.suggest = s; }
 		registerView(type, make) { (host.views = host.views || {})[type] = make; }
 		addSettingTab(tab) { host.settings = tab; }
 		addRibbonIcon(icon, title, run) { let b = document.body.createDiv(); b.addEventListener("click", run); return b; }
@@ -213,8 +278,19 @@ function createObsidian(notes, { language = "zh", local = {}, data = null } = {}
 			let d = { addOptions(o) { for (let [value, text] of Object.entries(o)) s.createEl("option", { text, attr: { value } }); return d; }, setValue(v) { s.value = v; return d; }, onChange(run) { s.addEventListener("change", () => run(s.value)); return d; } };
 			build(d);
 		}
+		addToggle(build) {
+			let box = this.el.createEl("input", { attr: { type: "checkbox" } });
+			let d = { setValue(v) { box.checked = v; return d; }, onChange(run) { box.addEventListener("change", () => run(box.checked)); return d; } };
+			build(d);
+		}
 	}
+	class FuzzySuggestModal extends Modal {
+		setPlaceholder(text) { this.containerEl.title = text; }
+		open() { host.pickers.push(this); }
+	}
+	class EditorSuggest { constructor() { own(this, { app, context: null, limit: 100, scope: {} }, ["context"]); } close() { this.context = null; } }
 	let obsidian = {
+		FuzzySuggestModal, EditorSuggest,
 		Plugin, ItemView, Modal, Menu, MarkdownView, TFile, Setting,
 		PluginSettingTab: class { constructor() { own(this, { app, containerEl: document.body.createDiv(), icon: "", id: "zotmax", name: "" }); } },
 		Scope: class { constructor() { this.keys = []; } register(mods, key, run) { this.keys.push({ mods, key, run }); } },
@@ -230,7 +306,7 @@ function createObsidian(notes, { language = "zh", local = {}, data = null } = {}
 		if (file.extension === "md") index(file, true);
 	}
 	let sandbox = {
-		module: { exports: {} }, window, document, navigator: window.navigator,
+		module: { exports: {} }, window, document, navigator: window.navigator, TextEncoder, TextDecoder,
 		console: { error: (...a) => host.errors.push(a.map(String).join(" ")) },
 		require: (name) => { assert.equal(name, "obsidian", "only Obsidian's own API"); return obsidian; },
 	};
@@ -248,29 +324,33 @@ function createObsidian(notes, { language = "zh", local = {}, data = null } = {}
 		if (options.open !== false) await host.run("open");
 		await tick();
 	};
-	host.run = async (id) => { await host.commands[id].callback(); await tick(); };
+	host.run = async (id) => { let c = host.commands[id]; await (c.callback ? c.callback() : c.checkCallback(false)); await tick(); };
 	host.stop = () => { host.plugin.onunload(); (host.timers || []).forEach(t => window.clearTimeout(t)); window.close(); };
 
 	/** Opens a note in one of the three modes; `html` is what is rendered of it. */
+	/** A PDF in a tab of its own. */
+	host.pdf = () => {
+		let leaf = pane();
+		leaf.view = { pdf: true, leaf, file: null, getViewType: () => "pdf" };
+		leaves.unshift(leaf);
+		activate(leaf);
+		return leaf;
+	};
 	host.note = (path, mode, html) => {
 		for (let l of leaves.filter(l => l.view instanceof MarkdownView)) { l.box.remove(); leaves.splice(leaves.indexOf(l), 1); }
-		let box = document.getElementById("main").createDiv(), file = tree.get(path), selected = "";
+		let box = document.getElementById("main").createDiv(), file = tree.get(path), editor = editorOf(file);
 		assert.ok(file, path);
 		box.innerHTML = mode === "source" ? `<div class="cm-line">…</div>` : mode === "live" ? `<div class="cm-embed-block"><div class="markdown-rendered">${html}</div></div>` : `<div class="markdown-rendered">${html}</div>`;
 		let view = Object.assign(new MarkdownView(), {
 			file, containerEl: box, contentEl: box, getMode: () => (mode === "preview" ? "preview" : "source"),
-			editor: {
-				getSelection: () => selected,
-				getCursor: () => ({ line: file.text.slice(0, file.text.indexOf(selected)).split("\n").length - 1, ch: 0 }),
-				getLine: n => file.text.split("\n")[n],
-			},
+			editor, getViewData: () => file.text,
 		});
-		let leaf = { view, box };
+		let leaf = Object.assign(pane(), { view, box, mode: view.getMode() });
 		view.leaf = leaf;
 		leaves.unshift(leaf);
-		desk.trigger("active-leaf-change", leaf);
+		activate(leaf);
 		return {
-			box, select: (text) => { assert.ok(file.text.includes(text), text); selected = text; },
+			box, leaf, editor, select: editor.select,
 			/** With the mouse, from the start of one text to the end of another. */
 			drag: (from, to) => {
 				let find = (t) => { let w = document.createTreeWalker(box, 4); for (let n; (n = w.nextNode());) if (n.data.includes(t)) return [n, n.data.indexOf(t)]; throw new Error(t); };
@@ -289,6 +369,22 @@ function createObsidian(notes, { language = "zh", local = {}, data = null } = {}
 		tree.set(path, file);
 		write(file, text);
 	};
+	/** Renamed or moved in the list of files: the same file, with another path. */
+	host.rename = (old, path) => {
+		let file = tree.get(old);
+		tree.delete(old);
+		mkdir(folderOf(path));
+		Object.assign(file, { path, name: path.split("/").pop(), basename: path.split("/").pop().replace(/\.md$/, "") });
+		tree.set(path, file);
+		bus.trigger("rename", file, old);
+	};
+	/** One more tab, beside those that are open. */
+	host.tab = (path, parent, mode = "source") => {
+		let leaf = pane(parent);
+		leaf.show(tree.get(path), mode);
+		activate(leaf);
+		return leaf;
+	};
 
 	// What a student does in the panel
 	let panel = () => document.querySelector(".zotmax-panel");
@@ -305,7 +401,7 @@ function createObsidian(notes, { language = "zh", local = {}, data = null } = {}
 		async ctrlEnter() { let { keys } = leaves.find(l => l.view.zotmaxPanel).view.scope; keys.find(k => k.key === "Enter" && k.mods[0] === "Mod").run({}); await tick(); },
 		row: text => ui.all(".zotmax-row").find(r => r.textContent.includes(text)),
 		async menu(text, item) {
-			await ui.click(text === "project" ? ui.at("project-menu") : ui.row(text).querySelector(".zotmax-icon"));
+			await ui.click(text === "project" ? ui.at("project-menu") : ui.row(text).querySelector('[data-zotmax^="options:"]'));
 			let found = host.menus.at(-1).items.find(i => i.title === item);
 			assert.ok(found, `${item} in ${host.menus.at(-1).items.map(i => i.title)}`);
 			found.run();
@@ -332,7 +428,7 @@ const PDF = "zotero://open-pdf/library/items/PDFCHEN2?page=5&annotation=ANNCH001
 
 function paper(key, name, year, collections, highlight, extra = {}) {
 	return core.buildObsidianNote(null, sampleItem(Object.assign({
-		key, creators: name.map(lastName => ({ lastName, firstName: "", creatorType: "author" })), year, collections,
+		key, citationKey: `${name[0]}${year}`, creators: name.map(lastName => ({ lastName, firstName: "", creatorType: "author" })), year, collections,
 		attachments: [{ key: `PDF${key.slice(0, 5)}`, title: "PDF", contentType: "application/pdf", annotations: [{ type: "highlight", color: "#ffd400", tags: [], ...highlight }] }],
 	}, extra)), { aiMarkdown: AI_MD, layout: "board" });
 }
@@ -451,7 +547,7 @@ test("where a passage goes: the paper's collection, the last project among sever
 	await ui.choose("project", THESIS);
 	await from(WANG, "通報件數沒有明顯改變");
 	assert.equal(ui.at("text").value, "通報意願可能同時提高了。");
-	await ui.click("丟掉草稿");
+	await ui.click("不存了");
 	await from(WANG, "通報件數沒有明顯改變");
 	assert.equal(ui.at("project").value, TEACH, "the one below the project last used");
 	await ui.key("Escape");
@@ -499,7 +595,7 @@ test("unsaved text survives another project, Escape, a closed panel and a restar
 
 	let later = await open(t, VAULT(), { local: { ...host.local } });
 	assert.equal(later.ui.at("text").value, "一個想法");
-	await later.ui.click("丟掉草稿");
+	await later.ui.click("不存了");
 	await later.ui.click("復原");
 	assert.equal(later.ui.at("text").value, "一個想法");
 	await later.ui.key("Escape");
@@ -653,7 +749,7 @@ test("with the keyboard: more rows, a form and back keep the place in the list",
 	let focus = () => host.document.activeElement.getAttribute("data-zotmax");
 	ui.at("more:evidence").focus();
 	await ui.click("還有 10 筆");
-	assert.equal(ui.all(".zotmax-row").length, 30);
+	assert.equal(ui.all(".zotmax-row:not(.zotmax-reading)").length, 30);
 	assert.equal(focus(), `open:${rows[9].id}`, "the first of the new rows");
 	ui.at(`options:${rows[5].id}`).focus();
 	await ui.menu("第 5 筆", "修改");
@@ -705,7 +801,7 @@ test("a retraction that arrives with the next sync marks the evidence and the cl
 	let e = record(EVIDENCE), c = claimOn("運動能減少跌倒。", e);
 	let host = await open(t, { ...VAULT(), ...inVault(e, c) });
 	let { ui } = host;
-	assert.doesNotMatch(ui.text, /已撤稿|要回查/);
+	assert.doesNotMatch(ui.row(c.text).textContent, /已撤稿|要回查/);
 	host.put(CHEN, paper("CHEN2024", ["Chen", "Smith"], "2024", ["碩論/跌倒"], { key: "ANNCH001", text: QUOTE, comment: "", pageLabel: "5" }, { retraction: { date: "2026-12-01", reasons: [] } }));
 	await settle();
 	assert.match(ui.row(c.text).textContent, /已撤稿.*要回查.*Chen 與 Smith（2024）/);
@@ -807,7 +903,7 @@ test("a note of a newer ZotMax is counted and never touched; a conflict copy is 
 	let host = await open(t, { ...VAULT(), ...inVault(e, future), [e.path.replace(".md", " (conflict).md")]: e.note });
 	assert.match(host.ui.text, /有 1 則筆記是比較新的 ZotMax 寫的/);
 	assert.ok(!host.ui.row("未來的格式"));
-	assert.equal(host.ui.all(".zotmax-row").length, 1);
+	assert.equal(host.ui.all(".zotmax-row:not(.zotmax-reading)").length, 1);
 	assert.match(host.ui.row(e.text).textContent, /同一則有 2 個檔案/);
 	await settle();
 	assert.deepEqual(host.writes, [], "reading writes nothing");
@@ -837,7 +933,7 @@ test("the table is made when asked for, names its columns, and is the student's 
 test("the panel follows Obsidian's language, or the one chosen; notes already saved keep theirs", async (t) => {
 	let e = record(EVIDENCE);
 	let host = await open(t, { ...VAULT(), ...inVault(e, record({ type: "next", text: "寫信" })) }, { language: "en-GB" });
-	assert.deepEqual(Object.values(host.commands).map(c => c.name), ["Open evidence and claims", "Save selected text as evidence note", "Write a claim", "Write my next step"]);
+	assert.deepEqual(Object.values(host.commands).map(c => c.name), ["Open evidence and claims", "Save selected text as evidence note", "Write a claim", "Write my next step", "Open the workbench", "Export my draft to Word"]);
 	assert.match(host.ui.text, /Chen & Smith \(2024\)[\s\S]*p\. 5/);
 	assert.match(host.ui.row("寫信").textContent, /Nov 1/, "no 11/1, which is January in some countries");
 	host.settings.display();
@@ -845,7 +941,7 @@ test("the panel follows Obsidian's language, or the one chosen; notes already sa
 	select.value = "zh-TW";
 	select.dispatchEvent(new host.window.Event("change"));
 	await tick();
-	assert.deepEqual(Object.values(host.commands).map(c => c.name), ["打開證據與主張", "把選取的文字存成證據摘記", "寫主張", "寫下我的下一步"]);
+	assert.deepEqual(Object.values(host.commands).map(c => c.name), ["打開證據與主張", "把選取的文字存成證據摘記", "寫主張", "寫下我的下一步", "打開工作台", "把草稿匯出成 Word"]);
 	assert.match(host.ui.text, /證據摘記/);
 	assert.equal(host.data.language, "zh-TW");
 	assert.equal(host.tree.get(e.path).text, e.note);
@@ -862,4 +958,447 @@ test("the note's right-click menu offers it only for a selection", async (t) => 
 	items.run();
 	await tick();
 	assert.ok(host.ui.at("text"));
+});
+
+// ── Writing
+
+const DRAFT = "Zotero/40 寫作/碩論 草稿.md";
+const draftOf = (project, body = "") => `---\nzotmax_draft: "${project}"\n---\n${body}`;
+/** The vault after a sync by this version: it names the folder for drafts and has the references. */
+const WRITING = (body, project = FALLS) => ({
+	...VAULT(), [Records.PROJECTS]: Records.projectsText(Records.parseProjects(PROJECTS), { writing: "Zotero/40 寫作" }),
+	[Records.REFERENCES]: Records.referencesText({ style: "http://www.zotero.org/styles/apa-7-zh-tw", made: "1", items: [
+		{ key: "library/CHEN2024", at: "1", uri: "http://zotero.org/users/1/items/CHEN2024", citekey: "chen2024falls", pdf: "PDFCHEN2", text: "Chen, A., & Smith, B. (2024). Exercise. *Journal of Nursing*, *12*(3), 4–9.", csl: { type: "article-journal", title: "Exercise", author: [{ family: "Chen", given: "Ann" }, { family: "Smith", given: "Bo" }], issued: { "date-parts": [[2024]] } } },
+	] }),
+	...(body === undefined ? {} : { [DRAFT]: draftOf(project, body) }),
+});
+const body = host => host.tree.get(DRAFT).text.replace(/^---\n[\s\S]*?\n---\n/, "");
+const into = (host, text) => host.ui.click(host.ui.row(text).querySelector('[data-zotmax^="into:"]'));
+
+test("a new draft is an empty note in the folder for writing; the same name twice gets a number", async (t) => {
+	let host = await open(t, WRITING());
+	let { ui } = host;
+	await ui.choose("project", FALLS);
+	await ui.click("開新草稿");
+	let path = "Zotero/40 寫作/跌倒 草稿.md";
+	assert.equal(host.tree.get(path).text, draftOf(FALLS, "\n"), "nothing written for the student");
+	assert.equal(host.focused, undefined);
+	assert.equal(host.recent.view.file.path, path);
+	assert.equal(host.recent.mode, "source", "ready to be written in");
+	assert.match(ui.text, /我的草稿\n跌倒 草稿/);
+	await settle();
+	ui.at("draft:options").click();
+	await tick();
+	host.menus.at(-1).items.find(i => i.title === "開新草稿").run();
+	await settle();
+	assert.ok(host.tree.get("Zotero/40 寫作/跌倒 草稿 (2).md"));
+	assert.match(ui.text, /我的草稿\n跌倒 草稿 \(2\)/, "the one opened last");
+	assert.deepEqual(host.errors, []);
+});
+
+test("without a folder from Zotero a new draft goes where the vault has one for writing, else into ZotMax/Drafts", async (t) => {
+	for (let [name, notes, folder] of [["found", { "Zotero/40 寫作/大綱.md": "大綱" }, "Zotero/40 寫作"], ["none", {}, "ZotMax/Drafts"]]) {
+		await t.test(name, async (t) => {
+			let host = await open(t, { ...VAULT(), ...notes });
+			await host.ui.choose("project", THESIS);
+			await host.ui.click("開新草稿");
+			assert.ok(host.tree.get(`${folder}/碩論 草稿.md`), [...host.tree.keys()].join("\n"));
+		});
+	}
+});
+
+test("a note the student has already becomes the draft; papers and records aren't offered", async (t) => {
+	let e = record(EVIDENCE);
+	let host = await open(t, { ...WRITING(), ...inVault(e) });
+	await host.ui.click("用現有的筆記當草稿");
+	let [picker] = host.pickers;
+	assert.deepEqual([...picker.getItems()].map(f => picker.getItemText(f)), ["我的草稿"]);
+	picker.onChooseItem(picker.getItems()[0]);
+	await settle();
+	assert.equal(host.tree.get("我的草稿.md").text, `---\nzotmax_draft: ${FALLS}\n---\n# 第二章\n\n這裡是我自己寫的一段話。\n`);
+	assert.match(host.ui.text, /我的草稿\n我的草稿\n/);
+});
+
+test("放進草稿: the student's sentence, with the evidence that carries it cited before the full stop", async (t) => {
+	let a = record(EVIDENCE), b = record({ ...EVIDENCE, page: "9", quote: "q9", text: "第九頁。" }), w = record({ type: "evidence", source: "library/WANG2023", paper: "王（2023）", page: "12", text: "臺灣也一樣。" });
+	let against = record({ type: "evidence", source: "library/LEE02022", paper: "Lee（2022）", page: "2", text: "警報沒有用。" });
+	let claim = record({ type: "claim", text: "運動課可以減少跌倒。" }, { links: [["support", a], ["indirect", w], ["support", b], ["challenge", against]].map(([role, e]) => ({ role, id: e.id, path: e.path, text: e.text, paper: e.paper })) });
+	let host = await open(t, { ...WRITING("\n# 第二章\n\n前一段。\n"), ...inVault(a, b, w, against, claim) });
+	await into(host, claim.text);
+	assert.equal(body(host), "\n# 第二章\n\n前一段。\n\n運動課可以減少跌倒[@chen2024falls, pp. 5, 9; @王2023, p. 12]。\n", "at the end: the cursor was never in the text");
+	assert.deepEqual(host.notices, ["「反駁」和「不能比較」的證據沒有放進引用：Lee（2022）"]);
+	assert.equal(host.focused, DRAFT, "and the student can go on writing");
+	await settle();
+	// At the cursor from then on
+	let { editor } = host.recent.view;
+	assert.deepEqual(editor.offsetToPos(editor.posToOffset(editor.getCursor())), editor.getCursor());
+	await into(host, a.text);
+	assert.ok(body(host).endsWith("p. 12]。運動組跌倒少三成[@chen2024falls, p. 5]。\n"), body(host));
+	await settle();
+	await host.ui.menu(a.text, "把原文放進草稿");
+	assert.ok(body(host).endsWith(`p. 5]。“${QUOTE}” [@chen2024falls, p. 5]\n`), body(host));
+	assert.deepEqual(host.errors, []);
+});
+
+test("where it goes: never into the properties or a heading, above an empty list of references, with a space only where one belongs", async (t) => {
+	let e = record({ ...EVIDENCE, text: "Falls dropped." });
+	let cite = "[@chen2024falls, p. 5]";
+	for (let [name, before, cursor, after] of [
+		["empty", "", null, `Falls dropped ${cite}.`],
+		["references", "\n前文。\n\n## 參考文獻\n", null, `\n前文。\n\nFalls dropped ${cite}.\n\n## 參考文獻\n`],
+		["heading", "\n# 結果\n\n下一段", "# 結果", `\n# 結果\n\nFalls dropped ${cite}.\n\n下一段`],
+		["latin", "\nOne.\n\nTwo.", "One.", `\nOne. Falls dropped ${cite}.\n\nTwo.`],
+		["middle", "\nOne. Two.", "One.", `\nOne. Falls dropped ${cite}. Two.`],
+		["han", "\n前文。後文", "前文。", `\n前文。Falls dropped ${cite}.後文`],
+		["list", "\n前文\n\n- one\n- two", "- one\n", `\n前文\n\n- one\n- Falls dropped ${cite}. two`],
+		["quote", "\n前文\n\n> 引文", "前文\n\n", `\n前文\n\n> Falls dropped ${cite}.引文`],
+		["table", "\n前文\n\n| a | b |\n|---|---|\n| c | d |", "|---|---|\n", `\n前文\n\nFalls dropped ${cite}.\n\n| a | b |\n|---|---|\n| c | d |`],
+		["in a citation", "\n前文[@Lee2022]。後文", "@Lee2022", `\n前文[@Lee2022]。Falls dropped ${cite}.後文`],
+	]) {
+		await t.test(name, async (t) => {
+			let host = await open(t, { ...WRITING(before), ...inVault(e) });
+			let note = host.note(DRAFT, "source");
+			if (cursor) note.editor.setCursor(note.editor.offsetToPos(host.tree.get(DRAFT).text.indexOf(cursor) + cursor.length));
+			await into(host, e.text);
+			assert.equal(body(host), after);
+		});
+	}
+});
+
+test("without a draft the student says which note it is, and the sentence goes there", async (t) => {
+	let e = record(EVIDENCE);
+	let host = await open(t, { ...WRITING(), ...inVault(e) });
+	await into(host, e.text);
+	assert.match(host.ui.text, /要寫在哪一則筆記？/);
+	assert.equal(host.document.activeElement.getAttribute("data-zotmax"), "draft:new");
+	await host.ui.click("開新草稿");
+	assert.equal(host.tree.get("Zotero/40 寫作/跌倒 草稿.md").text, draftOf(FALLS, "\n運動組跌倒少三成[@chen2024falls, p. 5]。"));
+	assert.match(host.ui.text, /下一步/, "back on the home page");
+});
+
+test("what can't be cited is said: a retracted paper, a paper without a citekey", async (t) => {
+	let lee = record({ type: "evidence", source: "library/LEE02022", paper: "Lee（2022）", text: "警報有用。" }), lost = record({ type: "evidence", paper: "某篇（2019）", text: "沒有連到文獻。" });
+	let host = await open(t, { ...WRITING("\n"), ...inVault(lee, lost) });
+	await into(host, lee.text);
+	assert.match(body(host), /警報有用\[@Lee2022\]。/);
+	assert.match(host.notices.at(-1), /引用的文獻已撤稿：Lee（2022）/);
+	await settle();
+	await into(host, lost.text);
+	assert.match(body(host), /沒有連到文獻。/);
+	assert.match(host.notices.at(-1), /沒有連到文獻，所以沒有引用：某篇（2019）$/);
+});
+
+test("文獻: the papers of the project with their PDF; one press cites", async (t) => {
+	let host = await open(t, WRITING("\n前文"));
+	let { ui } = host;
+	await ui.choose("project", THESIS);
+	assert.deepEqual(ui.all(".zotmax-reading").map(r => r.querySelector("button").textContent).sort(), ["Chen 與 Smith（2024）", "Lee（2022）", "王（2023）"].sort(), "also of sub-collections, not of others");
+	assert.equal(ui.row("Journal") || ui.all(".zotmax-reading a")[0].getAttribute("href").slice(0, 9), "zotero://");
+	let chen = ui.all(".zotmax-reading").find(r => /Chen/.test(r.textContent));
+	assert.equal(chen.querySelector("a").getAttribute("href"), "zotero://open-pdf/library/items/PDFCHEN2");
+	let note = host.note(DRAFT, "source");
+	note.editor.setCursor(note.editor.offsetToPos(host.tree.get(DRAFT).text.length));
+	await ui.choose("project", FALLS);
+	await ui.click(ui.all(".zotmax-reading").find(r => /Chen/.test(r.textContent)).querySelector(".zotmax-icon"));
+	assert.equal(body(host), "\n前文[@chen2024falls]");
+	// A second paper joins the first in its brackets
+	note.editor.setCursor(note.editor.offsetToPos(host.tree.get(DRAFT).text.length - 1));
+	await ui.click(ui.at("cite:library/WANG2023") || ui.at("cite:library/CHEN2024"));
+	assert.match(body(host), /^\n前文\[@chen2024falls; @[^[\]]+\]$/);
+	// … also where its separator is there already, and into brackets that are still empty
+	for (let [text, want] of [["前[@lee2022;|]", "前[@lee2022; @chen2024falls]"], ["前[@lee2022； | ]", "前[@lee2022；  @chen2024falls]"], ["前[@lee2022 |]。", "前[@lee2022; @chen2024falls ]。"], ["前[|]後", "前[@chen2024falls]後"]]) {
+		let file = host.tree.get(DRAFT);
+		let start = file.text.length - body(host).length;
+		file.text = `${file.text.slice(0, start)}\n字\n\n${text.replace("|", "")}`;
+		note.editor.setCursor(note.editor.offsetToPos(start + 4 + text.indexOf("|")));
+		await ui.click(ui.at("cite:library/CHEN2024"));
+		assert.equal(body(host), `\n字\n\n${want}`);
+	}
+	// A paper opened from the panel never takes the draft's place
+	await ui.click(ui.at("read:library/CHEN2024"));
+	assert.deepEqual(host.splits, [[DRAFT, "vertical", "before"]]);
+	assert.ok(host.leaves.some(l => l.view.file && l.view.file.path === DRAFT));
+	assert.ok(host.leaves.some(l => l.view.file && l.view.file.path === CHEN));
+});
+
+test("with ZotLit the links to a PDF are the ones it opens in Obsidian", async (t) => {
+	let host = await open(t, { ...WRITING("\n"), ...inVault(record(EVIDENCE)) });
+	assert.ok(host.ui.all("a").every(a => !/^zotero:\/\/open\//.test(a.getAttribute("href"))));
+	host.app.plugins = { enabledPlugins: new Set(["zotlit"]) };
+	await host.ui.choose("project", FALLS);
+	let link = () => host.ui.all("a").find(a => a.getAttribute("href") === PDF.replace("open-pdf", "open"));
+	assert.ok(link());
+
+	// ZotLit looks at window.open and opens the PDF in the active tab: that must not be the draft's
+	let asked = [];
+	host.window.open = (uri, target) => asked.push([uri, target, host.recent && host.recent.view.file && host.recent.view.file.path]);
+	let click = () => { let event = new host.window.MouseEvent("click", { bubbles: true, cancelable: true }); link().dispatchEvent(event); return event.defaultPrevented; };
+	let uri = link().getAttribute("href");
+	let draft = host.note(DRAFT).leaf;
+	assert.equal(click(), true);
+	assert.deepEqual(asked.pop(), [uri, "split", DRAFT], "only the draft: beside it");
+	await host.app.workspace.getLeaf("tab").openFile(host.tree.get(CHEN), { active: false });
+	click();
+	assert.deepEqual(asked.pop(), [uri, "tab", CHEN], "a new tab where the paper's note is");
+	let pdf = host.pdf();
+	host.app.workspace.setActiveLeaf(draft);
+	click();
+	assert.equal(asked.pop()[1], "", "the PDF that is open makes room");
+	assert.equal(host.recent, pdf);
+
+	// Without ZotLit, or with the switch off, the link goes to Zotero as it always did
+	host.app.plugins = { enabledPlugins: new Set() };
+	assert.equal(click(), false);
+	assert.deepEqual(asked, []);
+});
+
+test("打開工作台: a paper, the draft and the panel side by side, from any starting point", async (t) => {
+	let e = record(EVIDENCE);
+	let shown = host => host.leaves.filter(l => l.view.file).map(l => l.view.file.path).sort();
+	await t.test("nothing open", async (t) => {
+		let host = await open(t, { ...WRITING("\n"), ...inVault(e) });
+		await host.run("workbench");
+		assert.deepEqual(shown(host), [CHEN, DRAFT].sort());
+		assert.deepEqual(host.splits, [[CHEN, "vertical", "after"]]);
+		assert.equal(host.recent.view.file.path, DRAFT);
+		assert.equal(host.app.workspace.leftSplit.collapsed, true);
+		await host.run("workbench");
+		assert.equal(host.splits.length, 1, "a second time changes nothing");
+	});
+	await t.test("the paper open", async (t) => {
+		let host = await open(t, { ...WRITING("\n"), ...inVault(e) });
+		host.note(WANG, "preview");
+		await host.run("workbench");
+		assert.deepEqual(shown(host), [WANG, DRAFT].sort());
+	});
+	await t.test("the draft open", async (t) => {
+		let host = await open(t, { ...WRITING("\n"), ...inVault(e) });
+		host.note(DRAFT, "preview");
+		await host.run("workbench");
+		assert.deepEqual(host.splits, [[DRAFT, "vertical", "before"]]);
+		assert.equal(host.recent.mode, "source");
+	});
+	await t.test("no draft yet", async (t) => {
+		let host = await open(t, { ...WRITING(), ...inVault(e) });
+		await host.run("workbench");
+		assert.match(host.ui.text, /要寫在哪一則筆記？/);
+		await host.ui.click("開新草稿");
+		assert.deepEqual(shown(host), [CHEN, "Zotero/40 寫作/跌倒 草稿.md"].sort());
+		assert.deepEqual(host.errors, []);
+	});
+});
+
+test("the draft written in last is the one used: after a rename, in a sub-collection, in another window, in two tabs", async (t) => {
+	let e = record(EVIDENCE);
+	let sentence = "運動組跌倒少三成[@chen2024falls, p. 5]。";
+	let second = "Zotero/40 寫作/第二份.md";
+	let at = (host, leaf, text) => leaf.view.editor.setCursor(leaf.view.editor.offsetToPos(leaf.view.file.text.indexOf(text) + text.length));
+	await t.test("renamed, then its folder moved", async (t) => {
+		let host = await open(t, { ...WRITING("\n甲。"), [second]: draftOf(FALLS, "\n乙。"), ...inVault(e) });
+		host.tab(second);
+		let leaf = host.tab(DRAFT);
+		await host.ui.choose("project", FALLS);
+		host.rename(DRAFT, "Zotero/40 寫作/第一章.md");
+		await settle();
+		assert.equal(host.ui.at("draft:open").textContent, "第一章");
+		host.rename("Zotero/40 寫作/第一章.md", "論文/第一章.md");
+		await settle();
+		at(host, leaf, "甲。");
+		await into(host, e.text);
+		assert.ok(leaf.view.file.text.endsWith(`甲。${sentence}`), leaf.view.file.text);
+		assert.doesNotMatch(host.tree.get(second).text, /運動組/);
+		assert.equal(host.leaves.filter(l => l.view.file).length, 2);
+	});
+	await t.test("of a sub-collection", async (t) => {
+		let host = await open(t, { ...WRITING("\n甲。", THESIS), [second]: draftOf(FALLS, "\n乙。"), ...inVault(e) });
+		await host.ui.choose("project", THESIS);
+		let leaf = host.tab(second);
+		await settle();
+		at(host, leaf, "乙。");
+		await into(host, e.text);
+		assert.ok(host.tree.get(second).text.endsWith(`乙。${sentence}`));
+		await host.run("workbench");
+		assert.ok(host.leaves.includes(leaf));
+		assert.equal(leaf.view.file.path, second);
+	});
+	await t.test("in a window of its own", async (t) => {
+		let host = await open(t, { ...WRITING("\n一。\n\n二。\n\n三。"), ...inVault(e) });
+		let leaf = host.tab(DRAFT);
+		leaf.window = {};
+		at(host, leaf, "二。");
+		await into(host, e.text);
+		assert.equal(body(host), `\n一。\n\n二。${sentence}\n\n三。`);
+		assert.equal(host.leaves.filter(l => l.view.file).length, 1, "no second copy");
+	});
+	await t.test("in two tabs", async (t) => {
+		let host = await open(t, { ...WRITING("\n一。\n\n二。\n\n三。"), ...inVault(e) });
+		let used = host.tab(DRAFT);
+		let other = host.tab(DRAFT);
+		at(host, other, "一。");
+		host.app.workspace.setActiveLeaf(used);
+		at(host, used, "二。");
+		await into(host, e.text);
+		assert.equal(body(host), `\n一。\n\n二。${sentence}\n\n三。`);
+	});
+	await t.test("in one pane with a paper: the paper moves, the draft keeps its cursor", async (t) => {
+		let host = await open(t, { ...WRITING("\n一。\n\n二。\n\n三。"), ...inVault(e) });
+		let group = {};
+		let paper = host.tab(CHEN, group, "preview");
+		let leaf = host.tab(DRAFT, group);
+		at(host, leaf, "二。");
+		await host.run("workbench");
+		assert.ok(host.leaves.includes(leaf));
+		assert.ok(!host.leaves.includes(paper));
+		assert.deepEqual(host.splits, [[DRAFT, "vertical", "before"]]);
+		assert.deepEqual(host.leaves.filter(l => l.view.file).map(l => [l.view.file.path, l.mode]).sort(), [[CHEN, "preview"], [DRAFT, "source"]].sort());
+		await into(host, e.text);
+		assert.equal(body(host), `\n一。\n\n二。${sentence}\n\n三。`);
+	});
+});
+
+test("文獻: found by the key of the collection after a rename, and when there are none it says why", async (t) => {
+	let rows = host => host.ui.all(".zotmax-reading").length;
+	let notes = WRITING("\n");
+	let renamed = PROJECTS.replaceAll("碩論/跌倒", "碩論/跌倒預防");
+	assert.notEqual(renamed, PROJECTS);
+	let refs = Records.parseReferences(notes[Records.REFERENCES]);
+	refs.items[0].collections = [FALLS.split("/").pop()];
+	let host = await open(t, { ...notes, [Records.PROJECTS]: renamed, [Records.REFERENCES]: Records.referencesText(refs) });
+	await host.ui.choose("project", FALLS);
+	assert.equal(rows(host), 1);
+	assert.match(host.ui.all(".zotmax-reading")[0].textContent, /Chen/);
+
+	let mine = "local-11111111-1111-4111-8111-111111111111";
+	let data = { projects: [{ key: mine, name: "自建" }] };
+	host = await open(t, WRITING("\n"), { data });
+	await host.ui.choose("project", mine);
+	assert.match(host.ui.text, /還沒有接到 Zotero 分類。按上面的「⋯」/);
+	let without = WRITING("\n");
+	delete without[Records.PROJECTS];
+	host = await open(t, without, { data });
+	await host.ui.choose("project", mine);
+	assert.match(host.ui.text, /這裡還沒有 Zotero 的分類清單/);
+});
+
+test("a search for papers ends with the project it was made in", async (t) => {
+	let more = Object.fromEntries([1, 2, 3, 4, 5].map(n => [`Zotero/10/More${n}.md`, VAULT()[CHEN].replaceAll("CHEN2024", `MORE000${n}`)]));
+	let host = await open(t, { ...WRITING("\n"), ...more });
+	await host.ui.choose("project", FALLS);
+	let search = host.ui.at("paper-search");
+	assert.ok(search);
+	search.value = "nobody";
+	search.dispatchEvent(new host.window.Event("input"));
+	assert.match(host.ui.text, /沒有符合的文獻/);
+	await host.ui.choose("project", TEACH);
+	assert.doesNotMatch(host.ui.text, /沒有符合的文獻/);
+	await host.ui.choose("project", FALLS);
+	assert.doesNotMatch(host.ui.text, /沒有符合的文獻/);
+});
+
+test("before the first project has a name, the commands for writing ask for one", async (t) => {
+	let host = await open(t, { "a.md": "x" });
+	await host.run("workbench");
+	await host.run("word");
+	assert.deepEqual(host.notices, ["先幫研究取個名字", "先幫研究取個名字"]);
+});
+
+test("「@」 in a draft lists the papers, the project's first; elsewhere it is left alone", async (t) => {
+	let host = await open(t, WRITING("\n前文@"));
+	let { suggest } = host;
+	let ask = (text, path = DRAFT) => {
+		let note = host.note(path, "source");
+		note.editor.getLine = () => text;
+		let found = suggest.onTrigger({ line: 4, ch: text.length }, note.editor, host.tree.get(path));
+		if (!found) return null;
+		suggest.context = { ...found, editor: note.editor, file: host.tree.get(path) };
+		return [...suggest.getSuggestions(suggest.context)];
+	};
+	let all = ask("前文@").map(p => p.citekey);
+	assert.deepEqual([all.at(-1), ...all.slice(0, 3).sort()], ["Kuo2021", "Lee2022", "chen2024falls", "王2023"]);
+	assert.deepEqual(ask("see [@smith").map(p => p.citekey), ["chen2024falls"]);
+	assert.deepEqual(ask("@王").map(p => p.citekey), ["王2023"]);
+	assert.equal(ask("me@example"), null, "an address");
+	assert.equal(ask("前文"), null);
+	assert.equal(ask("@", "我的草稿.md"), null, "not a draft");
+	let el = host.document.body.createDiv();
+	suggest.renderSuggestion(ask("@lee")[0], el);
+	assert.match(el.textContent, /^Lee（2022）已撤稿Effects/);
+	let written = (text) => {
+		let done, rows = ask(text);
+		suggest.context.editor.replaceRange = (s, from, to) => (done = text.slice(0, from.ch) + s + text.slice(to.ch));
+		suggest.context.editor.setCursor = () => {};
+		suggest.selectSuggestion(rows[0]);
+		return done;
+	};
+	assert.equal(written("前文@chen"), "前文[@chen2024falls]");
+	assert.equal(suggest.context, null, "the list closes");
+	assert.equal(written("[見 @chen"), "[見 @chen2024falls");
+});
+
+test("匯出 Word: beside the draft, never over an old one, and what is incomplete is said", async (t) => {
+	let host = await open(t, WRITING("\n# 結果\n\n跌倒少三成[@chen2024falls, p. 5]，臺灣也一樣[@王2023]，還有[@nobody2020]，撤稿的[@Lee2022]。\n\n![[圖.png]]\n"));
+	await host.run("word");
+	let made = () => [...host.tree.keys()].filter(p => p.endsWith(".docx"));
+	await tick(300);
+	assert.equal(made().length, 1, [...host.errors, ...host.notices].join("\n"));
+	assert.match(made()[0], /^Zotero\/40 寫作\/碩論 草稿 \d{4}-\d\d-\d\d\.docx$/);
+	assert.match(host.ui.status, /已匯出「碩論 草稿 .*\.docx」打開/);
+	assert.match(host.ui.status, /Word 裡標成黃色：@nobody2020。在草稿改好/);
+	assert.match(host.ui.status, /沒有放進 Word：圖\.png/);
+	assert.match(host.ui.status, /2 篇的書目只有基本資料/);
+	assert.match(host.ui.status, /已撤稿：Lee（2022）/);
+	let text = Buffer.from(host.tree.get(made()[0]).data).toString("utf8");
+	assert.match(text, /\(Chen &amp; Smith, 2024, p\. 5\)/);
+	assert.match(text, /（王，2023）|\(王, 2023\)/);
+	assert.match(text, /apa-7-zh-tw/);
+	await host.ui.click("打開");
+	assert.deepEqual(host.opened.at(-1), ["outside", made()[0]]);
+	await host.ui.click("匯出 Word");
+	assert.equal(host.window.document.activeElement.textContent, "打開");
+	await tick(300);
+	assert.match(made()[1], / \(2\)\.docx$/);
+	assert.deepEqual(host.errors, []);
+});
+
+test("an empty draft is not exported", async (t) => {
+	let host = await open(t, WRITING("\n"));
+	await host.ui.choose("project", FALLS);
+	await host.ui.click("匯出 Word");
+	assert.match(host.ui.status, /草稿還是空的/);
+	assert.ok(![...host.tree.keys()].some(p => p.endsWith(".docx")));
+});
+
+test("switched off, the panel is the one it was", async (t) => {
+	let e = record(EVIDENCE);
+	let host = await open(t, { ...WRITING("\n"), ...inVault(e) });
+	host.settings.display();
+	let box = host.settings.containerEl.querySelector("input");
+	assert.equal(box.checked, true);
+	box.checked = false;
+	box.dispatchEvent(new host.window.Event("change"));
+	await tick();
+	assert.equal(host.data.writing, false);
+	assert.doesNotMatch(host.ui.text, /我的草稿|匯出 Word|\n文獻/);
+	assert.equal(host.ui.all('[data-zotmax^="into:"]').length, 0);
+	assert.equal(host.commands.workbench.checkCallback(true), false);
+	assert.equal(host.suggest.onTrigger({ line: 4, ch: 1 }, { getLine: () => "@" }, host.tree.get(DRAFT)), null);
+	let again = await open(t, { ...WRITING("\n"), ...inVault(e) }, { data: host.data });
+	assert.doesNotMatch(again.ui.text, /匯出 Word/);
+});
+
+test("of drafts never opened, the one nearest to the project comes first; connecting a project takes its draft along", async (t) => {
+	let host = await open(t, { ...WRITING("\n", THESIS), "a/跌倒.md": draftOf(FALLS), "a/自建.md": draftOf("local-11111111-1111-4111-8111-111111111111") }, { data: { projects: [{ key: "local-11111111-1111-4111-8111-111111111111", name: "自建" }] } });
+	let { ui } = host;
+	let first = () => ui.at("draft:open").textContent;
+	await ui.choose("project", FALLS);
+	assert.equal(first(), "跌倒");
+	await ui.choose("project", TEACH);
+	assert.ok(["跌倒", "碩論 草稿"].includes(first()), "of the collections above");
+	await ui.choose("project", "local-11111111-1111-4111-8111-111111111111");
+	await ui.menu("project", "接到 Zotero 分類…");
+	await ui.choose("connect", TERM);
+	await ui.click("改放過去");
+	await settle();
+	assert.equal(first(), "自建");
+	assert.match(host.tree.get("a/自建.md").text, new RegExp(TERM));
 });

@@ -77,8 +77,8 @@ function makeEnv({ prefs, fetch }) {
 			getByLibraryAndKey: (libraryID, key) => [...items.values()].find(i => i.libraryID === libraryID && i.key === key) || false,
 		},
 		Libraries: {
-			get: () => ({ libraryType: "user", name: "My Library" }),
-			getAll: () => [{ libraryID: 1, libraryType: "user", name: "My Library" }],
+			get: () => ({ libraryType: "user", name: "My Library", waitForDataLoad: async () => {} }),
+			getAll: () => [{ libraryID: 1, libraryType: "user", name: "My Library", waitForDataLoad: async () => {} }],
 		},
 		Groups: { getGroupIDFromLibraryID: () => null },
 		Collections: { get: ids => (Array.isArray(ids) ? [] : null), getByParent: () => [] },

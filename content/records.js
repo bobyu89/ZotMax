@@ -25,6 +25,8 @@
 	const FOLDER = "ZotMax/Records";
 	/** The Zotero collections, written by ZotMax in Zotero for the Obsidian plugin (see projectsText). */
 	const PROJECTS = "ZotMax/projects.json";
+	/** What the citations of a draft need, written by ZotMax in Zotero for the papers with a note (see referencesText). */
+	const REFERENCES = "ZotMax/references.json";
 	const TYPES = ["idea", "evidence", "claim", "next"];
 	/** How an evidence note bears on a claim. */
 	const ROLES = ["support", "challenge", "indirect", "different"];
@@ -457,11 +459,26 @@
 
 	// ── Projects ────────────────────────────────────────────────────────
 
-	/** ZotMax/projects.json from [{ key, name, parent }], one project per line so that Git can merge it. */
-	function projectsText(list) {
+	/**
+	 * ZotMax/projects.json from [{ key, name, parent }], one project per line so that Git can merge it. writing: the
+	 * folder of the vault where new drafts go.
+	 */
+	function projectsText(list, { writing = "" } = {}) {
 		let rows = list.filter(p => PROJECT.test(p.key)).sort((a, b) => (a.key < b.key ? -1 : 1))
 			.map(p => `\t${JSON.stringify({ key: p.key, name: flat(p.name), parent: p.parent || undefined })}`);
-		return `{ "version": ${VERSION}, "projects": [\n${rows.join(",\n")}\n] }\n`;
+		return `{ "version": ${VERSION}${writing ? `, "writing": ${JSON.stringify(writing)}` : ""}, "projects": [\n${rows.join(",\n")}\n] }\n`;
+	}
+
+	/** The folder for new drafts in projects.json, "" when it has none (or one outside the vault). */
+	function parseWriting(text) {
+		try {
+			let { writing } = JSON.parse(text);
+			let parts = typeof writing === "string" ? writing.split("/").filter(Boolean) : [];
+			return parts.some(p => /^\.|[\\:*?"<>|]/.test(p)) ? "" : parts.join("/");
+		}
+		catch (e) {
+			return "";
+		}
 	}
 
 	function parseProjects(text) {
@@ -474,6 +491,35 @@
 		}
 		return (data && Array.isArray(data.projects) ? data.projects : []).filter(p => p && PROJECT.test(p.key || ""))
 			.map(p => ({ key: p.key, name: flat(p.name) || p.key, parent: PROJECT.test(p.parent || "") ? p.parent : "" }));
+	}
+
+	/**
+	 * ZotMax/references.json, one paper per line: { key, at, uri, citekey, pdf, collections, text, csl }.
+	 *   at    when the item was last changed in Zotero; `made` covers what else the texts depend on, so a line can be kept
+	 *   uri   the item as Zotero's Word plugin knows it;  pdf  the attachment to open;  collections  the keys of those it is in
+	 *   text  its line in the reference list (APA 7), with *italics*;  csl  the item as citation programs read it
+	 * style: the id of the citation style for Word.
+	 */
+	function referencesText({ style = "", made = "", items = [] }) {
+		let rows = items.filter(r => PAPER.test(r.key)).sort((a, b) => (a.key < b.key ? -1 : 1))
+			.map(r => `\t${JSON.stringify({ key: r.key, at: r.at, uri: r.uri || undefined, citekey: r.citekey || undefined, pdf: r.pdf || undefined, collections: r.collections && r.collections.length ? r.collections : undefined, text: r.text || undefined, csl: r.csl })}`);
+		return `{ "version": ${VERSION}, "style": ${JSON.stringify(style)}, "made": ${JSON.stringify(made)}, "items": [\n${rows.join(",\n")}\n] }\n`;
+	}
+
+	function parseReferences(text) {
+		let data;
+		try {
+			data = JSON.parse(text);
+		}
+		catch (e) {}
+		let str = v => (typeof v === "string" ? v : "");
+		let items = (data && Array.isArray(data.items) ? data.items : []).filter(r => r && PAPER.test(r.key || "") && r.csl && typeof r.csl === "object" && !Array.isArray(r.csl))
+			.map(r => ({
+				key: r.key, at: str(r.at), uri: /^https?:\/\/zotero\.org\/[\w/.-]+$/.test(str(r.uri)) ? r.uri : "", citekey: str(r.citekey),
+				pdf: /^[A-Z0-9]+$/.test(str(r.pdf)) ? r.pdf : "",
+				collections: (Array.isArray(r.collections) ? r.collections : []).filter(k => /^[A-Z0-9]+$/.test(str(k))), text: str(r.text), csl: r.csl,
+			}));
+		return { style: str(data && data.style), made: str(data && data.made), items };
 	}
 
 	/** The project and every collection below it, as a Set of keys: a project always includes its sub-collections. */
@@ -492,9 +538,9 @@
 	}
 
 	return {
-		VERSION, FOLDER, PROJECTS, TYPES, ROLES, CSS_CLASS, PROJECT, PAPER, LINK, ID,
-		words, fill, flat, lines, short, cite, passage, pageOf,
+		VERSION, FOLDER, PROJECTS, REFERENCES, TYPES, ROLES, CSS_CLASS, PROJECT, PAPER, LINK, ID,
+		words, fill, flat, lines, own, quoted, short, cite, passage, pageOf,
 		split, properties, read, parse, note, revise, tick, reword, fileName, openSteps, unique,
-		projectsText, parseProjects, family,
+		projectsText, parseProjects, parseWriting, referencesText, parseReferences, family,
 	};
 });

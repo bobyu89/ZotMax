@@ -1014,7 +1014,7 @@ test("我的下一步: written, reworded and finished in place; what is being ty
 	press(doc, input, "Enter");
 	await waitFor(() => mine(root).steps.length === 2, "the new step");
 	assert.equal(root.querySelector("#zb-pj-mine input"), null);
-	assert.match(mine(root).steps[0], /^（\d+\/\d+）寫信問圖書館$/);
+	assert.match(mine(root).steps[0], /^（(?:\d{4}\/)?\d+\/\d+）寫信問圖書館$/);
 	let file = fs.readdirSync(folder.dir).find(f => f.includes("寫信問圖書館"));
 	let text = fs.readFileSync(path.join(folder.dir, file), "utf8");
 	assert.match(text, /\n- \[ \] 寫信問圖書館\n$/);

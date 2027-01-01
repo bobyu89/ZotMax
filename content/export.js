@@ -237,6 +237,8 @@
 		let items = [];
 		for (let lib of Zotero.Libraries.getAll()) {
 			if (lib.libraryType !== "user" && lib.libraryType !== "group") continue;
+			// A group not opened since Zotero started has its items, but not yet their fields
+			await lib.waitForDataLoad("item");
 			items.push(...await regularItemsOfLibrary(lib.libraryID));
 		}
 		return items;
@@ -307,6 +309,62 @@
 		let csl = await Zotero.Utilities.Item.itemToCSLJSON(item);
 		cslCache.set(item.id, { stamp, csl });
 		return csl;
+	}
+
+	/** What a citation program doesn't need, and nobody's business in a Word file: the student's extra text, the abstract. */
+	const PRIVATE_FIELDS = ["abstract", "note", "annote", "keyword", "citation-key", "source", "call-number", "archive_location"];
+
+	/**
+	 * ZotMax/references.json (records.js) for the ZotMax plugin in Obsidian: the papers that have a literature note.
+	 * old: the file as it is; a paper that hasn't changed in Zotero since keeps its line, so this is quick after the first time.
+	 * Returns the text, or null when there is nothing to write yet.
+	 */
+	async function forCompanion(settings, old) {
+		let { adapter, main, records, wordStyle } = scope.ZB;
+		let format = await adapter.referenceWriter();
+		if (!format) return null;
+		let zh = apaZh.options();
+		let keepArticleURL = !!Zotero.Prefs.get("export.citePaperJournalArticleURL");
+		// What the lines depend on besides the item; the number goes up when this function writes them differently
+		let made = JSON.stringify([1, zh.enabled, zh.style, keepArticleURL]);
+		let before = records.parseReferences(old || "");
+		// A line made with other settings is kept only until its paper can be read again
+		let was = new Map(before.items.map(r => [r.key, before.made === made ? r : Object.assign({}, r, { at: "" })]));
+		let items = [];
+		let worked = 0;
+		for (let key of (await main.buildObsidianIndex(settings)).keys()) {
+			let [, group, itemKey] = /^(?:library|groups\/(\d+))\/([A-Z0-9]+)$/.exec(key) || [];
+			let libraryID = group ? Zotero.Groups.getLibraryIDFromGroupID(Number(group)) : itemKey && Zotero.Libraries.userLibraryID;
+			let item = libraryID && await Zotero.Items.getByLibraryAndKeyAsync(libraryID, itemKey);
+			// The notes folder is shared between computers, and this one may not have the paper (yet): leave its line alone
+			if (!item) {
+				if (was.has(key)) items.push(was.get(key));
+				continue;
+			}
+			if (item.deleted || !item.isRegularItem()) continue;
+			try {
+				await Zotero.Libraries.get(libraryID).waitForDataLoad("item");
+				let row = { key, at: item.dateModified, uri: Zotero.URI.getItemURI(item), citekey: await citekeyFor(item) };
+				row.collections = item.getCollections().map(id => Zotero.Collections.get(id)).filter(Boolean).map(c => c.key).sort();
+				let attachment = await item.getBestAttachment();
+				if (attachment && attachment.isPDFAttachment()) row.pdf = attachment.key;
+				let same = was.get(key);
+				if (same && same.at === row.at) Object.assign(row, { text: same.text, csl: same.csl });
+				else {
+					let csl = toExportEntry(await cslFor(item), row.citekey, { keepArticleURL });
+					for (let field of [...PRIVATE_FIELDS, "id"]) delete csl[field];
+					Object.assign(row, { text: format(item), csl });
+					// Zotero stays usable while the first file is made
+					if (++worked % 10 === 0) await Zotero.Promise.delay(0);
+				}
+				items.push(row);
+			}
+			catch (e) {
+				Zotero.logError(e);
+				if (was.has(key)) items.push(was.get(key));
+			}
+		}
+		return records.referencesText({ style: await wordStyle.forDocument(), made, items });
 	}
 
 	async function writeIfChanged(path, text) {
@@ -476,7 +534,7 @@
 		BIBTEX_TRANSLATOR_ID, MAIN_FILE,
 		foldKeyPart, firstTitleWord, generateCitekey, suffix, assignCitekeys,
 		toExportEntry, buildCSLJSON, rewriteBibTeXKeys, collectionFileName,
-		citekeyFor, exportLibrary, exportCollections, afterSync, shutdown,
+		citekeyFor, forCompanion, exportLibrary, exportCollections, afterSync, shutdown,
 		whenIdle: () => queue,
 	};
 });

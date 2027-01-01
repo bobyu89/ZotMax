@@ -14,7 +14,7 @@ ZotMax also works fully in English: windows, settings, notes, folders, tags and 
 
 **Install: [three steps on the website](https://bobyu89.github.io/ZotMax/?lang=en#install).** Then the window “Get started with ZotMax” opens. Choose a paper, and you have your first note: no account, no AI, no cost. The [75-second video](https://bobyu89.github.io/ZotMax/?lang=en#video) shows all of it, and [Step by step](https://bobyu89.github.io/ZotMax/start.html?lang=en) has a picture for every step, also for [getting an API key](https://bobyu89.github.io/ZotMax/start.html?lang=en#key). Seven [illustrated lessons](https://bobyu89.github.io/ZotMax/lessons.html?lang=en) then go from adding papers to writing your report. If the window isn't in English, click **English** at its top right.
 
-**Already have ZotMax?** Zotero updates it by itself. To update right away, choose Tools → Plugins → the gear at the top right → **Check for Updates**. When it says “Your plugins have been updated.”, you are done. [What changed in 1.5.2](docs/guide/en/changelog.md#152)
+**Already have ZotMax?** Zotero updates it by itself. To update right away, choose Tools → Plugins → the gear at the top right → **Check for Updates**. When it says “Your plugins have been updated.”, you are done. [What changed in 1.6.0](docs/guide/en/changelog.md#160)
 
 Menus follow Zotero's own language. New here? Read **[Getting started](docs/guide/en/setup.md)**, then look things up in the **[user guide in English](docs/guide/en/README.md)**: one page for each research stage, plus [FAQ, privacy and costs](docs/guide/en/faq.md). To keep what you read, save a highlight as an [evidence note](docs/guide/en/evidence-notes.md) in your own words; an optional plugin lets you do the same in Obsidian. Teachers can use a [page for installing with a class](https://bobyu89.github.io/ZotMax/teach.html?lang=en) and a [practice exercise](https://bobyu89.github.io/ZotMax/classroom.html?lang=en): two invented studies, and how much you can claim from them. Two more pages need no installation: the [quick search](https://bobyu89.github.io/ZotMax/search.html?lang=en) and the [appraisal form](https://bobyu89.github.io/ZotMax/appraisal.html?lang=en).
 
@@ -30,7 +30,7 @@ Menus follow Zotero's own language. New here? Read **[Getting started](docs/guid
 
 看網站的[三個步驟](https://bobyu89.github.io/ZotMax/?lang=zh#install)：裝 Zotero、下載 ZotMax、放進 Zotero。卡住時，解法也在那一頁。想要每一步的圖和影片，看[一步一步做](https://bobyu89.github.io/ZotMax/start.html?lang=zh)。
 
-**已經裝過了？** Zotero 會自動更新 ZotMax。想馬上更新，按「工具」→「附加元件」→ 右上角的齒輪 → **Check for Updates**。看到 Your plugins have been updated. 就好了。[1.5.2 版改了什麼](docs/guide/changelog.md#152)
+**已經裝過了？** Zotero 會自動更新 ZotMax。想馬上更新，按「工具」→「附加元件」→ 右上角的齒輪 → **Check for Updates**。看到 Your plugins have been updated. 就好了。[1.6.0 版改了什麼](docs/guide/changelog.md#160)
 
 帶一班學生安裝，用[給老師的一頁](https://bobyu89.github.io/ZotMax/teach.html?lang=zh)。
 
@@ -71,7 +71,7 @@ Menus follow Zotero's own language. New here? Read **[Getting started](docs/guid
 
 之後裝了 Obsidian，把同一個資料夾當 vault 開啟，什麼都不用搬。[用 Obsidian](docs/guide/setup.md#用-obsidian)。
 
-把一段劃線寫成一句自己的話，存成[證據摘記](docs/guide/evidence-notes.md)，寫作時點回 PDF 那一頁。用 Obsidian 的人可以再裝選用的 ZotMax 外掛，在 Obsidian 裡存證據摘記、寫主張。
+把一段劃線寫成一句自己的話，存成[證據摘記](docs/guide/evidence-notes.md)，寫作時點回 PDF 那一頁。用 Obsidian 的人可以再裝選用的 ZotMax 外掛，在 Obsidian 裡存證據摘記、寫主張，再用[寫作工作台](docs/guide/workbench.md)放進草稿、匯出 Word。
 
 兩台電腦？用你自己的 GitHub 私人儲存庫同步筆記資料夾：[用 GitHub 同步筆記](docs/guide/sync-github.md)。
 

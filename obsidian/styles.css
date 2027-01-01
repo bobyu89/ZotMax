@@ -49,12 +49,19 @@
 .zotmax-row { display: flex; align-items: flex-start; gap: var(--size-4-2); padding: var(--size-4-1) 0; }
 .zotmax-main { flex: 1; min-width: 0; }
 .zotmax-row .zotmax-icon { margin: -2px -4px 0 0; color: var(--text-faint); }
-.zotmax-row:is(:hover, :focus-within) .zotmax-icon { color: var(--icon-color); }
+.zotmax-row:is(:hover, :focus-within) .zotmax-icon, .zotmax-icon:is([data-zotmax^="into:"], [data-zotmax^="cite:"]) { color: var(--icon-color); }
 .zotmax-panel .zotmax-check { flex: none; margin: 2px 0 0; }
 .zotmax-panel button.zotmax-line { display: flex; align-items: center; gap: var(--size-4-1); padding: var(--size-4-1) 0; color: var(--text-muted); }
 .zotmax-panel button.zotmax-line:hover { color: var(--text-normal); text-decoration: none; }
 .zotmax-where { display: inline-flex; align-items: center; gap: var(--size-2-1); }
 .zotmax-line-icon { display: flex; flex: none; --icon-size: var(--icon-xs); }
+
+/* Writing */
+.zotmax-buttons { display: flex; flex-wrap: wrap; gap: var(--size-4-2); margin-top: var(--size-4-1); }
+.zotmax-status > .zotmax-note { flex-basis: 100%; }
+.zotmax-row .zotmax-icon + .zotmax-icon { margin-inline-start: calc(-1 * var(--size-2-1)); }
+.zotmax-suggest-title { color: var(--text-muted); font-size: var(--font-ui-smaller); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zotmax-suggest-tag { margin-inline-start: var(--size-4-2); }
 
 /* Claims and the evidence behind them */
 .zotmax-refs { list-style: none; padding: 0; margin-top: var(--size-2-1) !important; color: var(--text-muted); font-size: var(--font-ui-smaller); }

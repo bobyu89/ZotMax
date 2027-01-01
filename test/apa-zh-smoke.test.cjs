@@ -86,8 +86,8 @@ function makeEnv({ prefs, fetch }) {
 				.filter(i => i.libraryID === libraryID && !i.deleted && (!onlyTopLevel || !i.parentID)),
 		},
 		Libraries: {
-			get: () => ({ libraryType: "user", name: "My Library" }),
-			getAll: () => [{ libraryID: 1, libraryType: "user", name: "My Library" }],
+			get: () => ({ libraryType: "user", name: "My Library", waitForDataLoad: async () => {} }),
+			getAll: () => [{ libraryID: 1, libraryType: "user", name: "My Library", waitForDataLoad: async () => {} }],
 		},
 		Groups: { getGroupIDFromLibraryID: () => null },
 		Collections: { get: ids => (Array.isArray(ids) ? [] : null), getByParent: () => [] },
@@ -382,4 +382,95 @@ test("settings: 台灣護理學會 punctuation, English order, or Chinese APA of
 	let refs = JSON.parse(fs.readFileSync(path.join(off.vault, "Zotero", "references.json"), "utf8"));
 	assert.deepEqual(refs.find(r => r.id === "陳2023護理人員").author[0], { family: "陳", given: "美玲" });
 	await vm.runInContext("shutdown()", off.context);
+});
+
+test("the citations for the Obsidian plugin: only papers with a note, nothing private, and a paper that hasn't changed is not worked out again", async () => {
+	let env = await setup();
+	let { article, thesis, english } = addItems(env);
+	article.fields.extra = "我的私人筆記";
+	let { Zotero, ZB } = env.context;
+	Zotero.Items.getByLibraryAndKeyAsync = async (library, key) => Zotero.Items.getByLibraryAndKey(library, key);
+	Zotero.URI = { getItemURI: item => `http://zotero.org/users/1/items/${item.key}` };
+	Zotero.Promise = { delay: async () => {} };
+	Zotero.Collections.getByLibrary = () => [];
+	Zotero.Libraries.userLibraryID = 1;
+	let pdf = { key: "PDFA2345", isPDFAttachment: () => true };
+	env.MockItem.prototype.getBestAttachment = async function () { return this === article ? pdf : false; };
+	let toCSL = Zotero.Utilities.Item.itemToCSLJSON, asked = [];
+	Zotero.Utilities.Item.itemToCSLJSON = item => (asked.push(item.key), Object.assign(toCSL(item), { abstract: "摘要", note: item.fields.extra }));
+	let file = path.join(env.vault, "ZotMax", "references.json");
+	let wait = () => ZB.companion.shareProjects(ZB.main.obsidianSettings ? ZB.main.obsidianSettings() : { vaultPath: env.vault });
+
+	await ZB.main.run([article, english], { targets: ["obsidian"], ai: "none" });
+	await wait();
+	assert.ok(!fs.existsSync(file), "nobody uses the Obsidian plugin here");
+
+	fs.mkdirSync(path.join(env.vault, ".obsidian", "plugins", "zotmax"), { recursive: true });
+	fs.writeFileSync(path.join(env.vault, ".obsidian", "plugins", "zotmax", "manifest.json"), '{"version":"1.6.0"}');
+	await ZB.main.run([article, english], { targets: ["obsidian"], ai: "none" });
+	await wait();
+	assert.deepEqual(env.errors, []);
+	let text = fs.readFileSync(file, "utf8");
+	assert.doesNotMatch(text, /摘要|私人筆記/);
+	let { items } = ZB.records.parseReferences(text);
+	assert.deepEqual([...items].map(r => r.key), ["library/ENART001", "library/ZHART001"], "the thesis has no note");
+	let [lee, chen] = items;
+	assert.equal(chen.text, "陳美玲、林小華、歐陽志明（2023）。護理人員跌倒預防衛教之成效。*護理雜誌，70*(2)，45–56。https://doi.org/10.6224/JN.202304_70(2).07");
+	assert.equal(chen.citekey, "陳2023護理人員");
+	assert.equal(chen.uri, "http://zotero.org/users/1/items/ZHART001");
+	assert.equal(chen.pdf, "PDFA2345");
+	assert.equal(JSON.stringify(chen.csl.author[0]), '{"literal":"陳美玲"}');
+	assert.equal(lee.citekey, "lee2021exercise");
+	assert.match(lee.text, /^Lee, A\. \(2021\)\. Exercise and falls\./);
+
+	asked.length = 0;
+	let written = fs.statSync(file).mtimeMs;
+	await ZB.main.run([article], { targets: ["obsidian"], ai: "none" });
+	await wait();
+	assert.deepEqual(asked, [], "unchanged");
+	assert.equal(fs.statSync(file).mtimeMs, written);
+	english.fields.title = "Exercise and falls again";
+	english.dateModified = "2026-01-01 00:00:00";
+	await ZB.main.run([thesis], { targets: ["obsidian"], ai: "none" });
+	await wait();
+	({ items } = ZB.records.parseReferences(fs.readFileSync(file, "utf8")));
+	assert.equal(items.length, 3);
+	assert.match(items[0].text, /again/);
+	assert.ok(!asked.includes("ZHART001"));
+	assert.deepEqual(env.errors, []);
+
+
+	// The notes folder is shared with a computer that doesn't have all the papers, and one paper can't be read there
+	let before = new Map(items.map(r => [r.key, r]));
+	let missing = Zotero.Items.getByLibraryAndKey;
+	Zotero.Items.getByLibraryAndKey = (library, key) => (key === thesis.key ? false : missing(library, key));
+	let uri = Zotero.URI.getItemURI;
+	Zotero.URI.getItemURI = (item) => {
+		if (item === article) throw new Error("not loaded");
+		return uri(item);
+	};
+	english.fields.title = "Exercise and falls once more";
+	english.dateModified = "2026-01-02 00:00:00";
+	await ZB.main.run([english], { targets: ["obsidian"], ai: "none" });
+	await wait();
+	({ items } = ZB.records.parseReferences(fs.readFileSync(file, "utf8")));
+	assert.equal(items.length, 3);
+	assert.match(items[0].text, /once more/);
+	for (let r of items.slice(1)) assert.deepEqual(JSON.stringify(r), JSON.stringify(before.get(r.key)));
+	assert.deepEqual(env.errors.map(String), ["Error: not loaded"]);
+});
+
+test("a group that wasn't opened since Zotero started is loaded before its papers are read", async () => {
+	let env = await setup();
+	let { article, thesis } = addItems(env);
+	let { Zotero, ZB } = env.context;
+	let loaded = false;
+	let library = { libraryID: 1, libraryType: "user", name: "My Library", waitForDataLoad: async (what) => { assert.equal(what, "item"); loaded = true; } };
+	Zotero.Libraries.getAll = () => [library];
+	let { getField } = env.MockItem.prototype;
+	env.MockItem.prototype.getField = function (...a) {
+		if (this === thesis && !loaded) throw new Error("Item data not loaded");
+		return getField.apply(this, a);
+	};
+	assert.ok(await ZB.bibliography.citekeyFor(article));
 });

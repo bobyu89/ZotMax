@@ -4,6 +4,19 @@
 
 This page starts with 1.3.0, the first version that is fully in English. Downloads and complete notes are on [GitHub Releases](https://github.com/bobyu89/ZotMax/releases); older versions are in the [Chinese changelog](../changelog.md). Zotero updates ZotMax by itself.
 
+## 1.6.0
+
+**Read, write and cite in Obsidian, then export to Word.** This version adds a [writing workbench](workbench.md) to the optional Obsidian plugin. Without the plugin, everything works as in 1.5.2. Your settings, menu, notes and keys stay as they are.
+
+- **Open the workbench**: one click puts the literature note on the left, your draft in the middle, and your evidence and claims on the right. You can do all of it with the keyboard.
+- **Put into my draft**: a new button next to claims and evidence notes puts the sentence, its citations and the page numbers where your cursor is. Evidence marked “Contradicts” or “Not comparable” is left out, and you are told which notes those are.
+- **Citing papers**: type `@` in the draft to see your papers, or choose one under “Papers” in the panel. You never type a reference yourself.
+- **Export to Word**: headings, tables, footnotes, pictures and an APA 7 reference list, without Pandoc. Every export is a new file, so an older one is never replaced. With Zotero's Word plugin you can go on adding citations in Word.
+- **PDFs in Obsidian**: if you have ZotLit, a page number in the panel opens the PDF beside your draft. Without it, Zotero opens as before.
+- **Update the plugin**: in Zotero, go to Settings → ZotMax → Sync → Notes folder and click “Update the Obsidian plugin”. Then reopen Obsidian and sync your papers once.
+- **The switch** is in Obsidian under Settings → ZotMax → “Writing workbench”. It is on after the update. If you turn it off, the panel is as it was in 1.5.2, and the drafts you have written stay.
+- **One more file**: a notes folder with the Obsidian plugin gets `ZotMax/references.json`, with the references of the papers that have a note. Abstracts, tags and your notes are not in it.
+
 ## 1.5.2
 
 **You don't lose work you haven't saved, and ZotMax says plainly what didn't work.** There are no new switches. Your settings, menu, notes and keys stay as they are.

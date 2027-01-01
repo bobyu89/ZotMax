@@ -1,25 +1,29 @@
 /*
- * ZotMax for Obsidian: evidence notes, claims and the next step, in a panel beside the note being read.
+ * ZotMax for Obsidian: evidence notes, claims and the next step, in a panel beside the note being read, and the way
+ * from there into the student's own draft and a Word file.
  *
- * scripts/build.mjs puts content/records.js in front of this file as `Records`; the file format lives there and is
- * the same one ZotMax in Zotero reads and writes. No network, no AI, no dependency besides Obsidian's own API.
+ * scripts/build.mjs puts content/records.js in front of this file as `Records` (the file format, the same one ZotMax in
+ * Zotero reads and writes) and obsidian/word.cjs as `Word`. No network, no AI, no dependency besides Obsidian's own API.
  *
  *   Texts      both languages; the panel follows Obsidian's language, or the one chosen in the settings
  *   Store      what the vault holds: records, literature notes, projects (rebuilt from the files, never written)
  *   Local      what belongs to this computer: the last project and unsaved drafts (Obsidian's local storage, not the vault)
  *   Selection  the passage selected in a note: reading view, live preview (also inside a callout) and source mode
- *   Panel      the pages: home, a form for each kind of record, a name, a link to a Zotero collection
+ *   Draft      what is put into a draft: sentences with their citations, and where they go
+ *   Panel      the pages: home, a form for each kind of record, a name, a link to a Zotero collection, a draft to choose
  *
  * Obsidian's own classes keep their state in fields with common names (selection, scope, containerEl …), so nothing
  * of ours lives on them: the view only holds a Panel.
  */
 const obsidian = require("obsidian");
-const { Plugin, ItemView, Modal, Menu, Scope, Notice, MarkdownView, PluginSettingTab, Setting, TFile, Keymap, Platform, setIcon, normalizePath } = obsidian;
+const { Plugin, ItemView, Modal, FuzzySuggestModal, EditorSuggest, Menu, Scope, Notice, MarkdownView, PluginSettingTab, Setting, TFile, Keymap, Platform, setIcon, normalizePath } = obsidian;
 
 const VIEW = "zotmax-evidence";
 const ICON = "quote";
 /** How many rows a section lists before 「還有 n 筆」. */
-const LIMIT = { next: 3, claim: 6, evidence: 20, idea: 3, pick: 40 };
+const LIMIT = { next: 3, claim: 6, evidence: 20, idea: 3, pick: 40, paper: 5, suggest: 20 };
+/** The property that makes a note a draft; its value is the key of the research project. */
+const DRAFT = "zotmax_draft";
 
 // ── Texts ───────────────────────────────────────────────────────────────
 
@@ -55,8 +59,8 @@ const TEXT = {
 		tableType: "類型", tableText: "我的一句話", tablePaper: "文獻", tablePage: "頁碼", tableNote: "筆記", tableAll: "全部",
 		tableOff: "表格要用 Obsidian 1.9 以後的「資料庫」核心外掛。到 設定 → 核心外掛程式 打開它，再按一次。",
 		options: "選項", edit: "修改", openNote: "打開筆記", openPaper: "打開文獻筆記", trash: "移到垃圾桶…",
-		back: "返回", save: "儲存", discard: "丟掉草稿", cancel: "取消", undo: "復原",
-		saved: "已存到「{0}」", changed: "改好了", trashed: "已移到垃圾桶", discarded: "草稿丟掉了",
+		back: "返回", save: "儲存", discard: "不存了", cancel: "取消", undo: "復原",
+		saved: "已存到「{0}」", changed: "改好了", trashed: "已移到垃圾桶", discarded: "這次沒有存",
 		draft: "還沒存：{0}", draftBack: "上次沒存完的內容還在。",
 		newPassage: "原文換成新選的這一段了，你寫的字還在。", already: "這一段存過了，下面是你當時寫的。",
 		saveKey: "{0} + Enter",
@@ -88,6 +92,21 @@ const TEXT = {
 		connectPart: "{0} 筆改好了，{1} 筆沒改成，還在原來的研究專案。再按一次就會繼續。",
 		settingLanguage: "語言", settingLanguageHint: "面板和新筆記用的語言。已經存好的筆記不會變。",
 		languageAuto: "跟著 Obsidian", languageZh: "中文", languageEn: "English",
+		settingWriting: "寫作工作台", settingWritingHint: "面板會多出「我的草稿」和「文獻」，主張和證據摘記可以放進草稿，寫好再匯出 Word。關掉以後，已經寫好的草稿還在。",
+		draftHeading: "我的草稿", papers: "文獻",
+		workbench: "打開工作台", word: "匯出 Word", wordCommand: "把草稿匯出成 Word",
+		newDraft: "開新草稿", useNote: "用現有的筆記當草稿", otherDraft: "換成：{0}", draftFile: "{0} 草稿",
+		chooseDraft: "要寫在哪一則筆記？", chooseDraftHint: "草稿就是一則普通的筆記，放在筆記資料夾裡，可以改名，也可以搬到別的資料夾。",
+		pickNote: "選一則筆記當草稿", needProjectFirst: "先在面板上面選一個研究專案，再按一次。", notCited: "沒有連到文獻，所以沒有引用：{0}",
+		intoDraft: "放進草稿", quoteIntoDraft: "把原文放進草稿", citeIntoDraft: "在草稿引用：{0}",
+		leftOut: "「反駁」和「不能比較」的證據沒有放進引用：{0}", noKey: "還沒有引用代號，所以沒有引用：{0}。到 Zotero 把這篇重新同步一次。",
+		citesRetracted: "引用的文獻已撤稿：{0}",
+		searchPapers: "搜尋文獻", noPaperFound: "沒有符合的文獻。", noPapersYet: "這個研究專案還沒有文獻筆記。在 Zotero 用 ZotMax 同步文獻，就會列在這裡。",
+		notLinked: "這個研究專案還沒有接到 Zotero 分類。按上面的「⋯」→「接到 Zotero 分類…」，那個分類的文獻就會列在這裡。",
+		exported: "已匯出「{0}」", openWord: "打開", nothingToExport: "草稿還是空的。",
+		wordMissing: "找不到這幾筆引用的文獻，Word 裡標成黃色：{0}。在草稿改好，或到 Zotero 同步那篇，再匯出一次。", wordSkipped: "這幾張圖片沒有放進 Word：{0}",
+		wordPlain: "{0} 篇的書目只有基本資料，沒有卷期和頁碼。確認 Zotero 裡的 ZotMax 是 1.6.0 以上，重新同步一次再匯出；或在 Word 裡自己補。",
+		openElsewhere: "在這台電腦上打不開，檔案在這裡：{0}",
 	},
 	"en-US": {
 		title: "Evidence and claims",
@@ -119,8 +138,8 @@ const TEXT = {
 		tableType: "Type", tableText: "My sentence", tablePaper: "Paper", tablePage: "Page", tableNote: "Note", tableAll: "All",
 		tableOff: "The table needs the core plugin “Bases” of Obsidian 1.9 or later. Turn it on in Settings → Core plugins, then try again.",
 		options: "Options", edit: "Edit", openNote: "Open the note", openPaper: "Open the literature note", trash: "Move to trash…",
-		back: "Back", save: "Save", discard: "Discard draft", cancel: "Cancel", undo: "Undo",
-		saved: "Saved to “{0}”", changed: "Changes saved", trashed: "Moved to trash", discarded: "Draft discarded",
+		back: "Back", save: "Save", discard: "Discard", cancel: "Cancel", undo: "Undo",
+		saved: "Saved to “{0}”", changed: "Changes saved", trashed: "Moved to trash", discarded: "Not saved",
 		draft: "Not saved yet: {0}", draftBack: "Your unsaved text is still here.",
 		newPassage: "The passage is now the one you just selected. Your own text is still here.", already: "You saved this passage before. This is what you wrote.",
 		saveKey: "{0} + Enter",
@@ -152,6 +171,21 @@ const TEXT = {
 		connectPart: "{0} moved, {1} could not be changed and are still in the old research project. Try again to continue.",
 		settingLanguage: "Language", settingLanguageHint: "For the panel and for new notes. Notes you already saved don't change.",
 		languageAuto: "Same as Obsidian", languageZh: "中文", languageEn: "English",
+		settingWriting: "Writing workbench", settingWritingHint: "Adds “My draft” and “Papers” to the panel: put claims and evidence notes into your draft, then export it to Word. Turning it off keeps the drafts you have written.",
+		draftHeading: "My draft", papers: "Papers",
+		workbench: "Open the workbench", word: "Export to Word", wordCommand: "Export my draft to Word",
+		newDraft: "Start a new draft", useNote: "Use an existing note as the draft", otherDraft: "Switch to: {0}", draftFile: "{0} draft",
+		chooseDraft: "Which note do you want to write in?", chooseDraftHint: "A draft is an ordinary note in your vault. You can rename it or move it to another folder.",
+		pickNote: "Choose a note to use as the draft", needProjectFirst: "Choose a research project at the top of the panel, then try again.", notCited: "Not cited, because it isn't linked to a paper: {0}",
+		intoDraft: "Put into my draft", quoteIntoDraft: "Put the passage into my draft", citeIntoDraft: "Cite in my draft: {0}",
+		leftOut: "Evidence marked “Contradicts” or “Not comparable” was not cited: {0}", noKey: "Not cited, because the paper has no citation key yet: {0}. Sync it again in Zotero.",
+		citesRetracted: "It cites a retracted paper: {0}",
+		searchPapers: "Search papers", noPaperFound: "No paper matches.", noPapersYet: "This research project has no literature notes yet. Sync papers from Zotero with ZotMax and they will be listed here.",
+		notLinked: "This research project isn't linked to a Zotero collection yet. Choose ⋯ → Link to a Zotero collection… above, and its papers will be listed here.",
+		exported: "Exported “{0}”", openWord: "Open", nothingToExport: "The draft is still empty.",
+		wordMissing: "These citations match no paper and are highlighted in yellow in the Word file: {0}. Correct them in your draft, or sync the paper in Zotero, then export again.", wordSkipped: "These pictures are not in the Word file: {0}",
+		wordPlain: "{0} reference has basic details only, without volume and pages. Make sure ZotMax in Zotero is 1.6.0 or later, sync again, then export once more; or add them in Word.|{0} references have basic details only, without volume and pages. Make sure ZotMax in Zotero is 1.6.0 or later, sync again, then export once more; or add them in Word.",
+		openElsewhere: "It can't be opened from here. The file is at: {0}",
 	},
 };
 
@@ -174,6 +208,11 @@ const libraryOf = key => key.replace(/\/(?:collections\/)?[^/]+$/, "");
 const itemLink = source => `zotero://select/${libraryOf(source)}/items/${source.slice(source.lastIndexOf("/") + 1)}`;
 const isPdf = uri => /^zotero:\/\/open/.test(uri);
 const list = value => (Array.isArray(value) ? value : value ? [value] : []).map(String);
+/** Zotero's item types in a citation program's words, for a note without the full data. */
+const CSL_TYPES = {
+	journalArticle: "article-journal", magazineArticle: "article-magazine", newspaperArticle: "article-newspaper", preprint: "article", book: "book",
+	bookSection: "chapter", conferencePaper: "paper-conference", thesis: "thesis", report: "report", webpage: "webpage", dataset: "dataset",
+};
 
 class Store {
 	constructor(plugin) {
@@ -183,6 +222,12 @@ class Store {
 		/** path → { file, mtime, record } of every note that is a record, also one the cache doesn't know yet */
 		this.files = new Map();
 		this.papers = new Map();
+		/** What ZotMax in Zotero wrote for citations: key → row (records.js referencesText) */
+		this.references = new Map();
+		this.style = "";
+		this.writing = "";
+		/** [{ file, project }] */
+		this.drafts = [];
 		this.records = [];
 		this.newer = [];
 		this.zotero = [];
@@ -213,6 +258,7 @@ class Store {
 	async scan() {
 		let { vault, metadataCache } = this.app;
 		let papers = new Map();
+		let drafts = [];
 		let seen = new Set();
 		for (let file of vault.getMarkdownFiles()) {
 			let cache = metadataCache.getFileCache(file);
@@ -220,9 +266,10 @@ class Store {
 			if (fm && Records.PAPER.test(fm.zotero_key || "") && !papers.has(fm.zotero_key)) {
 				papers.set(fm.zotero_key, {
 					key: fm.zotero_key, file, authors: list(fm.authors), year: fm.year, collections: list(fm.collections),
-					retracted: fm.retraction === "retracted",
+					retracted: fm.retraction === "retracted", fm,
 				});
 			}
+			if (fm && Records.PROJECT.test(fm[DRAFT] || "")) drafts.push({ file, project: fm[DRAFT] });
 			// Properties Obsidian can't read (Git's conflict marks in them, a stray colon): records.js still can
 			let unread = cache && !fm && file.path.startsWith(`${Records.FOLDER}/`);
 			if (!unread && (cache ? !(fm && fm.zm_version) : !this.files.has(file.path))) continue;
@@ -243,8 +290,30 @@ class Store {
 		}
 		this.papers = papers;
 		let source = vault.getAbstractFileByPath(Records.PROJECTS);
-		this.zotero = source instanceof TFile ? Records.parseProjects(await vault.cachedRead(source).catch(() => "")) : [];
+		let text = source instanceof TFile ? await vault.cachedRead(source).catch(() => "") : "";
+		this.zotero = Records.parseProjects(text);
+		this.writing = Records.parseWriting(text);
+		this.drafts = drafts;
+		await this.readReferences();
 		this.link();
+	}
+
+	/** ZotMax/references.json; it can be large, so only when it changed. */
+	async readReferences() {
+		let { vault } = this.app;
+		let file = vault.getAbstractFileByPath(Records.REFERENCES);
+		let stamp = file instanceof TFile ? file.stat.mtime : 0;
+		if (stamp !== this.referencesStamp) {
+			let data = Records.parseReferences(stamp ? await vault.cachedRead(file).catch(() => "") : "");
+			this.references = new Map(data.items.map(r => [r.key, r]));
+			this.style = data.style;
+			this.referencesStamp = stamp;
+		}
+		// The key in the notes counts too: a draft may have one that was changed in Zotero since. The current one goes first
+		this.byCitekey = new Map();
+		let add = (citekey, key) => citekey && !this.byCitekey.has(citekey) && this.byCitekey.set(citekey, key);
+		for (let r of this.references.values()) add(r.citekey, r.key);
+		for (let p of this.papers.values()) add(String(p.fm.citekey || ""), p.key);
 	}
 
 	/** A file as just read or written. */
@@ -267,6 +336,9 @@ class Store {
 			if (projects.has(r.project)) continue;
 			let kind = r.project.startsWith("local-") ? "local" : this.zotero.length ? "gone" : "zotero";
 			projects.set(r.project, { key: r.project, name: r.name || r.project, parent: "", kind });
+		}
+		for (let d of this.drafts) {
+			if (!projects.has(d.project)) projects.set(d.project, { key: d.project, name: d.file.basename, parent: "", kind: this.zotero.length ? "gone" : "zotero" });
 		}
 		this.projects = projects;
 	}
@@ -310,6 +382,111 @@ class Store {
 	cite(record) {
 		let paper = this.papers.get(record.source);
 		return (paper && Records.cite(paper.authors, paper.year, this.plugin.language)) || record.paper;
+	}
+
+	// ── Papers and drafts, for writing
+
+	citekey(key) {
+		let row = this.references.get(key);
+		let paper = this.papers.get(key);
+		return (row && row.citekey) || String((paper && paper.fm.citekey) || "");
+	}
+
+	/** A paper as Word.build wants it, by its citekey: Zotero's full data, else what the literature note says. */
+	find(citekey) {
+		let key = this.byCitekey.get(citekey);
+		let row = key && this.references.get(key);
+		if (row) return row;
+		let paper = key && this.papers.get(key);
+		if (!paper) return null;
+		let { fm } = paper;
+		let csl = { type: CSL_TYPES[fm.item_type] || "document", title: String(fm.title || ""), author: paper.authors.map((name) => {
+			let [family, given] = name.split(/,\s*/);
+			return given ? { family, given } : { literal: name };
+		}) };
+		if (/^\d{4}$/.test(paper.year || "")) csl.issued = { "date-parts": [[Number(paper.year)]] };
+		if (fm.publication) csl["container-title"] = String(fm.publication);
+		if (fm.doi) csl.DOI = String(fm.doi);
+		else if (fm.url) csl.URL = String(fm.url);
+		return { key, uri: "", csl, text: "", plain: true };
+	}
+
+	/** Where to read a paper: its PDF, else its item in Zotero. */
+	reading(key) {
+		let { pdf } = this.references.get(key) || {};
+		return pdf ? `zotero://open-pdf/${libraryOf(key)}/items/${pdf}` : itemLink(key);
+	}
+
+	/**
+	 * The papers of a project and its sub-collections, and those its evidence comes from, by name. A literature note has
+	 * only the names of the collections, which are old once one is renamed in Zotero; the references have their keys.
+	 */
+	papersOf(key, language) {
+		let family = Records.family(key, [...this.projects.values()]);
+		let places = new Set([...family].map(k => `${libraryOf(k)} ${this.name(k)}`));
+		let used = new Set(this.of(key).map(r => r.source));
+		let inside = (p) => {
+			let { collections = [] } = this.references.get(p.key) || {};
+			return collections.length ? collections.some(k => family.has(`${libraryOf(p.key)}/collections/${k}`)) : p.collections.some(name => places.has(`${libraryOf(p.key)} ${name}`));
+		};
+		return [...this.papers.values()].filter(p => used.has(p.key) || inside(p))
+			.map(p => Object.assign({ cite: Records.cite(p.authors, p.year, language) || p.file.basename, title: String(p.fm.title || ""), citekey: this.citekey(p.key) }, p))
+			.sort((a, b) => a.cite.localeCompare(b.cite, language) || (a.key < b.key ? -1 : 1));
+	}
+
+	/**
+	 * The drafts for a project and for the collections above and below it, the one to write in first: the one the student
+	 * had open last. Of those never opened here, its own before those above, and these before those below.
+	 */
+	draftsOf(key) {
+		let all = [...this.projects.values()];
+		let own = Records.family(key, all);
+		let recent = this.plugin.local.written;
+		let far = d => (d.project === key ? 0 : Records.family(d.project, all).has(key) ? 1 : own.has(d.project) ? 2 : 3);
+		let last = d => (recent.indexOf(d.file.path) + 1) || Infinity;
+		return this.drafts.filter(d => far(d) < 3).sort((a, b) => (last(a) === last(b) ? far(a) - far(b) || b.file.stat.mtime - a.file.stat.mtime : last(a) - last(b)));
+	}
+
+	/** Where a new draft goes: the folder ZotMax in Zotero uses for writing, or the one that is there. */
+	draftFolder() {
+		if (this.writing) return this.writing;
+		for (let { file } of this.papers.values()) {
+			let parts = file.path.split("/");
+			while (parts.pop() !== undefined) {
+				for (let name of ["40 寫作", "寫作"]) {
+					let path = [...parts, name].join("/");
+					if (this.app.vault.getAbstractFileByPath(path)) return path;
+				}
+			}
+		}
+		return "ZotMax/Drafts";
+	}
+
+	async newDraft(key) {
+		let { vault } = this.app;
+		let folder = this.draftFolder();
+		await this.folder(folder);
+		let name = translate(this.plugin.language, "draftFile", [this.name(key).split("/").pop()]).replace(/[\\/:*?"<>|#^[\]]+/g, " ").trim();
+		let path = await this.free(`${folder}/${name}`, "md");
+		let file = await vault.create(path, `---\n${DRAFT}: ${JSON.stringify(key)}\n---\n\n`);
+		this.drafts.push({ file, project: key });
+		return file;
+	}
+
+	/** Makes a note a draft of a project. */
+	async useAsDraft(file, key) {
+		await this.app.fileManager.processFrontMatter(file, (fm) => {
+			fm[DRAFT] = key;
+		});
+		this.drafts = [...this.drafts.filter(d => d.file !== file), { file, project: key }];
+		this.link();
+	}
+
+	/** A path nothing has yet. */
+	async free(base, extension) {
+		let path = normalizePath(`${base}.${extension}`);
+		for (let n = 2; await this.app.vault.adapter.exists(path); n++) path = normalizePath(`${base} (${n}).${extension}`);
+		return path;
 	}
 
 	/** Why a claim has to be checked again: { retracted: [paper …], missing: true }, or null. */
@@ -373,10 +550,7 @@ class Store {
 		let { vault } = this.app;
 		await this.folder(Records.FOLDER);
 		let text = Records.note(record, options);
-		let base = `${Records.FOLDER}/${Records.fileName(record)}`;
-		let path = normalizePath(`${base}.md`);
-		for (let n = 2; await vault.adapter.exists(path); n++) path = normalizePath(`${base} (${n}).md`);
-		let file = await vault.create(path, text);
+		let file = await vault.create(await this.free(`${Records.FOLDER}/${Records.fileName(record)}`, "md"), text);
 		this.put(file, text);
 		this.link();
 		return file;
@@ -445,6 +619,156 @@ function readSelection(app, last) {
 		if (line.uri) Object.assign(found, { uri: line.uri, page: line.page });
 	}
 	return Object.assign(found, { file: view.file });
+}
+
+// ── Draft ───────────────────────────────────────────────────────────────
+
+/** 「@chen2024」; with braces when the key has characters that would end it. */
+const mention = key => (/^[\p{L}\p{N}_](?:[\p{L}\p{N}_]|[:.#$%&\-+?<>~/](?=[\p{L}\p{N}_]))*$/u.test(key) ? `@${key}` : `@{${key}}`);
+/** Ends with, or begins with, a character that needs no space beside it: Chinese, a bracket, a stop. */
+const closeEnd = /[\p{Script=Han}\u3000-\u303f\uff00-\uffef\s([{—“‘]$/u;
+const closeStart = /^[\p{Script=Han}\u3000-\u303f\uff00-\uffef\s)\]},.;:!?—”’]/u;
+
+/** 「[@chen2024, pp. 5, 9; @lee2022]」 from [{ citekey, page }]: a paper once, with all its pages. */
+function citation(sources) {
+	let papers = new Map();
+	for (let { citekey, page } of sources) papers.set(citekey, [...(papers.get(citekey) || []), ...(page ? [Records.flat(page).replace(/[[\];@]/g, "")] : [])]);
+	return `[${[...papers].map(([citekey, pages]) => {
+		pages = [...new Set(pages)];
+		return mention(citekey) + (pages.length ? `, ${pages.length > 1 || /\d\s*[-–,]\s*\d/.test(pages[0]) ? "pp." : "p."} ${pages.join(", ")}` : "");
+	}).join("; ")}]`;
+}
+
+/** A sentence with its citation before the full stop. */
+function cited(text, sources) {
+	if (!sources.length) return text;
+	let [, body, stop] = /^([\s\S]*?)([。．.!?！？]*)$/.exec(text);
+	return `${body}${closeEnd.test(body) ? "" : " "}${citation(sources)}${stop}`;
+}
+
+/**
+ * Where `text` goes in a draft, and with which spaces or line ends: { at, text, end }. At the cursor; but a cursor in
+ * the properties, or still at the very top, was never put anywhere, so there it is the end (above an empty heading
+ * for the references). A sentence doesn't become part of a heading, and nothing goes before the mark of a list, a quote
+ * or a table, or inside a citation: a second paper joins the first in its brackets, a sentence follows them.
+ */
+function spot(value, at, text, sentence) {
+	let top = (/^---\n(?:[\s\S]*?\n)?---[ \t]*(?:\n|$)/.exec(value) || [""])[0].length;
+	let body = value.slice(top);
+	let whole = (before, after) => ({ at, text: before + text + after, end: at + before.length + text.length });
+	if (at <= top + /^\s*/.exec(body)[0].length) {
+		let last = /(?:^|\n)(#{1,6}[ \t]+([^\n]+?)[ \t#]*)\s*$/.exec(body);
+		if (last && Word.REFERENCES.test(last[2])) {
+			at = top + last.index + last[0].indexOf("#");
+			return whole("", "\n\n");
+		}
+		if (!body.trim()) {
+			at = value.length;
+			return whole(value && !value.endsWith("\n") ? "\n" : "", "");
+		}
+		at = value.trimEnd().length;
+		return whole("\n\n", "");
+	}
+	let from = value.lastIndexOf("\n", at - 1) + 1;
+	let to = (value.indexOf("\n", at) + 1 || value.length + 1) - 1;
+	if (sentence && /^ {0,3}#{1,6}[ \t]/.test(value.slice(from, to))) {
+		at = to;
+		return whole("\n\n", "");
+	}
+	if (/^\s*(?:\||```|~~~)/.test(value.slice(from, to)) && !value.slice(from, at).trim()) {
+		// A table's first line must stay the first
+		while (from > top && /^\s*\|/.test(value.slice(value.lastIndexOf("\n", from - 2) + 1, from))) from = value.lastIndexOf("\n", from - 2) + 1;
+		at = from;
+		return whole("", "\n\n");
+	}
+	let [mark] = /^\s*(?:(?:[-*+]|\d+[.)]|>|#{1,6})[ \t]+(?:\[[ xX]\][ \t]+)?)*/.exec(value.slice(from, to));
+	at = Math.max(at, from + mark.length);
+	let inside = /(?<!\[)\[[^[\]]*@[^[\]]*$/.test(value.slice(from, at)) && /^[^[\]]*\]/.exec(value.slice(at, to));
+	if (inside) {
+		at += inside[0].length;
+		if (!sentence) {
+			at--;
+			let open = /[;；](\s*)$/.exec(value.slice(from, at));
+			if (!open) at = value.slice(0, at).trimEnd().length;
+			text = `${!open ? "; " : open[1] ? "" : " "}${text.slice(1, -1)}`;
+			return whole("", "");
+		}
+		at += /^[。．.!?！？]*/.exec(value.slice(at, to))[0].length;
+	}
+	let before = value.slice(from, at);
+	// Brackets typed for a citation, still empty
+	if (!sentence && text[0] === "[" && /(?<!\[)\[$/.test(before) && /^\](?!\])/.test(value.slice(at))) {
+		text = text.slice(1, -1);
+		return whole("", "");
+	}
+	return whole(!before || closeEnd.test(before) || closeStart.test(text) ? "" : " ", to === at || closeStart.test(value.slice(at)) || closeEnd.test(text) ? "" : " ");
+}
+
+/** The notes of the vault, the newest first: one of them becomes the draft. */
+class NotePicker extends FuzzySuggestModal {
+	constructor(app, notes, placeholder, done) {
+		super(app);
+		this.zotmaxNotes = notes;
+		this.zotmaxDone = done;
+		this.setPlaceholder(placeholder);
+	}
+
+	getItems() {
+		return this.zotmaxNotes;
+	}
+
+	getItemText(file) {
+		return file.path.replace(/\.md$/, "");
+	}
+
+	onChooseItem(file) {
+		this.zotmaxDone(file);
+	}
+}
+
+/** 「@」 in a draft: the papers to cite, by author, year, title or citekey. */
+class Citations extends EditorSuggest {
+	constructor(plugin) {
+		super(plugin.app);
+		this.zotmaxPlugin = plugin;
+	}
+
+	onTrigger(cursor, editor, file) {
+		let { data, store } = this.zotmaxPlugin;
+		if (!data.writing || !file || !store.drafts.some(d => d.file === file)) return null;
+		// After a letter or a digit it is an e-mail address
+		let found = /(?:^|[^\p{Script=Latin}\p{N}_.+\-@\\])@([^\s@;；,，。[\](){}]{0,40})$/u.exec(editor.getLine(cursor.line).slice(0, cursor.ch));
+		if (!found) return null;
+		return { start: { line: cursor.line, ch: cursor.ch - found[1].length - 1 }, end: cursor, query: found[1] };
+	}
+
+	getSuggestions({ query, file }) {
+		let { store, language } = this.zotmaxPlugin;
+		let draft = store.drafts.find(d => d.file === file);
+		let near = new Set(draft ? store.papersOf(draft.project, language).map(p => p.key) : []);
+		let wanted = query.toLowerCase();
+		let rows = [...store.papers.values()].map(p => ({ key: p.key, cite: store.cite({ source: p.key, paper: p.file.basename }), title: String(p.fm.title || ""), citekey: store.citekey(p.key), retracted: p.retracted }))
+			.filter(p => p.citekey && !/[\s{}]/.test(p.citekey) && `${p.cite} ${p.title} ${p.citekey}`.toLowerCase().includes(wanted));
+		return rows.sort((a, b) => near.has(b.key) - near.has(a.key) || a.cite.localeCompare(b.cite, language)).slice(0, LIMIT.suggest);
+	}
+
+	renderSuggestion(paper, el) {
+		let line = el.createDiv({ text: paper.cite });
+		if (paper.retracted) line.createEl("span", { cls: "zotmax-tag zotmax-suggest-tag", text: translate(this.zotmaxPlugin.language, "retracted", []) });
+		el.createDiv({ cls: "zotmax-suggest-title", text: paper.title });
+	}
+
+	selectSuggestion(paper) {
+		let { editor, start, end } = this.context;
+		// Inside brackets the key just written would be looked up again
+		this.close();
+		let line = editor.getLine(start.line);
+		// Already inside brackets: 「[見 @」
+		let inside = /\[[^\]]*$/.test(line.slice(0, start.ch));
+		let text = inside ? mention(paper.citekey) : `[${mention(paper.citekey)}]`;
+		editor.replaceRange(text, start, end);
+		editor.setCursor({ line: start.line, ch: start.ch + text.length });
+	}
 }
 
 // ── Panel ───────────────────────────────────────────────────────────────
@@ -537,8 +861,29 @@ class Panel {
 		return s;
 	}
 
+	/** ZotLit reads zotero://open/… in Obsidian itself; zotero://open-pdf/… always goes to Zotero. */
+	reader(uri) {
+		let { plugins } = this.app;
+		let zotlit = plugins && plugins.enabledPlugins && plugins.enabledPlugins.has && plugins.enabledPlugins.has("zotlit");
+		return this.plugin.data.writing && zotlit ? uri.replace(/^zotero:\/\/open-pdf\//, "zotero://open/") : uri;
+	}
+
+	/** Opens a PDF or a paper in Zotero; the PDF in Obsidian with ZotLit, which only looks at window.open, not at links. */
+	openLink(uri, event) {
+		let there = this.reader(uri);
+		if (there === uri) return void window.open(uri);
+		let mod = event && Keymap.isModEvent(event);
+		window.open(there, mod ? (mod === true ? "tab" : mod) : this.plugin.besideForPdf());
+	}
+
 	link(parent, uri, text) {
-		return this.el(parent, "a", "zotmax-link", text, { href: uri, "aria-label": this.t(isPdf(uri) ? "toPdf" : "toItem") });
+		let a = this.el(parent, "a", "zotmax-link", text, { href: this.reader(uri), "aria-label": this.t(isPdf(uri) ? "toPdf" : "toItem") });
+		a.addEventListener("click", (event) => {
+			if (this.reader(uri) === uri) return;
+			event.preventDefault();
+			this.openLink(uri, event);
+		});
+		return a;
 	}
 
 	/** A link to a note inside a line of text (a button would not wrap with it). */
@@ -586,7 +931,8 @@ class Panel {
 		});
 		let mod = event && Keymap.isModEvent(event);
 		if (there && !mod) return workspace.revealLeaf(there);
-		return workspace.getLeaf(mod || false).openFile(file, { active: true });
+		let leaf = (!mod && this.plugin.besideDraft()) || workspace.getLeaf(mod || false);
+		return leaf.openFile(file, { active: true });
 	}
 
 	// ── Pages
@@ -620,7 +966,10 @@ class Panel {
 	/** Everything on the home page that comes from the vault: only a change of it is worth a redraw. */
 	signature() {
 		let { store } = this;
-		return JSON.stringify([store.ready, this.plugin.language, [...store.projects.values()], store.newer.length,
+		let writing = this.plugin.data.writing && this.view && store.projects.has(this.view) && [
+			store.draftsOf(this.view).map(d => d.file.path), store.papersOf(this.view, this.plugin.language).map(p => [p.key, p.file.path, p.cite, p.title, p.citekey, p.retracted, store.reading(p.key)]),
+		];
+		return JSON.stringify([store.ready, this.plugin.language, [...store.projects.values()], store.newer.length, writing,
 			store.records.map(r => [r.id, r.file.path, r.project, r.time, r.text, r.steps, r.refs, r.reviewed, r.quote, r.page, this.store.cite(r), store.retracted(r), (r.copies || []).length])]);
 	}
 
@@ -642,7 +991,7 @@ class Panel {
 	goHome(status) {
 		this.status = status || null;
 		let { scroll, focus } = (!status && this.left) || { scroll: 0, focus: "" };
-		this.go(null, focus || "capture");
+		this.go(null, (status && status.focus) || focus || "capture");
 		this.root.scrollTop = scroll;
 	}
 
@@ -694,7 +1043,8 @@ class Panel {
 		if (this.status) {
 			let bar = this.el(root, "div", "zotmax-status", "", { role: "status" });
 			this.el(bar, "span", "", this.status.text);
-			if (this.status.action) this.button(bar, "zotmax-plain zotmax-link", this.status.action, this.status.run);
+			if (this.status.action) this.button(bar, "zotmax-plain zotmax-link", this.status.action, this.status.run, { "data-zotmax": "status" });
+			for (let note of this.status.notes || []) this.el(bar, "p", "zotmax-note", note);
 		}
 		for (let [key, draft] of Object.entries(this.plugin.local.drafts)) {
 			let what = Records.short(draft.text || this.t(TITLES[draft.type][draft.edit ? 1 : 0]), 40);
@@ -707,9 +1057,12 @@ class Panel {
 		}
 
 		let records = store.of(this.view);
+		let { writing } = this.plugin.data;
+		if (writing) this.draft();
 		this.steps(records);
 		this.claims(records);
 		this.evidence(records);
+		if (writing) this.papers();
 		this.ideas(records);
 		if (records.length) this.line(this.el(root, "div", "zotmax-foot"), "table", this.t("table"), () => this.plugin.openTable(), "table");
 	}
@@ -746,6 +1099,195 @@ class Panel {
 		}
 	}
 
+	// ── Writing
+
+	/** 「我的草稿」: the note being written, side by side with the papers, and the way to Word. */
+	draft() {
+		let { store, plugin } = this;
+		let box = this.section(this.t("draftHeading"));
+		let [current, ...others] = store.draftsOf(this.view);
+		if (!current) {
+			this.line(box, "plus", this.t("newDraft"), () => this.startDraft(this.view), "draft:new");
+			this.line(box, "file-input", this.t("useNote"), () => this.pickDraft(this.view), "draft:use");
+			return;
+		}
+		let row = this.el(box, "div", "zotmax-row");
+		let main = this.el(row, "div", "zotmax-main");
+		this.button(main, "zotmax-plain zotmax-text", current.file.basename, event => this.openFile(current.file, event), { "data-zotmax": "draft:open" });
+		if (current.project !== this.view) this.where(this.el(main, "div", "zotmax-meta"), current);
+		let options = event => this.menu(event, (add) => {
+			for (let d of others) {
+				add(this.t("otherDraft", d.file.basename), "file-text", async () => {
+					await plugin.openDraft(d.file);
+					this.draw();
+				});
+			}
+			add(this.t("newDraft"), "plus", () => this.startDraft(this.view));
+			add(this.t("useNote"), "file-input", () => this.pickDraft(this.view));
+		});
+		this.icon(row, "more-horizontal", this.t("options"), options, "draft:options");
+		row.addEventListener("contextmenu", options);
+		let foot = this.el(box, "div", "zotmax-buttons");
+		this.button(foot, "", this.t("workbench"), () => plugin.openWorkbench(this), { "data-zotmax": "draft:workbench" });
+		this.button(foot, "", this.t("word"), () => this.exportWord(current.file), { "data-zotmax": "draft:word" });
+	}
+
+	async startDraft(project, then) {
+		let file = await this.store.newDraft(project);
+		await this.chosen(file, then);
+	}
+
+	pickDraft(project, then) {
+		let { store } = this;
+		let notes = this.app.vault.getMarkdownFiles().filter((file) => {
+			let fm = (this.app.metadataCache.getFileCache(file) || {}).frontmatter || {};
+			return !fm.zotero_key && !fm.fulltext_of && !fm.zm_version && !file.path.startsWith(`${Records.FOLDER}/`) && !store.drafts.some(d => d.file === file && d.project === project);
+		}).sort((a, b) => b.stat.mtime - a.stat.mtime);
+		new NotePicker(this.app, notes, this.t("pickNote"), (file) => {
+			store.useAsDraft(file, project).then(() => this.chosen(file, then)).catch((e) => {
+				console.error("ZotMax", e);
+				new Notice(this.t("failedAction", e.message));
+			});
+		}).open();
+	}
+
+	async chosen(file, then) {
+		this.plugin.wrote(file);
+		if (this.page) this.goHome();
+		else this.draw();
+		if (then) await then(file);
+		else await this.plugin.openDraft(file);
+	}
+
+	/** Runs with the project's draft; without one, the student first says which note it is. */
+	async withDraft(project, run) {
+		let [current] = this.store.draftsOf(project);
+		if (current) return run(current.file);
+		this.go({ name: "draft", project, then: run }, "draft:new");
+	}
+
+	draftPage(page) {
+		this.submit = null;
+		this.header(this.t("chooseDraft"));
+		this.el(this.root, "p", "zotmax-note", this.t("chooseDraftHint"));
+		let foot = this.el(this.root, "div", "zotmax-actions");
+		this.button(foot, "mod-cta", this.t("newDraft"), () => this.startDraft(page.project, page.then), { "data-zotmax": "draft:new" });
+		this.button(foot, "", this.t("useNote"), () => this.pickDraft(page.project, page.then), { "data-zotmax": "draft:use" });
+	}
+
+	/** The evidence notes as sources of a citation; what can't be cited, or should be looked at, goes into `notes`. */
+	sources(records, notes) {
+		let { store } = this;
+		let names = found => [...new Set(found.map(r => store.cite(r) || Records.short(r.text, 30)))].join(this.plugin.language === "zh-TW" ? "、" : ", ");
+		let able = r => /^[^\s{}]+$/.test(store.citekey(r.source));
+		// A note by a newer ZotMax has a paper, only we can't read which
+		let alone = r => !r.source && !r.newer;
+		let loose = records.filter(alone);
+		if (loose.length) notes.push(this.t("notCited", names(loose)));
+		let unable = records.filter(r => !able(r) && !alone(r));
+		if (unable.length) notes.push(this.t("noKey", names(unable)));
+		let retracted = records.filter(r => store.retracted(r));
+		if (retracted.length) notes.push(this.t("citesRetracted", names(retracted)));
+		return records.filter(able).map(r => ({ citekey: store.citekey(r.source), page: r.page || (r.uri && Records.pageOf(r.uri)) || "" }));
+	}
+
+	/** 「放進草稿」: the student's own sentence with what it rests on; asPassage: the paper's words in quotation marks. */
+	insertRecord(r, asPassage) {
+		let { store } = this;
+		let notes = [];
+		let text;
+		if (r.type === "claim") {
+			let found = r.refs.map(ref => Object.assign({ role: ref.role }, store.source(ref.id))).filter(s => s.id || s.file);
+			if (found.length < r.refs.length) notes.push(this.t("checkMissing"));
+			let against = found.filter(s => s.role === "challenge" || s.role === "different");
+			text = cited(Records.own(r.text), this.sources(found.filter(s => !against.includes(s)), notes));
+			if (against.length) notes.push(this.t("leftOut", [...new Set(against.map(s => store.cite(s) || Records.short(s.text, 30)))].join(this.plugin.language === "zh-TW" ? "、" : ", ")));
+		}
+		else {
+			let sources = this.sources([r], notes);
+			let quote = asPassage && Records.quoted(Records.flat(r.quote));
+			text = quote ? cited(/\p{Script=Han}/u.test(quote) ? `「${quote}」` : `“${quote}”`, sources) : cited(Records.own(r.text), sources);
+		}
+		return this.withDraft(this.view, file => this.plugin.insert(file, text, true, notes));
+	}
+
+	insertCitation(paper) {
+		let notes = [];
+		let sources = this.sources([{ source: paper.key, paper: paper.cite, text: paper.title }], notes);
+		if (!sources.length) return void new Notice(notes.join("\n"), 10000);
+		return this.withDraft(this.view, file => this.plugin.insert(file, citation(sources), false, notes));
+	}
+
+	intoDraft(row, label, run, name) {
+		if (this.plugin.data.writing) this.icon(row, "text-cursor-input", label, run, name);
+	}
+
+	/** 「文獻」: the papers of the project, to read and to cite. */
+	papers() {
+		let { store } = this;
+		let all = store.papersOf(this.view, this.plugin.language);
+		let box = this.section(this.t("papers"), all.length);
+		// What was searched for in another project, or while there was a search box, hides nothing here
+		if (this.searched !== this.view || all.length <= LIMIT.paper) this.paperQuery = "";
+		this.searched = this.view;
+		if (!all.length) {
+			this.el(box, "p", "zotmax-muted", this.t(store.projects.get(this.view).kind === "zotero" ? "noPapersYet" : store.zotero.length ? "notLinked" : "connectFirst"));
+			return;
+		}
+		if (all.length > LIMIT.paper) {
+			let search = this.search(box, (value) => {
+				this.paperQuery = value;
+				fill();
+			}, "paper-search", this.t("searchPapers"));
+			search.value = this.paperQuery;
+		}
+		let results = this.el(box, "div");
+		let fill = () => {
+			results.replaceChildren();
+			let words = this.paperQuery.toLowerCase().split(/\s+/);
+			let hits = all.filter(p => words.every(w => `${p.cite} ${p.title} ${p.citekey}`.toLowerCase().includes(w)));
+			if (!hits.length) this.el(results, "p", "zotmax-muted", this.t("noPaperFound"));
+			let shown = this.open.paper ? hits : hits.slice(0, LIMIT.paper);
+			for (let p of shown) {
+				let row = this.el(results, "div", "zotmax-row zotmax-reading");
+				let main = this.el(row, "div", "zotmax-main");
+				this.button(main, "zotmax-plain zotmax-text", p.cite, event => this.openFile(p.file, event), { "data-zotmax": `read:${p.key}` });
+				this.el(main, "div", "zotmax-quote", p.title);
+				let line = this.el(main, "div", "zotmax-meta");
+				let uri = this.store.reading(p.key);
+				this.link(line, uri, this.t(isPdf(uri) ? "pdf" : "item"));
+				if (p.retracted) this.tag(line, this.t("retracted"));
+				this.intoDraft(row, this.t("citeIntoDraft", p.cite), () => this.insertCitation(p), `cite:${p.key}`);
+			}
+			if (hits.length > shown.length) {
+				this.line(results, "chevron-down", this.t("more", hits.length - shown.length), () => {
+					this.open.paper = true;
+					this.draw(`read:${hits[shown.length].key}`);
+				}, "more:paper");
+			}
+		};
+		fill();
+	}
+
+	async exportWord(file) {
+		let result = await this.plugin.exportWord(file);
+		if (!result) return this.goHome({ text: this.t("nothingToExport") });
+		let comma = this.plugin.language === "zh-TW" ? "、" : ", ";
+		let retracted = result.references.filter(r => (this.store.papers.get(r.key) || {}).retracted).map(r => this.store.cite({ source: r.key }));
+		let plain = result.references.filter(r => r.plain).length;
+		this.goHome({
+			text: this.t("exported", result.file.name), action: this.t("openWord"), focus: "status", run: () => this.plugin.openOutside(result.file),
+			notes: [
+				result.missing.length && this.t("wordMissing", result.missing.map(k => `@${k}`).join(comma)),
+				result.skipped.length && this.t("wordSkipped", result.skipped.join(comma)),
+				plain && this.t("wordPlain", plain),
+				retracted.length && this.t("citesRetracted", retracted.join(comma)),
+			].filter(Boolean),
+		});
+	}
+
+	// ── Rows
+
 	/** A row: the student's words (a click opens the note), what belongs under them, and the options at the right. */
 	record(box, r, text) {
 		let key = rowKey(text === undefined ? r : { record: r, text });
@@ -753,6 +1295,7 @@ class Panel {
 		let main = this.el(row, "div", "zotmax-main");
 		this.button(main, "zotmax-plain zotmax-text", text || r.text, event => this.openFile(r.file, event), { "data-zotmax": `open:${key}` });
 		let options = event => this.menu(event, (add, menu) => this.options(r, add, menu, text));
+		if (text === undefined && (r.type === "claim" || r.type === "evidence")) this.intoDraft(row, this.t("intoDraft"), () => this.insertRecord(r), `into:${key}`);
 		this.icon(row, "more-horizontal", this.t("options"), options, `options:${key}`);
 		row.addEventListener("contextmenu", options);
 		return main;
@@ -764,8 +1307,9 @@ class Panel {
 		let inside = step !== undefined && (r.type !== "next" || step !== r.text);
 		add(this.t("edit"), "pencil", () => (inside ? this.editStep(r, step) : this.edit(r)));
 		add(this.t("openNote"), "file-text", () => this.openFile(r.file));
-		if (r.uri) add(this.t(isPdf(r.uri) ? "toPdf" : "toItem"), "external-link", () => window.open(r.uri));
+		if (r.uri) add(this.t(isPdf(r.uri) ? "toPdf" : "toItem"), "external-link", () => this.openLink(r.uri));
 		if (paper) add(this.t("openPaper"), "book-open", () => this.openFile(paper.file));
+		if (this.plugin.data.writing && !inside && r.type === "evidence" && r.quote) add(this.t("quoteIntoDraft"), "text-quote", () => this.insertRecord(r, true));
 		for (let copy of r.copies || []) add(this.t("openCopy", copy.file.basename), "files", () => this.openFile(copy.file));
 		if (inside) return;
 		menu.addSeparator();
@@ -929,9 +1473,9 @@ class Panel {
 		fill();
 	}
 
-	search(box, changed, name) {
+	search(box, changed, name, label = this.t("search")) {
 		let wrap = this.el(box, "div", "search-input-container zotmax-search");
-		let input = this.el(wrap, "input", "", "", { type: "search", enterkeyhint: "search", spellcheck: "false", placeholder: this.t("search"), "aria-label": this.t("search"), "data-zotmax": name });
+		let input = this.el(wrap, "input", "", "", { type: "search", enterkeyhint: "search", spellcheck: "false", placeholder: label, "aria-label": label, "data-zotmax": name });
 		input.addEventListener("input", () => changed(input.value));
 		return input;
 	}
@@ -1363,6 +1907,15 @@ class Panel {
 					failed++;
 				}
 			}
+			for (let d of store.drafts.filter(d => d.project === page.key)) {
+				try {
+					await store.useAsDraft(d.file, select.value);
+				}
+				catch (e) {
+					console.error("ZotMax", d.file.path, e);
+					failed++;
+				}
+			}
 			if (failed) {
 				text.textContent = this.t("connectPart", rows.length - failed, failed);
 				return;
@@ -1460,6 +2013,12 @@ class Settings extends PluginSettingTab {
 				this.display();
 			});
 		});
+		new Setting(this.containerEl).setName(t("settingWriting")).setDesc(t("settingWritingHint")).addToggle((d) => {
+			d.setValue(plugin.data.writing).onChange(async (value) => {
+				await plugin.saveSettings({ writing: value });
+				plugin.speak();
+			});
+		});
 	}
 }
 
@@ -1469,16 +2028,21 @@ module.exports = class ZotMaxPlugin extends Plugin {
 	async onload() {
 		this.setData(await this.loadData());
 		let local = this.app.loadLocalStorage("zotmax");
-		this.local = Object.assign({ last: "", form: "", drafts: {} }, local && typeof local === "object" ? local : {});
+		// drafts: unsaved text of the forms; written: the papers' drafts opened last, the newest first
+		this.local = Object.assign({ last: "", form: "", drafts: {}, written: [] }, local && typeof local === "object" ? local : {});
 		this.store = new Store(this);
 		this.registerView(VIEW, leaf => new PanelView(leaf, this));
 		this.addSettingTab(new Settings(this.app, this));
+		this.registerEditorSuggest(new Citations(this));
 		this.ribbon = this.addRibbonIcon(ICON, "", () => this.openPanel());
 		this.speak();
 
 		let { workspace, vault, metadataCache } = this.app;
 		this.registerEvent(workspace.on("active-leaf-change", (leaf) => {
-			if (leaf && leaf.view instanceof MarkdownView) this.lastLeaf = leaf;
+			if (leaf && leaf.view instanceof MarkdownView) {
+				this.lastLeaf = leaf;
+				if (this.store.drafts.some(d => d.file === leaf.view.file)) this.wrote(leaf.view.file);
+			}
 			this.look();
 		}));
 		this.registerEvent(workspace.on("editor-menu", (menu) => {
@@ -1495,8 +2059,13 @@ module.exports = class ZotMaxPlugin extends Plugin {
 				this.indexed = true;
 				changed();
 			}));
-			for (let name of ["rename", "delete"]) this.registerEvent(vault.on(name, changed));
-			for (let name of ["create", "modify"]) this.registerEvent(vault.on(name, file => file.path === Records.PROJECTS && changed()));
+			this.registerEvent(vault.on("delete", changed));
+			this.registerEvent(vault.on("rename", (file, old) => {
+				let { written } = this.local;
+				if (written.includes(old)) this.setLocal({ written: written.map(p => (p === old ? file.path : p)) });
+				changed();
+			}));
+			for (let name of ["create", "modify"]) this.registerEvent(vault.on(name, file => [Records.PROJECTS, Records.REFERENCES].includes(file.path) && changed()));
 			// A note Obsidian can't index must not keep the panel waiting for ever
 			this.registerInterval(window.setTimeout(() => {
 				this.indexed = true;
@@ -1539,7 +2108,7 @@ module.exports = class ZotMaxPlugin extends Plugin {
 		this.lookTimer = window.setTimeout(() => this.panels().forEach(p => !p.page && p.showSelection()), 120);
 	}
 
-	// Settings that belong to the vault: the language and the projects made here
+	// Settings that belong to the vault: the language, the projects made here, whether the workbench is used
 
 	setData(data) {
 		data = data && typeof data === "object" ? data : {};
@@ -1547,6 +2116,7 @@ module.exports = class ZotMaxPlugin extends Plugin {
 			language: TEXT[data.language] ? data.language : "auto",
 			projects: (Array.isArray(data.projects) ? data.projects : []).filter(p => p && Records.PROJECT.test(p.key || "") && p.name)
 				.map(p => ({ key: p.key, name: Records.flat(p.name) })),
+			writing: data.writing !== false,
 		};
 		this.language = this.data.language === "auto" ? hostLanguage() : this.data.language;
 	}
@@ -1582,9 +2152,10 @@ module.exports = class ZotMaxPlugin extends Plugin {
 
 	/** The project to begin with: the last one, the newest record's, or the only one. Otherwise the student chooses. */
 	startProject() {
-		let { projects, records } = this.store;
+		let { projects, records, drafts } = this.store;
 		if (projects.has(this.local.last)) return this.local.last;
 		if (records.length) return records[0].project;
+		if (drafts.length) return drafts[0].project;
 		return projects.size === 1 ? [...projects.keys()][0] : "";
 	}
 
@@ -1607,6 +2178,179 @@ module.exports = class ZotMaxPlugin extends Plugin {
 		this.setLocal({});
 	}
 
+	// Writing
+
+	wrote(file) {
+		if (this.local.written[0] === file.path) return;
+		this.setLocal({ written: [file.path, ...this.local.written.filter(p => p !== file.path)].slice(0, 20) });
+		for (let panel of this.panels()) panel.update();
+	}
+
+	/** The tabs of the main area and of other windows, the one the student was in last before the rest; not the sidebars. */
+	tabs() {
+		let { workspace } = this.app;
+		let found = [];
+		workspace.iterateAllLeaves((leaf) => {
+			if (![workspace.leftSplit, workspace.rightSplit].includes(leaf.getRoot())) found.push(leaf);
+		});
+		return found.sort((a, b) => (b === this.lastLeaf) - (a === this.lastLeaf));
+	}
+
+	/** The first tab whose note passes the test; also one Obsidian hasn't loaded yet. */
+	leafWith(test) {
+		return this.tabs().find((leaf) => {
+			let path = (leaf.view && leaf.view.file && leaf.view.file.path) || ((leaf.getViewState().state || {}).file);
+			let file = path && this.app.vault.getAbstractFileByPath(path);
+			return file instanceof TFile && test(file);
+		}) || null;
+	}
+
+	/** The draft the student is in, if any; the panel then shows its project. */
+	followDraft(panel) {
+		let file = this.lastLeaf && this.lastLeaf.view && this.lastLeaf.view.file;
+		let draft = this.store.drafts.find(d => d.file === file);
+		if (draft && !(panel.view && this.store.draftsOf(panel.view).some(d => d.file === file))) panel.show(draft.project);
+		return draft ? file : null;
+	}
+
+	isDraft(file) {
+		return this.store.drafts.some(d => d.file === file);
+	}
+
+	isPaper(file) {
+		return [...this.store.papers.values()].some(p => p.file === file);
+	}
+
+	/** Where a note opens while the draft was used last: a tab beside it, so that it never takes the draft's place. */
+	besideDraft() {
+		let { workspace } = this.app;
+		let recent = workspace.getMostRecentLeaf();
+		if (!this.data.writing || !recent || !(recent.view instanceof MarkdownView) || !this.isDraft(recent.view.file)) return null;
+		return this.leafWith(file => this.isPaper(file)) || workspace.createLeafBySplit(recent, "vertical", true);
+	}
+
+	/**
+	 * Readies the place for a PDF that ZotLit opens, and returns the target for window.open. ZotLit opens it in the active
+	 * tab, which would take the draft's place: a PDF that is open makes room, otherwise a new tab beside the literature note.
+	 */
+	besideForPdf() {
+		let { workspace } = this.app;
+		let pdf = this.tabs().find(leaf => leaf.view.getViewType() === "pdf");
+		let leaf = pdf || this.leafWith(file => this.isPaper(file));
+		if (leaf) workspace.setActiveLeaf(leaf);
+		if (pdf) return "";
+		let recent = workspace.getMostRecentLeaf();
+		return !leaf && recent && recent.view instanceof MarkdownView && this.isDraft(recent.view.file) ? "split" : "tab";
+	}
+
+	/** Says what the panel asks for: a project chosen, or the first one named. */
+	noProject() {
+		new Notice(this.t(this.store.projects.size ? "needProjectFirst" : "nameTitle"));
+	}
+
+	/** A pane with a note, a PDF, a canvas …: opened beside, not replaced. */
+	inUse(leaf) {
+		return !!leaf && leaf.view.getViewType() !== "empty";
+	}
+
+	/** Shows a draft, ready to be written in. Returns its tab. */
+	async openDraft(file, leaf) {
+		let { workspace } = this.app;
+		leaf = leaf || this.leafWith(f => f === file);
+		if (!leaf) {
+			let recent = workspace.getMostRecentLeaf();
+			leaf = this.leafWith(f => this.isDraft(f)) || (this.inUse(recent) ? workspace.createLeafBySplit(recent, "vertical") : workspace.getLeaf(false));
+		}
+		if (leaf.loadIfDeferred) await leaf.loadIfDeferred();
+		let open = leaf.view instanceof MarkdownView && leaf.view.file === file;
+		// Reading view has no cursor. Live preview or source mode: whichever the student has
+		if (!open || leaf.view.getMode() !== "source") await leaf.setViewState({ type: "markdown", active: true, state: Object.assign({}, open && leaf.getViewState().state, { file: file.path, mode: "source" }) });
+		await workspace.revealLeaf(leaf);
+		workspace.setActiveLeaf(leaf, { focus: true });
+		this.wrote(file);
+		return leaf;
+	}
+
+	/** Literature note | draft | panel. What is open already is used; the list of files at the left makes room. */
+	async openWorkbench(panel) {
+		let { workspace } = this.app;
+		let project = panel.view;
+		if (!project) return void this.noProject();
+		await panel.withDraft(project, async (file) => {
+			let draft = this.leafWith(f => f === file) || this.leafWith(f => this.isDraft(f));
+			let paper = this.leafWith(f => this.isPaper(f));
+			if (!paper) {
+				let { records } = this.store;
+				let key = (records.find(r => r.type === "evidence" && this.store.papers.has(r.source) && Records.family(project, [...this.store.projects.values()]).has(r.project)) || {}).source;
+				let note = this.store.papers.get(key) || this.store.papersOf(project, this.language)[0];
+				if (note) {
+					if (draft) paper = workspace.createLeafBySplit(draft, "vertical", true);
+					else paper = workspace.getLeaf(this.inUse(workspace.getMostRecentLeaf()) ? "tab" : false);
+					// To read: the note as it looks, without its markers and properties in edit mode
+					await paper.openFile(note.file, { active: false, state: { mode: "preview" } });
+				}
+			}
+			if (paper && !draft) draft = workspace.createLeafBySplit(paper, "vertical");
+			// Two tabs of one pane don't show side by side. The paper moves: the draft has a cursor, and steps to undo
+			else if (paper && draft.parent === paper.parent) {
+				let beside = workspace.createLeafBySplit(draft, "vertical", true);
+				await beside.setViewState(Object.assign(paper.getViewState(), { active: false }), paper.getEphemeralState());
+				paper.detach();
+				paper = beside;
+			}
+			if (workspace.leftSplit && !workspace.leftSplit.collapsed) workspace.leftSplit.collapse();
+			if (paper) await workspace.revealLeaf(paper);
+			await this.openPanel();
+			await this.openDraft(file, draft);
+		});
+	}
+
+	/** Puts text into a draft at its cursor, and the student there with it. */
+	async insert(file, text, sentence, notes = []) {
+		let { view } = await this.openDraft(file);
+		let { editor } = view;
+		let place = spot(editor.getValue(), editor.posToOffset(editor.getCursor()), text, sentence);
+		editor.replaceRange(place.text, editor.offsetToPos(place.at));
+		let end = editor.offsetToPos(place.end);
+		editor.setCursor(end);
+		editor.scrollIntoView({ from: end, to: end }, true);
+		editor.focus();
+		if (notes.length) new Notice(notes.join("\n"), 12000);
+	}
+
+	/** Writes a draft as a .docx beside it: { file, references, missing, skipped }, or null for an empty one. */
+	async exportWord(file) {
+		let { vault, metadataCache } = this.app;
+		let leaf = this.leafWith(f => f === file);
+		// Obsidian saves two seconds after the last key
+		let markdown = leaf && leaf.view instanceof MarkdownView && leaf.view.file === file ? leaf.view.getViewData() : await vault.read(file);
+		if (!Word.blocks(markdown).blocks.length) return null;
+		await this.store.refresh();
+		let pictures = new Map();
+		for (let name of Word.images(markdown)) {
+			let found = metadataCache.getFirstLinkpathDest(name, file.path);
+			if (found) pictures.set(name, new Uint8Array(await vault.readBinary(found)));
+		}
+		let built = Word.build({
+			markdown, pictures, find: key => this.store.find(key), lang: this.language, style: this.store.style, title: file.basename,
+			joinLines: !!(vault.getConfig && vault.getConfig("strictLineBreaks")),
+		});
+		let now = new Date();
+		let day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, "0")).join("-");
+		let path = await this.store.free(file.path.replace(/\.md$/, ` ${day}`), "docx");
+		let { buffer, byteOffset, byteLength } = built.data;
+		return Object.assign(built, { file: await vault.createBinary(path, buffer.slice(byteOffset, byteOffset + byteLength)) });
+	}
+
+	async openOutside(file) {
+		if (typeof this.app.openWithDefaultApp === "function") await this.app.openWithDefaultApp(file.path);
+		else new Notice(this.t("openElsewhere", file.path), 10000);
+	}
+
+	t(key, ...values) {
+		return translate(this.language, key, values);
+	}
+
 	// The panel
 
 	/** Commands, the ribbon and open panels in the language now chosen. */
@@ -1617,6 +2361,18 @@ module.exports = class ZotMaxPlugin extends Plugin {
 		this.addCommand({ id: "capture", name: t("capture"), callback: () => this.openPanel(panel => panel.capture()) });
 		this.addCommand({ id: "claim", name: t("addClaim"), callback: () => this.openPanel(panel => panel.form({ type: "claim" })) });
 		this.addCommand({ id: "next", name: t("addNext"), callback: () => this.openPanel(panel => panel.form({ type: "next" })) });
+		// Not in the list of commands while the workbench is switched off
+		let writing = (id, name, run) => this.addCommand({ id, name: t(name), checkCallback: checking => this.data.writing && (checking || void this.openPanel(run) || true) });
+		writing("workbench", "workbench", (panel) => {
+			this.followDraft(panel);
+			return this.openWorkbench(panel);
+		});
+		writing("word", "wordCommand", (panel) => {
+			let here = this.followDraft(panel);
+			if (here) return panel.exportWord(here);
+			if (!panel.view) return void this.noProject();
+			return panel.withDraft(panel.view, file => panel.exportWord(file));
+		});
 		this.ribbon.setAttribute("aria-label", t("openPanel"));
 		for (let leaf of this.app.workspace.getLeavesOfType(VIEW)) if (leaf.updateHeader) leaf.updateHeader();
 		for (let panel of this.panels()) panel.draw();
@@ -1637,8 +2393,17 @@ module.exports = class ZotMaxPlugin extends Plugin {
 		await workspace.revealLeaf(leaf);
 		let panel = leaf.view && leaf.view.zotmaxPanel;
 		if (!panel || !run) return;
-		if (this.store.ready) run(panel);
-		else (this.waiting = this.waiting || []).push(() => run(panel));
+		let go = async () => {
+			try {
+				await run(panel);
+			}
+			catch (e) {
+				console.error("ZotMax", e);
+				new Notice(this.t("failedAction", e.message));
+			}
+		};
+		if (this.store.ready) await go();
+		else (this.waiting = this.waiting || []).push(go);
 	}
 
 	/** The table over all evidence notes and claims: made when first asked for, then the student's to change. */
