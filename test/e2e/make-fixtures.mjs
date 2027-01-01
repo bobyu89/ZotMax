@@ -2,7 +2,7 @@
 //   text.pdf — one page with a real text layer (Helvetica), about 2,500 characters
 //   scan.pdf — one page with only an image, like a scan without OCR
 // Usage: node test/e2e/make-fixtures.mjs <dir>
-import { mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 function buildPDF(objects) {
@@ -84,4 +84,6 @@ if (!dir) {
 mkdirSync(dir, { recursive: true });
 writeFileSync(join(dir, "text.pdf"), textPDF());
 writeFileSync(join(dir, "scan.pdf"), scanPDF());
-console.log(`wrote text.pdf and scan.pdf to ${dir}`);
+// The Word file of a draft is made in Obsidian (obsidian/word.cjs); the harness makes one and gives it to Zotero
+copyFileSync(new URL("../../obsidian/word.cjs", import.meta.url), join(dir, "word.js"));
+console.log(`wrote text.pdf, scan.pdf and word.js to ${dir}`);

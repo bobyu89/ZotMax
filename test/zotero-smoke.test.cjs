@@ -148,8 +148,8 @@ function makeEnv({ prefs, fetch, logins = [], confirm = () => true, timers }) {
 		},
 		Item: function (type) { return new MockItem(type); },
 		Libraries: {
-			get: () => ({ libraryType: "user", name: "My Library" }),
-			getAll: () => [{ libraryID: 1, libraryType: "user", name: "My Library" }],
+			get: () => ({ libraryType: "user", name: "My Library", waitForDataLoad: async () => {} }),
+			getAll: () => [{ libraryID: 1, libraryType: "user", name: "My Library", waitForDataLoad: async () => {} }],
 		},
 		Utilities: {
 			Item: {

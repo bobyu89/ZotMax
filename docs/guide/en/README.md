@@ -29,6 +29,7 @@ Every page starts with the main point. Then it tells you where the commands are,
 ## More
 
 - [Evidence notes and claims](evidence-notes.md): save a highlight as an evidence note, my next step, the optional Obsidian plugin, where the files are
+- [Writing workbench](workbench.md): your notes, your draft and your claims side by side in Obsidian, citations with one click, export to Word
 - [Practice exercise: for teachers](classroom.md): a 50-minute plan, the class folder, what happens to the answers
 - [FAQ, privacy and costs](faq.md): troubleshooting, what is sent to an AI and when, what it costs, how to report a problem
 - [Sync your notes with GitHub](sync-github.md): one notes folder on two computers

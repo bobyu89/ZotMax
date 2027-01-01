@@ -278,7 +278,7 @@ While the file can't be read, both computers show “ZotMax: automatic updates p
 | Made by ZotMax: the part of a literature note between `%% zotero-bridge:start %%` and `%% zotero-bridge:end %%`, the research dashboard, the home page, topic pages | Keep either one (**Keep theirs** is the least work). Then, on the computer that does the automatic updates, sync the paper again, or press “Update Home and Topic Pages” on the project page (Quick Commands: Update Research Dashboard). ZotMax writes the right content again |
 | Written by you: “✍️ My notes”, text outside that part, your own notes | **Keep both**, then edit the two into one |
 | Evidence notes, claims and next steps in `ZotMax/Records/` | You wrote these. Read both versions and keep the right sentence. Keep only one set of the properties at the top that start with `zm_` |
-| `ZotMax/projects.json` | Keep either one; ZotMax writes it again |
+| `ZotMax/projects.json`, `ZotMax/references.json` | Keep either one; ZotMax writes it again |
 | `.zotmax/auto-writer.json` | Keep either one. Or leave it and press **Let this computer do it** on the computer that should do the automatic updates; ZotMax then writes the file again |
 
 **How to avoid conflicts**: when you start, let Obsidian Git download first (open Obsidian and wait for Pull on startup), then write. When you stop, run **Git: Commit-and-sync**. Don't change the same note on both computers at the same time.

@@ -102,8 +102,8 @@ function makeEnv({ prefs = {}, home }) {
 			getAll: async (libraryID, onlyTopLevel) => [...items.values()].filter(i => !i.deleted && (!onlyTopLevel || !i.parentID)),
 		},
 		Libraries: {
-			get: () => ({ libraryType: "user", name: "My Library" }),
-			getAll: () => [{ libraryID: 1, libraryType: "user", name: "My Library" }],
+			get: () => ({ libraryType: "user", name: "My Library", waitForDataLoad: async () => {} }),
+			getAll: () => [{ libraryID: 1, libraryType: "user", name: "My Library", waitForDataLoad: async () => {} }],
 		},
 		Groups: { getGroupIDFromLibraryID: () => null },
 		Collections: { get: ids => (Array.isArray(ids) ? [] : null), getByParent: () => [] },

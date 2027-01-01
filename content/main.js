@@ -1834,8 +1834,11 @@
 			let news = !action.silent && !action.quiet && takeStyleNews();
 			if (news) notify("ZotMax", news);
 		}
-		// The collections for the ZotMax plugin in Obsidian (companion.js): not waited for; never throws
-		if (ok && settings.vaultPath && !folderGated && action.targets.has("obsidian")) ZB.companion.shareProjects(settings);
+		// The collections and references for the ZotMax plugin in Obsidian (companion.js): not waited for; never throws
+		if (ok && settings.vaultPath && !folderGated && action.targets.has("obsidian")) {
+			ZB.companion.shareProjects(settings);
+			ZB.companion.shareReferences(settings);
+		}
 		// 研究儀表板 after manual runs (dashboard.js); must never fail the sync
 		if (ok && !action.silent) {
 			try {

@@ -102,15 +102,15 @@ function zip(entries) {
 
 /**
  * The ZotMax plugin for Obsidian: [{ name, data }]. main.js is obsidian/plugin.cjs with the record format the
- * Zotero add-on uses (content/records.js) in front of it; it has the add-on's version, so ZotMax in Zotero can
+ * Zotero add-on uses (content/records.js) and the Word export (obsidian/word.cjs) in front of it; it has the add-on's version, so ZotMax in Zotero can
  * tell whether the copy in a vault is older.
  */
 export function companionFiles() {
 	const read = path => readFileSync(join(root, path), "utf8");
 	const { version } = JSON.parse(read("manifest.json"));
-	const main = "/* ZotMax for Obsidian. Built by scripts/build.mjs from content/records.js and obsidian/plugin.cjs. */\n"
-		+ "const Records = (() => { const module = { exports: {} };\n" + read("content/records.js")
-		+ "\nreturn module.exports; })();\n" + read("obsidian/plugin.cjs");
+	const main = "/* ZotMax for Obsidian. Built by scripts/build.mjs from content/records.js, obsidian/word.cjs and obsidian/plugin.cjs. */\n"
+		+ [["Records", "content/records.js"], ["Word", "obsidian/word.cjs"]].map(([name, path]) => `const ${name} = (() => { const module = { exports: {} };\n${read(path)}\nreturn module.exports; })();\n`).join("")
+		+ read("obsidian/plugin.cjs");
 	const manifest = Object.assign(JSON.parse(read("obsidian/manifest.json")), { version });
 	return [
 		{ name: "main.js", data: Buffer.from(main, "utf8") },

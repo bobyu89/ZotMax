@@ -143,6 +143,13 @@
 		return STYLES.map(s => ({ title: s.title, id: s.id, installed: !!installed(s) }));
 	}
 
+	/** The id of the style a Word file should start with: ours when it is installed, else the APA that comes with Zotero. */
+	async function forDocument() {
+		await ready();
+		let style = [preferred(punctuationPref()), ...STYLES].find(installed);
+		return style ? style.id : "http://www.zotero.org/styles/apa";
+	}
+
 	function punctuationPref() {
 		try {
 			return Zotero.Prefs.get("extensions.zotero-bridge.apaZh.style", true) || "thesis";
@@ -160,5 +167,5 @@
 		return results;
 	}
 
-	return { STYLES, styleInfo, isNewer, preferred, describe, init, install, refreshInstalled, status, runFromMenu };
+	return { STYLES, styleInfo, isNewer, preferred, describe, init, install, refreshInstalled, status, forDocument, runFromMenu };
 });

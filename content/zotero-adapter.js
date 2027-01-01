@@ -129,6 +129,47 @@
 		}
 	}
 
+	/** The fields a reference is made of. */
+	function referenceFields(item) {
+		return {
+			itemType: item.itemType,
+			title: safeField(item, "title"),
+			creators: item.getCreatorsJSON(),
+			date: safeField(item, "date"),
+			year: safeField(item, "year"),
+			publication: safeField(item, "publicationTitle"),
+			volume: safeField(item, "volume"),
+			issue: safeField(item, "issue"),
+			pages: safeField(item, "pages"),
+			publisher: safeField(item, "publisher"),
+			doi: safeField(item, "DOI"),
+			// PMID: … for the search links (search-links.js)
+			extra: safeField(item, "extra"),
+			url: safeField(item, "url"),
+			language: safeField(item, "language"),
+		};
+	}
+
+	/** Zotero's HTML of one reference as Markdown: *italics*, everything else as it reads. */
+	function referenceMarkdown(html) {
+		let entities = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0" };
+		return String(html || "").split(/(<\/?(?:i|em)>)/i).map((part, i) => (i % 2 ? "*" : part.replace(/<[^>]*>/g, "")
+			.replace(/&(?:#(\d+)|#x([0-9a-f]+)|(\w+));/gi, (all, d, h, name) => (d || h ? String.fromCodePoint(d ? Number(d) : parseInt(h, 16)) : entities[name] || all))
+			.replace(/[\\`*_{}[\]<>#|~=$%@^]/g, "\\$&"))).join("").replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
+	}
+
+	/** A function item → its line of the reference list (APA 7) in Markdown, for many items in a row; null when Zotero isn't ready. */
+	async function referenceWriter() {
+		if (!(await stylesReady())) return null;
+		let style = Zotero.Styles.get("http://www.zotero.org/styles/apa");
+		let engine = style && style.getCiteProc("en-US", "html");
+		return (item) => {
+			let data = referenceFields(item);
+			if (chineseAPA(item, data)) return data.apaMarkdown;
+			return engine ? referenceMarkdown(Zotero.Cite.makeFormattedBibliographyOrCitationList(engine, [item], "html")) : "";
+		};
+	}
+
 	function isAINote(note) {
 		return note.getTags().some(t => t.tag === AI_NOTE_TAG);
 	}
@@ -271,22 +312,8 @@
 			libraryPath: lib.path,
 			libraryRouteID: lib.routeID,
 			libraryName: lib.name,
-			itemType: item.itemType,
-			title: safeField(item, "title"),
+			...referenceFields(item),
 			shortTitle: safeField(item, "shortTitle"),
-			creators: item.getCreatorsJSON(),
-			date: safeField(item, "date"),
-			year: safeField(item, "year"),
-			publication: safeField(item, "publicationTitle"),
-			volume: safeField(item, "volume"),
-			issue: safeField(item, "issue"),
-			pages: safeField(item, "pages"),
-			publisher: safeField(item, "publisher"),
-			doi: safeField(item, "DOI"),
-			// PMID: … for the search links (search-links.js)
-			extra: safeField(item, "extra"),
-			url: safeField(item, "url"),
-			language: safeField(item, "language"),
 			abstract: safeField(item, "abstractNote"),
 			citationKey: citationKey(item),
 			tags: item.getTags().map(t => t.tag).filter(t => t !== AI_NOTE_TAG && t !== AI_HISTORY_TAG),
@@ -412,7 +439,7 @@
 	}
 
 	ZB.adapter = {
-		stylesWait, AI_NOTE_TAG, AI_HISTORY_TAG, APPRAISAL_TAG, libraryInfo, zoteroKeyFor, collectionPath, toRegularItems, extractItemData, paneData, attachmentRecord, citationKey,
+		stylesWait, AI_NOTE_TAG, AI_HISTORY_TAG, APPRAISAL_TAG, libraryInfo, zoteroKeyFor, collectionPath, toRegularItems, extractItemData, paneData, attachmentRecord, citationKey, referenceMarkdown, referenceWriter,
 		saveAINote, getAINote, isAINote, isAIHistoryNote, itemsInCollection, listLibraries,
 	};
 })(this);
