@@ -125,7 +125,7 @@ test("only an Obsidian vault gets the button: no row for a plain folder, a line 
 	assert.deepEqual(plain(env.C.describe(null)), { button: "", line: "" });
 });
 
-test("install: the three files, nothing else of Obsidian's; then up to date; a second press writes nothing", async (t) => {
+test("install: the three files, switched on beside the others, nothing else of Obsidian's; then up to date; a second press writes nothing", async (t) => {
 	let env = await setup(t, { libraries: LIBRARIES() });
 	let enabled = env.put(".obsidian/community-plugins.json", "[\"other\"]");
 	let data = env.put(".obsidian/plugins/zotmax/data.json", "{\"language\":\"en\"}");
@@ -135,12 +135,14 @@ test("install: the three files, nothing else of Obsidian's; then up to date; a s
 	let before = await env.C.install(env.settings);
 	assert.equal(before.state, "install");
 	assert.deepEqual(env.writes, [
-		".obsidian/plugins/zotmax/main.js", ".obsidian/plugins/zotmax/styles.css", ".obsidian/plugins/zotmax/manifest.json", "ZotMax/projects.json",
+		".obsidian/plugins/zotmax/main.js", ".obsidian/plugins/zotmax/styles.css", ".obsidian/plugins/zotmax/manifest.json",
+		".obsidian/community-plugins.json", "ZotMax/projects.json",
 	]);
 	for (let [name, text] of env.bundle) assert.equal(fs.readFileSync(path.join(env.dir, name), "utf8"), text);
-	assert.equal(fs.readFileSync(enabled, "utf8"), "[\"other\"]");
+	assert.equal(fs.readFileSync(enabled, "utf8"), "[\n  \"other\",\n  \"zotmax\"\n]", "as Obsidian writes it");
 	assert.equal(fs.readFileSync(data, "utf8"), "{\"language\":\"en\"}");
-	assert.match(env.C.describeDone(before), /^已放進 Obsidian。關掉 Obsidian 再打開，到 設定 → 第三方外掛程式 打開「ZotMax」/);
+	assert.equal(before.enabled, true);
+	assert.match(env.C.describeDone(before), /^已放進 Obsidian。關掉 Obsidian 再打開。它問信不信任作者時，按「信任作者並啟用外掛程式」，再關掉它多開的設定視窗，右邊就會出現「證據與主張」。/);
 	let now = await env.C.status(env.settings);
 	assert.equal(now.state, "current");
 	assert.deepEqual(plain(env.C.describe(now)), { button: "", line: `Obsidian 外掛已是最新版（${version}）` });
@@ -148,6 +150,45 @@ test("install: the three files, nothing else of Obsidian's; then up to date; a s
 	assert.equal((await env.C.install(env.settings)).state, "current");
 	assert.deepEqual(env.writes, []);
 	assert.deepEqual(env.errors, []);
+});
+
+test("switched on: a new list, one that has it already, one that can't be read or written", async (t) => {
+	assert.equal(companion.enabledText(null), "[\n  \"zotmax\"\n]");
+	assert.equal(companion.enabledText("[]"), "[\n  \"zotmax\"\n]");
+	assert.equal(companion.enabledText("\ufeff[\"zotmax\",\"a\"]"), "");
+	for (let bad of ["", "{", "{}", "null", "\"zotmax\"", "[1]", "<<<<<<< HEAD"]) assert.equal(companion.enabledText(bad), null, bad);
+
+	let env = await setup(t);
+	let list = path.join(env.vault, ".obsidian", "community-plugins.json");
+	// Damaged: the student's file stays, the plugin is there, and the message says where the switch is
+	env.put(".obsidian/community-plugins.json", "<<<<<<< HEAD");
+	let before = await env.C.install(env.settings);
+	assert.equal(before.enabled, false);
+	assert.match(env.C.describeDone(before), /到 設定 → 第三方外掛程式 打開「ZotMax」/);
+	assert.equal(fs.readFileSync(list, "utf8"), "<<<<<<< HEAD");
+	assert.equal((await env.C.status(env.settings)).state, "current");
+	assert.deepEqual(env.errors, []);
+
+	let full = await setup(t);
+	full.fail.add("community-plugins.json");
+	before = await full.C.install(full.settings);
+	assert.equal(before.enabled, false);
+	assert.equal((await full.C.status(full.settings)).state, "current", "the plugin itself is in");
+	assert.equal(full.errors.length, 1);
+});
+
+test("turned off in Obsidian it stays off: an update and a repair leave the list alone", async (t) => {
+	let env = await setup(t, { version: "1.10.0" });
+	let list = env.put(".obsidian/community-plugins.json", "[]");
+	env.put(".obsidian/plugins/zotmax/main.js", "old");
+	env.put(".obsidian/plugins/zotmax/manifest.json", "{\"version\":\"1.4.0\"}");
+	assert.equal((await env.C.install(env.settings)).state, "update");
+	assert.equal(fs.readFileSync(list, "utf8"), "[]");
+	fs.rmSync(path.join(env.dir, "main.js"));
+	let before = await env.C.install(env.settings);
+	assert.equal(before.state, "install");
+	assert.equal(before.enabled, false);
+	assert.equal(fs.readFileSync(list, "utf8"), "[]");
 });
 
 test("an older copy (say, from the class folder) is offered as an update; a newer one is left alone", async (t) => {

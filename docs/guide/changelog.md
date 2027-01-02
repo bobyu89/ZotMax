@@ -4,6 +4,14 @@
 
 每一版的下載和完整說明在 [GitHub Releases](https://github.com/bobyu89/ZotMax/releases)。這一頁整理使用上會注意到的改變，和升級時開關怎麼設定。
 
+## 1.6.1
+
+**裝 Obsidian 外掛少兩步**。以前裝好要自己到 Obsidian 的設定裡找到 ZotMax、把開關打開。現在按 **安裝 Obsidian 外掛**，重開 Obsidian，按 **信任作者並啟用外掛程式**，右邊就會出現「證據與主張」。
+
+- 第一次安裝時，ZotMax 會把自己加進 Obsidian 的「已啟用外掛」清單。清單裡的其他外掛不動。要不要信任這個資料夾、要不要離開受限模式，還是由你在 Obsidian 決定。
+- 已經裝過的人：更新不會改這份清單，你關掉的外掛不會被打開。更新後第一次打開 Obsidian，面板可能會自己出現一次，關掉就不會再跳出來。
+- [圖解課](https://bobyu89.github.io/ZotMax/lessons.html?lang=zh#workbench)也跟著少一步。
+
 ## 1.6.0
 
 **在 Obsidian 讀、寫、引用，再匯出成 Word**。這一版是給選用的 Obsidian 外掛加上[寫作工作台](workbench.md)。沒裝外掛的人，用起來和 1.5.2 一樣；你的設定、選單、筆記和 key 都不動。

@@ -2035,6 +2035,8 @@ module.exports = class ZotMaxPlugin extends Plugin {
 	async onload() {
 		this.setData(await this.loadData());
 		let local = this.app.loadLocalStorage("zotmax");
+		// The first time on this computer. Zotero's install switches the plugin on, so nobody has pressed anything here
+		this.first = !local;
 		// drafts: unsaved text of the forms; written: the papers' drafts opened last, the newest first
 		this.local = Object.assign({ last: "", form: "", drafts: {}, written: [] }, local && typeof local === "object" ? local : {});
 		this.store = new Store(this);
@@ -2079,12 +2081,16 @@ module.exports = class ZotMaxPlugin extends Plugin {
 				changed();
 			}, 10000));
 			this.refresh();
+			// Shown once, so that the student sees where it is; closed, it stays closed
+			if (!this.first) return;
+			this.setLocal({});
+			this.openPanel();
 		});
 	}
 
 	/** Turned on by hand just now: show where it is. */
 	onUserEnable() {
-		this.app.workspace.onLayoutReady(() => this.openPanel());
+		if (!this.first) this.app.workspace.onLayoutReady(() => this.openPanel());
 	}
 
 	onunload() {

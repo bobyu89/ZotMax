@@ -1234,6 +1234,33 @@ const TESTS = [
 		},
 	},
 	{
+		name: "「安裝 Obsidian 外掛」: the three files from the add-on, switched on beside the other plugins on the first time only",
+		needs: ["sync to Obsidian writes notes, frontmatter, .base and Chinese APA (ZB.main.run, ai: none)"],
+		async fn(d) {
+			let ZB = zb();
+			let vault = PathUtils.join(workDir, "first-install");
+			let list = PathUtils.join(vault, ".obsidian", "community-plugins.json");
+			let folder = PathUtils.join(vault, ".obsidian", "plugins", "zotmax");
+			await IOUtils.makeDirectory(PathUtils.join(vault, ".obsidian"), { createAncestors: true, ignoreExisting: true });
+			await IOUtils.writeUTF8(list, '["other"]');
+			let settings = Object.assign({}, ZB.main.vaultSettings(), { vaultPath: vault });
+			let before = await ZB.companion.install(settings);
+			d.message = ZB.companion.describeDone(before);
+			eq(before.state, "install", "nothing there before");
+			eq(before.enabled, true, "switched on");
+			eq(JSON.stringify(JSON.parse(await IOUtils.readUTF8(list))), '["other","zotmax"]', "the list");
+			eq(JSON.parse(await IOUtils.readUTF8(PathUtils.join(folder, "manifest.json"))).version, ctx.expectedVersion, "the version");
+			check((await IOUtils.stat(PathUtils.join(folder, "main.js"))).size > 100000, "main.js");
+			eq((await ZB.companion.status(settings)).state, "current", "up to date");
+
+			// Turned off in Obsidian, then an update
+			await IOUtils.writeUTF8(list, '["other"]');
+			await IOUtils.writeUTF8(PathUtils.join(folder, "manifest.json"), '{"version":"1.4.0"}');
+			eq((await ZB.companion.install(settings)).state, "update", "an update");
+			eq(await IOUtils.readUTF8(list), '["other"]', "it stays off");
+		},
+	},
+	{
 		name: "the Word file of a draft (obsidian/word.cjs with ZotMax/references.json): Zotero's word processor integration reads its citations, finds the papers in the library and refreshes them",
 		needs: ["sync to Obsidian writes notes, frontmatter, .base and Chinese APA (ZB.main.run, ai: none)"],
 		async fn(d) {

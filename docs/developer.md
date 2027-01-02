@@ -32,7 +32,7 @@ npm run build    # 產生 dist/zotero-bridge-<version>.xpi 和 site/ 的三個 .
 | `content/project.js`／`project.xhtml`／`.css` | 研究專案頁：一個分類（含子分類）的六階段模型（純函式 `model`：狀態、你現在在、下一步、做好的東西）、唯讀的資料收集（`gather`，不連網、不呼叫 AI、不寫檔）、視窗（只有「我的下一步」的「儲存」和「做完了」會寫，經由 evidence-notes.js），以及主題頁的「🧭 研究專案：六個階段」區塊（`markdownBlock`／`blockFor`） |
 | `content/records.js` | 證據摘記、主張、下一步、想法的檔案格式：產生、讀取、修改、檔名（純函式；沒有 Zotero 或 Obsidian 的 API）。Zotero 外掛和 Obsidian 外掛用同一份，見[證據摘記的檔案格式](#證據摘記的檔案格式) |
 | `content/evidence-notes.js` | 「證據摘記與下一步」的 Zotero 端：一篇文獻屬於哪些研究專案、把劃線存成證據摘記、讀出一個專案（含子分類）的摘記和主張、下一步的新增、修改、做完；沒有筆記資料夾時，下一步存在偏好設定 `evidenceNotes.steps`。不刪檔案、不連網、不呼叫 AI |
-| `content/companion.js` | 設定頁的「安裝 Obsidian 外掛」：比對 vault 裡的版本、按了才寫入 `.obsidian/plugins/zotmax/` 的三個檔案，不降版、不改 Obsidian 的外掛清單；vault 裡有這個外掛時，把 Zotero 分類寫進 `ZotMax/projects.json` |
+| `content/companion.js` | 設定頁的「安裝 Obsidian 外掛」：比對 vault 裡的版本、按了才寫入 `.obsidian/plugins/zotmax/` 的三個檔案，不降版；第一次安裝時把 `zotmax` 加進 Obsidian 的已啟用清單（`community-plugins.json`），更新和修復不碰它；vault 裡有這個外掛時，把 Zotero 分類寫進 `ZotMax/projects.json` |
 | `obsidian/` | 選用的 Obsidian 外掛：`plugin.cjs`（側欄、指令、兩種語言的文字）、`styles.css`（只用 Obsidian 的變數）、`manifest.json`；`starter/` 是課堂資料夾的筆記（zh-TW、en-US）和 Obsidian 設定 |
 | `content/checklist.js`／`checklist.xhtml`／`.css` | 勾選清單視窗：主題搜尋機器人與引文追蹤的候選，勾選後只改清單筆記裡 `[ ]`／`[x]` 那一個字元（`setTicks`，純函式）、匯入勾選的文獻 |
 | `content/toolbar.js`／`.css` | 工具列的 ZotMax 按鈕：快速指令、研究專案頁、依 stages.js 排出六個階段與「更多…」、依開關即時更新、方向鍵焦點 |
