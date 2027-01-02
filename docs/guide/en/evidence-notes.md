@@ -54,7 +54,7 @@ You need it only if you want to write claims, or to save evidence notes while yo
 **First check** Settings → ZotMax → Sync → Notes folder: “Obsidian vault” must be chosen at the top. With “Plain folder (no Obsidian)”, there is no install button.
 
 1. Below “Install the Board Style in Obsidian”, click **Install the Obsidian plugin**. If there is no button, only a line that asks you to open this folder in Obsidian, open it once as described above, then close Zotero's settings window and open it again.
-2. Close Obsidian and open it again.
+2. Close Obsidian and open it again. If it asks “Do you trust the author of this vault?”, press **Trust author and enable plugins**. The folder is your own, and you installed the plugin yourself.
 3. In Obsidian, go to Settings → Community plugins. If that page has an “Exit Restricted mode” button, press it first.
 4. Turn on **ZotMax**. “Evidence and claims” opens by itself in the sidebar on the right.
 

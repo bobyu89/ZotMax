@@ -1,0 +1,287 @@
+{
+ "id": "workbench",
+ "path": "later",
+ "minutes": 15,
+ "zh": {
+  "nav": "在 Obsidian 寫草稿",
+  "title": "在 Obsidian 寫草稿，匯出 Word",
+  "result": "一份 Word 檔。句子是你寫的，引用和參考文獻已經排成 APA 7。",
+  "need": "做過[第 6 堂](lessons.html#obsidian)，Obsidian 打得開「ZotMax 筆記」。至少存過一則[證據摘記](lessons.html#read-5)。Zotero 裡的 ZotMax 是 1.6.0 以上。這一堂可以不做，直接在 Word 寫也可以（[第 5 堂](lessons.html#write)）。",
+  "stuck": [
+   {
+    "q": "設定裡找不到「安裝 Obsidian 外掛」。",
+    "a": "「筆記資料夾」最上面要選「**Obsidian vault**」。選了還是沒有，先用 Obsidian 打開「ZotMax 筆記」一次，再把 Zotero 的設定視窗關掉重開。寫著「更新 Obsidian 外掛」的，按它就好。"
+   },
+   {
+    "q": "我按到「在受限模式下瀏覽儲存庫」了。",
+    "a": "在 Obsidian 打開設定，按「**第三方外掛程式**」，再按「**離開受限模式**」。下面就會出現 ZotMax。"
+   },
+   {
+    "q": "右邊的面板不見了。",
+    "a": "按 Obsidian 最左邊那排的引號圖示。"
+   },
+   {
+    "q": "放錯地方，或放錯句子。",
+    "a": "在草稿按 Ctrl+Z（Mac 按 ⌘Z），就會復原。"
+   },
+   {
+    "q": "Word 裡有一筆引用是黃色的。",
+    "a": "ZotMax 找不到那一篇。多半是打錯字，或那篇論文還沒同步。在草稿刪掉它，打 @ 重新選一次，再匯出。"
+   }
+  ],
+  "more": [
+   {
+    "text": "寫作工作台的所有功能",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/workbench.md"
+   },
+   {
+    "text": "證據摘記與主張",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/evidence-notes.md"
+   }
+  ]
+ },
+ "en": {
+  "nav": "Write a draft in Obsidian",
+  "title": "Write a draft in Obsidian and export it to Word",
+  "result": "A Word file. The sentences are yours; the citations and the reference list are already in APA 7.",
+  "need": "[Lesson 6](lessons.html#obsidian) done, so Obsidian opens **ZotMax notes**. At least one [evidence note](lessons.html#read-5). ZotMax 1.6.0 or later in Zotero. This lesson is optional: you can also write straight in Word ([lesson 5](lessons.html#write)).",
+  "stuck": [
+   {
+    "q": "I can’t find Install the Obsidian plugin in the settings.",
+    "a": "At the top of **Notes folder**, **Obsidian vault** must be chosen. Still no button? Open **ZotMax notes** in Obsidian once, then close Zotero’s settings window and open it again. If the button says **Update the Obsidian plugin**, press that."
+   },
+   {
+    "q": "I pressed Browse vault in Restricted Mode.",
+    "a": "Open the settings in Obsidian, choose **Community plugins**, and press **Exit Restricted mode**. ZotMax then appears below."
+   },
+   {
+    "q": "The panel on the right is gone.",
+    "a": "Click the quotation mark in the row of icons on the far left of Obsidian."
+   },
+   {
+    "q": "I put a sentence in the wrong place.",
+    "a": "Press Ctrl+Z in the draft (⌘Z on a Mac) to undo it."
+   },
+   {
+    "q": "One citation in Word is yellow.",
+    "a": "ZotMax can’t find that paper. Usually the name has a typing error, or the paper hasn’t been synced. Delete the citation in your draft, type @ and choose the paper again, then export once more."
+   }
+  ],
+  "more": [
+   {
+    "text": "Everything the writing workbench does",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/workbench.md"
+   },
+   {
+    "text": "Evidence notes and claims",
+    "href": "https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/evidence-notes.md"
+   }
+  ]
+ },
+ "steps": [
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "安裝 Obsidian 外掛",
+    "do": "在 Zotero 按 ZotMax 按鈕，選「**設定…**」。按「**同步**」，往下捲，按「**安裝 Obsidian 外掛**」。",
+    "see": "按鈕下面寫著，外掛已經放好了。",
+    "aside": "按鈕在「安裝看板樣式到 Obsidian」下面。只要裝一次。",
+    "alt": "上圖：ZotMax 設定上方的「同步」。下圖：框起來的是「安裝 Obsidian 外掛」。"
+   },
+   "en": {
+    "title": "Install the Obsidian plugin",
+    "do": "In Zotero, click the ZotMax button and choose **Settings…** from its menu. Press **Sync**, scroll down, and press **Install the Obsidian plugin**.",
+    "see": "A line below the button says that the plugin is in your vault.",
+    "aside": "The button is below **Install the Board Style in Obsidian**. You do this only once.",
+    "alt": "First: Sync at the top of the ZotMax settings. Second: Install the Obsidian plugin framed."
+   },
+   "pictures": [
+    "workbench-1a",
+    "workbench-1b"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "重新打開 Obsidian",
+    "do": "把 Obsidian 關掉，再打開。它問「您信任此儲存庫的作者嗎？」，按「**信任作者並啟用外掛程式**」。",
+    "see": "問題不見了，看得到你的筆記。",
+    "aside": "這個資料夾是你自己的，裡面的外掛是你剛剛裝的。沒有問你，就直接做下一步。",
+    "alt": "Obsidian 的問題「您信任此儲存庫的作者嗎？」。框起來的是「信任作者並啟用外掛程式」。"
+   },
+   "en": {
+    "title": "Restart Obsidian",
+    "do": "Close Obsidian and open it again. It asks **Do you trust the author of this vault?** Press **Trust author and enable plugins**.",
+    "see": "The question is gone and you see your notes.",
+    "aside": "The folder is your own, and the plugin in it is the one you just installed. If Obsidian doesn’t ask, go on to the next step.",
+    "alt": "Obsidian’s question Do you trust the author of this vault? Trust author and enable plugins is framed."
+   },
+   "pictures": [
+    "workbench-2"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "打開 ZotMax",
+    "do": "按 Obsidian 左下角的齒輪。按「**第三方外掛程式**」，把 **ZotMax** 右邊的開關打開，再關掉設定。",
+    "see": "右邊出現「證據與主張」面板，有你存過的證據摘記。",
+    "aside": "面板最上面是你的文獻集。有好幾個的話，選這份報告的那一個。",
+    "alt": "上圖：Obsidian 設定左邊的「第三方外掛程式」。下圖：ZotMax 右邊的開關。"
+   },
+   "en": {
+    "title": "Turn on ZotMax",
+    "do": "Click the gear at the bottom left of Obsidian. Choose **Community plugins**, turn on the switch next to **ZotMax**, and close the settings.",
+    "see": "The panel **Evidence and claims** opens on the right, with the evidence notes you saved.",
+    "aside": "At the top of the panel is your collection. If you have several, choose the one for this report.",
+    "alt": "First: Community plugins on the left of Obsidian’s settings. Second: the switch next to ZotMax."
+   },
+   "pictures": [
+    "workbench-3a",
+    "workbench-3b"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "按「寫主張」",
+    "do": "在面板的「主張」下面，按「**寫主張**」。",
+    "see": "面板換成一張表，最上面是「我敢寫的一句話」。",
+    "aside": "主張就是你想在報告裡說的一句話，後面有證據。",
+    "alt": "右邊的面板，框起來的是「寫主張」。"
+   },
+   "en": {
+    "title": "Press Write a claim",
+    "do": "In the panel, below **Claims**, press **Write a claim**.",
+    "see": "The panel shows a form. At the top is **A sentence I can stand behind**.",
+    "aside": "A claim is one sentence you want to say in your report, with evidence behind it.",
+    "alt": "The panel on the right, with Write a claim framed."
+   },
+   "pictures": [
+    "workbench-4"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "寫一句，選證據",
+    "do": "用自己的話寫一句。下面用到的證據摘記，選「**支持**」或「**間接**」，再按「**儲存**」。",
+    "see": "「主張」下面多了這一句，和它的證據。",
+    "aside": "結果跟你的話同方向，選「支持」。對象或測量不同、只能參考，選「間接」。沒用到的不用選。",
+    "alt": "上圖：「我敢寫的一句話」寫了一句。下圖：兩則證據摘記選了「間接」和「支持」，框起來的還有「儲存」。"
+   },
+   "en": {
+    "title": "Write it and choose the evidence",
+    "do": "Write one sentence in your own words. Below, mark each evidence note you used as **Supports** or **Indirect**, then press **Save**.",
+    "see": "Your sentence is now below **Claims**, with its evidence.",
+    "aside": "**Supports**: the result points the same way as your sentence. **Indirect**: other people or another measure, so use it with care. Leave the rest as it is.",
+    "alt": "First: a sentence in the box A sentence I can stand behind. Second: two evidence notes marked Indirect and Supports, and the button Save."
+   },
+   "pictures": [
+    "workbench-5a",
+    "workbench-5b"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "開草稿，打開工作台",
+    "do": "按「**開新草稿**」，再按「**打開工作台**」。",
+    "see": "左邊是論文筆記，中間是你的草稿，右邊是證據與主張。",
+    "aside": "左邊想換一篇，在面板的「文獻」按那一篇的名字。草稿的屬性有一行 zotmax_draft，請留著。",
+    "alt": "上圖：面板的「開新草稿」。下圖：打開工作台以後的三欄。"
+   },
+   "en": {
+    "title": "Start a draft, open the workbench",
+    "do": "Press **Start a new draft**, then **Open the workbench**.",
+    "see": "Your paper’s note is on the left, your draft in the middle, and evidence and claims on the right.",
+    "aside": "To read another paper on the left, click its name below **Papers** in the panel. The draft’s properties have a line zotmax_draft. Leave it there.",
+    "alt": "First: Start a new draft in the panel. Second: the three columns of the workbench."
+   },
+   "pictures": [
+    "workbench-6a",
+    "workbench-6b"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "把主張放進草稿",
+    "do": "在中間的草稿先寫一句開頭，按 Enter 換行。再按那句主張右邊的「**放進草稿**」圖示。",
+    "see": "你的句子進了草稿，後面有引用和頁碼。",
+    "aside": "引用現在長得像 [@王2026AI, p. 1]，到 Word 就會變成 (王小明、陳小華，2026，頁 1)。",
+    "alt": "中間的草稿多了一句主張和它的引用。框起來的是主張右邊的「放進草稿」圖示。"
+   },
+   "en": {
+    "title": "Put the claim into your draft",
+    "do": "In the draft in the middle, write an opening sentence and press Enter. Then click the icon **Put into my draft** to the right of your claim.",
+    "see": "Your sentence is in the draft, followed by a citation with the page number.",
+    "aside": "For now a citation looks like [@example2026ai, p. 1]. In Word it becomes (Example & Sample, 2026, p. 1).",
+    "alt": "The draft in the middle now has the claim and its citation. The icon Put into my draft, to the right of the claim, is framed."
+   },
+   "pictures": [
+    "workbench-7"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "打 @ 引用別篇",
+    "do": "再寫一句。在句子後面打 **@** 和作者名字的前幾個字，從清單按那一篇。",
+    "see": "句子後面多了一個引用。",
+    "aside": "清單裡只有同步過的論文。",
+    "alt": "草稿裡打了 @demo，下面跳出清單。框起來的是 Demo 與 Model（2026）。"
+   },
+   "en": {
+    "title": "Type @ to cite a paper",
+    "do": "Write another sentence. After it, type **@** and the first letters of the author’s name, then click the paper in the list.",
+    "see": "A citation is added after your sentence.",
+    "aside": "The list has only papers you’ve synced.",
+    "alt": "@demo is typed in the draft and a list opens below it. Demo & Model (2026) is framed."
+   },
+   "pictures": [
+    "workbench-8"
+   ]
+  },
+  {
+   "kind": "capture",
+   "zh": {
+    "title": "按「匯出 Word」",
+    "do": "在面板的「我的草稿」按「**匯出 Word**」。",
+    "see": "面板上面寫著「已匯出」，後面有檔名和「**打開**」。",
+    "aside": "檔案在草稿旁邊，檔名有日期。再匯出一次會多一個新檔，不會蓋掉舊的。",
+    "alt": "面板的「匯出 Word」，上面寫著已匯出的檔名。"
+   },
+   "en": {
+    "title": "Press Export to Word",
+    "do": "In the panel, below **My draft**, press **Export to Word**.",
+    "see": "At the top the panel says **Exported**, with the file name and **Open**.",
+    "aside": "The file is next to your draft and has the date in its name. Exporting again makes a new file and keeps the old one.",
+    "alt": "Export to Word in the panel, with the name of the exported file above it."
+   },
+   "pictures": [
+    "workbench-9"
+   ]
+  },
+  {
+   "kind": "drawing",
+   "zh": {
+    "title": "在 Word 看一遍",
+    "do": "按面板的「**打開**」，Word 會打開這份檔案。有「**Zotero**」分頁的話，按它，再按「**Refresh**」。",
+    "see": "引用變成作者和年份，最後面有參考文獻。",
+    "aside": "沒有 Zotero 分頁也能看、能交。之後在 Word 改的字，不會回到 Obsidian。",
+    "alt": "Word 的示意圖。框起來的是 Zotero 分頁的 Refresh，下面是草稿的句子、引用和參考文獻。"
+   },
+   "en": {
+    "title": "Look it over in Word",
+    "do": "Press **Open** in the panel, and the file opens in Word. If Word has a **Zotero** tab, click it and press **Refresh**.",
+    "see": "The citations show authors and years, and the reference list is at the end.",
+    "aside": "Without the Zotero tab you can still read the file and hand it in. What you change in Word doesn’t go back to Obsidian.",
+    "alt": "A drawing of Word. Refresh on the Zotero tab is framed; below are the sentences, citations and reference list."
+   },
+   "pictures": [
+    "workbench-10"
+   ]
+  }
+ ]
+}
