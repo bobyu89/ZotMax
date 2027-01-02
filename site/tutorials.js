@@ -6,7 +6,7 @@ window.zotmaxTutorials = [
     en: { title: 'Hand in a literature report: from finding papers to Word', kind: 'Five lessons', href: 'lessons.html?lang=en#papers' }
   },
   {
-    zh: { title: '用 Obsidian 讀筆記、每天自動找新文獻', kind: '有需要再看', href: 'lessons.html?lang=zh#obsidian' },
-    en: { title: 'Read notes in Obsidian, get new papers daily', kind: 'When you need it', href: 'lessons.html?lang=en#obsidian' }
+    zh: { title: '用 Obsidian 讀筆記和寫草稿、每天自動找新文獻', kind: '有需要再看', href: 'lessons.html?lang=zh#obsidian' },
+    en: { title: 'Read and write in Obsidian, get new papers daily', kind: 'When you need it', href: 'lessons.html?lang=en#obsidian' }
   }
 ];

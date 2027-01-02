@@ -127,6 +127,7 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
     <a href="#appraise">評讀一篇</a>
     <a href="#write">寫進報告</a>
     <a href="#obsidian">用 Obsidian 讀筆記</a>
+    <a href="#workbench">在 Obsidian 寫草稿</a>
     <a href="#news">自動找新文獻</a>
   </div>
 </nav>
@@ -174,7 +175,7 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
     <div class="track">
       <div class="sec-head">
         <h2>有需要再看</h2>
-        <p>2 堂，跟你的作業有關再做，一共大約 20 分鐘。</p>
+        <p>3 堂，跟你的作業有關再做，一共大約 35 分鐘。</p>
       </div>
       <ol>
         <li>
@@ -184,6 +185,11 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
         </li>
         <li>
           <span class="n">7</span>
+          <div><a href="#workbench">在 Obsidian 寫草稿，匯出 Word</a><p>一份 Word 檔。句子是你寫的，引用和參考文獻已經排成 APA 7。</p></div>
+          <p class="when">15 分鐘<span class="mark" data-mark="workbench" hidden>做完了</span></p>
+        </li>
+        <li>
+          <span class="n">8</span>
           <div><a href="#news">每天自動找新文獻</a><p>一個每天查 PubMed 的搜尋機器人。它把新文獻列成清單，你勾選的才會進 Zotero。</p></div>
           <p class="when">10 分鐘<span class="mark" data-mark="news" hidden>做完了</span></p>
         </li>
@@ -945,6 +951,151 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
     </ul>
     <div class="end">
       <label class="done" hidden><input type="checkbox" data-lesson="obsidian" autocomplete="off"> 這堂做完了</label>
+      <a class="btn big ghost" href="#workbench">下一堂：在 Obsidian 寫草稿，匯出 Word</a>
+    </div>
+  </section>
+
+  <section class="part lesson" id="workbench" aria-labelledby="h-workbench">
+    <div class="sec-head">
+      <h2 id="h-workbench">在 Obsidian 寫草稿，匯出 Word</h2>
+      <p>第 7 堂，大約 15 分鐘</p>
+    </div>
+    <dl class="facts">
+      <div><dt>做完你會有</dt><dd>一份 Word 檔。句子是你寫的，引用和參考文獻已經排成 APA 7。</dd></div>
+      <div><dt>先準備</dt><dd>做過<a href="#obsidian">第 6 堂</a>，Obsidian 打得開「ZotMax 筆記」。至少存過一則<a href="#read-5">證據摘記</a>。Zotero 裡的 ZotMax 是 1.6.0 以上。這一堂可以不做，直接在 Word 寫也可以（<a href="#write">第 5 堂</a>）。</dd></div>
+    </dl>
+    <ol class="walk">
+      <li id="workbench-1">
+        <div class="say">
+          <h3><span class="n">1</span> <span>安裝 Obsidian 外掛</span></h3>
+          <p class="do">在 Zotero 按 ZotMax 按鈕，選「<b>設定…</b>」。按「<b>同步</b>」，往下捲，按「<b>安裝 Obsidian 外掛</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>按鈕下面寫著，外掛已經放好了。</p>
+          <p class="aside">按鈕在「安裝看板樣式到 Obsidian」下面。只要裝一次。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/workbench-1a-zh.webp" width="480" height="116" alt="上圖：ZotMax 設定上方的「同步」。下圖：框起來的是「安裝 Obsidian 外掛」。" loading="lazy">
+          <img src="img/lessons/workbench-1b-zh.webp" width="480" height="133" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="workbench-2">
+        <div class="say">
+          <h3><span class="n">2</span> <span>重新打開 Obsidian</span></h3>
+          <p class="do">把 Obsidian 關掉，再打開。它問「<b>您信任此儲存庫的作者嗎？</b>」，按「<b>信任作者並啟用外掛程式</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>問題不見了，看得到你的筆記。</p>
+          <p class="aside">這個資料夾是你自己的，裡面的外掛是你剛剛裝的。沒有問你，就直接做下一步。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/workbench-2-zh.webp" width="480" height="260" alt="Obsidian 的問題「您信任此儲存庫的作者嗎？」。框起來的是「信任作者並啟用外掛程式」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="workbench-3">
+        <div class="say">
+          <h3><span class="n">3</span> <span>打開 ZotMax</span></h3>
+          <p class="do">按 Obsidian 左下角的齒輪。按「<b>第三方外掛程式</b>」，把 <b lang="en">ZotMax</b> 右邊的開關打開，再關掉設定。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>右邊出現「證據與主張」面板，有你存過的證據摘記。</p>
+          <p class="aside">面板最上面是你的文獻集。有好幾個的話，選這份報告的那一個。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/workbench-3a-zh.webp" width="480" height="179" alt="上圖：Obsidian 設定左邊的「第三方外掛程式」。下圖：ZotMax 右邊的開關。" loading="lazy">
+          <img src="img/lessons/workbench-3b-zh.webp" width="480" height="137" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="workbench-4">
+        <div class="say">
+          <h3><span class="n">4</span> <span>按「寫主張」</span></h3>
+          <p class="do">在面板的「<b>主張</b>」下面，按「<b>寫主張</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>面板換成一張表，最上面是「我敢寫的一句話」。</p>
+          <p class="aside">主張就是你想在報告裡說的一句話，後面有證據。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/workbench-4-zh.webp" width="480" height="455" alt="右邊的面板，框起來的是「寫主張」。" loading="lazy">
+        </figure>
+      </li>
+      <li id="workbench-5">
+        <div class="say">
+          <h3><span class="n">5</span> <span>寫一句，選證據</span></h3>
+          <p class="do">用自己的話寫一句。下面用到的證據摘記，選「<b>支持</b>」或「<b>間接</b>」，再按「<b>儲存</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>「主張」下面多了這一句，和它的證據。</p>
+          <p class="aside">結果跟你的話同方向，選「支持」。對象或測量不同、只能參考，選「間接」。沒用到的不用選。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/workbench-5a-zh.webp" width="480" height="245" alt="上圖：「我敢寫的一句話」寫了一句。下圖：兩則證據摘記選了「間接」和「支持」，框起來的還有「儲存」。" loading="lazy">
+          <img src="img/lessons/workbench-5b-zh.webp" width="480" height="465" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="workbench-6">
+        <div class="say">
+          <h3><span class="n">6</span> <span>開草稿，打開工作台</span></h3>
+          <p class="do">按「<b>開新草稿</b>」，再按「<b>打開工作台</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>左邊是論文筆記，中間是你的草稿，右邊是證據與主張。</p>
+          <p class="aside">左邊想換一篇，在面板的「文獻」按那一篇的名字。草稿的屬性有一行 zotmax_draft，請留著。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/workbench-6a-zh.webp" width="480" height="269" alt="上圖：面板的「開新草稿」。下圖：打開工作台以後的三欄。" loading="lazy">
+          <img src="img/lessons/workbench-6b-zh.webp" width="480" height="270" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="workbench-7">
+        <div class="say">
+          <h3><span class="n">7</span> <span>把主張放進草稿</span></h3>
+          <p class="do">在中間的草稿先寫一句開頭，按 Enter 換行。再按那句主張右邊的「<b>放進草稿</b>」圖示。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>你的句子進了草稿，後面有引用和頁碼。</p>
+          <p class="aside">引用現在長得像 [@王2026AI, p. 1]，到 Word 就會變成 (王小明、陳小華，2026，頁 1)。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/workbench-7-zh.webp" width="480" height="405" alt="中間的草稿多了一句主張和它的引用。框起來的是主張右邊的「放進草稿」圖示。" loading="lazy">
+        </figure>
+      </li>
+      <li id="workbench-8">
+        <div class="say">
+          <h3><span class="n">8</span> <span>打 @ 引用別篇</span></h3>
+          <p class="do">再寫一句。在句子後面打 <b lang="en">@</b> 和作者名字的前幾個字，從清單按那一篇。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>句子後面多了一個引用。</p>
+          <p class="aside">清單裡只有同步過的論文。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/workbench-8-zh.webp" width="480" height="466" alt="草稿裡打了 @demo，下面跳出清單。框起來的是 Demo 與 Model（2026）。" loading="lazy">
+        </figure>
+      </li>
+      <li id="workbench-9">
+        <div class="say">
+          <h3><span class="n">9</span> <span>按「匯出 Word」</span></h3>
+          <p class="do">在面板的「<b>我的草稿</b>」按「<b>匯出 Word</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>面板上面寫著「已匯出」，後面有檔名和「<b>打開</b>」。</p>
+          <p class="aside">檔案在草稿旁邊，檔名有日期。再匯出一次會多一個新檔，不會蓋掉舊的。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/workbench-9-zh.webp" width="480" height="309" alt="面板的「匯出 Word」，上面寫著已匯出的檔名。" loading="lazy">
+        </figure>
+      </li>
+      <li id="workbench-10">
+        <div class="say">
+          <h3><span class="n">10</span> <span>在 Word 看一遍</span></h3>
+          <p class="do">按面板的「<b>打開</b>」，Word 會打開這份檔案。有「<b lang="en">Zotero</b>」分頁的話，按它，再按「<b lang="en">Refresh</b>」。</p>
+          <p class="see"><span class="vh">做完會這樣：</span>引用變成作者和年份，最後面有參考文獻。</p>
+          <p class="aside">沒有 Zotero 分頁也能看、能交。之後在 Word 改的字，不會回到 Obsidian。</p>
+        </div>
+        <figure>
+          <img src="img/lessons/workbench-10-zh.webp" width="480" height="601" alt="Word 的示意圖。框起來的是 Zotero 分頁的 Refresh，下面是草稿的句子、引用和參考文獻。" loading="lazy">
+          <figcaption>示意圖。</figcaption>
+        </figure>
+      </li>
+    </ol>
+    <h3 id="workbench-stuck">卡住了？</h3>
+    <div class="qa">
+      <details><summary><span>設定裡找不到「安裝 Obsidian 外掛」。</span></summary><p>「筆記資料夾」最上面要選「<b lang="en">Obsidian vault</b>」。選了還是沒有，先用 Obsidian 打開「ZotMax 筆記」一次，再把 Zotero 的設定視窗關掉重開。寫著「更新 Obsidian 外掛」的，按它就好。</p></details>
+      <details><summary><span>我按到「在受限模式下瀏覽儲存庫」了。</span></summary><p>在 Obsidian 打開設定，按「<b>第三方外掛程式</b>」，再按「<b>離開受限模式</b>」。下面就會出現 ZotMax。</p></details>
+      <details><summary><span>右邊的面板不見了。</span></summary><p>按 Obsidian 最左邊那排的引號圖示。</p></details>
+      <details><summary><span>放錯地方，或放錯句子。</span></summary><p>在草稿按 Ctrl+Z（Mac 按 ⌘Z），就會復原。</p></details>
+      <details><summary><span>Word 裡有一筆引用是黃色的。</span></summary><p>ZotMax 找不到那一篇。多半是打錯字，或那篇論文還沒同步。在草稿刪掉它，打 @ 重新選一次，再匯出。</p></details>
+    </div>
+    <h3>延伸閱讀</h3>
+    <ul class="plain reading">
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/workbench.md">寫作工作台的所有功能</a></li>
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/evidence-notes.md">證據摘記與主張</a></li>
+    </ul>
+    <div class="end">
+      <label class="done" hidden><input type="checkbox" data-lesson="workbench" autocomplete="off"> 這堂做完了</label>
       <a class="btn big ghost" href="#news">下一堂：每天自動找新文獻</a>
     </div>
   </section>
@@ -952,7 +1103,7 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
   <section class="part lesson" id="news" aria-labelledby="h-news">
     <div class="sec-head">
       <h2 id="h-news">每天自動找新文獻</h2>
-      <p>第 7 堂，大約 10 分鐘</p>
+      <p>第 8 堂，大約 10 分鐘</p>
     </div>
     <dl class="facts">
       <div><dt>做完你會有</dt><dd>一個每天查 PubMed 的搜尋機器人。它把新文獻列成清單，你勾選的才會進 Zotero。</dd></div>
@@ -1104,6 +1255,7 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
     <a href="#appraise-en">Appraise a paper</a>
     <a href="#write-en">Put it in your report</a>
     <a href="#obsidian-en">Read notes in Obsidian</a>
+    <a href="#workbench-en">Write a draft in Obsidian</a>
     <a href="#news-en">New papers</a>
   </div>
 </nav>
@@ -1151,7 +1303,7 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
     <div class="track">
       <div class="sec-head">
         <h2>When you need it</h2>
-        <p>2 lessons, for when your work asks for it. About 20 minutes in all.</p>
+        <p>3 lessons, for when your work asks for it. About 35 minutes in all.</p>
       </div>
       <ol>
         <li>
@@ -1161,6 +1313,11 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
         </li>
         <li>
           <span class="n">7</span>
+          <div><a href="#workbench-en">Write a draft in Obsidian and export it to Word</a><p>A Word file. The sentences are yours; the citations and the reference list are already in APA 7.</p></div>
+          <p class="when">15 minutes<span class="mark" data-mark="workbench" hidden>Done</span></p>
+        </li>
+        <li>
+          <span class="n">8</span>
           <div><a href="#news-en">Let new papers come to you</a><p>A search bot that checks PubMed every day. It lists new papers, and only the ones you tick go into Zotero.</p></div>
           <p class="when">10 minutes<span class="mark" data-mark="news" hidden>Done</span></p>
         </li>
@@ -1922,6 +2079,151 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
     </ul>
     <div class="end">
       <label class="done" hidden><input type="checkbox" data-lesson="obsidian" autocomplete="off"> Done</label>
+      <a class="btn big ghost" href="#workbench-en">Next lesson: Write a draft in Obsidian and export it to Word</a>
+    </div>
+  </section>
+
+  <section class="part lesson" id="workbench-en" aria-labelledby="h-workbench-en">
+    <div class="sec-head">
+      <h2 id="h-workbench-en">Write a draft in Obsidian and export it to Word</h2>
+      <p>Lesson 7, about 15 minutes</p>
+    </div>
+    <dl class="facts">
+      <div><dt>You will have</dt><dd>A Word file. The sentences are yours; the citations and the reference list are already in APA 7.</dd></div>
+      <div><dt>Before you start</dt><dd><a href="#obsidian-en">Lesson 6</a> done, so Obsidian opens <b>ZotMax notes</b>. At least one <a href="#read-5-en">evidence note</a>. ZotMax 1.6.0 or later in Zotero. This lesson is optional: you can also write straight in Word (<a href="#write-en">lesson 5</a>).</dd></div>
+    </dl>
+    <ol class="walk">
+      <li id="workbench-1-en">
+        <div class="say">
+          <h3><span class="n">1</span> <span>Install the Obsidian plugin</span></h3>
+          <p class="do">In Zotero, click the ZotMax button and choose <b>Settings…</b> from its menu. Press <b>Sync</b>, scroll down, and press <b>Install the Obsidian plugin</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>A line below the button says that the plugin is in your vault.</p>
+          <p class="aside">The button is below <b>Install the Board Style in Obsidian</b>. You do this only once.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/workbench-1a-en.webp" width="480" height="116" alt="First: Sync at the top of the ZotMax settings. Second: Install the Obsidian plugin framed." loading="lazy">
+          <img src="img/lessons/workbench-1b-en.webp" width="480" height="126" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="workbench-2-en">
+        <div class="say">
+          <h3><span class="n">2</span> <span>Restart Obsidian</span></h3>
+          <p class="do">Close Obsidian and open it again. It asks <b>Do you trust the author of this vault?</b> Press <b>Trust author and enable plugins</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The question is gone and you see your notes.</p>
+          <p class="aside">The folder is your own, and the plugin in it is the one you just installed. If Obsidian doesn’t ask, go on to the next step.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/workbench-2-en.webp" width="480" height="260" alt="Obsidian’s question Do you trust the author of this vault? Trust author and enable plugins is framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="workbench-3-en">
+        <div class="say">
+          <h3><span class="n">3</span> <span>Turn on ZotMax</span></h3>
+          <p class="do">Click the gear at the bottom left of Obsidian. Choose <b>Community plugins</b>, turn on the switch next to <b>ZotMax</b>, and close the settings.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The panel <b>Evidence and claims</b> opens on the right, with the evidence notes you saved.</p>
+          <p class="aside">At the top of the panel is your collection. If you have several, choose the one for this report.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/workbench-3a-en.webp" width="480" height="179" alt="First: Community plugins on the left of Obsidian’s settings. Second: the switch next to ZotMax." loading="lazy">
+          <img src="img/lessons/workbench-3b-en.webp" width="480" height="137" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="workbench-4-en">
+        <div class="say">
+          <h3><span class="n">4</span> <span>Press Write a claim</span></h3>
+          <p class="do">In the panel, below <b>Claims</b>, press <b>Write a claim</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The panel shows a form. At the top is <b>A sentence I can stand behind</b>.</p>
+          <p class="aside">A claim is one sentence you want to say in your report, with evidence behind it.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/workbench-4-en.webp" width="480" height="455" alt="The panel on the right, with Write a claim framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="workbench-5-en">
+        <div class="say">
+          <h3><span class="n">5</span> <span>Write it and choose the evidence</span></h3>
+          <p class="do">Write one sentence in your own words. Below, mark each evidence note you used as <b>Supports</b> or <b>Indirect</b>, then press <b>Save</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Your sentence is now below <b>Claims</b>, with its evidence.</p>
+          <p class="aside"><b>Supports</b>: the result points the same way as your sentence. <b>Indirect</b>: other people or another measure, so use it with care. Leave the rest as it is.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/workbench-5a-en.webp" width="480" height="261" alt="First: a sentence in the box A sentence I can stand behind. Second: two evidence notes marked Indirect and Supports, and the button Save." loading="lazy">
+          <img src="img/lessons/workbench-5b-en.webp" width="480" height="597" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="workbench-6-en">
+        <div class="say">
+          <h3><span class="n">6</span> <span>Start a draft, open the workbench</span></h3>
+          <p class="do">Press <b>Start a new draft</b>, then <b>Open the workbench</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Your paper’s note is on the left, your draft in the middle, and evidence and claims on the right.</p>
+          <p class="aside">To read another paper on the left, click its name below <b>Papers</b> in the panel. The draft’s properties have a line zotmax_draft. Leave it there.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/workbench-6a-en.webp" width="480" height="269" alt="First: Start a new draft in the panel. Second: the three columns of the workbench." loading="lazy">
+          <img src="img/lessons/workbench-6b-en.webp" width="480" height="270" alt="" loading="lazy">
+        </figure>
+      </li>
+      <li id="workbench-7-en">
+        <div class="say">
+          <h3><span class="n">7</span> <span>Put the claim into your draft</span></h3>
+          <p class="do">In the draft in the middle, write an opening sentence and press Enter. Then click the icon <b>Put into my draft</b> to the right of your claim.</p>
+          <p class="see"><span class="vh">Afterwards: </span>Your sentence is in the draft, followed by a citation with the page number.</p>
+          <p class="aside">For now a citation looks like [@example2026ai, p. 1]. In Word it becomes (Example &amp; Sample, 2026, p. 1).</p>
+        </div>
+        <figure>
+          <img src="img/lessons/workbench-7-en.webp" width="480" height="405" alt="The draft in the middle now has the claim and its citation. The icon Put into my draft, to the right of the claim, is framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="workbench-8-en">
+        <div class="say">
+          <h3><span class="n">8</span> <span>Type @ to cite a paper</span></h3>
+          <p class="do">Write another sentence. After it, type <b>@</b> and the first letters of the author’s name, then click the paper in the list.</p>
+          <p class="see"><span class="vh">Afterwards: </span>A citation is added after your sentence.</p>
+          <p class="aside">The list has only papers you’ve synced.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/workbench-8-en.webp" width="480" height="466" alt="@demo is typed in the draft and a list opens below it. Demo &amp; Model (2026) is framed." loading="lazy">
+        </figure>
+      </li>
+      <li id="workbench-9-en">
+        <div class="say">
+          <h3><span class="n">9</span> <span>Press Export to Word</span></h3>
+          <p class="do">In the panel, below <b>My draft</b>, press <b>Export to Word</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>At the top the panel says <b>Exported</b>, with the file name and <b>Open</b>.</p>
+          <p class="aside">The file is next to your draft and has the date in its name. Exporting again makes a new file and keeps the old one.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/workbench-9-en.webp" width="480" height="309" alt="Export to Word in the panel, with the name of the exported file above it." loading="lazy">
+        </figure>
+      </li>
+      <li id="workbench-10-en">
+        <div class="say">
+          <h3><span class="n">10</span> <span>Look it over in Word</span></h3>
+          <p class="do">Press <b>Open</b> in the panel, and the file opens in Word. If Word has a <b>Zotero</b> tab, click it and press <b>Refresh</b>.</p>
+          <p class="see"><span class="vh">Afterwards: </span>The citations show authors and years, and the reference list is at the end.</p>
+          <p class="aside">Without the Zotero tab you can still read the file and hand it in. What you change in Word doesn’t go back to Obsidian.</p>
+        </div>
+        <figure>
+          <img src="img/lessons/workbench-10-en.webp" width="480" height="667" alt="A drawing of Word. Refresh on the Zotero tab is framed; below are the sentences, citations and reference list." loading="lazy">
+          <figcaption>Drawing.</figcaption>
+        </figure>
+      </li>
+    </ol>
+    <h3 id="workbench-stuck-en">Stuck?</h3>
+    <div class="qa">
+      <details><summary><span>I can’t find Install the Obsidian plugin in the settings.</span></summary><p>At the top of <b>Notes folder</b>, <b>Obsidian vault</b> must be chosen. Still no button? Open <b>ZotMax notes</b> in Obsidian once, then close Zotero’s settings window and open it again. If the button says <b>Update the Obsidian plugin</b>, press that.</p></details>
+      <details><summary><span>I pressed Browse vault in Restricted Mode.</span></summary><p>Open the settings in Obsidian, choose <b>Community plugins</b>, and press <b>Exit Restricted mode</b>. ZotMax then appears below.</p></details>
+      <details><summary><span>The panel on the right is gone.</span></summary><p>Click the quotation mark in the row of icons on the far left of Obsidian.</p></details>
+      <details><summary><span>I put a sentence in the wrong place.</span></summary><p>Press Ctrl+Z in the draft (⌘Z on a Mac) to undo it.</p></details>
+      <details><summary><span>One citation in Word is yellow.</span></summary><p>ZotMax can’t find that paper. Usually the name has a typing error, or the paper hasn’t been synced. Delete the citation in your draft, type @ and choose the paper again, then export once more.</p></details>
+    </div>
+    <h3>Read more</h3>
+    <ul class="plain reading">
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/workbench.md">Everything the writing workbench does</a></li>
+      <li><a href="https://github.com/bobyu89/ZotMax/blob/main/docs/guide/en/evidence-notes.md">Evidence notes and claims</a></li>
+    </ul>
+    <div class="end">
+      <label class="done" hidden><input type="checkbox" data-lesson="workbench" autocomplete="off"> Done</label>
       <a class="btn big ghost" href="#news-en">Next lesson: Let new papers come to you</a>
     </div>
   </section>
@@ -1929,7 +2231,7 @@ main .walk h3 { font-family: var(--font-ui); font-size: 20px; letter-spacing: 0;
   <section class="part lesson" id="news-en" aria-labelledby="h-news-en">
     <div class="sec-head">
       <h2 id="h-news-en">Let new papers come to you</h2>
-      <p>Lesson 7, about 10 minutes</p>
+      <p>Lesson 8, about 10 minutes</p>
     </div>
     <dl class="facts">
       <div><dt>You will have</dt><dd>A search bot that checks PubMed every day. It lists new papers, and only the ones you tick go into Zotero.</dd></div>

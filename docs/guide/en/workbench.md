@@ -4,6 +4,8 @@
 
 **In short**: in Obsidian, click **Open the workbench** once. The literature note is on the left, your draft in the middle, and your evidence and claims on the right. One click puts a claim or a citation into the draft. When you are done, export it to Word with the references in APA 7. Every sentence is yours: there is no AI, and nothing goes online. The workbench is **optional** and needs [the Obsidian plugin](evidence-notes.md#install-the-obsidian-plugin).
 
+**With pictures**: [Write a draft in Obsidian and export it to Word](https://bobyu89.github.io/ZotMax/lessons.html?lang=en#workbench-en), 10 steps, a picture for each.
+
 On this page: [The first time](#the-first-time) · [Put things into your draft](#put-things-into-your-draft) · [Read the PDF](#read-the-pdf) · [Export to Word](#export-to-word) · [Your university's format](#your-universitys-format) · [Turn the workbench off](#turn-the-workbench-off)
 
 ## Example (made-up data)
