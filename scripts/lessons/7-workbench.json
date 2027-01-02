@@ -6,15 +6,15 @@
   "nav": "在 Obsidian 寫草稿",
   "title": "在 Obsidian 寫草稿，匯出 Word",
   "result": "一份 Word 檔。句子是你寫的，引用和參考文獻已經排成 APA 7。",
-  "need": "做過[第 6 堂](lessons.html#obsidian)，Obsidian 打得開「ZotMax 筆記」。至少存過一則[證據摘記](lessons.html#read-5)。Zotero 裡的 ZotMax 是 1.6.0 以上。這一堂可以不做，直接在 Word 寫也可以（[第 5 堂](lessons.html#write)）。",
+  "need": "做過[第 6 堂](lessons.html#obsidian)，Obsidian 打得開「ZotMax 筆記」。至少存過一則[證據摘記](lessons.html#read-5)。Zotero 裡的 ZotMax 是 1.6.1 以上。這一堂可以不做，直接在 Word 寫也可以（[第 5 堂](lessons.html#write)）。",
   "stuck": [
    {
     "q": "設定裡找不到「安裝 Obsidian 外掛」。",
     "a": "「筆記資料夾」最上面要選「**Obsidian vault**」。選了還是沒有，先用 Obsidian 打開「ZotMax 筆記」一次，再把 Zotero 的設定視窗關掉重開。寫著「更新 Obsidian 外掛」的，按它就好。"
    },
    {
-    "q": "我按到「在受限模式下瀏覽儲存庫」了。",
-    "a": "在 Obsidian 打開設定，按「**第三方外掛程式**」，再按「**離開受限模式**」。下面就會出現 ZotMax。"
+    "q": "右邊沒有出現面板，或我按到「在受限模式下瀏覽儲存庫」了。",
+    "a": "在 Obsidian 打開設定，按「**第三方外掛程式**」。有「**離開受限模式**」就先按，再看下面的 **ZotMax**：右邊的開關沒打開，就把它打開。"
    },
    {
     "q": "右邊的面板不見了。",
@@ -44,15 +44,15 @@
   "nav": "Write a draft in Obsidian",
   "title": "Write a draft in Obsidian and export it to Word",
   "result": "A Word file. The sentences are yours; the citations and the reference list are already in APA 7.",
-  "need": "[Lesson 6](lessons.html#obsidian) done, so Obsidian opens **ZotMax notes**. At least one [evidence note](lessons.html#read-5). ZotMax 1.6.0 or later in Zotero. This lesson is optional: you can also write straight in Word ([lesson 5](lessons.html#write)).",
+  "need": "[Lesson 6](lessons.html#obsidian) done, so Obsidian opens **ZotMax notes**. At least one [evidence note](lessons.html#read-5). ZotMax 1.6.1 or later in Zotero. This lesson is optional: you can also write straight in Word ([lesson 5](lessons.html#write)).",
   "stuck": [
    {
     "q": "I can’t find Install the Obsidian plugin in the settings.",
     "a": "At the top of **Notes folder**, **Obsidian vault** must be chosen. Still no button? Open **ZotMax notes** in Obsidian once, then close Zotero’s settings window and open it again. If the button says **Update the Obsidian plugin**, press that."
    },
    {
-    "q": "I pressed Browse vault in Restricted Mode.",
-    "a": "Open the settings in Obsidian, choose **Community plugins**, and press **Exit Restricted mode**. ZotMax then appears below."
+    "q": "No panel opened, or I pressed Browse vault in Restricted Mode.",
+    "a": "Open the settings in Obsidian and choose **Community plugins**. If there is an **Exit Restricted mode** button, press it. Then look for **ZotMax** below: if its switch is off, turn it on."
    },
    {
     "q": "The panel on the right is gone.",
@@ -104,16 +104,16 @@
    "kind": "capture",
    "zh": {
     "title": "重新打開 Obsidian",
-    "do": "把 Obsidian 關掉，再打開。它問「您信任此儲存庫的作者嗎？」，按「**信任作者並啟用外掛程式**」。",
-    "see": "問題不見了，看得到你的筆記。",
-    "aside": "這個資料夾是你自己的，裡面的外掛是你剛剛裝的。沒有問你，就直接做下一步。",
+    "do": "把 Obsidian 關掉（Mac 按 ⌘Q），再打開。它問「您信任此儲存庫的作者嗎？」，按「**信任作者並啟用外掛程式**」。Obsidian 會多開一個設定視窗，關掉就好。",
+    "see": "右邊出現「證據與主張」面板，有你存過的證據摘記。",
+    "aside": "這個資料夾是你自己的，裡面的外掛是你剛剛裝的。沒有問你也沒關係，右邊有面板就好。",
     "alt": "Obsidian 的問題「您信任此儲存庫的作者嗎？」。框起來的是「信任作者並啟用外掛程式」。"
    },
    "en": {
     "title": "Restart Obsidian",
-    "do": "Close Obsidian and open it again. It asks **Do you trust the author of this vault?** Press **Trust author and enable plugins**.",
-    "see": "The question is gone and you see your notes.",
-    "aside": "The folder is your own, and the plugin in it is the one you just installed. If Obsidian doesn’t ask, go on to the next step.",
+    "do": "Close Obsidian (⌘Q on a Mac) and open it again. It asks **Do you trust the author of this vault?** Press **Trust author and enable plugins**. Obsidian also opens its settings window; just close it.",
+    "see": "The panel **Evidence and claims** opens on the right, with the evidence notes you saved.",
+    "aside": "The folder is your own, and the plugin in it is the one you just installed. If Obsidian doesn’t ask, that’s fine, as long as the panel opens.",
     "alt": "Obsidian’s question Do you trust the author of this vault? Trust author and enable plugins is framed."
    },
    "pictures": [
@@ -123,36 +123,15 @@
   {
    "kind": "capture",
    "zh": {
-    "title": "打開 ZotMax",
-    "do": "按 Obsidian 左下角的齒輪。按「**第三方外掛程式**」，把 **ZotMax** 右邊的開關打開，再關掉設定。",
-    "see": "右邊出現「證據與主張」面板，有你存過的證據摘記。",
-    "aside": "面板最上面是你的文獻集。有好幾個的話，選這份報告的那一個。",
-    "alt": "上圖：Obsidian 設定左邊的「第三方外掛程式」。下圖：ZotMax 右邊的開關。"
-   },
-   "en": {
-    "title": "Turn on ZotMax",
-    "do": "Click the gear at the bottom left of Obsidian. Choose **Community plugins**, turn on the switch next to **ZotMax**, and close the settings.",
-    "see": "The panel **Evidence and claims** opens on the right, with the evidence notes you saved.",
-    "aside": "At the top of the panel is your collection. If you have several, choose the one for this report.",
-    "alt": "First: Community plugins on the left of Obsidian’s settings. Second: the switch next to ZotMax."
-   },
-   "pictures": [
-    "workbench-3a",
-    "workbench-3b"
-   ]
-  },
-  {
-   "kind": "capture",
-   "zh": {
     "title": "按「寫主張」",
-    "do": "在面板的「主張」下面，按「**寫主張**」。",
+    "do": "在面板最上面，選這份報告的文獻集。在「主張」下面，按「**寫主張**」。",
     "see": "面板換成一張表，最上面是「我敢寫的一句話」。",
     "aside": "主張就是你想在報告裡說的一句話，後面有證據。",
     "alt": "右邊的面板，框起來的是「寫主張」。"
    },
    "en": {
     "title": "Press Write a claim",
-    "do": "In the panel, below **Claims**, press **Write a claim**.",
+    "do": "At the top of the panel, choose the collection for this report. Below **Claims**, press **Write a claim**.",
     "see": "The panel shows a form. At the top is **A sentence I can stand behind**.",
     "aside": "A claim is one sentence you want to say in your report, with evidence behind it.",
     "alt": "The panel on the right, with Write a claim framed."

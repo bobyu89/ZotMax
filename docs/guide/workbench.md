@@ -4,7 +4,7 @@
 
 **結論先講**：在 Obsidian 按一次 **打開工作台**，左邊是文獻筆記，中間是你的草稿，右邊是證據與主張。按一下就把主張或引用放進草稿，寫好再匯出成 Word，書目已經排成 APA 7。句子都是你寫的：不用 AI，也不連網。工作台是**選用的**，要先[裝 Obsidian 外掛](evidence-notes.md#裝-obsidian-外掛)。
 
-**看圖做**：[在 Obsidian 寫草稿，匯出 Word](https://bobyu89.github.io/ZotMax/lessons.html?lang=zh#workbench)，10 步，每一步都有圖。
+**看圖做**：[在 Obsidian 寫草稿，匯出 Word](https://bobyu89.github.io/ZotMax/lessons.html?lang=zh#workbench)，9 步，每一步都有圖。
 
 這一頁講：[第一次用](#第一次用) · [把東西放進草稿](#把東西放進草稿) · [讀 PDF](#讀-pdf) · [匯出 Word](#匯出-word) · [套學校的格式](#套學校的格式) · [關掉工作台](#關掉工作台)
 

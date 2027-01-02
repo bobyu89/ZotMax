@@ -779,7 +779,7 @@ test("安裝 Obsidian 外掛: a button for an Obsidian vault only; one press ins
 	await until(() => p.hidden("#zb-companion-line"), "installed");
 	assert.equal(doc.activeElement, p.$("#zb-companion-status"), "the button is gone; the keyboard goes on from the message");
 	assert.deepEqual((await fsp.readdir(plugin)).sort(), ["main.js", "manifest.json", "styles.css"]);
-	assert.equal(fs.existsSync(path.join(vault, ".obsidian", "community-plugins.json")), false);
+	assert.deepEqual(JSON.parse(await fsp.readFile(path.join(vault, ".obsidian", "community-plugins.json"), "utf8")), ["zotmax"]);
 	assert.ok(fs.existsSync(path.join(vault, "ZotMax", "projects.json")));
 	let status = p.$("#zb-companion-status");
 	assert.equal(status.getAttribute("role"), "status");

@@ -1,7 +1,7 @@
 {
 	"id": "zotmax",
 	"name": "ZotMax",
-	"version": "1.6.0",
+	"version": "1.6.1",
 	"minAppVersion": "1.7.2",
 	"description": "Evidence notes and claims for your thesis: keep a passage with your own sentence, link it back to the PDF in Zotero, and name the evidence behind each claim. No network, no AI.",
 	"author": "Bob",

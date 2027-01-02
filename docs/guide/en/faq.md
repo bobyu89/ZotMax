@@ -16,7 +16,7 @@ On this page: [Questions and troubleshooting](#questions-and-troubleshooting) ·
 
 **There is no “Save note” next to my highlights?** If you upgraded from an older version, the switch “Evidence notes and next step” is off. Turn it on in Settings → ZotMax → Features.
 
-**I installed the Obsidian plugin but can't find it?** Close Obsidian and open it again, then go to Settings → Community plugins. If there is an “Exit Restricted mode” button, press it first, then turn on “ZotMax” in the list. If it isn't in the list, Obsidian has probably opened a different folder from the one in the ZotMax settings.
+**I installed the Obsidian plugin but can't find it?** Close Obsidian and open it again, then go to Settings → Community plugins. If there is an “Exit Restricted mode” button, press it first, then turn on “ZotMax” in the list if its switch is off. If it is on, click the quotation mark in the icon bar on the left. If it isn't in the list, Obsidian has probably opened a different folder from the one in the ZotMax settings.
 
 **Can I use ZotMax without an API key?** Yes. Highlight, press **Sync**, and your highlights are in the note. Reading status, the appraisal form, screening and PRISMA, the dashboard and the search links don't need AI either. If you want AI to write a first draft, press **Connect AI…**: OpenRouter has free models (no credit card; about 50 requests a day if you never bought credits), or you can copy and paste with the ChatGPT, Claude or Gemini website. See [Connect AI](setup.md#connect-ai), and [how to get a key](https://bobyu89.github.io/ZotMax/start.html?lang=en#key) with a picture for every step.
 

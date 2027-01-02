@@ -4,8 +4,10 @@
  * The plugin's three files travel in the .xpi (content/companion/, made by scripts/build.mjs from obsidian/ and
  * records.js) and go into <vault>/.obsidian/plugins/zotmax/ only when the user presses 「安裝 Obsidian 外掛」 in
  * 設定 → 同步 → 筆記資料夾. An outdated copy is offered as an update, never replaced on its own (it is a program, not
- * a style), and never downgraded: a vault can be shared with a computer that has a newer ZotMax. Obsidian's list of
- * enabled plugins (community-plugins.json) and the plugin's own data.json are never written.
+ * a style), and never downgraded: a vault can be shared with a computer that has a newer ZotMax. A first install also
+ * adds "zotmax" to Obsidian's list of enabled plugins (community-plugins.json), so that nobody has to look for the
+ * switch; Obsidian still asks whether the folder is trusted before it runs any plugin. An update or a repair leaves the
+ * list alone: a plugin the student turned off stays off. The plugin's own data.json is never written.
  *
  * ZotMax/projects.json lists the Zotero collections for the plugin, ZotMax/references.json what the citations of a draft
  * need (records.js). They are written only where the plugin is, and only when they changed.
@@ -22,6 +24,7 @@
 })(this, function (scope, records) {
 	const PLUGIN_ID = "zotmax";
 	const CONFIG = ".obsidian";
+	const ENABLED = "community-plugins.json";
 	// manifest.json last: it has the version, so a copy cut off half-way still reads as the old one
 	const FILES = ["main.js", "styles.css", "manifest.json"];
 	const MAX_DEPTH = 30;
@@ -52,6 +55,24 @@
 		}
 	}
 
+	/**
+	 * Obsidian's list of enabled plugins with this one added: the new text, "" when it is in there already, or null
+	 * when the list can't be read as one (then it is left to the student). text: null without a list.
+	 */
+	function enabledText(text) {
+		let list = [];
+		if (text !== null) {
+			try {
+				list = JSON.parse(text.replace(/^\ufeff/, ""));
+			}
+			catch (e) {
+				return null;
+			}
+			if (!Array.isArray(list) || list.some(id => typeof id !== "string")) return null;
+		}
+		return list.includes(PLUGIN_ID) ? "" : JSON.stringify([...list, PLUGIN_ID], null, 2);
+	}
+
 	/** What the settings show for a status(): { button, line }; "" for the part that isn't there. */
 	function describe(s) {
 		let what = "在 Obsidian 裡也能存證據摘記、寫主張。選用的，不裝也能用 ZotMax。";
@@ -65,10 +86,11 @@
 		return { button: "", line: `Obsidian 外掛已是最新版（${s.version}）` };
 	}
 
-	/** The line after an install() that wrote the files. before: the status() it started from. */
+	/** The line after an install() that wrote the files. before: what it returned. */
 	function describeDone(before) {
-		return before && before.state === "update"
-			? `已更新成 ${before.version}。關掉 Obsidian 再打開，就會用新版。`
+		if (before && before.state === "update") return `已更新成 ${before.version}。關掉 Obsidian 再打開，就會用新版。`;
+		return before && before.enabled
+			? "已放進 Obsidian。關掉 Obsidian 再打開。它問信不信任作者時，按「信任作者並啟用外掛程式」，再關掉它多開的設定視窗，右邊就會出現「證據與主張」。沒出現的話，到 設定 → 第三方外掛程式：有「離開受限模式」按鈕就先按，「ZotMax」的開關沒打開就打開它。"
 			: "已放進 Obsidian。關掉 Obsidian 再打開，到 設定 → 第三方外掛程式 打開「ZotMax」（那一頁有「離開受限模式」按鈕的話，先按它）。";
 	}
 
@@ -108,9 +130,24 @@
 		return { state, installed, version };
 	}
 
+	/** Turn the plugin on in Obsidian's list. True when it is on; a list that can't be read or written is no reason to fail. */
+	async function enable(vaultPath) {
+		let path = PathUtils.join(vaultPath, CONFIG, ENABLED);
+		try {
+			let text = enabledText((await IOUtils.exists(path)) ? await IOUtils.readUTF8(path) : null);
+			if (text) await IOUtils.writeUTF8(path, text, { tmpPath: path + ".tmp" });
+			return text !== null;
+		}
+		catch (e) {
+			Zotero.logError(e);
+			return false;
+		}
+	}
+
 	/**
-	 * 「安裝 Obsidian 外掛」／「更新 Obsidian 外掛」: the three files into the vault, then the project list. Returns the
-	 * status() it started from (any other than "install" and "update": nothing was written), or null without an Obsidian vault.
+	 * 「安裝 Obsidian 外掛」／「更新 Obsidian 外掛」: the three files into the vault, on the first time switched on, then the
+	 * project list. Returns the status() it started from, with enabled: whether Obsidian's list has it now (any state other
+	 * than "install" and "update": nothing was written), or null without an Obsidian vault.
 	 */
 	async function install(settings) {
 		let before = await status(settings);
@@ -123,10 +160,12 @@
 			let path = PathUtils.join(dir, file);
 			await IOUtils.writeUTF8(path, texts[i], { tmpPath: path + ".tmp" });
 		}
+		// A version that was there: an update or a repair. Whether it is on is the student's choice by now
+		let enabled = !before.installed && await enable(settings.vaultPath);
 		await shareProjects(settings);
 		// Not waited for: the first time takes some seconds with many papers
 		shareReferences(settings);
-		return before;
+		return Object.assign(before, { enabled });
 	}
 
 	/**
@@ -199,5 +238,5 @@
 		return queued(() => refresh(settings, records.REFERENCES, old => scope.ZB.bibliography.forCompanion(settings, old)));
 	}
 
-	return { PLUGIN_ID, FILES, compareVersions, versionOf, describe, describeDone, init, status, install, projects, shareProjects, shareReferences };
+	return { PLUGIN_ID, FILES, compareVersions, versionOf, enabledText, describe, describeDone, init, status, install, projects, shareProjects, shareReferences };
 });

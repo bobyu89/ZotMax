@@ -321,6 +321,7 @@ function createObsidian(notes, { language = "zh", local = {}, data = null } = {}
 		await host.plugin.onload();
 		host.layoutReady = true;
 		if (host.whenReady) host.whenReady();
+		if (options.byHand) host.plugin.onUserEnable();
 		if (options.open !== false) await host.run("open");
 		await tick();
 	};
@@ -515,6 +516,23 @@ test("a highlight is saved from reading view, from the callout in live preview a
 			assert.deepEqual(host.errors, []);
 		});
 	}
+});
+
+test("the first time the panel opens by itself, once; closed it stays closed, and the switch in the settings opens it", async (t) => {
+	let host = await open(t, VAULT(), { open: false });
+	await settle();
+	assert.equal(host.leaves.filter(l => l.view.zotmaxPanel).length, 1);
+	let again = await open(t, VAULT(), { open: false, local: host.local });
+	await settle();
+	assert.equal(again.leaves.filter(l => l.view.zotmaxPanel).length, 0);
+	again.plugin.onUserEnable();
+	await settle();
+	assert.equal(again.leaves.filter(l => l.view.zotmaxPanel).length, 1);
+
+	// Installed from the website and switched on by hand: Obsidian calls both, and there is one panel
+	let hand = await open(t, VAULT(), { open: false, byHand: true });
+	await settle();
+	assert.equal(hand.leaves.filter(l => l.view.zotmaxPanel).length, 1);
 });
 
 test("nothing selected: the command opens the panel and says what to do until something is selected", async (t) => {

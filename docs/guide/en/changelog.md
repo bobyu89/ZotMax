@@ -4,6 +4,14 @@
 
 This page starts with 1.3.0, the first version that is fully in English. Downloads and complete notes are on [GitHub Releases](https://github.com/bobyu89/ZotMax/releases); older versions are in the [Chinese changelog](../changelog.md). Zotero updates ZotMax by itself.
 
+## 1.6.1
+
+**Two fewer steps to install the Obsidian plugin.** Until now you had to find ZotMax in Obsidian's settings and turn it on yourself. Now click **Install the Obsidian plugin**, reopen Obsidian and press **Trust author and enable plugins**. “Evidence and claims” opens on the right.
+
+- When you install the plugin for the first time, ZotMax adds itself to Obsidian's list of enabled plugins. Your other plugins stay as they are. You still decide in Obsidian whether to trust the folder and whether to leave Restricted mode.
+- If you already have the plugin: an update doesn't change that list, so a plugin you turned off stays off. The panel may open by itself once, the first time you open Obsidian after the update. Close it and it stays closed.
+- The [illustrated lesson](https://bobyu89.github.io/ZotMax/lessons.html?lang=en#workbench) is one step shorter too.
+
 ## 1.6.0
 
 **Read, write and cite in Obsidian, then export to Word.** This version adds a [writing workbench](workbench.md) to the optional Obsidian plugin. Without the plugin, everything works as in 1.5.2. Your settings, menu, notes and keys stay as they are.
